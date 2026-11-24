@@ -9,6 +9,7 @@ import type { courseAr, courseEn } from "./messages.course";
 import type { profileAr, profileEn } from "./messages.profile";
 import type { socialAr, socialEn } from "./messages.social";
 import type { characterAr, characterEn } from "./messages.character";
+import type { shareAr, shareEn } from "./messages.share";
 import type { setupAr, setupEn } from "./messages.setup";
 import type { landingAr, landingEn } from "../landing/messages.landing";
 
@@ -22,6 +23,7 @@ export const guidedEn = {
   ...({} as typeof profileEn),
   ...({} as typeof socialEn),
   ...({} as typeof characterEn),
+  ...({} as typeof shareEn),
   "guided.guide": "Guide",
   "guided.title": "Guided chat",
   "guided.transcript": "Conversation",
@@ -70,6 +72,7 @@ export const guidedAr: Record<keyof typeof guidedEn, Message> = {
   ...({} as typeof signinAr),
   ...({} as typeof landingAr),
   ...({} as typeof courseAr),
+  ...({} as typeof shareAr),
   "guided.guide": "المرشد",
   "guided.title": "محادثة موجّهة",
   "guided.transcript": "المحادثة",
