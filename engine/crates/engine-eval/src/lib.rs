@@ -4,6 +4,7 @@ pub mod judge;
 pub mod live;
 pub mod overrides;
 pub mod parity;
+mod narration_openrouter;
 pub mod report;
 pub mod runner;
 pub mod scoring;
