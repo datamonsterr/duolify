@@ -235,17 +235,21 @@ pub async fn evaluate(
         "course_outline" => {
             use engine_core::courses::outline;
             let base: Vec<outline::Unit> = serde_json::from_value(input["outline"].clone())?;
-            let plan = engine_core::courses::routed::plan_creation_in(
+            let prompt_plan = engine_core::courses::routed::plan_creation_in(
                 &arm_library(),
                 &base,
                 input["brief"].clone(),
                 input["profile"].clone(),
+                input
+                    .get("clarifications")
+                    .cloned()
+                    .unwrap_or_else(|| json!([])),
             )?;
             let outcome = engine_core::credits::run_validated_routed(
                 router,
-                "outline",
-                plan.system.clone(),
-                &plan.user,
+                outline::PLAN_ROUTE,
+                prompt_plan.system.clone(),
+                &prompt_plan.user,
                 &limits(input, 12000, 4000, 60000),
                 |text| {
                     outline::validate_created(&base, text)
@@ -254,12 +258,11 @@ pub async fn evaluate(
                 },
             )
             .await?;
-            let units = parsed(&outcome.completion)["units"].clone();
-            let adhered = serde_json::from_value::<Vec<outline::Unit>>(units.clone())
-                .is_ok_and(|u| u == base);
+            let plan = parsed(&outcome.completion);
+            let adhered = outcome.completion.is_some();
             Ok(bounded(
                 outcome,
-                json!({"adhered": adhered, "units": units, "arm": plan.mode}),
+                json!({"adhered": adhered, "units": plan["units"], "plans": plan["plans"], "arm": prompt_plan.mode}),
             ))
         }
         "lesson_slides" => {
@@ -271,6 +274,7 @@ pub async fn evaluate(
                     lesson_id: input["lesson"]["id"].as_str().unwrap_or_default().into(),
                     title: input["lesson"]["title"].as_str().unwrap_or_default().into(),
                     goal: input["lesson"]["goal"].as_str().unwrap_or_default().into(),
+                    plan: None,
                 }),
                 learner: Some(pb::LearnerProfile {
                     locale: input["learner"]["locale"]
@@ -1106,6 +1110,7 @@ impl From<Outline> for engine_proto::CourseOutline {
                             lesson_id: l.id,
                             title: l.title,
                             goal: l.goal,
+                            plan: None,
                         })
                         .collect(),
                 })
