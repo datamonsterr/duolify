@@ -34,6 +34,7 @@ Why each origin is there:
 
 - **`'self'` for `connect-src`**: the client calls the API on its own origin (`/v1`, Caddy proxies), so the refresh cookie stays first-party.
   `API_ORIGIN` is empty unless the client is built with a separate `VITE_API_URL`.
+- **`EDGE_CHAT_ORIGIN`** (`connect-src`): edge chat Worker origin (wss/https) for Tutor and Guided chat offloaded to the edge under ADR 0026 / CF-06. Empty when served on the same origin.
 - **`LESSON_ASSET_ORIGIN`** (`connect-src`, `img-src`, `media-src`): lesson assets, narration audio and the offline cache are read from the asset origin (R2 behind Cloudflare).
 - **PostHog (`POSTHOG_HOST`, `connect-src`)**: `posthog-js` (the `module.no-external` build, so it loads no remote script) posts events to the ingestion host and reads its remote config from the assets host (`POSTHOG_ASSETS_HOST`, default `https://us-assets.i.posthog.com`; set `https://eu-assets.i.posthog.com` with an EU `POSTHOG_HOST`). Cloudflare's own Web Analytics beacon (`static.cloudflareinsights.com`), injected at the edge, is blocked by this policy on purpose; switch it off in the zone's Web Analytics settings to silence the console. `autocapture` and session recording are off.
 - Turnstile uses `https://challenges.cloudflare.com` for scripts and frames in the web and native client. When enabled, email code, email sign-up and share preview load the script on demand. [Cloudflare CSP requirements](https://developers.cloudflare.com/turnstile/reference/content-security-policy/).
