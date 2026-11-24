@@ -21,16 +21,20 @@ import {
 /** Selector-driven creator and editor. The preview, selector and draft contract are standalone. */
 export function CharacterCreator({
   record,
+  draft,
+  draftFailure,
   onSaved,
   onClose,
 }: {
   record?: CharacterRecord;
+  draft?: CharacterSpecV2;
+  draftFailure?: string;
   onSaved: (record: CharacterRecord) => void;
   onClose: () => void;
 }) {
   const t = useCharacterT();
   const [spec, setSpec] = useState<CharacterSpecV2>(
-    () => record?.document ?? defaultDraft("human"),
+    () => draft ?? record?.document ?? defaultDraft("human"),
   );
   const [tab, setTab] = useState<Tab>("kind");
   const [pose, setPose] = useState<Pose>("idle");
@@ -116,6 +120,7 @@ export function CharacterCreator({
           }}
         />
         {rejected && <p role="alert">{t("characters.v2.invalid")}</p>}
+        {draftFailure && <p role="alert">{draftFailure}</p>}
         {error && <p role="alert">{error}</p>}
         {saved && <p role="status">{t("characters.v2.saved")}</p>}
       </div>
