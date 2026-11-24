@@ -40,6 +40,7 @@ Common properties are `source` (emitting tier), `platform`, and `app_version`. T
 | `landing_video_played` | landing | `apps/client/src/features/landing/analytics.ts` | yes: `target` only, no identity | `landing.test.tsx` (anonymous, silent after opt-out) | Covered |
 | `landing_video_completed` | landing | `apps/client/src/features/landing/analytics.ts` | yes: `target` only, no identity | `landing.test.tsx` (anonymous, silent after opt-out) | Covered |
 | `landing_cta_clicked` | landing | `apps/client/src/features/landing/analytics.ts` | yes: `target` only, no identity | `landing.test.tsx` (anonymous, silent after opt-out) | Covered |
+| `edge_public_read` | Cloudflare offload | `services/api/internal/sharing/edge_read.go` | `surface`, `read_path`, `cache_status`, `outcome`, common fields. Only a consented viewer resolved by Go is eligible. | `services/api/internal/analytics/edge_public_read_test.go` | ok |
 
 ## Dashboards
 
