@@ -96,8 +96,8 @@ fn outline_tasks_split_instructions_from_data() {
     let c = routed_creation_prompt_in(
         &lib,
         &units(),
-        serde_json::json!({"topic":"x"}),
-        serde_json::json!({}),
+        &serde_json::json!({"topic":"x"}),
+        &serde_json::json!({}),
         serde_json::json!([]),
     )
     .unwrap();

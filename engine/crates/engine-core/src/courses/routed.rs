@@ -146,8 +146,8 @@ pub fn routed_preview_prompt(
 pub fn routed_creation_prompt_in(
     lib: &Library,
     base: &[Unit],
-    brief: serde_json::Value,
-    profile: serde_json::Value,
+    brief: &serde_json::Value,
+    profile: &serde_json::Value,
     clarifications: serde_json::Value,
 ) -> Result<Prompt, SkillError> {
     assemble(
@@ -250,8 +250,8 @@ pub fn plan_preview(brief: &Brief, profile: serde_json::Value) -> Result<Plan, S
 pub fn plan_creation_in(
     lib: &Library,
     base: &[Unit],
-    brief: serde_json::Value,
-    profile: serde_json::Value,
+    brief: &serde_json::Value,
+    profile: &serde_json::Value,
     clarifications: serde_json::Value,
 ) -> Result<Plan> {
     if !is_routed(lib, "course_outline") {
@@ -263,12 +263,7 @@ pub fn plan_creation_in(
         )?));
     }
     // Same validation as the monolithic builder before any provider work.
-    super::outline::creation_prompt(
-        base,
-        brief.clone(),
-        profile.clone(),
-        clarifications.clone(),
-    )?;
+    super::outline::creation_prompt(base, brief, profile, clarifications.clone())?;
     Ok(Plan::routed(
         routed_creation_prompt_in(lib, base, brief, profile, clarifications)?,
         0,
@@ -277,8 +272,8 @@ pub fn plan_creation_in(
 
 pub fn plan_creation(
     base: &[Unit],
-    brief: serde_json::Value,
-    profile: serde_json::Value,
+    brief: &serde_json::Value,
+    profile: &serde_json::Value,
     clarifications: serde_json::Value,
 ) -> Result<Plan> {
     plan_creation_in(bundled(), base, brief, profile, clarifications)

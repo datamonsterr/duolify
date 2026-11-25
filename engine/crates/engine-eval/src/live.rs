@@ -235,11 +235,14 @@ pub async fn evaluate(
         "course_outline" => {
             use engine_core::courses::outline;
             let base: Vec<outline::Unit> = serde_json::from_value(input["outline"].clone())?;
+            let brief = &input["brief"];
+            let profile = &input["profile"];
+            let language = outline::course_language(brief, profile);
             let prompt_plan = engine_core::courses::routed::plan_creation_in(
                 &arm_library(),
                 &base,
-                input["brief"].clone(),
-                input["profile"].clone(),
+                brief,
+                profile,
                 input
                     .get("clarifications")
                     .cloned()
@@ -252,7 +255,7 @@ pub async fn evaluate(
                 &prompt_plan.user,
                 &limits(input, 12000, 4000, 60000),
                 |text| {
-                    outline::validate_created(&base, text)
+                    outline::validate_created(&base, language, text)
                         .then_some(())
                         .ok_or_else(|| engine_core::eval::SCHEMA_MISMATCH.to_owned())
                 },
@@ -262,7 +265,7 @@ pub async fn evaluate(
             let adhered = outcome.completion.is_some();
             Ok(bounded(
                 outcome,
-                json!({"adhered": adhered, "units": plan["units"], "plans": plan["plans"], "arm": prompt_plan.mode}),
+                json!({"adhered": adhered, "units": adhered.then_some(base), "plans": plan["plans"], "arm": prompt_plan.mode}),
             ))
         }
         "lesson_slides" => {
