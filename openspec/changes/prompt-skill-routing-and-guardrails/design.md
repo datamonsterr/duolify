@@ -291,3 +291,7 @@ CI run 45549743552 (`pending-prompt-skills.jsonl`, 2 runs per arm, numbers only)
 | Cost | baseline | -52% (run 1), -21% (run 2) |
 
 `engine:compare` verdict: PROMOTE in both runs. `lesson_slides.toml` flipped to `prompt_mode = "routed"` on 2026-11-25. Rollback: set it back to `monolithic`.
+
+## 18. Rollout of course_preview (2026-11-25)
+
+Same CI run and table as section 17: `course_preview` rows passed 2/4 monolithic versus 4/4 routed. `engine:compare` verdict: PROMOTE in both runs. `course_preview.toml` flipped to `prompt_mode = "routed"` on 2026-11-25. Rollback: set it back to `monolithic`.
