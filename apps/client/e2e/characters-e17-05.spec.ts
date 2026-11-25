@@ -1,5 +1,6 @@
 import { test, expect } from "./accounts-fixture";
 import { apiBase } from "./servers";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   captureCharacterReview,
@@ -15,6 +16,23 @@ const documents = JSON.parse(
     "utf8",
   ),
 ).cases;
+
+const featuredSlide = `
+<style>
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 3fr 2fr;
+    place-items: center; background: #161b43; color: white; font: 28px system-ui; }
+  .cast-stage .cast-avatar svg { width: 236px; height: 320px; }
+  .cast-stage .cast-caption { font-size: 32px; }
+  main { max-width: 340px; text-align: center; padding-right: 48px; }
+  main span { color: #ffe68a; font-size: 112px; }
+  main h1 { font-size: 52px; margin: 0; }
+  main p { color: #ccd4f7; }
+</style>
+<main>
+  <span aria-hidden="true">✦</span>
+  <h1>Look up</h1>
+  <p>The sky appears to move as Earth turns.</p>
+</main>`;
 
 for (const view of characterReviewViews) {
   test(`pinned generated cast follows playback at ${view.width}px ${view.color}`, async ({
@@ -40,12 +58,18 @@ for (const view of characterReviewViews) {
     const defaults = await request.get(`${apiBase}/v1/characters/default-cast`);
     expect(defaults.ok()).toBeTruthy();
     const fixture = await defaults.json();
+    await page.route(`**/v1/lessons/${lesson_id}/slides/sky-1`, (route) =>
+      route.fulfill({ json: { html: featuredSlide, assets: [] } }),
+    );
     await page.route(`**/v1/lessons/${lesson_id}/manifest`, async (route) => {
       const response = await request.get(
         `${apiBase}/v1/lessons/${lesson_id}/manifest`,
         { headers },
       );
       const manifest = await response.json();
+      manifest.slides[0].html_sha256 = createHash("sha256")
+        .update(featuredSlide)
+        .digest("hex");
       manifest.cast = fixture.cast;
       manifest.cast.speakers.guide.document = documents.find(
         (c: { name: string }) => c.name === "valid robot",
@@ -88,10 +112,14 @@ for (const view of characterReviewViews) {
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     const frame = page.frameLocator('iframe[title="Slide 1"]');
     const time = page.getByRole("slider", { name: "Slide time" });
-    await time.fill("0");
-    await expect(
-      frame.locator('[data-speaker-key="guide"] svg'),
-    ).toHaveAttribute("data-pose", "point");
+    await time.fill("600");
+    const pointingGuide = frame.locator(
+      '[data-speaker-key="guide"].active svg',
+    );
+    await expect(pointingGuide).toHaveAttribute("data-pose", "point");
+    await page.locator(".app-main").evaluate((main) => main.scrollTo(0, 0));
+    await expect(pointingGuide).toBeInViewport();
+    await captureCharacterReview(page, "lesson", view);
     await time.fill("1800");
     await expect(
       frame.locator('[data-speaker-key="supporter"]'),
@@ -100,8 +128,6 @@ for (const view of characterReviewViews) {
       frame.locator('[data-speaker-key="supporter"] svg'),
     ).toHaveAttribute("data-pose", "wave");
     await expect(frame.locator("#dialogue-text")).toHaveText("Earth turns.");
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await captureCharacterReview(page, "lesson", view);
     await page.getByRole("button", { name: "Speed 1x", exact: true }).click();
     await expect(time).toHaveValue("1800");
     await time.fill("0");

@@ -10,6 +10,8 @@ import {
 // These explicit mock-only proposal fixtures retain provisional default-cast art.
 
 test.beforeEach(() => resetTokens());
+const gardenerPrompt = "A tall robot gardener with a red scarf";
+
 async function connect(page: Page, request: APIRequestContext) {
   await page.goto("/settings/characters");
   const token = await page.evaluate(
@@ -49,7 +51,7 @@ for (const view of characterReviewViews) {
     await page.reload();
     await page
       .getByLabel("Describe your original character")
-      .fill("A tall robot gardener with a red scarf");
+      .fill(gardenerPrompt);
     const quoted = page.waitForResponse(
       (r) =>
         r.url().endsWith("/v1/characters/jobs") &&
@@ -72,8 +74,16 @@ for (const view of characterReviewViews) {
       .getByRole("button", { name: "Confirm character credits" })
       .click();
     expect((await confirmed).ok()).toBeTruthy();
+    await expect(page.getByLabel("Character description")).toHaveValue(
+      gardenerPrompt,
+    );
+    await expect(page.getByRole("radio", { name: "Robot" })).toBeChecked();
+    await expect(page.locator(".cv2-stage svg[data-view=body]")).toBeVisible();
+    await page.locator(".app-main").evaluate((main) => main.scrollTo(0, 0));
+    await captureCharacterReview(page, "prompt-draft", view);
     await page.reload();
     await expect(page.getByRole("radio", { name: "Robot" })).toBeChecked();
+    await expect(page.getByLabel("Character description")).toHaveCount(0);
     await page.getByRole("tab", { name: "Look" }).click();
     await expect(
       page
@@ -86,7 +96,6 @@ for (const view of characterReviewViews) {
     expect(await beforeSave.json()).toEqual([]);
     await page.getByRole("tab", { name: "Outfit" }).click();
     await expect(page.getByRole("checkbox", { name: "Scarf" })).toBeChecked();
-    await captureCharacterReview(page, "prompt-draft", view);
     await page.getByRole("tab", { name: "About" }).click();
     await page
       .getByLabel("Name", { exact: true })
@@ -97,9 +106,16 @@ for (const view of characterReviewViews) {
     ).toBeVisible();
     const avatar = page.locator(".character-list svg[data-view=avatar]");
     await expect(avatar).toBeVisible();
-    await page
-      .locator(".character-list .character-card")
-      .scrollIntoViewIfNeeded();
+    const card = page.locator(".character-list .character-card");
+    for (const label of ["Edit", "Customize", "Regenerate", "Delete"]) {
+      await expect(
+        card.getByRole("button", {
+          name: `${label} Original moon gardener`,
+          exact: true,
+        }),
+      ).toHaveText(label);
+    }
+    await card.scrollIntoViewIfNeeded();
     await captureCharacterReview(page, "library", view);
     const replay = await request.post(
       `${apiBase}/v1/characters/jobs/${job.id}/confirm`,
@@ -108,7 +124,10 @@ for (const view of characterReviewViews) {
     expect(replay.ok()).toBeTruthy();
     expect((await replay.json()).state).toBe("succeeded");
     await page
-      .getByRole("button", { name: "Regenerate Original moon gardener" })
+      .getByRole("button", {
+        name: "Regenerate Original moon gardener",
+        exact: true,
+      })
       .click();
     await page
       .getByLabel("Describe your original character")

@@ -20,7 +20,7 @@ export function CreateCharacter({
 }: {
   record?: CharacterRecord;
   onCreated: (record: CharacterRecord) => void;
-  onDraft?: (job: CreateJob) => void;
+  onDraft?: (job: CreateJob, prompt?: string) => void;
 }) {
   const [available, setAvailable] = useState<boolean | null>(null);
   const [prompt, setPrompt] = useState("");
@@ -42,9 +42,10 @@ export function CreateCharacter({
   }, []);
   const key = useRef(crypto.randomUUID());
   const notified = useRef("");
+  const submittedPrompt = useRef<string>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
-  // Recovery contains an opaque job ID only. Prompts are memory-only and erased
-  // on terminal state. Ownership is still enforced by every API read.
+  // Recovery contains an opaque job ID only. The source description stays in
+  // memory while reviewing a proposed draft. Every API read checks ownership.
   const recoveryKey = characterJobRecoveryKey();
   const created = useRef(onCreated);
   const drafted = useRef(onDraft);
@@ -85,8 +86,10 @@ export function CreateCharacter({
       if (!handoff) sessionStorage.removeItem(recoveryKey);
       if (notified.current === job.id) return;
       notified.current = job.id;
+      const description = submittedPrompt.current;
+      submittedPrompt.current = undefined;
       if (job.character) created.current(job.character);
-      else if (handoff) handoff(job);
+      else if (handoff) handoff(job, job.draft ? description : undefined);
       return;
     }
     if (!["queued", "running", "screening"].includes(job.state)) return;
@@ -114,16 +117,16 @@ export function CreateCharacter({
     setPending(true);
     setError("");
     try {
-      receive(
-        await characterCreation.quote({
-          request_key: key.current,
-          prompt,
-          ...(onDraft ? { draft_schema_version: 2 as const } : {}),
-          ...(record
-            ? { character_id: record.id, expected_version: record.version }
-            : {}),
-        }),
-      );
+      const quoted = await characterCreation.quote({
+        request_key: key.current,
+        prompt,
+        ...(onDraft ? { draft_schema_version: 2 as const } : {}),
+        ...(record
+          ? { character_id: record.id, expected_version: record.version }
+          : {}),
+      });
+      submittedPrompt.current = prompt;
+      receive(quoted);
     } catch (e) {
       setError(message(e));
     } finally {

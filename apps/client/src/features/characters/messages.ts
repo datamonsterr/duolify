@@ -83,6 +83,10 @@ export const charactersV2En = {
   "characters.v2.chat": "Create in chat",
   "characters.v2.cast_chat": "Choose in chat",
   "characters.v2.customize": "Customize",
+  "characters.v2.draft_prompt": "Character description",
+  "characters.library.edit": "Edit",
+  "characters.library.regenerate": "Regenerate",
+  "characters.library.delete": "Delete",
   "characters.v2.close": "Close",
   "characters.v2.saved": "Saved",
 } as const;
@@ -170,6 +174,10 @@ export const charactersV2Ar: Record<CharactersV2Id, string> = {
   "characters.v2.chat": "أنشئ عبر المحادثة",
   "characters.v2.cast_chat": "اختر عبر المحادثة",
   "characters.v2.customize": "تخصيص",
+  "characters.v2.draft_prompt": "وصف الشخصية",
+  "characters.library.edit": "تعديل",
+  "characters.library.regenerate": "إعادة إنشاء",
+  "characters.library.delete": "حذف",
   "characters.v2.close": "إغلاق",
   "characters.v2.saved": "تم الحفظ",
 };

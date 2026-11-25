@@ -24,6 +24,20 @@
   gap: var(--space-4);
   min-width: 0;
 }
+.character-card-edit {
+  justify-self: start;
+}
+.character-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.character-list .character-card-edit,
+.character-card-actions .duo-button {
+  padding-inline: var(--space-2);
+  text-transform: none;
+  letter-spacing: normal;
+}
 .character-editor fieldset {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);

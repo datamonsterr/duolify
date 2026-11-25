@@ -69,6 +69,7 @@ export function CharacterLibrary() {
     record?: CharacterRecord;
     draft?: CharacterSpecV2;
     draftFailure?: string;
+    draftPrompt?: string;
     promptJob?: string;
   } | null>(null);
   const t = useCharacterT();
@@ -155,6 +156,7 @@ export function CharacterLibrary() {
           record={creator.record}
           draft={creator.draft}
           draftFailure={creator.draftFailure}
+          draftPrompt={creator.draftPrompt}
           onClose={() => {
             if (creator.promptJob) forgetCharacterJob(creator.promptJob);
             setCreator(null);
@@ -204,7 +206,7 @@ export function CharacterLibrary() {
         <CreateCharacter
           key={regenerating?.id ?? "new"}
           record={regenerating}
-          onDraft={(job) => {
+          onDraft={(job, prompt) => {
             const target = job.target ?? regenerating;
             const existing = target?.document;
             const draft = job.draft;
@@ -220,6 +222,7 @@ export function CharacterLibrary() {
                       voice_key: existing.voice_key,
                     }
                   : draft,
+              draftPrompt: prompt,
               promptJob: job.id,
               draftFailure:
                 job.state === "failed"
@@ -278,6 +281,8 @@ export function CharacterLibrary() {
                 size={96}
               />
               <Button
+                className="character-card-edit"
+                aria-label={`${t("characters.library.edit")} ${record.spec.info.name}`}
                 onClick={() => {
                   setSelected(record);
                   setDraft(structuredClone(record.spec));
@@ -285,32 +290,39 @@ export function CharacterLibrary() {
                   setError("");
                 }}
               >
-                Edit {record.spec.info.name}
+                {t("characters.library.edit")}
               </Button>
-              {record.document && !record.read_only && (
+              <div className="character-card-actions">
+                {record.document && !record.read_only && (
+                  <Button
+                    variant="secondary"
+                    aria-label={`${t("characters.v2.customize")} ${record.spec.info.name}`}
+                    onClick={() => {
+                      setCreator({ record });
+                      window.scrollTo({ top: 0, behavior: "instant" });
+                    }}
+                  >
+                    {t("characters.v2.customize")}
+                  </Button>
+                )}
                 <Button
                   variant="secondary"
-                  aria-label={`${t("characters.v2.customize")} ${record.spec.info.name}`}
+                  aria-label={`${t("characters.library.regenerate")} ${record.spec.info.name}`}
                   onClick={() => {
-                    setCreator({ record });
+                    setRegenerating(record);
                     window.scrollTo({ top: 0, behavior: "instant" });
                   }}
                 >
-                  {t("characters.v2.customize")}
+                  {t("characters.library.regenerate")}
                 </Button>
-              )}
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setRegenerating(record);
-                  window.scrollTo({ top: 0, behavior: "instant" });
-                }}
-              >
-                Regenerate {record.spec.info.name}
-              </Button>
-              <Button variant="quiet" onClick={() => setDeleting(record)}>
-                Delete {record.spec.info.name}
-              </Button>
+                <Button
+                  variant="quiet"
+                  aria-label={`${t("characters.library.delete")} ${record.spec.info.name}`}
+                  onClick={() => setDeleting(record)}
+                >
+                  {t("characters.library.delete")}
+                </Button>
+              </div>
             </article>
           ))}
         </div>

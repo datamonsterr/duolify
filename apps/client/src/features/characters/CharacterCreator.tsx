@@ -23,12 +23,14 @@ export function CharacterCreator({
   record,
   draft,
   draftFailure,
+  draftPrompt,
   onSaved,
   onClose,
 }: {
   record?: CharacterRecord;
   draft?: CharacterSpecV2;
   draftFailure?: string;
+  draftPrompt?: string;
   onSaved: (record: CharacterRecord) => void;
   onClose: () => void;
 }) {
@@ -104,6 +106,13 @@ export function CharacterCreator({
         </Button>
       </header>
       <div className="cv2-side">
+        {draftPrompt && (
+          <label>
+            {t("characters.v2.draft_prompt")}
+            <textarea value={draftPrompt} readOnly />
+          </label>
+        )}
+        {draftFailure && <p role="alert">{draftFailure}</p>}
         <CharacterSelector
           spec={spec}
           tab={tab}
@@ -120,7 +129,6 @@ export function CharacterCreator({
           }}
         />
         {rejected && <p role="alert">{t("characters.v2.invalid")}</p>}
-        {draftFailure && <p role="alert">{draftFailure}</p>}
         {error && <p role="alert">{error}</p>}
         {saved && <p role="status">{t("characters.v2.saved")}</p>}
       </div>

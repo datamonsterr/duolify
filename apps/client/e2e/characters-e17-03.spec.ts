@@ -77,6 +77,10 @@ for (const view of characterReviewViews) {
     await page.getByRole("button", { name: "Save Course Cast" }).click();
     await expect(page.getByRole("status")).toContainText("Saved");
     await expect(page.locator(".cast-cards svg")).toHaveCount(2);
+    await page.locator(".app-main").evaluate((main) => main.scrollTo(0, 0));
+    await expect(
+      page.getByRole("heading", { name: "Course Cast" }),
+    ).toBeInViewport();
     await captureCharacterReview(page, "cast", view);
     const oldLessonResponse = await request.get(
       `${apiBase}/v1/courses/${course_id}/lessons/e17-old/manifest`,
