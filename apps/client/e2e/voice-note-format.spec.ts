@@ -145,7 +145,14 @@ for (const vp of [VIEWPORTS[0], VIEWPORTS[1]]) {
         await enterImmersive(page);
         await openRail(page);
         await press(page);
-        await page.waitForTimeout(800);
+        // Chromium's fake microphone can start quiet. Release only after recording sound.
+        const meter = page.getByRole("meter", { name: "Microphone level" });
+        await expect
+          .poll(async () => Number(await meter.getAttribute("aria-valuenow")), {
+            intervals: [100],
+          })
+          .toBeGreaterThan(2);
+        await expect(page.getByTestId("voice-timer")).not.toHaveText("0:00");
         await page.mouse.up();
         await expect(page.getByTestId("toast")).toContainText(/Saved/i);
         await expect(page.getByTestId("toast-action")).toHaveText("Format");
