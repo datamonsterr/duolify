@@ -210,7 +210,7 @@ mod tests {
             "../../../../evals/datasets/duolify-golden/golden.jsonl"
         ))
         .unwrap();
-        assert_eq!(rows.len(), 9, "3 steer, 2 character, 2 course, 2 review");
+        assert_eq!(rows.len(), 49, "3 steer, 42 character, 2 course, 2 review");
         let surfaces: Vec<&str> = rows
             .iter()
             .map(|r| r["input"]["surface"].as_str().unwrap())
