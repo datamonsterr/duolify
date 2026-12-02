@@ -77,4 +77,20 @@ describe("CharacterCreator", () => {
     expect(sent.info.name).toBe("Mira");
     expect(sent.schema_version).toBe(2);
   });
+
+  it("renders draftFailure through the shared Feedback error banner", () => {
+    render(
+      <CharacterCreator
+        draftFailure="Some choices couldn't be matched. No character credits were spent."
+        onSaved={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveClass("guided-feedback", "danger");
+    expect(alert.querySelector('[data-icon="danger"]')).not.toBeNull();
+    expect(alert).toHaveTextContent(
+      "Some choices couldn't be matched. No character credits were spent.",
+    );
+  });
 });

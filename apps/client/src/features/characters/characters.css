@@ -176,6 +176,10 @@
 }
 .cv2-head > h1 {
   grid-area: title;
+  font-size: 1.25rem;
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .cv2-head > .cv2-stage {
   grid-area: stage;
@@ -187,11 +191,6 @@
   grid-area: save;
   flex-shrink: 0;
   padding-inline: var(--space-3);
-  white-space: nowrap;
-}
-.cv2-head > h1 {
-  font-size: 1.25rem;
-  margin: 0;
   white-space: nowrap;
 }
 .cv2-stage {

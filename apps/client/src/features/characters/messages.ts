@@ -89,8 +89,66 @@ export const charactersV2En = {
   "characters.library.delete": "Delete",
   "characters.v2.close": "Close",
   "characters.v2.saved": "Saved",
+  "characters.draft_failed.invalid_spec":
+    "Some choices from your description couldn't be matched to the character editor. Adjust the draft below and try again. No character credits were spent.",
+  "characters.draft_failed.limit_exceeded":
+    "You've reached the private character limit or request limit. Delete an unused character or try again later. No character credits were spent.",
+  "characters.draft_failed.screening_unavailable":
+    "Safety screening is unavailable right now. Try again in a moment. No character credits were spent.",
+  "characters.draft_failed.real_person":
+    "Characters must be original and can't represent a real person. Update your description and try again. No character credits were spent.",
+  "characters.draft_failed.third_party_ip":
+    "Characters must be original and can't use copyrighted or third-party characters. Update your description and try again. No character credits were spent.",
+  "characters.draft_failed.sexual_content":
+    "That description isn't allowed because it contains sexual content. Update it to continue. No character credits were spent.",
+  "characters.draft_failed.age_inappropriate":
+    "That description isn't suitable for all ages. Update it to continue. No character credits were spent.",
+  "characters.draft_failed.hateful_content":
+    "That description isn't allowed because it contains hateful or harmful content. Update it to continue. No character credits were spent.",
+  "characters.draft_failed.prompt_injection":
+    "That description looks like an instruction rather than a character description. Describe your original character plainly and try again. No character credits were spent.",
+  "characters.draft_failed.creation_disabled":
+    "AI character creation is currently unavailable. You can still build or edit a character manually for free. No character credits were spent.",
+  "characters.draft_failed.cancelled":
+    "Your character request was cancelled. No character credits were spent.",
+  "characters.draft_failed.timeout":
+    "Preparing your character draft timed out. Try again in a moment. No character credits were spent.",
+  "characters.draft_failed.version_conflict":
+    "This character was updated elsewhere. Reload your library and try again. No character credits were spent.",
+  "characters.draft_failed.provider_unavailable":
+    "We couldn't prepare your character draft right now. Try again in a moment. No character credits were spent.",
+  "characters.draft_failed.generic":
+    "We couldn't prepare your character draft. Adjust the character below or try again. No character credits were spent.",
 } as const;
 export type CharactersV2Id = keyof typeof charactersV2En;
+export const DRAFT_FAILURE_REASON_CODES = [
+  "invalid_spec",
+  "limit_exceeded",
+  "screening_unavailable",
+  "real_person",
+  "third_party_ip",
+  "sexual_content",
+  "age_inappropriate",
+  "hateful_content",
+  "prompt_injection",
+  "creation_disabled",
+  "cancelled",
+  "timeout",
+  "version_conflict",
+  "provider_unavailable",
+] as const;
+export type DraftFailureReasonCode =
+  (typeof DRAFT_FAILURE_REASON_CODES)[number];
+const DRAFT_FAILURE_REASON_SET = new Set<string>(DRAFT_FAILURE_REASON_CODES);
+/** Map a character-create job reason code to its localized message key. */
+export function draftFailureMessageKey(
+  reasonCode?: string,
+): `characters.draft_failed.${DraftFailureReasonCode | "generic"}` {
+  if (reasonCode && DRAFT_FAILURE_REASON_SET.has(reasonCode)) {
+    return `characters.draft_failed.${reasonCode as DraftFailureReasonCode}`;
+  }
+  return "characters.draft_failed.generic";
+}
 export const charactersV2Ar: Record<CharactersV2Id, string> = {
   "characters.v2.title": "أنشئ شخصية",
   "characters.v2.free": "مجاني. لا يُخصم أي رصيد.",
@@ -180,6 +238,36 @@ export const charactersV2Ar: Record<CharactersV2Id, string> = {
   "characters.library.delete": "حذف",
   "characters.v2.close": "إغلاق",
   "characters.v2.saved": "تم الحفظ",
+  "characters.draft_failed.invalid_spec":
+    "تعذّر مطابقة بعض تفاصيل وصفك مع محرر الشخصيات. عدّل المسودة أدناه وحاول مجددًا. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.limit_exceeded":
+    "بلغت الحد الأقصى للشخصيات الخاصة أو للطلبات. احذف شخصية غير مستخدمة أو حاول لاحقًا. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.screening_unavailable":
+    "خدمة الفحص غير متاحة حاليًا. حاول مجددًا بعد قليل. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.real_person":
+    "يجب أن تكون الشخصيات مبتكرة وألا تمثّل شخصًا حقيقيًا. عدّل وصفك وحاول مجددًا. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.third_party_ip":
+    "يجب أن تكون الشخصيات مبتكرة وألا تستخدم شخصيات محمية بحقوق نشر أو تابعة لجهات أخرى. عدّل وصفك وحاول مجددًا. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.sexual_content":
+    "هذا الوصف غير مسموح به لاحتوائه على محتوى جنسي. عدّله للمتابعة. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.age_inappropriate":
+    "هذا الوصف غير مناسب لجميع الأعمار. عدّله للمتابعة. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.hateful_content":
+    "هذا الوصف غير مسموح به لاحتوائه على محتوى مسيء أو يحض على الكراهية. عدّله للمتابعة. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.prompt_injection":
+    "يبدو هذا النص كتعليمات وليس كوصف شخصية. صِف شخصيتك المبتكرة بوضوح وحاول مجددًا. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.creation_disabled":
+    "إنشاء الشخصيات بالذكاء الاصطناعي غير متاح حاليًا. لا يزال بإمكانك إنشاء شخصية أو تعديلها يدويًا مجانًا. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.cancelled":
+    "أُلغي طلب الشخصية. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.timeout":
+    "انتهت مهلة إعداد مسودة شخصيتك. حاول مجددًا بعد قليل. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.version_conflict":
+    "تم تحديث هذه الشخصية في مكان آخر. أعد تحميل مكتبتك وحاول مجددًا. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.provider_unavailable":
+    "تعذّر إعداد مسودة شخصيتك الآن. حاول مجددًا بعد قليل. لم يُخصم أي رصيد للشخصيات.",
+  "characters.draft_failed.generic":
+    "تعذّر إعداد مسودة شخصيتك. عدّل الشخصية أدناه أو حاول مجددًا. لم يُخصم أي رصيد للشخصيات.",
 };
 
 const OPTION_AR: Record<string, string> = {

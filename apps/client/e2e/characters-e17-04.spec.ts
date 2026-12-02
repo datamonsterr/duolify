@@ -256,7 +256,10 @@ test("E17-04 exhausted providers preserve wallet and old version", async ({
     .fill("An original gardener with exhausted providers");
   await page.getByRole("button", { name: "Review character quote" }).click();
   await page.getByRole("button", { name: "Confirm character credits" }).click();
-  await expect(page.getByRole("alert")).toContainText("invalid_spec");
+  await expect(page.getByRole("alert")).toContainText(
+    "Some choices from your description couldn't be matched to the character editor. Adjust the draft below and try again. No character credits were spent.",
+  );
+  await expect(page.getByRole("alert")).not.toContainText("invalid_spec");
   await expect(page.getByRole("radio", { name: "Robot" })).toBeChecked();
   await page.getByRole("tab", { name: "Look" }).click();
   await expect(

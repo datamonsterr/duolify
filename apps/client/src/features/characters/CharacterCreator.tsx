@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../design/Button";
+import { Feedback } from "../design/chat/Feedback";
 import { useCharacterT } from "./useCharacterT";
 import { CharacterStage } from "./CharacterStage";
 import {
@@ -112,7 +113,9 @@ export function CharacterCreator({
             <textarea value={draftPrompt} readOnly />
           </label>
         )}
-        {draftFailure && <p role="alert">{draftFailure}</p>}
+        {draftFailure && (
+          <Feedback tone="danger" title={draftFailure} blocking />
+        )}
         <CharacterSelector
           spec={spec}
           tab={tab}

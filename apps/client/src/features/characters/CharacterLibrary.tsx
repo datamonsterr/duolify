@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import { Button } from "../design/Button";
 import { useCharacterT } from "./useCharacterT";
+import { draftFailureMessageKey, type CharactersV2Id } from "./messages";
 import { characterLibrary, type CharacterRecord } from "./library";
 import type { CharacterSpec, Accessory, Expression } from "./types";
 import { compileRigSvg } from "./rig";
@@ -68,7 +69,7 @@ export function CharacterLibrary() {
   const [creator, setCreator] = useState<{
     record?: CharacterRecord;
     draft?: CharacterSpecV2;
-    draftFailure?: string;
+    draftFailureKey?: CharactersV2Id;
     draftPrompt?: string;
     promptJob?: string;
   } | null>(null);
@@ -155,7 +156,9 @@ export function CharacterLibrary() {
           key={creator.record?.id ?? "new"}
           record={creator.record}
           draft={creator.draft}
-          draftFailure={creator.draftFailure}
+          draftFailure={
+            creator.draftFailureKey ? t(creator.draftFailureKey) : undefined
+          }
           draftPrompt={creator.draftPrompt}
           onClose={() => {
             if (creator.promptJob) forgetCharacterJob(creator.promptJob);
@@ -224,9 +227,9 @@ export function CharacterLibrary() {
                   : draft,
               draftPrompt: prompt,
               promptJob: job.id,
-              draftFailure:
+              draftFailureKey:
                 job.state === "failed"
-                  ? `${job.reason_code || job.state}. No character credits were spent.`
+                  ? draftFailureMessageKey(job.reason_code)
                   : undefined,
             });
             setRegenerating(undefined);
