@@ -188,10 +188,11 @@ type CharacterSuppression struct {
 }
 
 type CharacterVersion struct {
-	CharacterID pgtype.UUID        `json:"character_id"`
-	Version     int32              `json:"version"`
-	Spec        []byte             `json:"spec"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	CharacterID   pgtype.UUID        `json:"character_id"`
+	Version       int32              `json:"version"`
+	Spec          []byte             `json:"spec"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	CompileSha256 pgtype.Text        `json:"compile_sha256"`
 }
 
 type ClerkUserDeletionRequest struct {
@@ -871,6 +872,16 @@ type GeneratedLesson struct {
 	Title        string             `json:"title"`
 	Manifest     []byte             `json:"manifest"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+type GuidedChatDraft struct {
+	LearnerID     pgtype.UUID        `json:"learner_id"`
+	ScriptID      string             `json:"script_id"`
+	ScriptVersion int32              `json:"script_version"`
+	StepID        string             `json:"step_id"`
+	Answers       []byte             `json:"answers"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
 }
 
 type LeagueGroup struct {
