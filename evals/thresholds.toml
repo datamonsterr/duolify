@@ -18,6 +18,13 @@ setup_chat = 1.0
 course_brief_chat = 1.0
 credit_envelope = 1.0
 outline_chat_change = 1.0
+# CB05: schedule-sized builder plans. Exact Lesson count, focus and exclusion fidelity, bounded
+# ongoing horizon, repair/fallback and unavailable-without-charge cases all pass.
+course_plan = 1.0
+# CB13: lesson revisions. Recorded revisions are scored deterministically: allowlisted chips and
+# bounded text, quoted feedback, schema/rules validity, the required test and retry pool kept, voice-only
+# narration wording, per-chip adherence and unavailable-without-charge cases all pass.
+builder_revision = 1.0
 outline_replan = 1.0
 character_create = 1.0
 # v2 attribute fidelity must reach 90%. Schema validity and non-inference are critical.

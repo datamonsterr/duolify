@@ -1,0 +1,174 @@
+{
+ "policy_version": 1,
+ "formula": "max(6, round_half_up(weeks * days_per_week * 0.9))",
+ "rows": [
+  {
+   "duration": "2w",
+   "days_per_week": 1,
+   "weeks": 2,
+   "lessons": 6
+  },
+  {
+   "duration": "2w",
+   "days_per_week": 2,
+   "weeks": 2,
+   "lessons": 6
+  },
+  {
+   "duration": "2w",
+   "days_per_week": 3,
+   "weeks": 2,
+   "lessons": 6
+  },
+  {
+   "duration": "2w",
+   "days_per_week": 4,
+   "weeks": 2,
+   "lessons": 7
+  },
+  {
+   "duration": "2w",
+   "days_per_week": 5,
+   "weeks": 2,
+   "lessons": 9
+  },
+  {
+   "duration": "2w",
+   "days_per_week": 6,
+   "weeks": 2,
+   "lessons": 11
+  },
+  {
+   "duration": "2w",
+   "days_per_week": 7,
+   "weeks": 2,
+   "lessons": 13
+  },
+  {
+   "duration": "1m",
+   "days_per_week": 1,
+   "weeks": 4,
+   "lessons": 6
+  },
+  {
+   "duration": "1m",
+   "days_per_week": 2,
+   "weeks": 4,
+   "lessons": 7
+  },
+  {
+   "duration": "1m",
+   "days_per_week": 3,
+   "weeks": 4,
+   "lessons": 11
+  },
+  {
+   "duration": "1m",
+   "days_per_week": 4,
+   "weeks": 4,
+   "lessons": 14
+  },
+  {
+   "duration": "1m",
+   "days_per_week": 5,
+   "weeks": 4,
+   "lessons": 18
+  },
+  {
+   "duration": "1m",
+   "days_per_week": 6,
+   "weeks": 4,
+   "lessons": 22
+  },
+  {
+   "duration": "1m",
+   "days_per_week": 7,
+   "weeks": 4,
+   "lessons": 25
+  },
+  {
+   "duration": "3m",
+   "days_per_week": 1,
+   "weeks": 12,
+   "lessons": 11
+  },
+  {
+   "duration": "3m",
+   "days_per_week": 2,
+   "weeks": 12,
+   "lessons": 22
+  },
+  {
+   "duration": "3m",
+   "days_per_week": 3,
+   "weeks": 12,
+   "lessons": 32
+  },
+  {
+   "duration": "3m",
+   "days_per_week": 4,
+   "weeks": 12,
+   "lessons": 43
+  },
+  {
+   "duration": "3m",
+   "days_per_week": 5,
+   "weeks": 12,
+   "lessons": 54
+  },
+  {
+   "duration": "3m",
+   "days_per_week": 6,
+   "weeks": 12,
+   "lessons": 65
+  },
+  {
+   "duration": "3m",
+   "days_per_week": 7,
+   "weeks": 12,
+   "lessons": 76
+  },
+  {
+   "duration": "ongoing",
+   "days_per_week": 1,
+   "weeks": 8,
+   "lessons": 7
+  },
+  {
+   "duration": "ongoing",
+   "days_per_week": 2,
+   "weeks": 8,
+   "lessons": 14
+  },
+  {
+   "duration": "ongoing",
+   "days_per_week": 3,
+   "weeks": 8,
+   "lessons": 22
+  },
+  {
+   "duration": "ongoing",
+   "days_per_week": 4,
+   "weeks": 8,
+   "lessons": 29
+  },
+  {
+   "duration": "ongoing",
+   "days_per_week": 5,
+   "weeks": 8,
+   "lessons": 36
+  },
+  {
+   "duration": "ongoing",
+   "days_per_week": 6,
+   "weeks": 8,
+   "lessons": 43
+  },
+  {
+   "duration": "ongoing",
+   "days_per_week": 7,
+   "weeks": 8,
+   "lessons": 50
+  }
+ ]
+}

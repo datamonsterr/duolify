@@ -24,15 +24,22 @@ import (
 
 // Brief contains explicit learner data only; no transcript or inferred profile.
 type Brief struct {
-	Topic             string `json:"topic"`
-	Goal              string `json:"goal"`
-	IncludeTopics     string `json:"include_topics"`
-	SkipTopics        string `json:"skip_topics"`
-	Level             string `json:"level"`
-	Maths             string `json:"maths"`
-	ViewingConditions string `json:"viewing_conditions"`
-	LessonLength      string `json:"lesson_length"`
-	Language          string `json:"language"`
+	Topic              string   `json:"topic"`
+	Goal               string   `json:"goal"`
+	IncludeTopics      string   `json:"include_topics"`
+	SkipTopics         string   `json:"skip_topics"`
+	Level              string   `json:"level"`
+	Maths              string   `json:"maths"`
+	ViewingConditions  string   `json:"viewing_conditions"`
+	LessonLength       string   `json:"lesson_length"`
+	Language           string   `json:"language"`
+	BriefSchemaVersion uint32   `json:"brief_schema_version"`
+	Duration           string   `json:"duration"`
+	DaysPerWeek        uint32   `json:"days_per_week"`
+	CharacterID        *string  `json:"character_id"`
+	LessonStyles       []string `json:"lesson_styles"`
+	characterIDMissing bool
+	preferencesPresent bool
 }
 
 // Validate bounds every field and requires only a topic for explicit confirmation.
@@ -45,16 +52,34 @@ func (b Brief) Validate(confirm bool) error {
 	if confirm && strings.TrimSpace(b.Topic) == "" {
 		return fmt.Errorf("topic required")
 	}
-	return nil
+	return b.validatePreferences()
 }
 
 // Hash binds confirmation to the exact ordered canonical content.
 func (b Brief) Hash() string { raw, _ := json.Marshal(b); return fmt.Sprintf("%x", sha256.Sum256(raw)) }
 func (b Brief) proto() *enginev1.CourseBrief {
-	return &enginev1.CourseBrief{Topic: b.Topic, Goal: b.Goal, IncludeTopics: b.IncludeTopics, SkipTopics: b.SkipTopics, Level: b.Level, Maths: b.Maths, ViewingConditions: b.ViewingConditions, LessonLength: b.LessonLength, Language: b.Language}
+	p := &enginev1.CourseBrief{Topic: b.Topic, Goal: b.Goal, IncludeTopics: b.IncludeTopics, SkipTopics: b.SkipTopics, Level: b.Level, Maths: b.Maths, ViewingConditions: b.ViewingConditions, LessonLength: b.LessonLength, Language: b.Language, BriefSchemaVersion: b.BriefSchemaVersion, Duration: b.Duration, DaysPerWeek: b.DaysPerWeek, LessonStyles: b.LessonStyles}
+	if b.CharacterID != nil {
+		p.CharacterSelection = &enginev1.CourseBrief_CharacterId{CharacterId: *b.CharacterID}
+	} else if b.BriefSchemaVersion == 2 && !b.characterIDMissing {
+		p.CharacterSelection = &enginev1.CourseBrief_PlainNarration{PlainNarration: true}
+	}
+	return p
 }
 func fromProto(b *enginev1.CourseBrief) Brief {
-	return Brief{Topic: b.GetTopic(), Goal: b.GetGoal(), IncludeTopics: b.GetIncludeTopics(), SkipTopics: b.GetSkipTopics(), Level: b.GetLevel(), Maths: b.GetMaths(), ViewingConditions: b.GetViewingConditions(), LessonLength: b.GetLessonLength(), Language: b.GetLanguage()}
+	result := Brief{Topic: b.GetTopic(), Goal: b.GetGoal(), IncludeTopics: b.GetIncludeTopics(), SkipTopics: b.GetSkipTopics(), Level: b.GetLevel(), Maths: b.GetMaths(), ViewingConditions: b.GetViewingConditions(), LessonLength: b.GetLessonLength(), Language: b.GetLanguage(), BriefSchemaVersion: b.GetBriefSchemaVersion(), Duration: b.GetDuration(), DaysPerWeek: b.GetDaysPerWeek(), LessonStyles: append([]string{}, b.GetLessonStyles()...)}
+	switch selection := b.GetCharacterSelection().(type) {
+	case *enginev1.CourseBrief_CharacterId:
+		result.CharacterID = &selection.CharacterId
+	case *enginev1.CourseBrief_PlainNarration:
+		result.characterIDMissing = !selection.PlainNarration
+	default:
+		result.characterIDMissing = true
+	}
+	if result.BriefSchemaVersion != 2 {
+		result.LessonStyles = b.GetLessonStyles()
+	}
+	return result
 }
 
 // Engine exposes only clarification: it cannot preview, enroll or reserve Credits.
@@ -75,13 +100,37 @@ type Options struct {
 	ProposalEngine interface {
 		OutlineChatChange(context.Context, *enginev1.OutlineChatChangeRequest) (*enginev1.OutlineChatChangeResponse, error)
 	}
-	Financial    *credits.Service
-	Pool         *pgxpool.Pool
-	Engine       Engine
-	Pricing      Catalogue
-	Events       analytics.Events
-	Environment  string
-	LiveApproved bool
+	// PlanEngine proposes schedule-sized builder plans (CB05); nil disables planning.
+	PlanEngine interface {
+		PlanCourse(context.Context, *enginev1.PlanCourseRequest) (*enginev1.PlanCourseResponse, error)
+	}
+	// LessonEngine writes the free Lesson 1 preview of a builder Course (CB12); nil disables it.
+	LessonEngine interface {
+		GenerateLesson(context.Context, *enginev1.GenerateLessonRequest) (*enginev1.Lesson, []*enginev1.Usage, error)
+		// ReviseLesson writes a complete new Lesson from an explicit base version (CB13).
+		ReviseLesson(context.Context, *enginev1.ReviseLessonRequest) (*enginev1.Lesson, []*enginev1.Usage, error)
+	}
+	// Casts pins the guide Character a builder Course narrates with (CB12b); nil means plain narration.
+	Casts BuilderCasts
+	// InputGuard screens learner free text (ADR 0025) before it can start platform-funded provider
+	// work (builder revision feedback). nil skips the check.
+	InputGuard interface {
+		CheckInput(ctx context.Context, surface, text, topic string) error
+	}
+	// AssetOrigin is the player asset origin preview decks are validated against.
+	AssetOrigin string
+	// BuilderLimits overrides the free builder usage limits (CB17); nil reads the pricing config.
+	BuilderLimits *pricing.BuilderFreeLimits
+	Financial     *credits.Service
+	// BuildRequester is told after an approval commits that a build was requested (CB16 starts the
+	// worker from it). The durable builder_build_requests row is authoritative; nil is allowed.
+	BuildRequester BuilderBuildRequester
+	Pool           *pgxpool.Pool
+	Engine         Engine
+	Pricing        Catalogue
+	Events         analytics.Events
+	Environment    string
+	LiveApproved   bool
 }
 
 // Service owns request-local clarification and immutable revisions.
@@ -222,7 +271,7 @@ func (s *Service) chat(w http.ResponseWriter, r *http.Request, owner string) {
 		fail(w, 503)
 		return
 	}
-	s.attemptEvents(ctx, owner, c.Version, resp.Attempts)
+	s.attemptEvents(ctx, owner, "course_brief_chat", c.Version, resp.Attempts)
 	if resp.Unavailable || resp.Brief == nil || fromProto(resp.Brief).Validate(false) != nil || (!steps[resp.NextStep] && resp.NextStep != "confirm") || len(resp.Message) > 1000 {
 		fail(w, 503)
 		return
@@ -242,7 +291,7 @@ func (s *Service) limit(ctx context.Context, key string, maximum int, window tim
  WHERE auth_rate_limits.expires_at<=now() OR auth_rate_limits.count<$2`, key, maximum, fmt.Sprintf("%f seconds", window.Seconds()))
 	return err == nil && tag.RowsAffected() == 1
 }
-func (s *Service) attemptEvents(ctx context.Context, owner, version string, attempts []*enginev1.BriefAttempt) {
+func (s *Service) attemptEvents(ctx context.Context, owner, task, version string, attempts []*enginev1.BriefAttempt) {
 	if s.opts.Events == nil {
 		return
 	}
@@ -256,10 +305,13 @@ func (s *Service) attemptEvents(ctx context.Context, owner, version string, atte
 		if u == nil {
 			provider, model = a.GetProvider(), a.GetModel()
 		}
-		props := map[string]any{"source": "api", "platform": "web", "app_version": "0.1.0", "task": "course_brief_chat", "pricing_version": version, "attempt": i + 1, "provider": provider, "model": model, "input_tokens": u.GetInputTokens(), "output_tokens": u.GetOutputTokens(), "latency_ms": u.GetLatencyMs(), "fallback_used": a.FallbackUsed, "succeeded": a.Succeeded, "usage_available": u != nil}
+		props := map[string]any{"source": "api", "platform": "web", "app_version": "0.1.0", "task": task, "pricing_version": version, "attempt": i + 1, "provider": provider, "model": model, "input_tokens": u.GetInputTokens(), "output_tokens": u.GetOutputTokens(), "latency_ms": u.GetLatencyMs(), "fallback_used": a.FallbackUsed, "succeeded": a.Succeeded, "usage_available": u != nil}
 		props["chat_transport"] = analytics.ChatTransport(ctx)
 		if u != nil && u.GetErrorCode() != "" {
 			props["error_code"] = u.GetErrorCode()
+		}
+		if task == "course_plan" {
+			props["funding_mode"] = builderFundingMode(task)
 		}
 		_ = s.opts.Events.Capture(owner, "$ai_generation", analytics.WithLLMTransport(props, u.GetLlmTransport()))
 	}
@@ -277,6 +329,16 @@ func (s *Service) confirm(w http.ResponseWriter, r *http.Request, owner string) 
 		fail(w, 503)
 		return
 	}
+	if in.Brief.CharacterID != nil {
+		var owned bool
+		if err := s.opts.Pool.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM characters WHERE id=$1::uuid AND learner_id=$2::uuid AND deleted_at IS NULL)`, *in.Brief.CharacterID, owner).Scan(&owned); err != nil {
+			fail(w, 503)
+			return
+		} else if !owned {
+			fail(w, 400)
+			return
+		}
+	}
 	if !s.limit(r.Context(), "brief-confirm:"+owner, 60, time.Hour) {
 		fail(w, 429)
 		return
@@ -292,7 +354,11 @@ func (s *Service) confirm(w http.ResponseWriter, r *http.Request, owner string) 
 		fail(w, 401)
 		return
 	}
-	result, err := q.InsertCourseBrief(r.Context(), db.InsertCourseBriefParams{LearnerID: id, Brief: raw, ContentHash: in.Brief.Hash()})
+	schemaVersion := int32(1)
+	if in.Brief.BriefSchemaVersion == 2 {
+		schemaVersion = 2
+	}
+	result, err := q.InsertCourseBrief(r.Context(), db.InsertCourseBriefParams{LearnerID: id, Brief: raw, ContentHash: in.Brief.Hash(), BriefSchemaVersion: schemaVersion})
 	if err != nil {
 		fail(w, 503)
 		return

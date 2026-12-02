@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 
@@ -30,6 +31,23 @@ func (fixtureLessonEngine) GenerateLesson(_ context.Context, r *enginev1.Generat
 			{QuestionId: "gv1", TopicId: "eclipse", VariantOf: "gq1", Prompt: "Alignment of?", Choices: []string{"Shadows", "Wind"}, AnswerIndex: 0, Explanation: "Shadows line up."},
 			{QuestionId: "gv2", TopicId: "eclipse", VariantOf: "gq1", Prompt: "Eclipses need?", Choices: []string{"Alignment", "Rain"}, AnswerIndex: 0, Explanation: "Bodies align."},
 		}}},
+	}
+	// The guide the Learner chose narrates: echo the pinned Cast's guide as one segment (CB12b).
+	if personas := r.GetCharacterPersonasJson(); personas != "" {
+		var cast struct {
+			Speakers map[string]struct {
+				Spec struct {
+					Info struct {
+						Name string `json:"name"`
+					} `json:"info"`
+				} `json:"spec"`
+			} `json:"speakers"`
+		}
+		if json.Unmarshal([]byte(personas), &cast) == nil {
+			if guide, ok := cast.Speakers["guide"]; ok {
+				lesson.Slides[0].Segments = []*enginev1.CharacterSegment{{SpeakerKey: "guide", Text: "Hi, " + guide.Spec.Info.Name + " here. Shadows line up.", Expression: "happy", StartMs: 0, DurationMs: 3000}}
+			}
+		}
 	}
 	for _, in := range r.Instructions {
 		if in.Text == "More examples in Go" {

@@ -41,10 +41,13 @@ func (w *creationWorker) Work(ctx context.Context, j *river.Job[creationArgs]) e
 func (s *Service) CreationQueue(logger *slog.Logger) (*river.Client[pgx.Tx], error) {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &creationWorker{service: s})
+	river.AddWorker(workers, &builderCreationWorker{service: s})
+	river.AddWorker(workers, &builderRevisionWorker{service: s})
+	river.AddWorker(workers, &builderBuildWorker{service: s})
 	return river.NewClient(riverpgxv5.New(s.opts.Pool), &river.Config{
 		Logger:                 logger,
 		Workers:                workers,
-		Queues:                 map[string]river.QueueConfig{"outlines": {MaxWorkers: 4}},
+		Queues:                 map[string]river.QueueConfig{"outlines": {MaxWorkers: 4}, builderPreviewQueue: {MaxWorkers: 2}, builderBuildQueue: {MaxWorkers: 2}},
 		LeaderElectionDisabled: true,
 	})
 }

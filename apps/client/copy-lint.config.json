@@ -99,6 +99,9 @@
     "src/mocks/",
     "src/features/design/localization/messages.ts",
     "src/features/onboarding/messages.ts",
+    "src/features/courses/builder/messages.ts",
+    "src/features/courses/builder/plan-card-messages.ts",
+    "src/features/courses/builder/plan_card_fixtures.ts",
     "src/features/design/localization/messages.ar.ts"
   ],
   "screens": [

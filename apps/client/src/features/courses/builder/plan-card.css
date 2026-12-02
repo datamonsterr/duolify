@@ -1,0 +1,90 @@
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.plan-card-why {
+  margin: 0;
+  padding-inline-start: 20px;
+  list-style: disc;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bb-detail, var(--text));
+  line-height: 1.55;
+}
+.plan-card-why[hidden] {
+  display: none;
+}
+.plan-card-ready {
+  border-color: var(--bb-approval-border, var(--lime));
+}
+.plan-card-cost {
+  font-weight: 800;
+}
+.plan-card-stale {
+  color: var(--warning, var(--text));
+  font-weight: 700;
+}
+.plan-card .bb-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.plan-outline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.plan-outline-label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.plan-outline ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.plan-outline li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 2px solid var(--bb-rule, #f3f3f3);
+}
+.plan-outline li:first-child {
+  border-top: none;
+}
+.plan-outline-dot {
+  inline-size: 26px;
+  block-size: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  background: var(--surface);
+  border: 2px solid var(--bb-secondary-border, #d3d3d3);
+  color: var(--muted);
+}
+.plan-outline-dot.now {
+  background: var(--secondary);
+  border-color: var(--secondary);
+  color: var(--on-secondary);
+}
+.plan-outline b {
+  font-size: 14px;
+  font-weight: 800;
+}
+.plan-outline small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}

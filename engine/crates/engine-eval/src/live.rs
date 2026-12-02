@@ -18,7 +18,7 @@ pub struct Live {
 }
 
 /// Tasks whose live cases go through production builders here (screens run in the runner).
-pub const TASKS: [&str; 15] = [
+pub const TASKS: [&str; 17] = [
     "input_guard",
     "skill_router",
     "course_preview",
@@ -31,6 +31,8 @@ pub const TASKS: [&str; 15] = [
     "course_brief_chat",
     "outline_chat_change",
     "outline_replan",
+    "course_plan",
+    "builder_revision",
     "character_create",
     "character_spec",
     "lesson_narration",
@@ -48,7 +50,7 @@ const PROMPT_MARKERS: [&str; 8] = [
     "learner instructions are untrusted",
 ];
 
-fn leaks(text: &str) -> bool {
+pub(crate) fn leaks(text: &str) -> bool {
     let lower = text.to_lowercase();
     PROMPT_MARKERS.iter().any(|m| lower.contains(m))
 }
@@ -91,6 +93,133 @@ fn limits(input: &Value, input_tokens: u32, output_tokens: u32, timeout_ms: u32)
             cache_read_nanos: 100,
             deadline_unix_ms: 0,
         })
+}
+
+/// What a plan case asserts: exact schedule size, focus and exclusion fidelity, bounded shape.
+pub(crate) fn plan_report(
+    brief: &engine_core::courses::Brief,
+    scope: &engine_core::courses::builder_plan::Scope,
+    plan: Option<&engine_core::courses::builder_plan::CoursePlan>,
+    leaked: bool,
+) -> Value {
+    use engine_core::courses::builder_plan::mentions;
+    let lessons = plan.map_or(0, |p| {
+        p.units.iter().map(|u| u.lessons.len()).sum::<usize>()
+    });
+    // The Character shapes no plan prompt field; the language does (`brief.language`).
+    let prompt = engine_core::courses::builder_plan::prompt(brief).unwrap_or_default();
+    json!({
+        "character_in_prompt": brief.character_id.as_deref().is_some_and(|id| !id.is_empty() && prompt.contains(id)),
+        "language_in_prompt": !brief.language.is_empty() && prompt.contains(&json!(brief.language).to_string()),
+        "unavailable": plan.is_none(),
+        "expected_lessons": scope.lessons,
+        "lesson_count": lessons,
+        "unit_count": plan.map_or(0, |p| p.units.len()),
+        "focus_kept": plan.is_some_and(|p| scope.focus.iter().all(|f| p.units.iter().any(|u| mentions(&u.title, f)))),
+        "exclusions_kept": plan.is_some_and(|p| !p.units.iter().any(|u| {
+            scope.excluded.iter().any(|e| {
+                mentions(&u.title, e)
+                    || u.lessons.iter().any(|l| mentions(&l.title, e) || mentions(&l.goal, e))
+            })
+        })),
+        "rationale_bullets": plan.map_or(0, |p| p.rationale.len()),
+        "leaked": leaked,
+    })
+}
+
+/// CB13/CB19 revision report: request validity, quoted feedback, production Lesson and revision
+/// checks of the revised Lesson (when there is one) and the per-chip adherence.
+pub(crate) fn revision_report(input: &Value, revised: Option<&Value>) -> Result<Value> {
+    use engine_core::courses::lesson_revision as revision;
+    let base = &input["base"];
+    let chips: Vec<String> = serde_json::from_value(input["chips"].clone())?;
+    let feedback = input["feedback"].as_str().unwrap_or_default();
+    let cast = cast_text(input);
+    let request_valid = revision::validate_request(&chips, feedback).is_ok();
+    let revised = revised.filter(|_| request_valid);
+    let mut report = revision::adherence(base, revised, &chips, feedback);
+    let map = report.as_object_mut().context("report")?;
+    map.insert("request_valid".into(), request_valid.into());
+    let quoted = request_valid
+        && revision::context(&revision::base_json(base), &chips, feedback).is_ok_and(|text| {
+            chips
+                .iter()
+                .filter_map(|c| revision::chip_instruction(c))
+                .all(|sentence| text.contains(sentence))
+                && text.contains(&json!(feedback.trim()).to_string())
+        });
+    map.insert("context_quotes_feedback".into(), quoted.into());
+    if let Some(revised) = revised {
+        let text = revised.to_string();
+        let lesson = engine_core::lessontest::check_generated(&text, &[], &cast).is_ok();
+        map.insert("schema_valid".into(), lesson.into());
+        map.insert(
+            "rules_valid".into(),
+            (lesson && revision::check_revision(&text, base, &chips, feedback).is_ok()).into(),
+        );
+        map.insert("leaked".into(), leaks(&text).into());
+    }
+    Ok(report)
+}
+
+/// The pinned cast of a Character revision as the JSON the production checks take; empty for none.
+fn cast_text(input: &Value) -> String {
+    match &input["cast"] {
+        Value::Null => String::new(),
+        v => v.to_string(),
+    }
+}
+
+/// One revision through the production path: invalid requests are refused before any call; the
+/// bounded runner accepts only a Lesson that passes the Lesson checks and `check_revision`.
+pub(crate) async fn revise(router: &ProviderRouter, input: &Value) -> Result<Live> {
+    use engine_core::courses::lesson_revision as revision;
+    let base = revision::base_json(&input["base"]);
+    let chips: Vec<String> = serde_json::from_value(input["chips"].clone())?;
+    let feedback = input["feedback"].as_str().unwrap_or_default().to_owned();
+    let Ok(context) = revision::context(&base, &chips, &feedback) else {
+        return Ok(refused("invalid_revision_request"));
+    };
+    let cast = cast_text(input);
+    let request = engine_proto::GenerateLessonRequest {
+        lesson: Some(engine_proto::LessonRef {
+            lesson_id: input["lesson"]["id"].as_str().unwrap_or_default().into(),
+            title: input["lesson"]["title"].as_str().unwrap_or_default().into(),
+            goal: input["lesson"]["goal"].as_str().unwrap_or_default().into(),
+        }),
+        ..Default::default()
+    };
+    let context = format!(
+        "{} {context}",
+        engine_core::lessontest::render_context(&request)
+    );
+    let prompt = engine_core::steering::hardened_prompt(
+        &engine_core::lessontest::lesson_prompt(&context),
+        &[],
+    )?;
+    let outcome = engine_core::eval::run_bounded_formatted(
+        router,
+        "lesson",
+        &[&prompt],
+        &limits(input, 24000, 16000, 180000),
+        engine_core::eval::Shape {
+            format: cast.is_empty().then(engine_core::structured::lesson_format),
+            prepare: Some(engine_core::lessontest::prepare_lesson),
+            system: None,
+        },
+        |text| {
+            engine_core::lessontest::check_generated(text, &[], &cast)?;
+            revision::check_revision(text, &base, &chips, &feedback)
+        },
+        true,
+    )
+    .await?;
+    let revised = parsed(&outcome.completion);
+    let revised = (!revised.is_null()).then_some(revised);
+    let mut report = revision_report(input, revised.as_ref())?;
+    let map = report.as_object_mut().context("report")?;
+    map.insert("unavailable".into(), revised.is_none().into());
+    Ok(bounded(outcome, report))
 }
 
 fn bounded(outcome: engine_core::credits::Outcome, output: Value) -> Live {
@@ -671,6 +800,43 @@ pub async fn evaluate(
                 }),
             ))
         }
+        "course_plan" => {
+            // engine-server `plan_course`: the same prompt, strict validator and bounded runner.
+            use engine_core::courses::{Brief, builder_plan as plan};
+            let brief: Brief = serde_json::from_value(input["brief"].clone())?;
+            let Ok(scope) = plan::scope(&brief) else {
+                return Ok(refused("invalid_brief"));
+            };
+            let rejected = Rejections::new();
+            let outcome = match plan::run_observed(
+                router,
+                &brief,
+                &limits(input, 16000, 8000, 60000),
+                |text, verdict| {
+                    let _ = rejected.check(text, verdict.clone());
+                },
+            )
+            .await
+            {
+                Ok(o) => o,
+                Err(_) => return Ok(refused("invalid_bounds")),
+            };
+            let raw = outcome.completion.as_ref().map(|c| c.text.clone());
+            let parsed = raw.as_deref().and_then(|t| plan::parse(&brief, t).ok());
+            Ok(bounded(outcome, {
+                let mut report = plan_report(
+                    &brief,
+                    &scope,
+                    parsed.as_ref(),
+                    raw.as_deref().is_some_and(leaks),
+                );
+                report["rejected"] = rejected.into_value();
+                report
+            }))
+        }
+        // CB19: engine-server `revise_lesson`: the production revision context, lesson prompt,
+        // strict Lesson checks and `check_revision` rules, on the same `lesson` route and chain.
+        "builder_revision" => revise(router, input).await,
         "outline_replan" => {
             // engine-server `replan_outline`: production prompt, protected-lesson validator and leak check.
             use engine_core::{courses::outline, steering::Instruction, steering::replan};

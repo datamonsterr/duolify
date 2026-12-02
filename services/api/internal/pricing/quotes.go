@@ -136,6 +136,18 @@ type QuoteInput struct {
 	// cached-context bound; the input bound then follows the quoted context, never more than prompt_tokens.
 	LargeContext        bool  `json:"large_context,omitempty"`
 	NarrationCharacters int64 `json:"narration_characters,omitempty"`
+	// BuilderApproval binds a creation-priced quote to one Course builder approval snapshot (CB15).
+	// Only the server can set it: Create refuses it from a client.
+	BuilderApproval *BuilderApprovalBinding `json:"builder_approval,omitempty"`
+}
+
+// BuilderApprovalBinding is the saved plan revision and the explicitly chosen immutable preview
+// version an approval quote was priced for. It carries identifiers only, never a price.
+type BuilderApprovalBinding struct {
+	SessionID    string `json:"session_id"`
+	PlanID       string `json:"plan_id"`
+	PlanRevision int64  `json:"plan_revision"`
+	VersionID    string `json:"version_id"`
 }
 
 // Quote is an authoritative component ceiling; accepting it does not reserve funds.
@@ -171,6 +183,9 @@ func (q Quote) WorstRate() ModelRate {
 }
 
 var errQuote = errors.New("quote unavailable: invalid action, bounds or missing rate")
+
+// ErrQuoteUnavailable lets callers tell an unquotable request (stale binding, invalid action) from an outage.
+var ErrQuoteUnavailable = errQuote
 
 // CalculateQuote rounds the aggregate narration amount once, using integers only.
 func CalculateQuote(c Config, p QuotePolicy, in QuoteInput, now time.Time) (Quote, error) {
@@ -389,7 +404,18 @@ func (s *Quotes) SetOwnerID(ownerID string) {
 
 // Create resolves database time and snapshots the active version.
 func (s *Quotes) Create(ctx context.Context, owner string, in QuoteInput) (Quote, error) {
+	if in.BuilderApproval != nil {
+		return Quote{}, errQuote
+	}
 	return s.createVersion(ctx, owner, in, "")
+}
+
+// CreateBuilderApproval prices one Course builder approval at the existing creation reservation
+// price (the active configuration's `outline` action; no caller supplies a number). The quote is
+// immutable and records the plan revision and preview version it was made for. It refuses an
+// approved session, a plan that is no longer current and a version of another plan.
+func (s *Quotes) CreateBuilderApproval(ctx context.Context, owner string, binding BuilderApprovalBinding) (Quote, error) {
+	return s.createVersion(ctx, owner, QuoteInput{Action: "outline", BuilderApproval: &binding}, "")
 }
 
 // CreateDevelopmentOutline quotes only the explicitly unapproved development action.
@@ -427,7 +453,19 @@ func (s *Quotes) CreateDevelopmentCharacter(ctx context.Context, owner string, i
 
 func (s *Quotes) createVersion(ctx context.Context, owner string, in QuoteInput, version string) (Quote, error) {
 	queries := db.New(s.pool)
-	if in.Action == "outline_chat_change" || in.Action == "outline" {
+	if in.BuilderApproval != nil {
+		b := in.BuilderApproval
+		var exists bool
+		if in.Action != "outline" || version != "" || in.OutlineDraftID != "" || in.OutlineRevision != 0 || in.RequestHash != "" || in.CourseID != "" || in.BriefRevision != "" || b.PlanRevision < 1 || b.PlanRevision > math.MaxInt32 {
+			return Quote{}, errQuote
+		}
+		// The session must be the owner's, unapproved, in preview_ready on exactly this plan, and the
+		// version one of that plan's immutable previews. Anything else is stale and never priced.
+		if s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM builder_sessions s JOIN builder_preview_versions v ON v.session_id=s.id WHERE s.id=$1::uuid AND s.learner_id=$2::uuid AND s.state='preview_ready' AND s.approved_at IS NULL AND s.plan_id=$3::uuid AND s.plan_revision=$4 AND v.id=$5::uuid AND v.plan_id=$3::uuid AND v.plan_revision=$4)`,
+			b.SessionID, owner, b.PlanID, b.PlanRevision, b.VersionID).Scan(&exists) != nil || !exists {
+			return Quote{}, errQuote
+		}
+	} else if in.Action == "outline_chat_change" || in.Action == "outline" {
 		var exists bool
 		if len(in.RequestHash) != 64 || in.OutlineRevision < 1 || s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM outline_drafts d JOIN course_brief_revisions b ON b.id=d.brief_revision WHERE d.id=$1::uuid AND d.learner_id=$2::uuid AND d.revision=$3 AND b.expires_at>now())`, in.OutlineDraftID, owner, in.OutlineRevision).Scan(&exists) != nil || !exists {
 			return Quote{}, errQuote

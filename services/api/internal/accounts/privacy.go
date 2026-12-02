@@ -29,6 +29,18 @@ var ClassifiedLearnerTables = map[string]string{
 	"quick_note_anchors":               "erased",
 	"quick_note_format_turns":          "erased",
 	"guided_chat_drafts":               "erased_expires_30_days_idle",
+	"builder_sessions":                 "erased_unapproved_expires_30_days_idle",
+	"builder_session_turns":            "erased_with_session",
+	"builder_session_operations":       "erased_with_session",
+	"builder_plans":                    "erased_with_session",
+	"builder_creations":                "erased_with_session",
+	"builder_preview_versions":         "erased_unapproved_expires_30_days_idle",
+	"builder_revisions":                "erased_with_session",
+	"builder_approvals":                "erased_with_session",
+	"builder_build_requests":           "erased_with_session",
+	"builder_build_lessons":            "erased_with_session",
+	"builder_limit_reservations":       "erased_counters_retained_31_days",
+	"builder_analytics_events":         "erased_ids_only",
 	"tutor_thread_deletion_tombstones": "text_free_retained_35_days",
 	"learner_usernames":                "erased_name_held_30_days",
 	"learner_social_settings":          "erased",
@@ -188,6 +200,8 @@ func (s *Service) exportAccountData(w http.ResponseWriter, r *http.Request) {
 		{table: "credit_debt_history", query: `SELECT COALESCE(jsonb_agg(to_jsonb(h)),'[]'::jsonb) FROM credit_debt_history h WHERE h.learner_id=$1`},
 		{table: "credit_payment_results", query: `SELECT COALESCE(jsonb_agg(to_jsonb(p)),'[]'::jsonb) FROM credit_payment_results p JOIN credit_checkout_orders o ON o.id=p.order_id WHERE o.learner_id=$1`},
 		{table: "credit_payment_payloads", query: `SELECT COALESCE(jsonb_agg(to_jsonb(p)),'[]'::jsonb) FROM credit_payment_payloads p JOIN credit_payment_inbox i ON i.event_id=p.event_id WHERE p.expires_at>now() AND EXISTS(SELECT 1 FROM credit_checkout_orders o LEFT JOIN credit_payment_sessions s ON s.order_id=o.id LEFT JOIN credit_subscriptions b ON b.order_id=o.id LEFT JOIN credit_subscription_terms t ON t.subscription_id=b.subscription_id LEFT JOIN credit_payment_results r ON r.order_id=o.id WHERE o.learner_id=$1 AND (i.session_id=s.session_id OR i.session_id=b.subscription_id OR i.session_id=t.invoice_id OR i.event_id=r.event_id))`},
+		// Full rows include the immutable brief, its hash and schema version.
+		// Keep v2 preferences and explicit null Character intact in owner exports.
 		{table: "course_brief_revisions", query: `SELECT COALESCE(jsonb_agg(to_jsonb(b)),'[]'::jsonb) FROM course_brief_revisions b WHERE learner_id=$1 AND expires_at>now()`},
 		{table: "course_replan_proposals", query: `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'course_id',course_id,'outline_version',outline_version,'state',state,'reason',reason,'input',input,'result_outline',result_outline,'diff',diff,'created_at',created_at,'expires_at',expires_at,'decided_at',decided_at,'decision',decision)),'[]'::jsonb) FROM course_replan_proposals WHERE learner_id=$1`},
 		{table: "outline_proposals", query: `SELECT COALESCE(jsonb_agg(to_jsonb(p)),'[]'::jsonb) FROM outline_proposals p JOIN outline_drafts d ON d.id=p.draft_id JOIN course_brief_revisions b ON b.id=d.brief_revision WHERE p.learner_id=$1 AND b.expires_at>now()`},
@@ -225,6 +239,9 @@ func (s *Service) exportAccountData(w http.ResponseWriter, r *http.Request) {
 		{table: "pricing_admin_grants", query: `SELECT COALESCE(jsonb_agg(jsonb_build_object('account_id',account_id,'granted_at',granted_at)),'[]'::jsonb) FROM pricing_admin_grants WHERE account_id=$1`},
 		{table: "credit_timezones", query: `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'time_zone',time_zone,'effective_at',effective_at,'created_at',created_at)),'[]'::jsonb) FROM credit_timezones WHERE learner_id=$1`},
 		{table: "lesson_teach_backs", query: `SELECT COALESCE(jsonb_agg(jsonb_build_object('lesson_stub_id',lesson_stub_id,'turn',turn,'messages',messages,'response',response,'updated_at',updated_at)),'[]'::jsonb) FROM lesson_teach_backs WHERE learner_id=$1`},
+	}
+	for _, table := range []string{"builder_sessions", "builder_session_turns", "builder_session_operations", "builder_plans", "builder_creations", "builder_preview_versions", "builder_revisions", "builder_approvals", "builder_build_requests", "builder_build_lessons"} {
+		queries = append(queries, exportQuery{table: table, query: "SELECT COALESCE(jsonb_agg(to_jsonb(t)),'[]'::jsonb) FROM " + table + " t WHERE learner_id=$1"})
 	}
 	for _, table := range []string{"credit_subscription_schedule", "credit_subscription_revocations", "credit_subscription_cancellations"} {
 		queries = append(queries, exportQuery{table: table, query: "SELECT COALESCE(jsonb_agg(to_jsonb(g)),'[]'::jsonb) FROM " + table + " g JOIN credit_subscription_terms t USING(period_key) JOIN credit_subscriptions s USING(subscription_id) JOIN credit_checkout_orders o ON o.id=s.order_id WHERE o.learner_id=$1"})

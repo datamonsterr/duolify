@@ -33,6 +33,10 @@ COPY services/api/internal/characters/schema/v1.json \
      services/api/internal/characters/schema/original.fixture.json \
      /app/services/api/internal/characters/schema/
 COPY services/api/internal/examples/content/javascript-essentials-v1.json services/api/internal/examples/content/product-management-foundations-v1.json /app/services/api/internal/examples/content/
+# Shared builder output contract used by engine-core validation and promotion fingerprints.
+COPY services/api/internal/courses/builder_turn.schema.json /app/services/api/internal/courses/
+# The shared schedule estimate table; promotion fingerprints include_str! it (CB05).
+COPY services/api/internal/courses/testdata/schedule_estimate.json /app/services/api/internal/courses/testdata/
 # engine-core include_str!s the E10-06 promotion evidence and the files its fingerprint covers.
 COPY evals/promotion/live-report.json /app/evals/promotion/
 COPY evals/pinned-datasets.toml evals/thresholds.toml /app/evals/

@@ -1470,3 +1470,24 @@ export function trackChatTransportFallback(
     // Analytics failure should never break UI
   }
 }
+
+/** Sends one already-validated, content-free builder event with the common client properties. The
+ * allowlist and value checks live in features/courses/builder/analytics.ts. */
+export function captureBuilderEvent(
+  event: string,
+  properties: Record<string, string | number>,
+) {
+  if (!identity || identity.optedOut || !uuid.test(identity.learnerId)) return;
+  try {
+    if (posthog.has_opted_out_capturing()) return;
+    posthog.capture(event, {
+      ...properties,
+      distinct_id: identity.learnerId,
+      platform: identity.platform,
+      app_version: identity.appVersion ?? appVersion,
+      source: "client",
+    });
+  } catch {
+    // The builder works even when analytics is unavailable.
+  }
+}

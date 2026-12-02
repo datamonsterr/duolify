@@ -94,5 +94,12 @@ func (s *Service) Maintain(ctx context.Context, logger *slog.Logger) {
 		if err := s.ReapExpired(ctx); err != nil {
 			logger.ErrorContext(ctx, "course job recovery remains for retry")
 		}
+		// CB15/CB16: apply approval expiry rules and wake builds whose worker went quiet.
+		if err := s.MaintainBuilderApprovals(ctx); err != nil {
+			logger.ErrorContext(ctx, "builder approval maintenance remains for retry")
+		}
+		if err := s.RecoverBuilderBuilds(ctx); err != nil {
+			logger.ErrorContext(ctx, "builder build recovery remains for retry")
+		}
 	})
 }

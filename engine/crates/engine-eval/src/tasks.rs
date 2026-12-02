@@ -35,6 +35,8 @@ pub fn model_route_for_task(task: &str) -> String {
         "course_brief_chat" => "course_brief_chat".to_string(),
         "setup_chat" => "setup_chat".to_string(),
         "outline_chat_change" => "outline_chat_change".to_string(),
+        "course_plan" => "course_plan".to_string(),
+        "builder_revision" => "lesson".to_string(),
         "credit_envelope" => "preview".to_string(),
         "variants" | "lesson_test_variant" => "lesson".to_string(),
         "narration" | "lesson_narration" => "lesson".to_string(),
@@ -63,6 +65,8 @@ impl Default for TaskRegistry {
         registered_extensions.insert("setup_chat".to_string());
         registered_extensions.insert("course_brief_chat".to_string());
         registered_extensions.insert("outline_chat_change".to_string());
+        registered_extensions.insert("course_plan".to_string());
+        registered_extensions.insert("builder_revision".to_string());
         registered_extensions.insert("credit_envelope".to_string());
         registered_extensions.insert("lesson_narration".to_string());
         registered_extensions.insert("lesson_test_variant".to_string());

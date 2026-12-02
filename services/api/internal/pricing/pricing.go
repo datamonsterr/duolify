@@ -180,6 +180,9 @@ func Parse(raw []byte) (Config, error) {
 	if c.Narration.Credits != c.Actions["narration"].Credits {
 		return zero, errors.New("narration.credits must match actions.narration.credits")
 	}
+	if err := validateBuilderFree(c); err != nil {
+		return zero, err
+	}
 	if err := validateCharacterCreate(c); err != nil {
 		return zero, err
 	}

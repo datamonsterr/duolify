@@ -163,7 +163,7 @@ and production drills still require provisioning. See [backup tooling](../infra/
 | Device download library index (`localStorage`, `duolify:download-index:<learner ID>`) | Course IDs, lesson IDs, and completion timestamps for offline course playback | Disposable; never backed up; server subscription terms and object storage are authoritative | Cleared on logout, account deletion, or explicit storage clear; bounded by device storage quota (max 50 lessons, 100 MiB per account) | [download-entitled-offline-course-library](../openspec/changes/download-entitled-offline-course-library/design.md) |
 | Postgres `lesson_playback_sync_events` | Non-authoritative playback progress events with action keys unique per (learner_id, action_key), manifest version, slide ID, bounded time and UTC occurred_at clamped to 2000-01-01 through server time + 2 minutes | Nightly encrypted general dump, 14-day retention; populated backup fixture compares full rows. Live rows are purged 30 days after `created_at` by the worker `row_retention` sweep (`PLAYBACK_SYNC_EVENT_RETENTION`); the authoritative position lives in `lesson_playback_positions` | Read/export for authenticated owner only; immediate account/lesson deletion cascades; restore deletion tombstones erase | [synchronize-offline-playback-progress](../openspec/changes/synchronize-offline-playback-progress/design.md) |
 | Device pending sync queue (`localStorage`, learner UUID + lesson ID) | Non-authoritative playback progress events pending server acknowledgment | Disposable; never backed up; server reconciliation is authoritative | Retained until server acknowledgment or permanent event rejection; transient failures retry in bounded batches; cleared on logout or account change | [synchronize-offline-playback-progress](../openspec/changes/synchronize-offline-playback-progress/design.md) |
-| Postgres `course_brief_revisions` | Immutable learner-owned confirmed Course briefs, content hash and expiry; no transcript | Nightly encrypted general dump, 14-day retention; populated backup fixture compares full rows | Read/export for authenticated owner only; expires after 30 days, nightly pre-backup purge (within 24 hours); immediate account cascade and restored deletion tombstones | [E2-06 change](../openspec/changes/clarify-course-brief/design.md) |
+| Postgres `course_brief_revisions` | Immutable learner-owned confirmed Course briefs, content hash, brief schema version and expiry; v2 includes duration, days/week, Lesson length/styles and nullable Character ID; no transcript. Legacy JSON/hashes stay unchanged | Nightly encrypted general dump, 14-day retention; populated backup fixture compares full rows; anonymizer redacts the entire brief including preferences and Character ID | Full-row read/export for authenticated owner only; expires after 30 days, nightly pre-backup purge (within 24 hours); immediate account cascade and restored deletion tombstones | [E2-06 change](../openspec/changes/clarify-course-brief/design.md), [CB02 contract](../openspec/changes/course-builder-chat/design.md) |
 | Postgres `course_replan_proposals` | Learner-owned immutable replan proposals for remaining private course lessons, input snapshot, result outline, typed diff, attempt metadata, and decision state; unique quote links reconnect without generation | Nightly encrypted general dump, 14 days; populated full-row restore comparison and restored account-erasure checks | Owner-only read/export; course/account deletion cascades; purged seven days after 24h expiry or confirm/discard decision; restore deletion tombstones erase. Quotes/reservations/usage retain separate financial policy without learner text | [E16-07 contract](../openspec/changes/course-steering/design.md) |
 | Postgres `outline_proposals` | Learner-owned immutable draft/base revision, request, typed diff, result, usage references and Apply/Discard/Undo decision snapshot; unique quote links reconnect without generation | Nightly encrypted general dump, 14 days; populated full-row restore comparison and restored account-erasure checks | Owner-only read/export; draft/account/brief deletion cascades; brief 30-day expiry with nightly pre-backup purge (within 24 hours); restore tombstones replayed before serving. Quotes/reservations/usage retain separate financial policy without learner text | [E2-08 contract](../openspec/changes/outline-chat-change/design.md) |
 | Postgres `tutor_threads`, `tutor_messages`, `tutor_turns` | Learner-owned Course tutor threads, message text (user and assistant; `complete`, `interrupted` or `stopped` prefix) and text-free turn rows binding an idempotency key and quote to one charge, with its `end_reason`, the settling reservation `job_id` (no foreign key, so credit rows keep their financial retention after erasure) and a `usage_estimated` flag for usage estimated from delivered bytes; a turn that delivered nothing keeps a text-free `released` tombstone so owner Stop stays idempotent; written only inside the settlement transaction | Nightly encrypted general dump, 14 days; populated full-row backup comparison and restored deletion checks | Export/read for the owning learner only (others get 404); per-thread deletion (owner only) removes its messages and turn message references at once in one transaction, writes a text-free tombstone replayed after restores, and excludes them from later context; account erasure cascades within 30 days; message text never reaches PostHog, logs or analytics properties (`tutor_reply_stopped`/`tutor_reply_failed` carry ids, reason and counts only); the owner can read a stored partial by turn key, others get 404 |
@@ -963,3 +963,160 @@ The worker River job `row_retention` (daily, unique per period, `RunOnStart`) de
 ### Review questions (LQ-5)
 
 Migration `20261204050000_lesson_test_review_questions` adds `lesson_test_answers.kind` (`test` default, or `review`), `lesson_test_answers.source_lesson_id` (set exactly when `kind = 'review'`, cascades with the Lesson) and the `review` value of `lesson_test_variant_snapshots.source`. No new table. The rows are in the nightly encrypted dump with their parent tables, erased with the learner by the existing cascades, and the anonymizer already redacts snapshot `prompt`, `choices`, `explanation` and `instruction_snapshot`. Review answers are the weak signal for choosing later review topics (most wrong answers first, then oldest pass); they are never read for the Lesson summary, retry variants or pass state. PostHog gets `review_question_answered` (`lesson_id`, `source_lesson_id`, `correct`): ids and a flag only, no question text, choices or explanation, nothing for opted-out learners.
+
+# CB04 builder sessions
+
+`builder_sessions` stores owner-scoped answers, checkpoint revision counters, the
+authoritative lifecycle/revision, and plan/job/Course/selected-preview UUID references.
+`builder_session_turns` appends ordered versioned typed envelopes; outlines, decks and
+HTML remain in their own stores behind references. `builder_session_operations`
+stores request hashes and original responses for idempotent replay. All three tables
+are in encrypted nightly general dumps (14 days), full owner export and cascading
+account erasure. The anonymizer clears answers, checkpoints, envelopes and saved
+responses and hashes request keys. Restore fixtures compare complete rows before
+anonymization, replay erasure and purge expired sessions before serving.
+
+Unapproved sessions expire 30 days after the last accepted Learner save. Reads,
+conflicts, replays and background checkpoints do not extend expiry. Approved
+sessions follow Course lifetime and existing deletion grace. Expiry removes linked
+unapproved Courses and generated rows and records immediate durable object-purge
+intents, with no extra grace; account erasure does the same for unapproved builder
+objects. Shared assets retain their existing reference/retention rules. Redis and
+the versioned, owner-scoped localStorage recovery cache are disposable; local
+storage is guarded against denial/corruption, cleared on sign-out or authoritative
+404/erasure, and never overwrites a newer server revision. This persistence task
+adds no model calls or analytics payloads; builder funnel instrumentation is CB18.
+
+
+# CB05 builder plans
+
+`builder_plans` holds one immutable row per session plan revision: the confirmed v2
+brief it was planned from, the full proposed outline (units and Lessons), the "Why
+this plan" bullets, the Lesson and unit counts and the estimate policy version
+(`schedule_estimate.json`: `max(6, round(weeks * days_per_week * 0.9))`, ongoing =
+eight-week horizon). The session and its `plan` block reference it by ID only. Rows
+cascade with the session, so unapproved-session expiry and account erasure remove
+them; the table is in the encrypted nightly general dump (14 days) and the owner
+export, and the anonymizer clears `brief`, `units` and `rationale`. Planning is
+platform-funded and free: no quote, reservation or ledger entry exists, only the
+per-attempt provider usage events already used for platform-funded AI calls
+(`task = course_plan`).
+
+# CB17 free builder usage limits
+
+`builder_limit_reservations` holds one row per reserved unit of free (platform-funded)
+builder work: Learner ID, session ID, kind (`plan`, `preview`, `revision`), the
+client Idempotency-Key, the maximum cost in nanos and lease/release times. It carries
+no prompts, answers or outline text. Postgres is the source of truth, so per-Learner,
+per-session and platform concurrency/spend/request limits hold across replicas and
+restarts and a Redis loss resets nothing. The session ID has no foreign key so deleting
+a session does not refund attempts. Rows are pruned 31 days after creation, cascade
+with the Learner on account erasure, are not in the owner export (operational counters
+only) and the anonymizer hashes `idempotency_key`. Limit values live in the pricing
+config `limits.builder_free` (schema `internal/pricing/schema.json`, defaults for
+development and tests in `DefaultBuilderFreeLimits`); a missing or invalid section
+disables free builder provider work outside development and test.
+
+# CB18 builder analytics
+
+PostHog gets the `builder_*` events catalogued in the `course-builder-chat` analytics spec, plus
+`$ai_generation` with `funding_mode` (`platform` before Approve, `approval` for the approved build)
+and an opaque `request_id`. Properties are internal UUIDs, integer counts and closed enum IDs
+only: never the topic, answers, feedback, rationale, Character text, prompts, HTML, URLs or raw
+provider errors. The API allowlist drops any other property or value. Events honor the existing
+opt-out: an opted-out or unknown Learner emits nothing and consumes no dedupe row, PostHog outages
+are swallowed and persistent builder state stays authoritative.
+
+`builder_analytics_events` holds one row per emitted terminal event: a one-way event ID (a hash of
+Learner, event and persisted transition ID such as a turn, approval or operation key), the event
+name and a timestamp. It carries no learner content, cascades with the Learner on account erasure
+(PostHog person deletion follows the existing request), is in the encrypted nightly general dump
+(14 days) so a restore replays no event, and is not in the owner export (operational ids only). The
+anonymizer needs no change: every column is an id, kind or timestamp.
+
+# CB12 builder creation and lesson 1 preview
+
+`builder_creations` holds the one free Course creation of a session (unique per session): the
+saved plan it was made from, the Create action ID, the job state (`queued`, `course_saved`,
+`generating`, `validated`, `completed`, `failed`), the retry round and provider attempt, a Stop
+request flag, a fixed `error_code` from the status.error catalogue, and a `checkpoint` that holds
+the validated Lesson (slides, test, retry pools) and provider usage until it is published. The
+checkpoint is what a restart or a retry resumes from, so a validated Lesson is never regenerated
+and a saved Course is never saved twice. `builder_preview_versions` is append-only (a trigger
+refuses updates): one row per immutable version with the complete protojson Lesson, plan
+revision, base version, the content-addressed manifest key under `lessons/generated/<session>/`,
+the manifest and content SHA-256 digests, slide count and duration. v1 is written here; CB13
+adds v2..vN beside it. Create saves the Course, units, Lesson stubs (all `locked`) and enrollment
+in one transaction; no learner quote, reservation, ledger entry or `lesson_generations` row exists
+on this path and no remaining-lesson job is queued. Every provider ask first takes a CB17
+`preview` reservation keyed by creation and attempt, so restarts do not consume capacity twice.
+Both tables cascade with the session and Learner, are in the encrypted nightly general dump (14
+days) and the owner export, and the anonymizer clears `checkpoint` and `lesson`. Expiry of an
+unapproved session (30 days idle), Course deletion and account erasure record a durable
+`course_object_purges` intent for the session prefix with no extra grace, and a job that finds its
+session gone publishes nothing and queues the same purge. The owner reads a version through
+`GET /v1/builder-sessions/{id}/previews/{version_id}`, which returns slides only (never tests or
+retry pools). Provider usage uses the existing `$ai_generation` event with `task = builder_preview`.
+
+# CB13 lesson preview revisions
+
+`builder_revisions` holds one free revision job per accepted request: the explicit base version
+(always the head and a current-plan version), the Idempotency-Key-derived request key (unique per
+session, so one key is one job and one version), the allowlisted chips (`short`, `ex`, `simple`,
+`voice`, `quiz`), up to 2000 characters of Learner feedback text, the job state (`queued`,
+`generating`, `validated`, `completed`, `failed`), retry round and provider attempt, a Stop flag,
+a fixed `error_code` and a `checkpoint` that holds the validated revised Lesson, its structured
+diff and provider usage until the version is published. A partial unique index allows one open
+revision per session. `builder_preview_versions` gains `revision_id` (unique, so a job writes one
+version whoever executes it) and `diff`, the structured diff computed by the API from the two
+stored decks (kinds `added`, `removed`, `changed`, `kept`; `removed` is shown as "Shorter") and
+re-validated against both before publication. Rows stay immutable: v2..vN are appended beside v1
+and the content-addressed objects under `lessons/generated/<session>/` are written once. A failed,
+stopped or limit-rejected revision publishes only a `status.error` turn: the head, the selection
+and every stored version are unchanged and nothing is charged. A completed revision selects the
+new version; the Learner may select any current-plan version with
+`PUT /v1/builder-sessions/{id}/selection`, and `GET /v1/builder-sessions/{id}/previews` lists the
+versions with base, staleness and diff (never slides, tests or retry pools). "Warmer voice"
+changes narration wording only: the API refuses a voice-only revision that touches a slide's
+HTML, identity or order, and no audio or voice consent is involved. Provider usage uses the
+existing `$ai_generation` event with `task = builder_revision`; every provider ask first takes a
+CB17 `revision` reservation keyed by revision and attempt, so restarts and replays consume
+capacity once. `builder_revisions` cascades with the session and Learner, is in the encrypted
+nightly general dump (14 days) and the owner export, and the anonymizer redacts `feedback`,
+clears `chips` and `checkpoint`, hashes `request_key` and empties the version `diff`. Expiry,
+Course deletion and account erasure already purge the session object prefix that holds every
+version's objects.
+
+# CB15 builder approval (the only charge)
+
+`builder_approvals` is the approval snapshot of a builder session: the saved plan (ID and
+revision), the explicitly chosen immutable preview version and its content SHA-256, the session
+revision the Learner approved against, the Course, the immutable quote (ID, pricing version,
+maximum credits, expiry) and, once funds are held, the credit job. The quote is made at the existing
+creation reservation price (the active pricing config's `outline` action) and records the plan and
+version it was made for; the client sends no price. States: `pending` (snapshot and quote saved, no
+funds held), `reserved` (funds held, session approved and build requested atomically), `settled`
+(the full remaining build was captured once), `released` (held funds returned), `declined`
+(insufficient funds or a cap: nothing held, no build) and `expired` (quote lapsed or superseded).
+Unique indexes allow one pending snapshot and one reserved or settled approval per session, so a
+replayed, racing or repeated Approve can never reserve twice. `builder_build_requests` is the
+durable "build requested" row (one per session) that the CB16 worker consumes; this change builds
+no Lesson. Creating, planning, previewing, revising and playing back write no quote, reservation,
+allocation or ledger row. Quote and credit-job rows are financial records retained anonymized past
+erasure; the approval and build-request rows cascade with the session and Learner, are in the
+encrypted nightly general dump (14 days) and the owner export, and hold no free text (the Approve
+action ID is a validated opaque identifier). Release and settlement go through the existing
+`credits` reservation, release and settlement machinery. Settling a build where only some remaining
+Lessons succeeded is an open question awaiting E12 sign-off (ADR 0026); until then nothing settles a
+partial build and an abandoned hold is released by the credits reaper.
+
+# CB16 builder build
+
+`builder_build_lessons` is the durable build state of an approved builder Course: one row per plan
+Lesson (approval, learner, outline ordinal, authored Lesson ID, Course Lesson stub, state `pending`,
+`validated` or `installed`, provider attempts) with, while validated, the generated Lesson and the
+delivered provider usage as JSON. The Lesson JSON is learner-derived content like the preview
+versions: it is emptied in anonymized backups, cleared once the Lesson is installed, exported with
+`builder_build_requests` (which gained stop flag, error code, round and lesson total) and erased
+with the session and Learner. Installed Lessons live in the existing generated Lesson tables, so
+they follow the Course's own retention, backup and erasure.

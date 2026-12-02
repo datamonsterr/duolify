@@ -10,6 +10,8 @@
 #                          record a purchase of <n> credits for a learner. Card payments are
 #                          off in every non-test build (STRIPE_MODE), so this stands in for a
 #                          completed purchase; flows that need paid credits say so.
+#   stack.sh sql <query>   run a read-only-by-convention SQL statement; prints rows unaligned (psql -At)
+#   stack.sh provider-mode print the engine provider mode the running engine container uses (mock|live)
 #   stack.sh url           print the browser base URL
 #   stack.sh compose ...   any docker compose command against this stack
 #
@@ -120,13 +122,29 @@ cmd_grant_credits() {
   compose exec -T redis redis-cli DEL "credits:wallet:$learner" >/dev/null
 }
 
+cmd_sql() {
+  local query=${1:?usage: stack.sh sql <query>}
+  compose exec -T postgres psql -v ON_ERROR_STOP=1 -At -U duolify -d duolify -c "$query"
+}
+
+cmd_provider_mode() { # the mode the engine container really runs with, never the requested one
+  local id mode # the engine image is distroless: read the container's configured environment
+  id=$(compose ps --quiet engine)
+  [[ -n $id ]] || die "provider-mode: the engine container is not running"
+  mode=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$id" | sed -n 's/^ENGINE_PROVIDER_MODE=//p')
+  [[ -n $mode ]] || die "provider-mode: ENGINE_PROVIDER_MODE is not set on the engine container"
+  printf '%s\n' "$mode"
+}
+
 case ${1:-} in
   up) cmd_up ;;
   down) if [[ -f $env_file ]]; then compose --profile tools down --volumes --remove-orphans; fi ;;
   logs) shift; compose logs --no-color --tail "${E2E_STACK_LOG_TAIL:-300}" "$@" ;;
   code) shift; cmd_code "$@" ;;
   grant-credits) shift; cmd_grant_credits "$@" ;;
+  sql) shift; cmd_sql "$@" ;;
+  provider-mode) cmd_provider_mode ;;
   url) printf 'http://localhost:%s\n' "$port" ;;
   compose) shift; compose "$@" ;;
-  *) sed -n '2,18p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,20p' "$0" >&2; exit 2 ;;
 esac

@@ -157,6 +157,37 @@ async fn all_rpcs() {
     assert!(screened.approved);
     assert_eq!(screened.policy_version, "character-v1");
     assert_eq!(screened.attempts.len(), 1);
+    // A v2 creator document is screened like v1: valid is approved by the provider, invalid is a deterministic rejection.
+    let v2_fixtures: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../services/api/internal/characters/schema/v2.fixtures.json"
+    ))
+    .unwrap();
+    let v2 = v2_fixtures["cases"][0]["spec"].to_string();
+    let v2_screened = c
+        .screen_character(pb::ScreenCharacterRequest {
+            spec_json: v2.clone(),
+            compiled_appearance: "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>".into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    assert!(v2_screened.approved, "{v2_screened:?}");
+    assert_eq!(v2_screened.policy_version, "character-v1");
+    assert_eq!(v2_screened.attempts.len(), 1);
+    let mut broken: serde_json::Value = serde_json::from_str(&v2).unwrap();
+    broken["body"]["kind"] = serde_json::json!("dragon");
+    let v2_rejected = c
+        .screen_character(pb::ScreenCharacterRequest {
+            spec_json: broken.to_string(),
+            ..Default::default()
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    assert!(!v2_rejected.approved);
+    assert_eq!(v2_rejected.reason_code, "invalid_spec");
+    assert!(v2_rejected.attempts.is_empty());
     let publication = c
         .screen_character(pb::ScreenCharacterRequest {
             publication_export: true,

@@ -1031,7 +1031,7 @@ jobs:
         timeout-minutes: 40
       - name: mise run client:e2e-stack
         run: mise run client:e2e-stack
-        timeout-minutes: 10
+        timeout-minutes: 20
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -1040,6 +1040,7 @@ jobs:
             apps/client/test-results/stack-flows
             apps/client/test-results/stack
             apps/client/playwright-report-stack
+            apps/client/e2e-stack/__screenshots__
           if-no-files-found: ignore
           retention-days: 14
       - name: mise run client:e2e-stack-logs

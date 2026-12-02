@@ -29,5 +29,23 @@ func QueuePrivateObjectPurges(ctx context.Context, tx pgx.Tx, learnerID string, 
 		) x WHERE p IS NOT NULL
 		ON CONFLICT (prefix) DO NOTHING
 	`, learnerID, retention.Seconds())
+	if err != nil {
+		return err
+	}
+	// Unapproved builder Courses have no additional deletion grace. Shorten any
+	// existing intent before the account cascade removes their session links.
+	_, err = tx.Exec(ctx, `UPDATE course_object_purges p SET purge_after=now()
+ WHERE p.prefix IN (
+ SELECT 'lessons/generated/'||g.id::text||'/' FROM generated_lessons g
+ JOIN builder_sessions s ON s.course_id=g.course_id
+ WHERE s.learner_id=$1::uuid AND s.approved_at IS NULL)`, learnerID)
+	if err != nil {
+		return err
+	}
+	// Builder preview decks are personal content with no grace on erasure; the intent outlives the
+	// cascade that removes their rows.
+	_, err = tx.Exec(ctx, `INSERT INTO course_object_purges(prefix, purge_after)
+ SELECT DISTINCT 'lessons/generated/'||v.session_id::text||'/', now() FROM builder_preview_versions v WHERE v.learner_id=$1::uuid
+ ON CONFLICT (prefix) DO UPDATE SET purge_after=LEAST(course_object_purges.purge_after, now())`, learnerID)
 	return err
 }

@@ -12,7 +12,7 @@ import (
 )
 
 const getCourseBrief = `-- name: GetCourseBrief :one
-SELECT id::text,brief,content_hash,created_at,expires_at FROM course_brief_revisions
+SELECT id::text,brief,content_hash,brief_schema_version,created_at,expires_at FROM course_brief_revisions
 WHERE id=$1::text::uuid AND learner_id=$2::text::uuid AND expires_at>now()
 `
 
@@ -22,11 +22,12 @@ type GetCourseBriefParams struct {
 }
 
 type GetCourseBriefRow struct {
-	ID          string             `json:"id"`
-	Brief       []byte             `json:"brief"`
-	ContentHash string             `json:"content_hash"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	ID                 string             `json:"id"`
+	Brief              []byte             `json:"brief"`
+	ContentHash        string             `json:"content_hash"`
+	BriefSchemaVersion int32              `json:"brief_schema_version"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt          pgtype.Timestamptz `json:"expires_at"`
 }
 
 func (q *Queries) GetCourseBrief(ctx context.Context, arg GetCourseBriefParams) (GetCourseBriefRow, error) {
@@ -36,6 +37,7 @@ func (q *Queries) GetCourseBrief(ctx context.Context, arg GetCourseBriefParams) 
 		&i.ID,
 		&i.Brief,
 		&i.ContentHash,
+		&i.BriefSchemaVersion,
 		&i.CreatedAt,
 		&i.ExpiresAt,
 	)
@@ -43,32 +45,40 @@ func (q *Queries) GetCourseBrief(ctx context.Context, arg GetCourseBriefParams) 
 }
 
 const insertCourseBrief = `-- name: InsertCourseBrief :one
-INSERT INTO course_brief_revisions(learner_id,brief,content_hash)
-VALUES($1::uuid,$2::jsonb,$3::text)
-RETURNING id::text,brief,content_hash,created_at,expires_at
+INSERT INTO course_brief_revisions(learner_id,brief,content_hash,brief_schema_version)
+VALUES($1::uuid,$2::jsonb,$3::text,$4::integer)
+RETURNING id::text,brief,content_hash,brief_schema_version,created_at,expires_at
 `
 
 type InsertCourseBriefParams struct {
-	LearnerID   pgtype.UUID `json:"learner_id"`
-	Brief       []byte      `json:"brief"`
-	ContentHash string      `json:"content_hash"`
+	LearnerID          pgtype.UUID `json:"learner_id"`
+	Brief              []byte      `json:"brief"`
+	ContentHash        string      `json:"content_hash"`
+	BriefSchemaVersion int32       `json:"brief_schema_version"`
 }
 
 type InsertCourseBriefRow struct {
-	ID          string             `json:"id"`
-	Brief       []byte             `json:"brief"`
-	ContentHash string             `json:"content_hash"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	ID                 string             `json:"id"`
+	Brief              []byte             `json:"brief"`
+	ContentHash        string             `json:"content_hash"`
+	BriefSchemaVersion int32              `json:"brief_schema_version"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt          pgtype.Timestamptz `json:"expires_at"`
 }
 
 func (q *Queries) InsertCourseBrief(ctx context.Context, arg InsertCourseBriefParams) (InsertCourseBriefRow, error) {
-	row := q.db.QueryRow(ctx, insertCourseBrief, arg.LearnerID, arg.Brief, arg.ContentHash)
+	row := q.db.QueryRow(ctx, insertCourseBrief,
+		arg.LearnerID,
+		arg.Brief,
+		arg.ContentHash,
+		arg.BriefSchemaVersion,
+	)
 	var i InsertCourseBriefRow
 	err := row.Scan(
 		&i.ID,
 		&i.Brief,
 		&i.ContentHash,
+		&i.BriefSchemaVersion,
 		&i.CreatedAt,
 		&i.ExpiresAt,
 	)

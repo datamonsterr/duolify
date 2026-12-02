@@ -3,6 +3,8 @@ use crate::{Completion, ProviderRouter};
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
+pub mod builder_plan;
+pub mod lesson_revision;
 pub mod outline;
 pub mod routed;
 
@@ -29,6 +31,12 @@ pub struct Brief {
     pub viewing_conditions: String,
     pub lesson_length: String,
     pub language: String,
+    pub brief_schema_version: u32,
+    pub duration: String,
+    pub days_per_week: u32,
+    // v2 None is explicit plain narration; legacy versions retain Default cast.
+    pub character_id: Option<String>,
+    pub lesson_styles: Vec<String>,
 }
 #[derive(Debug, Serialize, Deserialize)]
 pub struct TurnResult {

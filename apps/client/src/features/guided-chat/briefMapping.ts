@@ -1,4 +1,4 @@
-import type { Brief } from "../courses/brief";
+import { briefFields, type Brief } from "../courses/brief";
 import type { Draft } from "./engine";
 import type { Answers, Value } from "./types";
 
@@ -41,7 +41,8 @@ const reverse = (table: Record<string, string>, value: string) =>
  * options are dropped for option steps (they are re-asked). */
 export function briefToDraft(brief: Brief): Draft {
   const answers: Answers = {};
-  for (const [id, raw] of Object.entries(brief)) {
+  for (const { id } of briefFields) {
+    const raw = brief[id];
     if (!raw) continue;
     const table = tables[id];
     if (!table) answers[id] = { value: raw.slice(0, 500) };
@@ -58,7 +59,7 @@ export function answersToBrief(
   base: Brief,
 ): Brief {
   const brief = { ...base };
-  for (const key of Object.keys(brief) as (keyof Brief)[]) {
+  for (const { id: key } of briefFields) {
     const v = answers[key];
     if (typeof v !== "string") {
       brief[key] = "";
