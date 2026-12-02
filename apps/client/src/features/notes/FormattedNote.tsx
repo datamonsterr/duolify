@@ -60,8 +60,12 @@ export function FormattedNote({
       data-testid="note-formatted"
       aria-label={t("notes.formatted_note")}
     >
-      {note.title && <h3 className="note-formatted-title">{note.title}</h3>}
-      <div className="note-formatted-body">
+      {note.title && (
+        <h3 className="note-formatted-title" dir="auto">
+          {note.title}
+        </h3>
+      )}
+      <div className="note-formatted-body" dir="auto">
         {blocks.map((block, index) =>
           block.kind === "list" ? (
             <ul key={index}>

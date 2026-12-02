@@ -16,7 +16,13 @@ describe("FormattedNote", () => {
         onToggle={onToggle}
       />,
     );
-    expect(screen.getByText("Channels")).toBeTruthy();
+    expect(screen.getByText("Channels").getAttribute("dir")).toBe("auto");
+    expect(
+      screen
+        .getByTestId("note-formatted")
+        .querySelector(".note-formatted-body")
+        ?.getAttribute("dir"),
+    ).toBe("auto");
     const card = screen.getByTestId("note-formatted");
     expect(card.className).toContain("note-card");
     const list = within(card).getByRole("list");

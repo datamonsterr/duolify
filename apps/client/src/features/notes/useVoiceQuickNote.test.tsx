@@ -269,6 +269,7 @@ describe("useVoiceQuickNote", () => {
       }),
     );
     const fallbackMessage = showToast.mock.calls[1][0].message;
+    expect(fallbackMessage).toBe("Saved. Format it?");
     expect(fallbackMessage).not.toContain("{count}");
     expect(fallbackMessage).not.toContain("(credits)");
   });

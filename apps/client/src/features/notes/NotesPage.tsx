@@ -1098,7 +1098,7 @@ export function NotesPage() {
                       style={{
                         background: "none",
                         border: "none",
-                        color: "#1667AB",
+                        color: "var(--info)",
                         fontWeight: 900,
                         fontSize: "13px",
                         cursor: "pointer",
@@ -1143,7 +1143,7 @@ export function NotesPage() {
                         alignItems: "center",
                       }}
                     >
-                      <span style={{ fontSize: "12px", color: "#5E5E5E" }}>
+                      <span style={{ fontSize: "12px", color: "var(--muted)" }}>
                         {editText.length} / 2,000
                       </span>
                       {editError && (
@@ -1214,7 +1214,7 @@ export function NotesPage() {
                       style={{
                         fontSize: "13px",
                         fontWeight: 800,
-                        color: "#1667AB",
+                        color: "var(--info)",
                       }}
                     >
                       From:{" "}

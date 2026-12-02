@@ -89,7 +89,7 @@ export function NoteAnchorLine({
     return (
       <span
         data-testid="note-source-unavailable"
-        style={{ fontSize: 13, fontWeight: 700, color: "#5E5E5E" }}
+        style={{ fontSize: 13, fontWeight: 700, color: "var(--muted)" }}
       >
         Source unavailable · this Lesson was removed. Your note is kept.
       </span>
