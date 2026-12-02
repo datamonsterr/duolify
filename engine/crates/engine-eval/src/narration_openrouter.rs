@@ -129,7 +129,7 @@ pub async fn live(input: &Value, rate: u64, remaining_usd: Option<f64>) -> Resul
         attempts: vec![Attempt {
             provider:"openrouter".into(),model:model.id().into(),input_tokens:0,output_tokens:0,cache_write_tokens:0,cache_read_tokens:0,
             latency_ms:started.elapsed().as_millis().min(u128::from(u32::MAX)) as u32,
-            attempt:1, fallback_used:false, delivered:true,usage_unavailable:false,error_code:None,
+            attempt:1, fallback_used:false, delivered:true,usage_unavailable:false,worst_case_nanos:0,error_code:None,
         }],
         cost_usd,
     })
