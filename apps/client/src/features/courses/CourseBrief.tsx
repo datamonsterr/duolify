@@ -1,5 +1,13 @@
 import { takeTopic } from "../onboarding/handoff";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
+import { courseBuilderEnabled } from "./builder/flags";
 import {
   GuidedChat,
   type ChatAnswer,
@@ -527,7 +535,7 @@ export function CourseBrief({
     </>
   );
 }
-export function CourseBriefPage() {
+function BriefFormPage() {
   const [seed, setSeed] = useState<Brief | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -561,5 +569,18 @@ export function CourseBriefPage() {
         initialBrief={seed}
       />
     </>
+  );
+}
+
+// The builder loads only behind its flag, so its code stays out of the first-load chunk.
+const BuilderPage = lazy(async () => ({
+  default: (await import("./builder/CourseBuilder")).CourseBuilderPage,
+}));
+export function CourseBriefPage() {
+  if (!courseBuilderEnabled()) return <BriefFormPage />;
+  return (
+    <Suspense fallback={null}>
+      <BuilderPage />
+    </Suspense>
   );
 }

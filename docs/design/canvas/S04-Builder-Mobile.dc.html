@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Course builder chat, mobile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Nunito',system-ui,sans-serif;color:#2B2B2B}
+*{box-sizing:border-box}
+a{color:#1667AB}a:hover{color:#0F5A99}
+button{font-family:inherit}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sm{width:16px;height:16px}
+.col3{display:flex;flex-direction:column;gap:12px;width:390px;flex:none}
+.lb b{display:block;font-size:17px;font-weight:900}
+.lb span{font-size:14px;color:#555;line-height:1.4}
+.ph{width:390px;height:844px;background:#F7F9F4;border:2px solid #DADADA;border-radius:36px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.top{display:flex;align-items:center;gap:10px;padding:14px 14px 10px;background:#fff}
+.ib{width:44px;height:44px;border-radius:14px;border:2px solid #E0E0E0;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:#3C3C3C;flex:none}
+.prog{display:flex;align-items:center;gap:10px;width:100%;padding:8px 14px 10px;background:#fff;border:none;border-bottom:2px solid #EFEFEF;text-align:left;min-height:44px}
+.segs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;flex:1}
+.segs i{display:block;height:8px;border-radius:999px;background:#E5E5E5}
+.segs i.d{background:#58C322}.segs i.n{background:#1677C9}
+.thread{flex:1;min-height:0;overflow:hidden;padding:14px;display:flex;flex-direction:column;gap:16px}
+.row{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:10px;align-items:start}
+.av{width:30px;height:30px;border-radius:10px;background:#1F7A0D;color:#fff;display:flex;align-items:center;justify-content:center}
+.colc{display:flex;flex-direction:column;gap:8px;min-width:0}
+.meta{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:900;color:#555}
+.bub{padding:10px 12px;border-radius:16px;font-size:15px;line-height:1.45;font-weight:600;background:#fff;border:2px solid #E3E3E3;border-top-left-radius:6px}
+.me{align-self:flex-end;background:#DDF1FF;color:#0D5592;padding:10px 12px;border-radius:16px;border-top-right-radius:6px;font-size:15px;font-weight:600;max-width:280px}
+.card{background:#fff;border:2px solid #E3E3E3;border-bottom-width:4px;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.card h4{margin:0;font-size:15px;font-weight:900;display:flex;align-items:center;gap:8px}
+.lbl{font-size:11px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:#555}
+.qr{display:flex;flex-wrap:wrap;gap:6px}
+.q{border:2px solid #E0E0E0;border-bottom-width:4px;border-radius:12px;padding:7px 11px;font-weight:800;font-size:14px;background:#fff;display:inline-flex;align-items:center;gap:5px;min-height:44px}
+.q.on{background:#DDF1FF;border-color:#8CCBF7;color:#0D5592}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.seg .q{justify-content:center;padding:7px 4px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:10px;font-weight:800;font-size:12px;background:#F1F1F1;color:#444;white-space:nowrap}
+.ok{background:#E3F8D3;color:#1E6E0C}.info{background:#DDF1FF;color:#0D5592}.vi{background:#F0E7FF;color:#5B2BB5}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border:none;border-radius:14px;background:#1F7A0D;color:#fff;box-shadow:0 4px 0 #145208;font-weight:900;font-size:13px;letter-spacing:.7px;text-transform:uppercase}
+.btn.sec{background:#fff;color:#1667AB;border:2px solid #D3D3D3;box-shadow:0 4px 0 #D3D3D3}
+.rcpt{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px 10px;border-radius:12px;background:#EEF1EA;font-size:13px;font-weight:700}
+.rcpt b{font-weight:900;color:#1E6E0C;display:inline-flex;align-items:center;gap:4px}
+.cmp{padding:10px 14px 20px;background:#fff;border-top:2px solid #EFEFEF;display:flex;gap:8px;align-items:center}
+.inp{flex:1;min-height:44px;border:2px solid #CFCFCF;border-radius:14px;padding:10px 12px;font-size:15px;font-weight:600;color:#6B6B6B;font-family:inherit;background:#fff}
+.send{width:44px;height:44px;border-radius:14px;border:none;background:#1F7A0D;box-shadow:0 3px 0 #145208;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.ch{border:2px solid #E0E0E0;border-bottom-width:4px;border-radius:14px;padding:8px;background:#fff;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.ch.on{border-color:#8CCBF7;background:#F2F9FF}
+.ch b{font-size:13px;font-weight:900}
+.face{width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px}
+.st{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:2px solid #F3F3F3}
+.dot{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900}
+.dot.done{background:#58C322;color:#fff}.dot.now{background:#1677C9;color:#fff}.dot.todo{background:#fff;border:2px solid #D3D3D3;color:#777}
+.st b{font-size:13px;font-weight:800}
+.scrim{position:absolute;inset:0;background:rgba(20,20,19,.38)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:24px 24px 0 0;padding:10px 16px 22px;display:flex;flex-direction:column;gap:12px}
+.grab{width:44px;height:5px;border-radius:999px;background:#D3D3D3;align-self:center}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#F1F1F1;border-radius:12px;padding:4px;gap:4px}
+.tabs button{border:none;border-radius:9px;min-height:40px;font-weight:900;font-size:13px;background:transparent;color:#3C3C3C;display:flex;align-items:center;justify-content:center;gap:6px}
+.tabs button.on{background:#fff;color:#0D5592;box-shadow:0 2px 0 #DADADA}
+.slide{border-radius:14px;background:#0F2A3D;color:#fff;height:200px;padding:14px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;position:relative;overflow:hidden}
+.moons{position:absolute;top:16px;left:14px;right:14px;display:flex;justify-content:space-between}
+.moon{width:30px;height:30px;border-radius:50%;background:#F5E9B8;position:relative;overflow:hidden}
+.moon i{position:absolute;inset:0;border-radius:50%;background:#0F2A3D;display:block}
+.say{background:#fff;color:#2B2B2B;border-radius:12px;padding:8px 10px;font-size:13px;font-weight:700;line-height:1.4;display:flex;gap:8px}
+</style>
+</helmet>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"></path></symbol>
+<symbol id="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"></path></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3.5-6.5z"></path><path d="M11.5 13.5 20 4"></path></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"></path></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"></path></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></symbol>
+<symbol id="rp" viewBox="0 0 24 24"><path d="M4 4v6h6"></path><path d="M5.5 15A8 8 0 1 0 7 7.5L4 10"></path></symbol>
+</defs></svg>
+
+<div style="width: 1440px; height: 1000px; background: #F3F5EF; padding: 48px; display: flex; flex-direction: column; gap: 24px;">
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<span style="font-size: 14px; font-weight: 900; letter-spacing: 1.2px; text-transform: uppercase; color: #1E6E0C;">Mobile · below 48rem</span>
+<p style="margin: 0; font-size: 16px; color: #4F4F4F; max-width: 1200px;">The right sidebar becomes a 4-segment progress strip under the top bar. Tapping it opens a bottom sheet with two tabs: Checkpoints and Preview.</p>
+</div>
+<div style="display: flex; gap: 48px; align-items: flex-start;">
+
+<div class="col3">
+<div class="lb"><b>1 · Guided questions</b><span>One block per turn, thumb-sized chips.</span></div>
+<div class="ph">
+<div class="top"><span class="ib" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#x"></use></svg></span><b style="flex: 1; font-size: 17px; font-weight: 900;">New course</b><span class="chip vi">184</span></div>
+<button class="prog" type="button" aria-label="Step 1 of 4, Guided. Open checkpoints and preview"><div class="segs" aria-hidden="true"><i class="n"></i><i></i><i></i><i></i></div><span style="font-size: 12px; font-weight: 900; color: #0D5592;">1/4 Guided</span><svg class="i sm" aria-hidden="true"><use href="#up"></use></svg></button>
+<div class="thread">
+<div class="me">I want to learn astronomy.</div>
+<div class="row"><span class="av" aria-hidden="true"><svg class="i sm" aria-hidden="true"><use href="#spark"></use></svg></span><div class="colc">
+<div class="meta">Duolify<span class="chip info">Step 1</span></div>
+<div class="bub">Great pick. What is it for?</div>
+<div class="card"><div class="qr"><span class="q on">Explain it to my kids</span><span class="q">Just for fun</span><span class="q">For a class</span><span class="q"><svg class="i sm" aria-hidden="true"><use href="#plus"></use></svg>Other</span></div></div>
+</div></div>
+<div class="row"><span class="av" aria-hidden="true"><svg class="i sm" aria-hidden="true"><use href="#spark"></use></svg></span><div class="colc">
+<div class="bub">Which parts interest you? Choose any.</div>
+<div class="card"><div class="qr"><span class="q on"><svg class="i sm" aria-hidden="true"><use href="#ck"></use></svg>Constellations</span><span class="q on"><svg class="i sm" aria-hidden="true"><use href="#ck"></use></svg>Moon phases</span><span class="q on"><svg class="i sm" aria-hidden="true"><use href="#ck"></use></svg>Planets</span><span class="q">Telescopes</span><span class="q">Black holes</span></div>
+<span class="btn">Continue · 3 picked</span></div>
+</div></div>
+</div>
+<div class="cmp"><span class="inp">Or type your own answer</span><span class="send" aria-label="Send"><svg class="i" aria-hidden="true"><use href="#send"></use></svg></span></div>
+</div>
+</div>
+
+<div class="col3">
+<div class="lb"><b>2 · Details</b><span>Earlier answers collapse to receipts.</span></div>
+<div class="ph">
+<div class="top"><span class="ib" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#x"></use></svg></span><b style="flex: 1; font-size: 17px; font-weight: 900;">New course</b><span class="chip vi">184</span></div>
+<button class="prog" type="button" aria-label="Step 2 of 4, Details. Open checkpoints and preview"><div class="segs" aria-hidden="true"><i class="d"></i><i class="n"></i><i></i><i></i></div><span style="font-size: 12px; font-weight: 900; color: #0D5592;">2/4 Details</span><svg class="i sm" aria-hidden="true"><use href="#up"></use></svg></button>
+<div class="thread">
+<div class="row"><span class="av" aria-hidden="true"><svg class="i sm" aria-hidden="true"><use href="#spark"></use></svg></span><div class="colc">
+<div class="rcpt"><b><svg class="i sm" aria-hidden="true"><use href="#ck"></use></svg>Answered</b><span>For my kids</span><span>3 topics</span><a href="#" style="margin-left: auto; font-weight: 800;">Edit</a></div>
+</div></div>
+<div class="row"><span class="av" aria-hidden="true"><svg class="i sm" aria-hidden="true"><use href="#spark"></use></svg></span><div class="colc">
+<div class="meta">Duolify<span class="chip info">Step 2</span></div>
+<div class="bub">Let's fit it to your week.</div>
+<div class="card">
+<div class="lbl">How long to learn</div>
+<div class="seg"><span class="q">2 wk</span><span class="q on">1 mo</span><span class="q">3 mo</span><span class="q">Ongoing</span></div>
+<div class="lbl">Length of a lesson</div>
+<div class="seg"><span class="q">3 min</span><span class="q on">5 min</span><span class="q">10 min</span></div>
+<div class="lbl">Who guides the lessons</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px;">
+<div class="ch on"><span class="face" style="background: #F0E7FF; color: #5B2BB5;">N</span><b>Nova</b></div>
+<div class="ch"><span class="face" style="background: #DDF1FF; color: #0D5592;">+</span><b>Create one</b></div>
+<div class="ch"><span class="face" style="background: #F1F1F1; color: #555;">–</span><b>None</b></div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px;"><span class="chip ok">About 14 lessons</span><span style="font-size: 12px; font-weight: 700; color: #555;">at 4 days a week</span></div>
+<span class="btn">Make a plan</span>
+</div>
+</div></div>
+</div>
+<div class="cmp"><span class="inp">Anything else to include?</span><span class="send" aria-label="Send"><svg class="i" aria-hidden="true"><use href="#send"></use></svg></span></div>
+</div>
+</div>
+
+<div class="col3">
+<div class="lb"><b>4 · Preview sheet open</b><span>Same panels as the desktop sidebar, as tabs.</span></div>
+<div class="ph">
+<div class="top"><span class="ib" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#x"></use></svg></span><b style="flex: 1; font-size: 17px; font-weight: 900;">New course</b><span class="chip vi">129</span></div>
+<button class="prog" type="button" aria-label="Step 4 of 4, Preview and refine"><div class="segs" aria-hidden="true"><i class="d"></i><i class="d"></i><i class="d"></i><i class="n"></i></div><span style="font-size: 12px; font-weight: 900; color: #0D5592;">4/4 Refine</span><svg class="i sm" aria-hidden="true"><use href="#up"></use></svg></button>
+<div class="thread">
+<div class="row"><span class="av" aria-hidden="true"><svg class="i sm" aria-hidden="true"><use href="#spark"></use></svg></span><div class="colc"><div class="bub">Lesson 1 is ready. What should change?</div></div></div>
+</div>
+<div class="scrim" aria-hidden="true"></div>
+<div class="sheet" role="dialog" aria-label="Checkpoints and preview">
+<span class="grab" aria-hidden="true"></span>
+<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="false"><svg class="i sm" aria-hidden="true"><use href="#flag"></use></svg>Checkpoints 8/10</button><button type="button" role="tab" aria-selected="true" class="on"><svg class="i sm" aria-hidden="true"><use href="#eye"></use></svg>Preview</button></div>
+<div style="display: flex; align-items: center; gap: 8px;"><b style="flex: 1; font-size: 15px; font-weight: 900;">Lesson 1 · Why the Moon changes shape</b><span class="chip info">v2</span></div>
+<div class="slide">
+<div class="moons" aria-hidden="true"><span class="moon"><i style="left: 0;"></i></span><span class="moon"><i style="left: 11px;"></i></span><span class="moon"><i style="left: 20px;"></i></span><span class="moon"></span><span class="moon"><i style="left: -20px;"></i></span></div>
+<b style="font-size: 18px; font-weight: 900;">The Moon lights up in a pattern</b>
+<div class="say"><span class="face" style="background: #F0E7FF; color: #5B2BB5;">N</span><span>Tonight after sunset, look west. That thin crescent grows a little each night.</span></div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; color: #5E5E5E;"><span class="ib" aria-label="Play preview"><svg class="i" aria-hidden="true"><use href="#play"></use></svg></span><span style="flex: 1;">Slide 2 of 5 · about 5 min</span><a href="#" style="font-weight: 800;">See v1</a></div>
+<div class="qr"><span class="q">Shorter</span><span class="q on"><svg class="i sm" aria-hidden="true"><use href="#ck"></use></svg>More examples</span><span class="q">Simpler words</span></div>
+<div style="display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px;"><span class="btn sec"><svg class="i sm" aria-hidden="true"><use href="#rp"></use></svg>Update</span><span class="btn">Approve</span></div>
+</div>
+</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

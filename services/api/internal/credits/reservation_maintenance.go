@@ -336,3 +336,18 @@ const (
 	maintainMin = 5 * time.Second
 	maintainMax = 30 * time.Second
 )
+
+// ExtendDeadline keeps a live hold from being reaped while a long-running owner (a builder build)
+// still works on it: the deadline moves to now+lease, never earlier, and only for a reserved or
+// running job that has not already lapsed. It reports false when the hold is gone or lapsed, so
+// the caller stops work instead of delivering into a released reservation.
+func (s *Service) ExtendDeadline(ctx context.Context, owner, id string, lease time.Duration) (bool, error) {
+	if s.pool() == nil || lease <= 0 {
+		return false, ErrReservation
+	}
+	tag, err := s.pool().Exec(ctx, `UPDATE credit_jobs SET deadline_at=GREATEST(deadline_at, clock_timestamp()+make_interval(secs => $3::double precision)) WHERE id=$1 AND learner_id=$2 AND state IN ('reserved','running') AND deadline_at>clock_timestamp()`, id, owner, lease.Seconds())
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
+}

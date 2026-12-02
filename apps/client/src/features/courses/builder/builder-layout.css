@@ -1,0 +1,601 @@
+.builder-layout,
+.builder-layout *,
+.builder-sheet-host * {
+  box-sizing: border-box;
+}
+.builder-layout {
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 100dvh;
+  min-block-size: 0;
+  overflow: hidden;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-family);
+}
+/* Inside the app shell the builder fills the padded content box instead of the whole viewport, so
+   the composer is never pushed past the bottom edge or under the tab bar. */
+.app-main .builder-layout {
+  block-size: 100%;
+}
+.builder-layout {
+  /* Design rules are soft (decorative); the strong --line stays for input edges. */
+  --builder-rule: #efefef;
+  --builder-border: #e3e3e3;
+  --builder-input-border: #cfcfcf;
+  --builder-grab: #d3d3d3;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .builder-layout {
+    --builder-rule: var(--line);
+    --builder-border: var(--line);
+    --builder-input-border: var(--line);
+    --builder-grab: var(--line);
+  }
+}
+:root[data-theme="dark"] .builder-layout {
+  --builder-rule: var(--line);
+  --builder-border: var(--line);
+  --builder-input-border: var(--line);
+  --builder-grab: var(--line);
+}
+/* :where keeps the reset at zero specificity so .bb-button, .bb-choice and the like keep their
+   own font size, weight and colour. */
+.builder-layout :where(button, textarea) {
+  font: inherit;
+  color: inherit;
+}
+.builder-layout :is(button, textarea, a):focus-visible {
+  outline: var(--size-focus-width) solid var(--focus);
+  outline-offset: var(--size-focus-offset);
+}
+.builder-layout button {
+  cursor: pointer;
+}
+.builder-layout [hidden] {
+  display: none !important;
+}
+.builder-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: max(12px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right)) 12px
+    max(20px, env(safe-area-inset-left));
+  background: var(--surface);
+  border-block-end: 2px solid var(--builder-rule);
+}
+.builder-header h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: var(--weight-heavy);
+}
+.builder-icon {
+  inline-size: 20px;
+  block-size: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.builder-icon-button {
+  inline-size: 40px;
+  block-size: 40px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--builder-icon-border, #e0e0e0);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.builder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 10px;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+.builder-icon-flag {
+  color: var(--primary);
+}
+.builder-icon-eye {
+  color: var(--secondary);
+}
+.builder-credits {
+  margin-inline-start: auto;
+  color: var(--credit);
+  background: var(--credit-bg);
+}
+.builder-info {
+  color: var(--info);
+  background: var(--info-bg);
+}
+.builder-success {
+  color: var(--success);
+  background: var(--success-bg);
+}
+.builder-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: var(--weight-heavy);
+}
+.builder-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--muted);
+}
+.builder-step .builder-icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.builder-step.done {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.builder-step.now {
+  background: var(--secondary);
+  color: var(--on-secondary);
+}
+.builder-step-separator {
+  inline-size: 14px;
+  block-size: 2px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.builder-workspace {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+}
+.builder-main {
+  display: flex;
+  flex-direction: column;
+  flex: 999 1 560px;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+.builder-thread-scroll {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 24px 32px 28px;
+  scroll-padding-block-end: 28px;
+}
+.builder-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-inline-size: 760px;
+  margin-inline: auto;
+}
+.builder-turn {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+}
+.builder-turn-user {
+  grid-template-columns: minmax(0, 1fr) 36px;
+}
+.builder-avatar {
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary);
+  color: var(--on-primary);
+  overflow: hidden;
+}
+.builder-avatar img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.builder-turn-content,
+.builder-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.builder-turn-content {
+  align-items: flex-start;
+}
+.builder-turn-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-block-size: 20px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: var(--weight-heavy);
+}
+.builder-bubble {
+  padding: 11px 14px;
+  border: 2px solid var(--builder-border);
+  border-radius: 16px;
+  border-start-start-radius: 6px;
+  background: var(--surface);
+  font-size: 15px;
+  line-height: 1.5;
+  max-inline-size: 560px;
+  overflow-wrap: anywhere;
+}
+.builder-blocks {
+  inline-size: 100%;
+  max-inline-size: 620px;
+  overflow-wrap: anywhere;
+}
+.builder-turn-user .builder-turn-content {
+  align-items: flex-end;
+}
+.builder-turn-user .builder-bubble,
+.builder-turn-user .builder-avatar {
+  color: var(--info);
+  background: var(--info-bg);
+}
+.builder-turn-user .builder-bubble {
+  border: none;
+  border-start-start-radius: 16px;
+  border-start-end-radius: 6px;
+}
+.builder-composer-slot {
+  padding: 8px max(32px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
+}
+.builder-composer-slot > * {
+  max-inline-size: 760px;
+  margin-inline: auto;
+}
+.builder-composer {
+  border: 2px solid var(--builder-input-border);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 10px 10px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.builder-answering {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: var(--weight-strong);
+}
+.builder-composer-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.builder-composer-editor {
+  flex: 1;
+  min-inline-size: 0;
+}
+.builder-composer textarea {
+  display: block;
+  inline-size: 100%;
+  padding: 0;
+  resize: none;
+  border: none;
+  background: var(--surface);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.builder-composer-controls > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  block-size: 44px;
+  border: none;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.builder-composer-controls > .builder-send {
+  flex: none;
+  inline-size: 44px;
+  padding: 0;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: 0 3px 0 var(--primary-edge);
+  cursor: pointer;
+}
+.builder-composer-controls > .builder-send:disabled {
+  opacity: 0.5;
+  box-shadow: none;
+  cursor: default;
+}
+.builder-sidebar {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 380px;
+  min-inline-size: 320px;
+  max-inline-size: 420px;
+  min-block-size: 0;
+  border-inline-start: 2px solid var(--builder-rule);
+  background: var(--surface);
+}
+.builder-panel-stack {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+}
+.builder-panel {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  flex: 0 0 auto;
+  border-block-end: 2px solid var(--builder-rule);
+}
+.builder-panel[data-expanded="true"] {
+  flex: 1 1 0;
+}
+.builder-panel-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 12px 14px;
+  text-align: start;
+  border: none;
+  background: transparent;
+  flex: none;
+}
+.builder-panel-heading b {
+  flex: 1;
+  font-size: 13px;
+  font-weight: var(--weight-heavy);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+.builder-panel-chevron {
+  display: flex;
+}
+.builder-panel-chevron .builder-icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.builder-panel[data-expanded="false"] .builder-panel-chevron {
+  transform: rotate(-90deg);
+}
+[dir="rtl"] .builder-panel[data-expanded="false"] .builder-panel-chevron {
+  transform: rotate(90deg);
+}
+.builder-panel-body {
+  padding: 4px 16px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-block-size: 0;
+  flex: 1;
+}
+.builder-rail {
+  flex: 0 0 58px;
+  min-inline-size: 58px;
+  max-inline-size: 58px;
+}
+.builder-rail-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px;
+}
+.builder-rail-controls .builder-chip {
+  padding: 2px 6px;
+}
+.builder-layout .builder-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  color: var(--info);
+  border: none;
+  border-block-end: 2px solid var(--builder-rule);
+  min-block-size: 44px;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: var(--weight-heavy);
+}
+.builder-progress-segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  flex: 1;
+  gap: 4px;
+}
+.builder-progress-segments i {
+  display: block;
+  block-size: 8px;
+  border-radius: var(--radius-pill);
+  background: #e5e5e5;
+}
+.builder-progress-segments .done {
+  background: var(--lime);
+}
+.builder-progress-segments .now {
+  background: var(--secondary);
+}
+.builder-sheet-host .guided-sheet.modal {
+  inset-block: auto 0;
+  inset-inline: 0;
+  margin: 0;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  max-block-size: 85dvh;
+  border-radius: 24px 24px 0 0;
+  padding: 10px max(16px, env(safe-area-inset-right))
+    max(22px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.builder-sheet-host .guided-sheet:not([open]) {
+  display: none;
+}
+.builder-sheet-host .guided-panel-header {
+  order: -1;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  align-items: center;
+}
+.builder-sheet-host .guided-panel-header h2 {
+  font-size: 15px;
+}
+.builder-grab {
+  order: -2;
+  inline-size: 44px;
+  block-size: 5px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--builder-grab);
+  align-self: center;
+}
+/* The shared phone-sheet handle would double the one above. */
+.builder-sheet-host dialog:modal::before {
+  display: none;
+}
+.builder-sheet-host .guided-sheet::backdrop {
+  background: #141413;
+  opacity: 0.38;
+}
+.builder-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: #f1f1f1;
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+  flex: none;
+}
+.builder-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 40px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: var(--weight-heavy);
+  color: var(--text);
+}
+.builder-tabs button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--info);
+  box-shadow: 0 2px 0 #dadada;
+}
+.builder-sheet-panel {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (width < 48rem) {
+  .builder-header {
+    gap: 10px;
+    flex-wrap: nowrap;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .builder-header h1 {
+    font-size: 17px;
+  }
+  .builder-thread-scroll {
+    padding: 16px max(12px, env(safe-area-inset-right)) 12px
+      max(12px, env(safe-area-inset-left));
+  }
+  .builder-composer-slot {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .builder-turn-meta .builder-chip {
+    white-space: normal;
+  }
+  .builder-header {
+    padding-block: 14px 10px;
+  }
+  .builder-icon-button {
+    inline-size: 44px;
+    block-size: 44px;
+    border-radius: 14px;
+  }
+  .builder-thread {
+    gap: 16px;
+  }
+  .builder-turn {
+    grid-template-columns: 30px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  .builder-avatar {
+    inline-size: 30px;
+    block-size: 30px;
+    border-radius: 10px;
+  }
+  .builder-avatar .builder-icon {
+    inline-size: 16px;
+    block-size: 16px;
+  }
+  /* The learner's own turn has no avatar on a phone. */
+  .builder-turn-user {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .builder-turn-user .builder-avatar {
+    display: none;
+  }
+  .builder-turn-user .builder-bubble {
+    max-inline-size: 280px;
+  }
+  .builder-bubble {
+    padding: 10px 12px;
+    line-height: 1.45;
+  }
+  .builder-composer-slot {
+    padding-block: 10px max(20px, env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-block-start: 2px solid var(--builder-rule);
+  }
+  .builder-composer {
+    border-radius: 14px;
+    padding: 0;
+    border: none;
+    flex-direction: row;
+  }
+  /* Design drops the label on a phone; it stays for screen readers. */
+  .builder-answering {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .builder-composer-controls {
+    flex: 1;
+    align-items: center;
+  }
+  .builder-composer-editor {
+    border: 2px solid var(--builder-input-border);
+    border-radius: 14px;
+    padding: 8px 12px;
+  }
+}

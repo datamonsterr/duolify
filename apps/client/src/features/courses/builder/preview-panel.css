@@ -1,0 +1,190 @@
+.preview-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.version-switch {
+  display: inline-flex;
+  align-self: flex-start;
+  flex: none;
+  border: 2px solid var(--bb-choice-border, #e0e0e0);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.version-switch button {
+  border: none;
+  background: var(--surface);
+  color: var(--text);
+  padding: 4px 12px;
+  min-block-size: 32px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.version-switch button[aria-pressed="true"] {
+  background: var(--secondary);
+  color: var(--on-secondary);
+}
+.version-switch button:focus-visible,
+.preview-icon-button:focus-visible,
+.preview-link:focus-visible {
+  outline: 3px solid var(--info);
+  outline-offset: 2px;
+}
+.preview-slide-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.preview-slide-count {
+  flex: 1;
+  min-inline-size: 0;
+}
+.preview-icon-button {
+  inline-size: 40px;
+  block-size: 40px;
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid var(--bb-choice-border, #e0e0e0);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.preview-icon-button svg {
+  inline-size: 18px;
+  block-size: 18px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.preview-slide .bb-violet {
+  background: #f0e7ff;
+  color: #5b2bb5;
+}
+.preview-link {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--bb-link, #1667ab);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.revision-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.revision-label {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.revision-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.revision-composer .bb-button {
+  min-block-size: 44px;
+}
+@media (max-width: 640px) {
+  .revision-composer > .bb-options:last-of-type {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.preview-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.preview-stage {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  background: #0f2a3d;
+  color: #fff;
+  overflow: hidden;
+}
+.preview-stage iframe {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  background: transparent;
+}
+.preview-stage .preview-slide-narration {
+  position: absolute;
+  inset-inline: 12px;
+  inset-block-end: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-block-size: 45%;
+  overflow: auto;
+}
+.preview-stage .preview-slide-narration p {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #fff;
+  color: #2b2b2b;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.preview-face {
+  flex: none;
+  inline-size: 24px;
+  block-size: 24px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 12px;
+  font-weight: 900;
+}
+.preview-slide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-inline-size: 0;
+}
+.preview-slide > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.preview-slide > header h3 {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+.preview-slide > header .version-switch {
+  align-self: center;
+}

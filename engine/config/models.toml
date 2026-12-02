@@ -44,6 +44,15 @@ model = "tencent/hy4-flash"
 fallback_models = ["z-ai/glm-5.3-flash"]
 reasoning_effort = "none"
 
+# CB05: schedule-sized builder plan. Platform-funded; one repair or fallback inside one budget.
+[tasks.course_plan]
+model = "tencent/hy4-flash"
+fallback_models = ["z-ai/glm-5.3-flash"]
+reasoning_effort = "low"
+
+# CB19: ReviseLesson runs on the `lesson` route above, so a lesson revision has the same
+# primary -> fallback chain as Lesson generation (the `builder_revision` golden task maps to it).
+
 [tasks.chat]
 model = "tencent/hy4-flash"
 fallback_models = ["z-ai/glm-5.3-flash"]

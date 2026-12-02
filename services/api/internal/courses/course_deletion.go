@@ -99,6 +99,10 @@ func (s *Service) PurgeDeletedCourses(ctx context.Context, cutoff time.Time) (in
 			JOIN course_units u ON u.id = st.unit_id
 			JOIN courses c ON c.id = u.course_id
 			WHERE c.deleted_at IS NOT NULL AND c.deleted_at <= $1 AND m.manifest_key LIKE 'lessons/generated/%'
+			UNION
+			SELECT 'lessons/generated/' || v.session_id::text || '/'
+			FROM builder_preview_versions v JOIN courses c ON c.id = v.course_id
+			WHERE c.deleted_at IS NOT NULL AND c.deleted_at <= $1
 		) x WHERE p IS NOT NULL
 		ON CONFLICT (prefix) DO NOTHING
 	`, cutoff, ObjectPurgeRetention.Seconds()); err != nil {

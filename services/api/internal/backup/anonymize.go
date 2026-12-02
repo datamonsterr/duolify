@@ -45,6 +45,25 @@ const (
 // Register new columns here when a migration adds them: the drill fails closed
 // on any text-like column that is neither registered here nor reviewed as safe.
 var piiRules = []piiRule{
+	{"builder_sessions", "answers", emptyObj},
+	{"builder_sessions", "checkpoint_revisions", emptyObj},
+	{"builder_sessions", "creation_key", `md5(creation_key)`},
+	{"builder_session_turns", "envelope", emptyObj},
+	{"builder_session_operations", "response", emptyObj},
+	{"builder_plans", "brief", emptyObj},
+	{"builder_plans", "units", emptyArr},
+	{"builder_plans", "rationale", emptyArr},
+	{"builder_creations", "checkpoint", emptyObj},
+	{"builder_build_lessons", "checkpoint", emptyObj},
+	{"builder_build_lessons", "usage", emptyArr},
+	{"builder_preview_versions", "lesson", emptyObj},
+	{"builder_preview_versions", "diff", emptyArr},
+	{"builder_revisions", "feedback", redacted},
+	{"builder_revisions", "chips", `'{}'::text[]`},
+	{"builder_revisions", "checkpoint", emptyObj},
+	{"builder_revisions", "request_key", `md5(request_key)`},
+	{"builder_session_operations", "idempotency_key", `md5(idempotency_key)`},
+	{"builder_limit_reservations", "idempotency_key", `md5(idempotency_key)`},
 	{"course_instructions", "text", redacted},
 	{"course_replan_proposals", "attempts", emptyArr},
 	{"course_replan_proposals", "diff", emptyArr},
@@ -72,6 +91,8 @@ var piiRules = []piiRule{
 	{"character_create_jobs", "prompt", `NULL`},
 	{"character_create_jobs", "result", `NULL`},
 	{"character_versions", "spec", emptyObj},
+	// Redact the entire versioned payload, including schedule/styles and the
+	// selected Character UUID; the separate schema version is non-identifying.
 	{"course_brief_revisions", "brief", emptyObj},
 	{"course_casts", "selection", emptyObj},
 	{"course_copies", "character_cast", `NULL`},
@@ -140,6 +161,7 @@ var reviewedSafe = map[string]bool{}
 
 func init() {
 	for _, column := range strings.Fields(`
+builder_limit_reservations.namespace builder_creations.state builder_creations.error_code builder_revisions.state builder_revisions.error_code builder_preview_versions.manifest_sha256 builder_preview_versions.content_sha256 builder_approvals.state builder_approvals.reason_code builder_approvals.pricing_version builder_approvals.version_content_sha256 builder_approvals.action_id builder_build_requests.state builder_build_requests.error_code builder_build_lessons.state builder_build_lessons.authored_id builder_sessions.state builder_session_turns.turn_id builder_session_operations.request_hash
 course_instructions.scope course_instructions.screening_verdict course_instructions.screening_usage lesson_instruction_snapshots.scope
 course_replan_proposals.decision course_replan_proposals.reason
 moderation_actions.target_type moderation_actions.action moderation_actions.reason_code moderation_actions.prior_verdict courses.moderation_state moderation_appeals.status content_reports.target_type content_reports.reason content_reports.status moderation_queue_items.target_type moderation_queue_items.status course_reviews.verdict course_review_screenings.verdict course_review_screenings.reason_codes course_review_screenings.policy_version

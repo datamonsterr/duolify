@@ -10,10 +10,13 @@ services:
   api:
     environment:
       LESSON_TEST_TRACER_ENABLED: ${E2E_LESSON_TEST_TRACER_ENABLED:-true}
+      # The course builder creates its guide Character inline (openspec course-builder-chat, CB20).
+      FEATURE_CUSTOM_CHARACTERS: "true"
       AUTH_CODE_REQUESTS_PER_IP_PER_HOUR: "100000"
       AUTH_CODE_REQUESTS_PER_EMAIL_PER_HOUR: "100000"
       AUTH_CODE_DELIVERIES_PER_EMAIL_PER_HOUR: "100000"
       AUTH_CODE_VERIFICATIONS_PER_IP_PER_HOUR: "100000"
   worker:
     environment:
+      FEATURE_CUSTOM_CHARACTERS: "true"
       LESSON_TEST_TRACER_ENABLED: ${E2E_LESSON_TEST_TRACER_ENABLED:-true}

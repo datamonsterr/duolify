@@ -11,9 +11,26 @@ export const briefFields = [
   { id: "language", label: "Language" },
 ] as const;
 export type BriefField = (typeof briefFields)[number]["id"];
-export type Brief = Record<BriefField, string>;
-export const emptyBrief = (): Brief =>
-  Object.fromEntries(briefFields.map((f) => [f.id, ""])) as Brief;
+export type BriefDuration = "2w" | "1m" | "3m" | "ongoing";
+export type LessonStyle = "stories" | "quiz" | "hands" | "visual";
+export type LessonLength = "3" | "5" | "10";
+export type LegacyBrief = Record<BriefField, string> & {
+  brief_schema_version?: 1;
+};
+export type BuilderBrief = Omit<Record<BriefField, string>, "lesson_length"> & {
+  brief_schema_version: 2;
+  duration: BriefDuration;
+  days_per_week: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  lesson_length: LessonLength;
+  character_id: string | null;
+  lesson_styles: LessonStyle[];
+};
+export type Brief = LegacyBrief | BuilderBrief;
+export const emptyBrief = (): LegacyBrief =>
+  Object.fromEntries(briefFields.map((f) => [f.id, ""])) as Record<
+    BriefField,
+    string
+  >;
 export const questions: Record<BriefField, string> = {
   topic: "What would you like to learn?",
   goal: "What is your goal?",
