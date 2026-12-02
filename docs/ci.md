@@ -114,7 +114,7 @@ E2E_STACK_CODE_COMMAND='<prints codes for $1>' mise run client:e2e-stack` (no lo
 `fixme`). `E2E_LESSON_TEST_TRACER_ENABLED=false` runs with lesson generation off.
 
 Environment precedence: mise loads the gitignored `.env` and, by default, `.env` values
-replace the caller's environment. `mise.toml` therefore re-applies `OPENROUTER_API_KEY`,
+replace the caller's environment. `mise.toml` therefore re-applies `ZAI_API_KEY`, `OPENROUTER_API_KEY`,
 `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` and `HF_TOKEN` so a non-empty value exported in
 your shell wins over `.env`, and an empty value never overrides a non-empty one (an empty
 `OPENROUTER_API_KEY=` copied from `.env.example` no longer blanks a key you export). Add a
@@ -159,7 +159,8 @@ be supplied by the operator (codes: the test inbox in [infra/e2e-mailbox.md](inf
 | --- | --- |
 | `RAILWAY_TOKEN` | Repository secret for full-tier plans; dev environment secret for deploys. Scope to development. |
 | `ANTHROPIC_API_KEY` | Unused by the engine since ADR 0015. |
-| `OPENROUTER_API_KEY` | Live sample eval primary provider (ADR 0015). |
+| `ZAI_API_KEY` | Live sample eval LLM provider (Z.ai `glm-5.3-flash`, ADR 0026). |
+| `OPENROUTER_API_KEY` | Live `transcribe` cases (OpenRouter ASR), and the LLM provider when `LLM_PROVIDER=openrouter`. Optional: without it the evidence-exempt transcribe cases are skipped. |
 | `HF_TOKEN` | Live golden-set access (read on `datamonsterr/duolify-golden`). Not set: ready PRs record `missing_secrets`. |
 | `POSTHOG_API_KEY` | Optional dev deployment analytics; no analytics key is passed to PR tests. |
 
@@ -167,7 +168,7 @@ Missing secrets never fail CI. `mise run ci:require-secrets` (REQUIRED_SECRETS
 lists the names) writes `enabled=false`, a `::notice::` and a job-summary line, and
 the steps that need the secret are skipped. The live eval job (`engine-eval-live`, full tier,
 engine changes) is the exception: it always runs `mise run engine:eval-live`, which without
-`OPENROUTER_API_KEY` and `HF_TOKEN` writes an explicit `missing_secrets` report (uploaded as the
+`ZAI_API_KEY` (the `LLM_PROVIDER` key) and `HF_TOKEN` writes an explicit `missing_secrets` report (uploaded as the
 90-day `eval-live-reports` artifact), prints a notice and exits 0, so `ci-ok` stays green and no
 live pass is fabricated. With both secrets it runs every case of the pinned revision
 (`EVAL_SAMPLE_LIMIT=20`, `EVAL_BUDGET_USD=0.50`, about $0.002 per run), gates the report and
@@ -225,3 +226,31 @@ reported at once. The job summary is not available through the API, so each job'
 `Summary` step repeats it in the log: the failing-test list is the last block of
 `gh run view <run-id> --job <job-id> --log`. Find the failing step by name
 (`mise run api:test` and so on), then run that same mise task locally.
+
+## LLM provider: Z.ai
+
+Every LLM text task runs on Z.ai `glm-5.3-flash` by default, in local runs, CI, staging and
+production (ADR 0026). The engine reads:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LLM_PROVIDER` | `zai` | `zai` or `openrouter`. The API reads it too, to quote the matching route; give both services the same value. |
+| `ZAI_API_KEY` | none | Z.ai key, required on a live engine when `LLM_PROVIDER=zai`. Local: `set -a; source ~/.config/zai/zai.env; set +a`. |
+| `LLM_BASE_URL` | `https://api.z.ai/api/paas/v4` (zai), `https://openrouter.ai/api/v1` (openrouter) | API root; chat completions are `<root>/chat/completions`. |
+| `LLM_MODEL` | `glm-5.3-flash` (zai), unset (openrouter) | When set, every text task runs this model and the per-task routes in `engine/config/models.toml` are ignored. |
+| `LLM_REASONING_EFFORT` | per task from `models.toml` | Overrides every text task. GLM accepts `low`, `high`, `max`; `none` is sent as `low`. |
+
+Flip back to OpenRouter by environment only, on both the API and the engine:
+`LLM_PROVIDER=openrouter`, `OPENROUTER_API_KEY` set, `LLM_MODEL` and `LLM_BASE_URL` unset. That
+restores the `models.toml` routing (Hy4 primary, GLM fallback) and the OpenRouter Decisions skill
+router and fast guard. The approved pricing version quotes both routes. Then refresh the
+promotion evidence on that provider (`evals/README.md`), because the committed evidence covers
+the provider it ran on.
+
+`transcribe` (OpenRouter ASR) and `lesson_narration` (ElevenLabs) are not LLM text tasks and
+do not change: they keep `OPENROUTER_API_KEY` and the ElevenLabs variables. They are
+evidence-exempt (`promotion::EVIDENCE_EXEMPT_TASKS`): a live eval without their credentials, or
+with `EVAL_SKIP_EXEMPT_TASKS=1`, skips their cases and the gate keeps them open on the LLM
+evidence alone. **Refresh their evidence once OpenRouter and ElevenLabs credits return:** run
+`engine:eval-golden` with `OPENROUTER_API_KEY`, `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID`
+set, so the report evaluates them again instead of listing them in `exempt_skipped`.

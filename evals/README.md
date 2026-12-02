@@ -80,13 +80,18 @@ pipeline (ready PRs, main, merge queues) then fails inside `checks / ci-ok` at t
 job's `mise run engine:evidence -- --require-launch` step, which also fails when the evidence
 leaves any launch task (`promotion::LAUNCH_TASKS`: the 15 gated RPC tasks plus
 `lesson_narration`) closed. Draft PRs only print a warning. Refresh on the commit to merge,
-after every other engine change:
+after every other engine change. LLM text tasks run on Z.ai `glm-5.3-flash` (ADR 0026, docs/ci.md
+"LLM provider: Z.ai"):
 
 ```bash
-# Credentials go in the process environment only: OpenRouter (the local CI key), and the
-# ElevenLabs key and voice for the lesson_narration cases.
-OPENROUTER_API_KEY=... ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_ID=... EVAL_BUDGET_USD=0.5 \
-  mise run engine:eval-golden                             # all 41 cases, about $0.005 and ~70 ElevenLabs characters
+# Credentials go in the process environment only. Z.ai serves every LLM text case:
+set -a; source ~/.config/zai/zai.env; set +a              # ZAI_API_KEY; never print it
+EVAL_BUDGET_USD=0.5 mise run engine:eval-golden           # every LLM case; transcribe and lesson_narration are skipped
+# transcribe (OpenRouter ASR) and lesson_narration (ElevenLabs) are evidence-exempt
+# (promotion::EVIDENCE_EXEMPT_TASKS): without OPENROUTER_API_KEY / ELEVENLABS_API_KEY and
+# ELEVENLABS_VOICE_ID, or with EVAL_SKIP_EXEMPT_TASKS=1, the run skips their cases and lists them in
+# `exempt_skipped`. Once those credits return, add the keys to evaluate them again:
+#   OPENROUTER_API_KEY=... ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_ID=... EVAL_BUDGET_USD=0.5 mise run engine:eval-golden
 # Export the ElevenLabs variables in the shell. The root mise.toml deliberately has no env template for them
 # (mise 2026.10 renders it empty for the real values, which silently ran narration on the mock). A missing key shows
 # as `configured:false` in lesson_narration results; CI sets them through the workflow env.
@@ -233,16 +238,16 @@ Check kinds also include `path_equals` (`{"path": "a.b", "expected": ...}`) and
 
 Region-grounded tutor cases (`live-tutor-region-*`, immersive-mobile-lesson-player 4.8) put the API-resolved `region` (`slide_index`, `rect`, `at_ms`, `whole_slide`, ranked `regions` with role, description and overlap, `slide_explanation`) in `input.context`; the runner builds the production tutor prompt, so region text is exercised as untrusted data. They cover a clear answer from the diagram region, an unrelated question, a selection over several regions, a whole-slide fallback and an instruction inside a region description.
 
-`mise run engine:eval-golden` runs every case of the reviewed bytes in `evals/datasets/duolify-golden/golden.jsonl` live with no judge, after verifying them against the pinned revision (needs only `OPENROUTER_API_KEY`; set `EVAL_BUDGET_USD`).
+`mise run engine:eval-golden` runs every case of the reviewed bytes in `evals/datasets/duolify-golden/golden.jsonl` live with no judge, after verifying them against the pinned revision (needs only `ZAI_API_KEY`, the `LLM_PROVIDER` key; set `EVAL_BUDGET_USD`). Transcribe and narration cases run only with their own vendor keys.
 
 Run a small, budgeted sample (no `HF_TOKEN` secret is set on GitHub, so ready PRs record an explicit `missing_secrets` report and keep live promotion disabled):
 
 ```bash
 HF_GOLDEN_DATASET=datamonsterr/duolify-golden HF_GOLDEN_REVISION=d902ce8cfacc2abf8d585930e2a15d471515b07a \
-HF_TOKEN=... OPENROUTER_API_KEY=... ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_ID=... EVAL_BUDGET_USD=0.5 EVAL_SAMPLE_LIMIT=90 mise run engine:eval-live
+HF_TOKEN=... ZAI_API_KEY=... EVAL_BUDGET_USD=0.5 EVAL_SAMPLE_LIMIT=90 mise run engine:eval-live
 ```
 
-To enable live evals on ready PRs, add the `HF_TOKEN` (read access to the private dataset), `OPENROUTER_API_KEY`, `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` repository secrets and set `HF_GOLDEN_REVISION`/`HF_GOLDEN_DATASET` in the workflow environment.
+To enable live evals on ready PRs, add the `HF_TOKEN` (read access to the private dataset) and `ZAI_API_KEY` repository secrets (plus `OPENROUTER_API_KEY`, `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` to evaluate the evidence-exempt transcribe and narration cases) and set `HF_GOLDEN_REVISION`/`HF_GOLDEN_DATASET` in the workflow environment.
 
 ## Prompt arms and pending rows (ADR 0025)
 
