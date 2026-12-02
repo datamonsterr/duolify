@@ -87,6 +87,9 @@ export const charactersV2En = {
   "characters.library.edit": "Edit",
   "characters.library.regenerate": "Regenerate",
   "characters.library.delete": "Delete",
+  "characters.library.invalid_spec":
+    "Check field lengths, unique traits and accessories, and palette contrast.",
+  "characters.library.load_latest": "Load latest version",
   "characters.v2.close": "Close",
   "characters.v2.saved": "Saved",
   "characters.draft_failed.title": "Draft not created",
@@ -273,6 +276,9 @@ export const charactersV2Ar: Record<CharactersV2Id, string> = {
   "characters.library.edit": "تعديل",
   "characters.library.regenerate": "إعادة إنشاء",
   "characters.library.delete": "حذف",
+  "characters.library.invalid_spec":
+    "تحقّق من طول الحقول، وتفرّد الصفات والإكسسوارات، وتباين الألوان.",
+  "characters.library.load_latest": "تحميل أحدث نسخة",
   "characters.v2.close": "إغلاق",
   "characters.v2.saved": "تم الحفظ",
   "characters.draft_failed.title": "لم تُنشأ المسودة",

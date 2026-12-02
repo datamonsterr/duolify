@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerNavigator } from "../../lib/navigation";
@@ -109,11 +110,15 @@ describe("character request Feedback", () => {
     expect(alert).toHaveClass("guided-feedback", "danger");
     expect(alert).toHaveTextContent(copy);
     expect(alert).not.toHaveTextContent(code);
+    expect(
+      within(alert).queryByRole("button", { name: "أعد محاولة الاتصال" }),
+    ).toBeNull();
     if (code === "insufficient_credits") {
       const navigate = vi.fn();
       registerNavigator(navigate);
       const link = screen.getByRole("link", { name: "راجع رصيدك" });
       expect(link).toHaveAttribute("href", "/credits");
+      expect(link).toHaveClass("duo-button", "quiet");
       fireEvent.click(link);
       expect(navigate).toHaveBeenCalledWith("/credits");
     } else {
@@ -121,13 +126,32 @@ describe("character request Feedback", () => {
     }
   });
 
-  it("localizes a network error without exposing its message", async () => {
+  it("offers Retry connection only for fetch TypeError and offline failures", async () => {
+    const availability = vi.spyOn(characterCreation, "availability");
     vi.spyOn(characterCreation, "quote").mockRejectedValue(
       new TypeError("Failed to fetch"),
     );
     const alert = await review();
     expect(alert).toHaveTextContent("تحقّق من اتصالك وحاول مرة أخرى.");
     expect(alert).not.toHaveTextContent("Failed to fetch");
+    const retry = within(alert).getByRole("button", {
+      name: "أعد محاولة الاتصال",
+    });
+    fireEvent.click(retry);
+    await waitFor(() => expect(availability).toHaveBeenCalledTimes(2));
+  });
+
+  it("offers Retry connection when the browser is offline", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    vi.spyOn(characterCreation, "quote").mockRejectedValue(
+      new Error("offline"),
+    );
+    const alert = await review();
+    expect(alert).toHaveTextContent("تحقّق من اتصالك وحاول مرة أخرى.");
+    expect(
+      within(alert).getByRole("button", { name: "أعد محاولة الاتصال" }),
+    ).toBeInTheDocument();
+    online.mockRestore();
   });
 
   it("initializes and hands off the description of a failed draft", async () => {

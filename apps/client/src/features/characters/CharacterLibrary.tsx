@@ -1,8 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import { Button } from "../design/Button";
+import { Feedback } from "../design/chat/Feedback";
+import { AuthError } from "../accounts/session";
 import { useCharacterT } from "./useCharacterT";
-import { draftFailureMessageKey, type CharactersV2Id } from "./messages";
+import {
+  characterRequestFailureMessageKey,
+  draftFailureMessageKey,
+  type CharactersV2Id,
+} from "./messages";
 import { characterLibrary, type CharacterRecord } from "./library";
 import type { CharacterSpec, Accessory, Expression } from "./types";
 import { compileRigSvg } from "./rig";
@@ -23,8 +29,17 @@ const GuidedCharacterCreate = lazy(() =>
   })),
 );
 
-function failure(error: unknown) {
-  return error instanceof Error ? error.message : "Connect and retry.";
+function failure(error: unknown): CharactersV2Id {
+  if (
+    error instanceof TypeError ||
+    (typeof navigator !== "undefined" && !navigator.onLine)
+  ) {
+    return "characters.request_failed.connection";
+  }
+  if (error instanceof AuthError || error instanceof Error) {
+    return characterRequestFailureMessageKey(error.message);
+  }
+  return "characters.request_failed.generic";
 }
 
 export function CharacterPreview({
@@ -78,7 +93,7 @@ export function CharacterLibrary() {
   const [chat, setChat] = useState(false);
   const [draft, setDraft] = useState<CharacterSpec | null>(null);
   const [deleting, setDeleting] = useState<CharacterRecord | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<CharactersV2Id | null>(null);
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
   const [reload, setReload] = useState(0);
@@ -90,7 +105,7 @@ export function CharacterLibrary() {
       .then((value) => {
         if (active) {
           setRecords(value);
-          setError("");
+          setError(null);
         }
       })
       .catch((err) => {
@@ -103,19 +118,17 @@ export function CharacterLibrary() {
   function close() {
     setSelected(null);
     setDraft(null);
-    setError("");
+    setError(null);
     setTimeout(() => title.current?.focus(), 0);
   }
   async function save() {
     if (!draft || !selected || pending) return;
     if (!validateCharacterSpec(draft).valid) {
-      setError(
-        "invalid_spec: Check field lengths, unique traits/accessories and palette contrast.",
-      );
+      setError("characters.library.invalid_spec");
       return;
     }
     setPending(true);
-    setError("");
+    setError(null);
     try {
       const updated = await characterLibrary.edit(selected, draft);
       setRecords((current) =>
@@ -175,7 +188,7 @@ export function CharacterLibrary() {
               setRetryPrompt(creator.draftPrompt);
             }
             setCreator(null);
-            setError("");
+            setError(null);
           }}
           onSaved={(record) => {
             setRecords((current) => [
@@ -184,7 +197,7 @@ export function CharacterLibrary() {
             ]);
             if (creator.promptJob) forgetCharacterJob(creator.promptJob);
             if (!creator.record || creator.promptJob) setCreator(null);
-            setError("");
+            setError(null);
           }}
         />
       )}
@@ -259,13 +272,20 @@ export function CharacterLibrary() {
         />
       )}
       {notice && <p role="status">{notice}</p>}
-      {error && (
-        <div role="alert">
-          <p>{error}</p>
-          <Button variant="secondary" onClick={() => setReload((n) => n + 1)}>
-            Retry connection
-          </Button>
-          {error === "version_conflict" && selected && (
+      {error && !deleting && (
+        <Feedback
+          tone="danger"
+          blocking
+          title={t("characters.request_failed.title")}
+          action={
+            error === "characters.request_failed.connection"
+              ? t("characters.request_failed.retry_connection")
+              : undefined
+          }
+          onAction={() => setReload((n) => n + 1)}
+        >
+          <p>{t(error)}</p>
+          {error === "characters.draft_failed.version_conflict" && selected && (
             <Button
               variant="secondary"
               onClick={() => {
@@ -275,14 +295,14 @@ export function CharacterLibrary() {
                 if (latest) {
                   setSelected(latest);
                   setDraft(structuredClone(latest.spec));
-                  setError("");
+                  setError(null);
                 }
               }}
             >
-              Load latest version
+              {t("characters.library.load_latest")}
             </Button>
           )}
-        </div>
+        </Feedback>
       )}
       {records === null && !error && <p role="status">Loading characters…</p>}
       {!selected && !creator && records && (
@@ -305,7 +325,7 @@ export function CharacterLibrary() {
                   setSelected(record);
                   setDraft(structuredClone(record.spec));
                   setNotice("");
-                  setError("");
+                  setError(null);
                 }}
               >
                 {t("characters.library.edit")}
@@ -337,7 +357,10 @@ export function CharacterLibrary() {
                 <Button
                   variant="quiet"
                   aria-label={`${t("characters.library.delete")} ${record.spec.info.name}`}
-                  onClick={() => setDeleting(record)}
+                  onClick={() => {
+                    setError(null);
+                    setDeleting(record);
+                  }}
                 >
                   {t("characters.library.delete")}
                 </Button>
@@ -540,7 +563,10 @@ export function CharacterLibrary() {
             aria-modal="true"
             aria-label="Delete character"
             onKeyDown={(e) => {
-              if (e.key === "Escape" && !pending) setDeleting(null);
+              if (e.key === "Escape" && !pending) {
+                setDeleting(null);
+                setError(null);
+              }
               if (e.key === "Tab") {
                 const buttons =
                   e.currentTarget.querySelectorAll<HTMLButtonElement>("button");
@@ -559,7 +585,15 @@ export function CharacterLibrary() {
             }}
           >
             <h2>Delete {deleting.spec.info.name}?</h2>
-            {error && <p role="alert">{error}</p>}
+            {error && (
+              <Feedback
+                tone="danger"
+                blocking
+                title={t("characters.request_failed.title")}
+              >
+                <p>{t(error)}</p>
+              </Feedback>
+            )}
             <p>
               Future choices use a safe default. Previous lessons retain their
               saved version.
@@ -570,6 +604,7 @@ export function CharacterLibrary() {
                 variant="secondary"
                 onClick={() => {
                   setDeleting(null);
+                  setError(null);
                   title.current?.focus();
                 }}
               >

@@ -21,10 +21,17 @@ const terminal = (j: CreateJob) =>
   ["succeeded", "failed", "rejected", "cancelled"].includes(j.state);
 const draftHandoff = (job: CreateJob) =>
   job.state === "failed" || (job.state === "succeeded" && !!job.draft);
-const requestFailure = (error: unknown): CharactersV2Id =>
-  error instanceof AuthError
+const requestFailure = (error: unknown): CharactersV2Id => {
+  if (
+    error instanceof TypeError ||
+    (typeof navigator !== "undefined" && !navigator.onLine)
+  ) {
+    return "characters.request_failed.connection";
+  }
+  return error instanceof AuthError
     ? characterRequestFailureMessageKey(error.message)
     : "characters.request_failed.connection";
+};
 export function CreateCharacter({
   record,
   initialPrompt = "",
@@ -59,6 +66,8 @@ export function CreateCharacter({
   const notified = useRef("");
   const submittedPrompt = useRef<string>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
+  const promptField = useRef<HTMLTextAreaElement>(null);
+  const pendingPromptFocus = useRef(Boolean(initialPrompt));
   // Recovery contains an opaque job ID only. The source description stays in
   // memory while reviewing a proposed draft. Every API read checks ownership.
   const recoveryKey = characterJobRecoveryKey();
@@ -168,6 +177,16 @@ export function CreateCharacter({
   const busy =
     pending ||
     (!!job && ["screening", "queued", "running"].includes(job.state));
+  useEffect(() => {
+    if (!pendingPromptFocus.current) return;
+    if (available === true && !busy && (!job || !terminal(job))) {
+      pendingPromptFocus.current = false;
+      promptField.current?.focus();
+    } else if (available === false) {
+      pendingPromptFocus.current = false;
+      heading.current?.focus();
+    }
+  }, [available, busy, job]);
   const terminalFailure =
     job &&
     terminal(job) &&
@@ -212,7 +231,7 @@ export function CreateCharacter({
               : "characters.draft_failed.title",
           )}
           action={
-            error && !needsCredits
+            error === "characters.request_failed.connection"
               ? t("characters.request_failed.retry_connection")
               : undefined
           }
@@ -226,7 +245,7 @@ export function CreateCharacter({
             <p>{t("characters.draft_failed.previous_unchanged")}</p>
           )}
           {needsCredits && (
-            <AppLink href="/credits">
+            <AppLink className="duo-button quiet" href="/credits">
               {t("characters.request_failed.credits_link")}
             </AppLink>
           )}
@@ -243,6 +262,7 @@ export function CreateCharacter({
             <label>
               Describe your original character
               <textarea
+                ref={promptField}
                 aria-label="Describe your original character"
                 value={prompt}
                 maxLength={3000}

@@ -58,9 +58,10 @@ it("preserves an unsafe rejected draft and keeps preview sandboxed", async () =>
   const bio = screen.getByLabelText("Bio");
   fireEvent.change(bio, { target: { value: "My private draft" } });
   fireEvent.click(screen.getByRole("button", { name: "Save free edit" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "screening_unavailable",
-  );
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveClass("guided-feedback", "danger");
+  expect(alert).toHaveTextContent("Safety screening is unavailable right now.");
+  expect(alert).not.toHaveTextContent("screening_unavailable");
   expect(bio).toHaveValue("My private draft");
   expect(screen.getByTitle("Character preview")).toHaveAttribute("sandbox", "");
   expect(characterLibrary.edit).toHaveBeenCalledWith(
