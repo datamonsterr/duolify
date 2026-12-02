@@ -11,8 +11,9 @@ One term, one meaning. Use these words in code, specs and UI copy.
 | **Lesson** | One short learning session. Content is a deck of slides plus a lesson test. Generated only when the learner reaches it (see *Gated generation*). |
 | **Slide** | One small, self-contained Motion HTML document that plays an animation of a few seconds and can pause, replay and step. A lesson has many slides. |
 | **Motion HTML** | HTML + CSS + JS animation content, rendered live in a sandboxed webview. Never rendered to MP4. |
-| **Slide manifest** | JSON that lists a lesson's slides, durations, assets and checkpoints. |
+| **Slide manifest** | JSON that lists a lesson's slides, durations, assets and checkpoints. It never carries assignments. |
 | **Lesson test** | Quiz at the end of a lesson. The learner passes only by answering every question correctly. A wrong answer shows the correction, then a *retry variant* is queued. |
+| **Lesson assignment** | A mid-lesson exercise or the Lesson test, stored in the Lesson assignment document (one versioned JSON document per Lesson, outside the Slide bundle) and shown over the paused Slide at its anchored Slide and time. |
 | **Retry variant** | A paraphrased question on the same topic as a missed question, with paraphrased answer choices. Asked later in the same lesson test; it must be answered correctly to pass. |
 | **Gated generation** | The engine generates lesson N+1 only after the learner passes lesson N's test. |
 | **Course preview** | Example slides and a sample outline shown before the learner commits to generating a course. |
