@@ -2999,4 +2999,37 @@ mod tests {
         assert_eq!(result["attempt_count"], 2);
         assert_eq!(result["attempts"][0]["delivered"], false);
     }
+
+    #[tokio::test]
+    async fn live_outline_chat_change_unavailable_scores_failure_without_aborting() {
+        let outline = serde_json::json!([{
+            "id": "u1",
+            "title": "Basics",
+            "lessons": [{"id": "l1", "title": "Intro", "goal": "Learn basics"}]
+        }]);
+        let router = live_router(&[
+            ("tencent/hy4-flash", "not json"),
+            ("z-ai/glm-5.3-flash", "still not json"),
+        ]);
+        let runner = Runner::with_router(router, "live", false);
+        let case = live_case(
+            "outline_chat_change",
+            serde_json::json!({
+                "outline": outline,
+                "request": "Add a lesson on fermentation"
+            }),
+            &[("path_equals", r#"{"path":"unavailable","expected":false}"#)],
+        );
+        let report = runner
+            .run_cases(vec![case], &Thresholds::default())
+            .await
+            .unwrap();
+        let r = &report.results[0];
+        assert!(!r.passed);
+        assert!(r.critical_failed);
+        assert!(report.critical_failure);
+        let out: serde_json::Value = serde_json::from_str(&r.output).unwrap();
+        assert_eq!(out["unavailable"], true);
+        assert_eq!(out["applied"], outline);
+    }
 }

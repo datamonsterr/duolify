@@ -610,7 +610,11 @@ pub async fn evaluate(
                 .as_deref()
                 .and_then(|t| outline::parse(&base, t).ok())
                 .unwrap_or_default();
-            let applied = outline::apply(&base, &ops)?;
+            let applied = if ops.is_empty() {
+                base.clone()
+            } else {
+                outline::apply(&base, &ops)?
+            };
             let mut kinds = serde_json::Map::new();
             for op in &ops {
                 let n = kinds.get(&op.kind).and_then(Value::as_u64).unwrap_or(0);
