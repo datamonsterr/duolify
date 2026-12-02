@@ -1,0 +1,160 @@
+// TEMPORARY (design audit capture, not committed): screenshots every main view at
+// desktop 1440 / mobile 390 in light and dark on the mock-provider stack.
+import type { Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { awaitFirstCheckIn, createCourse } from "./course";
+import { playOpenedLesson } from "./lesson";
+import { expect, signUp, test, uniqueEmail, type Flow } from "./stack";
+
+const out = process.env.DESIGN_SHOTS_DIR ?? "/tmp/design-shots";
+mkdirSync(out, { recursive: true });
+
+const variants = [
+  { id: "desktop-light", width: 1440, height: 900, scheme: "light" },
+  { id: "desktop-dark", width: 1440, height: 900, scheme: "dark" },
+  { id: "mobile-light", width: 390, height: 844, scheme: "light" },
+  { id: "mobile-dark", width: 390, height: 844, scheme: "dark" },
+] as const;
+
+const noop: Flow = { id: "X", step: async () => {}, defect: () => {} };
+
+async function settle(page: Page) {
+  await page.waitForLoadState("networkidle", { timeout: 4_000 }).catch(() => {});
+  await page.waitForTimeout(600);
+}
+
+async function shoot(page: Page, name: string, only?: string[]) {
+  for (const v of variants) {
+    if (only && !only.includes(v.id)) continue;
+    await page.setViewportSize({ width: v.width, height: v.height });
+    await page.emulateMedia({ colorScheme: v.scheme, reducedMotion: "reduce" });
+    await settle(page);
+    await page.screenshot({
+      path: path.join(out, `${name}--${v.id}.png`),
+      fullPage: true,
+    });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light" });
+}
+
+async function route(page: Page, url: string, name: string, only?: string[]) {
+  try {
+    await page.goto(url);
+    await settle(page);
+    await shoot(page, name, only);
+  } catch (e) {
+    console.log(`capture failed ${name}: ${String(e)}`);
+  }
+}
+
+async function step(page: Page, name: string, fn: () => Promise<void>, only?: string[]) {
+  try {
+    await fn();
+    await settle(page);
+    await shoot(page, name, only);
+  } catch (e) {
+    console.log(`capture failed ${name}: ${String(e)}`);
+  }
+}
+
+test.use({ flowId: "ZZ" });
+test.setTimeout(900_000);
+
+test("design capture", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Logged-out welcome / sign-in.
+  await route(page, "/sign-in", "s01-welcome");
+  await route(page, "/sign-in?returnTo=%2Fcourses%2Fcreate", "s01-welcome-return", ["desktop-light"]);
+
+  // New learner with onboarding kept, to capture the first-run tour.
+  await signUp(page, uniqueEmail("zz"), undefined, "/courses/create");
+  await awaitFirstCheckIn(page);
+  await shoot(page, "s04-create-start");
+  await createCourse(page);
+  await settle(page);
+  const courseUrl = new URL(page.url()).pathname;
+  const courseId = courseUrl.split("/").pop()!;
+  await shoot(page, "s08-path");
+
+  // Prepare and open the first lesson.
+  let lessonUrl = "";
+  try {
+    await page.getByRole("button", { name: /Prepare lesson/i }).first().click();
+    await shoot(page, "s08-path-prepare-quote", ["desktop-light", "mobile-light"]);
+    await page.getByRole("button", { name: "Accept terms" }).click();
+    const start = page.getByRole("link", { name: /Start lesson/i }).first();
+    await expect(start).toBeVisible({ timeout: 180_000 });
+    await shoot(page, "s08-path-lesson-ready");
+    await start.click();
+    await expect(page).toHaveURL(/\/lesson\/[^/]+$/);
+    lessonUrl = new URL(page.url()).pathname;
+    await expect(page.getByText(/Slide 1 of \d+/)).toBeVisible();
+    await shoot(page, "s09-player");
+    await step(page, "s09-sheet-ask-tutor", async () => {
+      await page.getByRole("button", { name: "Ask tutor", exact: true }).click();
+    }, ["desktop-light", "mobile-light", "desktop-dark"]);
+    await page.keyboard.press("Escape");
+    await step(page, "s09-sheet-quick-note", async () => {
+      await page.goto(lessonUrl);
+      await expect(page.getByText(/Slide 1 of \d+/)).toBeVisible();
+      await page.getByRole("button", { name: "Quick note", exact: true }).click();
+    }, ["desktop-light", "mobile-light", "desktop-dark"]);
+    await page.goto(lessonUrl);
+    await playOpenedLesson(page, noop);
+    await shoot(page, "s09-player-last-slide", ["desktop-light", "mobile-light"]);
+    await page.getByRole("link", { name: "Take lesson test" }).click();
+    await settle(page);
+    await shoot(page, "s10-test");
+    // Answer with the first option each time, then capture whatever result state appears.
+    for (let i = 0; i < 12; i++) {
+      const radio = page.getByRole("radio").first();
+      if (!(await radio.isVisible().catch(() => false))) break;
+      await radio.check().catch(() => {});
+      const btn = page.getByRole("button", { name: /^(Check|Submit|Next|Continue)/ }).first();
+      if (await btn.isVisible().catch(() => false)) await btn.click().catch(() => {});
+      await settle(page);
+      if (i === 0) await shoot(page, "s10-test-feedback", ["desktop-light", "mobile-light"]);
+    }
+    await shoot(page, "s10-s12-test-result");
+  } catch (e) {
+    console.log(`lesson capture failed: ${String(e)}`);
+  }
+
+  const routes: [string, string][] = [
+    ["/", "d1-learn-home"],
+    ["/courses", "s03-courses"],
+    ["/courses/create", "s04-create"],
+    [courseUrl, "s08-path-after"],
+    ["/profile", "profile"],
+    ["/streak", "s13-streak"],
+    ["/leagues", "s13-leagues"],
+    ["/friends", "s14-friends"],
+    ["/credits", "s16-wallet"],
+    ["/credits/billing", "s17-shop-billing"],
+    ["/notes", "s21-notes"],
+    ["/bookmarks", "s21-bookmarks"],
+    ["/settings", "s23-settings"],
+    ["/settings/characters", "s23-settings-characters"],
+    ["/more", "more"],
+    ["/marketplace", "e15-market"],
+    ["/moderation", "d3-moderator"],
+    [`/courses/${courseId}/cast`, "course-cast"],
+    ["/analytics", "analytics"],
+    ["/nope-404", "not-found"],
+  ];
+  for (const [url, name] of routes) await route(page, url, name);
+
+  await step(page, "e15-share", async () => {
+    await page.goto(courseUrl);
+    await settle(page);
+    await page.getByRole("button", { name: /Share course/ }).first().click();
+  }, ["desktop-light", "mobile-light"]);
+  await step(page, "e16-steer", async () => {
+    await page.goto(courseUrl);
+    await settle(page);
+    await page.getByRole("button", { name: /Steer (course|your course)/ }).first().click();
+  }, ["desktop-light", "mobile-light"]);
+  if (lessonUrl) await route(page, lessonUrl, "s09-player-revisit", ["desktop-light"]);
+});
