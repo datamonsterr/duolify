@@ -438,6 +438,21 @@ func (s *Service) Release(ctx context.Context, owner, id string) (Reservation, e
 	return s.finalize(ctx, owner, id, nil, true, nil)
 }
 
+type lessonPlanPresentKey struct{}
+
+// WithLessonPlanPresent annotates ctx with whether GenerateLesson included the Lesson stub's stored plan.
+func WithLessonPlanPresent(ctx context.Context, present bool) context.Context {
+	return context.WithValue(ctx, lessonPlanPresentKey{}, present)
+}
+
+func applyLessonGenerationProperties(ctx context.Context, action string, properties map[string]any) {
+	if action != "lesson_content" {
+		return
+	}
+	present, _ := ctx.Value(lessonPlanPresentKey{}).(bool)
+	properties["plan_present"] = present
+}
+
 // Settle is an internal trusted engine consumer; no public usage submission route exists.
 func (s *Service) Settle(ctx context.Context, owner, id string, usage []*enginev1.Usage) (Reservation, error) {
 	return s.finalize(ctx, owner, id, usage, false, nil)
@@ -609,7 +624,9 @@ func (s *Service) finalize(ctx context.Context, owner, id string, usage []*engin
 		}
 	}
 	if len(usage) == 0 && state == "running" && q.Action != "character_create" {
-		if err = insertOutbox(ctx, tx, owner, id+":usage:unavailable", "$ai_generation", map[string]any{"source": "api", "platform": "web", "app_version": "development", "feature": q.Action, "pricing_version": q.PricingVersion, "provider": q.Rate.Provider, "model": q.Rate.Model, "usage_available": false, "succeeded": false, "provider_cost_nanos": hold, "error_code": "timeout"}); err != nil {
+		properties := map[string]any{"source": "api", "platform": "web", "app_version": "development", "feature": q.Action, "pricing_version": q.PricingVersion, "provider": q.Rate.Provider, "model": q.Rate.Model, "usage_available": false, "succeeded": false, "provider_cost_nanos": hold, "error_code": "timeout"}
+		applyLessonGenerationProperties(ctx, q.Action, properties)
+		if err = insertOutbox(ctx, tx, owner, id+":usage:unavailable", "$ai_generation", properties); err != nil {
 			return result, err
 		}
 	}
@@ -618,6 +635,7 @@ func (s *Service) finalize(ctx context.Context, owner, id string, usage []*engin
 			continue
 		} // Character jobs own late-attempt telemetry too.
 		properties := map[string]any{"source": "api", "platform": "web", "app_version": "development", "feature": q.Action, "pricing_version": q.PricingVersion, "provider": u.Provider, "model": u.Model, "input_tokens": u.InputTokens, "output_tokens": u.OutputTokens, "cache_write_tokens": u.CacheWriteTokens, "cache_read_tokens": u.CacheReadTokens, "narration_characters": u.NarrationCharacters, "fallback_used": u.FallbackUsed, "attempt": u.Attempt, "latency_ms": u.LatencyMs, "succeeded": u.Delivered && validationErr == nil, "usage_available": !u.UsageUnavailable, "usage_estimated": u.Estimated, "prompt_mode": u.PromptMode, "router_source": u.RouterSource, "skill_count": u.SkillCount}
+		applyLessonGenerationProperties(ctx, q.Action, properties)
 		if u.ErrorCode != "" {
 			properties["error_code"] = u.ErrorCode
 		}

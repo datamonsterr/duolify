@@ -40,3 +40,36 @@ func TestAIGenerationGeneratesTraceIDAndSkipsUnknownCost(t *testing.T) {
 		t.Fatal("latency must be absent when unknown")
 	}
 }
+
+func TestAIGenerationSanitizesPlanPresent(t *testing.T) {
+	for _, want := range []bool{true, false} {
+		got := safeProperties("$ai_generation", map[string]any{
+			"source": "api", "platform": "web", "app_version": "0.1.0",
+			"feature": "lesson_content", "plan_present": want,
+		})
+		if v, ok := got["plan_present"].(bool); !ok || v != want {
+			t.Fatalf("plan_present=%v (ok=%v), want %v", got["plan_present"], ok, want)
+		}
+	}
+	omitted := safeProperties("$ai_generation", map[string]any{
+		"source": "api", "platform": "web", "app_version": "0.1.0",
+		"feature": "outline",
+	})
+	if _, ok := omitted["plan_present"]; ok {
+		t.Fatalf("plan_present must stay absent when omitted: %v", omitted)
+	}
+	bad := safeProperties("$ai_generation", map[string]any{
+		"source": "api", "platform": "web", "app_version": "0.1.0",
+		"feature": "lesson_content", "plan_present": "true",
+	})
+	if _, ok := bad["plan_present"]; ok {
+		t.Fatalf("non-boolean plan_present must be dropped: %v", bad)
+	}
+	other := safeProperties("lesson_generated", map[string]any{
+		"source": "api", "platform": "web", "app_version": "0.1.0",
+		"course_id": "c1", "lesson_id": "l1", "plan_present": true,
+	})
+	if _, ok := other["plan_present"]; ok {
+		t.Fatalf("non-$ai_generation event must drop plan_present: %v", other)
+	}
+}
