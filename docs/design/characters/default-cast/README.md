@@ -6,7 +6,7 @@
 
 Rendered with the real `original-v1` rig (`compileRigSvg` in `apps/client/src/features/characters/rig.ts`) from the specs in `fixtures.ts`. Regenerate with `mise run client:character-sheet`; output is deterministic.
 
-Files: `sheet.svg`, `sheet-dark.svg` (dark background), `sheet.png`, and one SVG per character and expression (`<name>-<expression>.svg`).
+Files: `sheet.svg` and `sheet.png` (light canvas), `sheet-dark.svg` and `sheet-dark.png` (dark canvas, with a light rim so dark outlines stay visible), and one SVG per character and expression (`<name>-<expression>.svg`).
 
 ## Characters
 
@@ -30,8 +30,10 @@ The rig emits static SVG with no animation of its own, so every expression is al
 - Glint and Moss "thinking" eyes are asymmetric by design (one raised brow).
 - Echo's glasses sit over the eyes and overlap them slightly.
 
+- Design review (2026-12-03): Moss's greens (`#38B000`, `#70E000`) compete with the action green, the lime progress colour and Buo, the green mascot. Echo's sleepy eyes look the same in idle, happy, sad and celebrate, and celebrate reads as surprise (open "O" mouth) on all three. Changing the art changes the shipped built-in fixtures, so it waits for the owner's answer to question 1.
+
 ## Questions for the owner
 
-1. Approve the art as is, or request changes (say which character and expression)?
+1. Approve the art as is, or request changes (say which character and expression)? The design review suggests moving Moss off the green hue family, giving Echo distinct eyes per expression and a wide smile for celebrate.
 2. What are the final names to replace "Provisional Glint", "Provisional Moss" and "Provisional Echo"?
 3. Confirm that none of the three resembles a third-party character or likeness.
