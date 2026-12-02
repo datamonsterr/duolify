@@ -187,7 +187,9 @@ flow and the reverse-engineering flow are in `docs/agents/` (`skills.md`,
 coordinates work packages in separate git worktrees; merge reviewed commits
 through the bootstrap branch. Branch from `main`, open a draft PR early and use
 Conventional Commits. A task is complete after its PR merges into `main`; remove
-its worktree with `git worktree remove <path>` afterwards.
+its worktree with `git worktree remove <path>` afterwards. Orca workspaces run
+`orca.yaml` on creation: they copy untracked `.env` files from the main checkout
+(falling back to `.env.example`), install mise tools and client dependencies.
 
 ## Human-required steps
 

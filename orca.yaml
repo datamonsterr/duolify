@@ -1,0 +1,26 @@
+# Orca workspace hooks. Vars Orca sets: ORCA_ROOT_PATH (main checkout),
+# ORCA_WORKTREE_PATH (new workspace), ORCA_WORKSPACE_NAME, ORCA_WORKTREE_ID.
+setupAgentStartupPolicy: start-immediately
+scripts:
+  setup: |
+    set -euo pipefail
+    cd "$ORCA_WORKTREE_PATH"
+
+    # 1. Env: copy every untracked .env / .env.* / .dev.vars from the main checkout.
+    (cd "$ORCA_ROOT_PATH" && find . -maxdepth 4 \
+      \( -name node_modules -o -name .git -o -name target -o -name dist -o -name .state -o -name worktrees \) -prune \
+      -o -type f \( -name '.env' -o -name '.env.*' -o -name '.dev.vars' \) ! -name '*.example' -print) |
+    while IFS= read -r f; do
+      [ -e "$f" ] || { mkdir -p "$(dirname "$f")"; cp -p "$ORCA_ROOT_PATH/$f" "$f"; echo "env: $f"; }
+    done
+    [ -e .env ] || { cp .env.example .env; echo "env: .env from .env.example (fill secrets)"; }
+
+    # 2. Toolchain: trust this path; install only versions not already in mise's shared dir.
+    mise trust --quiet
+    mise install --quiet
+
+    # 3. JS deps only (client). pnpm hard-links from its global store, so this is near-offline.
+    #    Go/Rust fetch lazily into shared caches on first build: nothing to do here.
+    mise exec -- pnpm install --frozen-lockfile --prefer-offline
+  archive: |
+    cd "$ORCA_WORKTREE_PATH" && mise trust --untrust --quiet || true
