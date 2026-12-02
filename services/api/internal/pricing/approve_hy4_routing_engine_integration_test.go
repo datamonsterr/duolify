@@ -16,7 +16,7 @@ import (
 )
 
 // The ACTIVE approved version, not just the newest hy4 migration file, matches engine/config/models.toml,
-// and the startup check finds no gap when the engine reports provider openrouter for both routes.
+// and the startup check finds no gap for the engine providers LLM_PROVIDER selects (zai or openrouter).
 func TestActiveApprovedPricingMatchesEngineRoutes(t *testing.T) {
 	ctx := t.Context()
 	container, err := postgres.Run(ctx, "postgres:18", postgres.WithDatabase("active_routes"), postgres.WithUsername("fixture"), postgres.WithPassword("test-only"), postgres.BasicWaitStrategies())
@@ -74,11 +74,28 @@ func TestActiveApprovedPricingMatchesEngineRoutes(t *testing.T) {
 		t.Fatalf("only %d quoted actions compared with the engine for %s", checked, cfg.Version)
 	}
 
-	var logs bytes.Buffer
-	CheckActiveRoutes(ctx, db.Pool, slog.New(slog.NewJSONHandler(&logs, nil)), func(context.Context) ([]string, error) {
-		return []string{"openrouter", "openrouter"}, nil
-	})
-	if logs.Len() != 0 {
-		t.Fatalf("startup route check reported: %s", logs.String())
+	// Under the default LLM_PROVIDER (zai) the engine serves every text task as zai/glm-5.3-flash with a
+	// same-model retry and reports providers [zai, zai]; ActionModels above stays the openrouter route.
+	zai := policy.ForProvider(ProviderZai)
+	for action := range quotedActionTasks {
+		if _, ok := cfg.Actions[action]; !ok {
+			continue
+		}
+		key := zai.ActionModels[action]
+		primary, fallbacks := zai.Models[key], zai.Fallbacks(key)
+		if primary.Provider != "zai" || primary.Model != "glm-5.3-flash" || len(fallbacks) != 1 || fallbacks[0].Provider != "zai" || fallbacks[0].Model != "glm-5.3-flash" {
+			t.Errorf("active %s: %s quotes %+v -> %+v under zai, engine serves zai/glm-5.3-flash -> zai/glm-5.3-flash", cfg.Version, action, primary, fallbacks)
+		}
+	}
+
+	for provider, engine := range map[string][]string{ProviderZai: {"zai", "zai"}, ProviderOpenRouter: {"openrouter", "openrouter"}} {
+		withLLMProvider(t, provider)
+		var logs bytes.Buffer
+		CheckActiveRoutes(ctx, db.Pool, slog.New(slog.NewJSONHandler(&logs, nil)), func(context.Context) ([]string, error) {
+			return engine, nil
+		})
+		if logs.Len() != 0 {
+			t.Fatalf("LLM_PROVIDER=%s: startup route check reported: %s", provider, logs.String())
+		}
 	}
 }

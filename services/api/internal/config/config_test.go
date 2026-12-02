@@ -22,6 +22,10 @@ func TestLoad(t *testing.T) {
 		{"tracer enabled", "LESSON_TEST_TRACER_ENABLED", "true", ""},
 		{"tracer kill switch", "LESSON_TEST_TRACER_ENABLED", "false", ""},
 		{"tls engine", "ENGINE_ADDR", "https://engine:50051", ""},
+		{"zai provider", "LLM_PROVIDER", "zai", ""},
+		{"openrouter provider", "LLM_PROVIDER", "openrouter", ""},
+		{"unknown provider", "LLM_PROVIDER", "anthropic", "LLM_PROVIDER"},
+		{"provider is case sensitive", "LLM_PROVIDER", "ZAI", "LLM_PROVIDER"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			env := map[string]string{"DATABASE_URL": "postgres://localhost:5432/local", "REDIS_URL": "redis://localhost:6379/0", "ENGINE_ADDR": "http://localhost:50051"}
@@ -46,6 +50,9 @@ func TestLoad(t *testing.T) {
 			}
 			if tt.key == "LESSON_TEST_TRACER_ENABLED" && tt.value == "true" && !cfg.LessonTestTracerEnabled {
 				t.Fatal("lesson test tracer enabled ignored")
+			}
+			if want := map[string]string{"defaults": "zai", "zai provider": "zai", "openrouter provider": "openrouter"}[tt.name]; want != "" && cfg.LLMProvider != want {
+				t.Fatalf("LLMProvider=%q, want %q (same variable and default as the engine)", cfg.LLMProvider, want)
 			}
 			if tt.name == "defaults" && !cfg.LessonTestTracerEnabled {
 				t.Fatal("lesson test tracer must default to enabled (ADR 0017)")

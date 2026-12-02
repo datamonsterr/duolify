@@ -32,16 +32,19 @@ type ModelRate struct {
 
 // QuotePolicy is immutable Pricing config data owned by its version.
 type QuotePolicy struct {
-	FreeConcurrency           int64                `json:"free_concurrency"`
-	MaxAttempts               int64                `json:"max_attempts"`
-	FallbackModels            map[string]string    `json:"fallback_models"`
-	TTLSeconds                int64                `json:"ttl_seconds"`
-	USDNanosPerCredit         int64                `json:"usd_nanos_per_credit"`
-	AudioUSDNanosPerCharacter int64                `json:"audio_usd_nanos_per_character"`
-	AudioModel                string               `json:"audio_model"`
-	Voices                    []string             `json:"voices"`
-	ActionModels              map[string]string    `json:"action_models"`
-	Models                    map[string]ModelRate `json:"models"`
+	FreeConcurrency           int64             `json:"free_concurrency"`
+	MaxAttempts               int64             `json:"max_attempts"`
+	FallbackModels            map[string]string `json:"fallback_models"`
+	TTLSeconds                int64             `json:"ttl_seconds"`
+	USDNanosPerCredit         int64             `json:"usd_nanos_per_credit"`
+	AudioUSDNanosPerCharacter int64             `json:"audio_usd_nanos_per_character"`
+	AudioModel                string            `json:"audio_model"`
+	Voices                    []string          `json:"voices"`
+	ActionModels              map[string]string `json:"action_models"`
+	// ProviderActionModels optionally maps an LLM provider (LLM_PROVIDER) to its own action -> model key
+	// route; see ForProvider. Absent in versions that predate provider routes.
+	ProviderActionModels map[string]map[string]string `json:"provider_action_models,omitempty"`
+	Models               map[string]ModelRate         `json:"models"`
 }
 
 // Fallbacks returns the rates of the ordered fallback chain behind the model key, nearest first.
@@ -425,7 +428,8 @@ func (s *Quotes) createVersion(ctx context.Context, owner string, in QuoteInput,
 	if err = json.Unmarshal(row.Policy, &policy); err != nil {
 		return Quote{}, err
 	}
-	policy = AllowVoices(policy, s.approvedVoices)
+	// Quote on the route the engine serves for LLM_PROVIDER; the snapshot keeps the resolved policy.
+	policy = AllowVoices(policy, s.approvedVoices).ForProvider(LLMProvider())
 	quote, err := CalculateQuote(c, policy, in, row.QuotedAt.Time)
 	if err != nil {
 		return Quote{}, err
@@ -456,7 +460,7 @@ func (s *Quotes) Bounds(ctx context.Context, in QuoteInput) (map[string]int64, e
 	if err = json.Unmarshal(row.Policy, &policy); err != nil {
 		return nil, err
 	}
-	q, err := CalculateQuote(c, policy, in, row.QuotedAt.Time)
+	q, err := CalculateQuote(c, policy.ForProvider(LLMProvider()), in, row.QuotedAt.Time)
 	return q.Bounds, err
 }
 
@@ -480,7 +484,7 @@ func (s *Quotes) LessonCredits(ctx context.Context) (int64, error) {
 	if json.Unmarshal(c.Limits, &limits) == nil {
 		_ = json.Unmarshal(limits["lesson_content"], &lesson)
 	}
-	q, err := CalculateQuote(c, AllowVoices(policy, s.approvedVoices), QuoteInput{Action: "lesson_content", NarrationCharacters: lesson["narration_characters"]}, row.QuotedAt.Time)
+	q, err := CalculateQuote(c, AllowVoices(policy, s.approvedVoices).ForProvider(LLMProvider()), QuoteInput{Action: "lesson_content", NarrationCharacters: lesson["narration_characters"]}, row.QuotedAt.Time)
 	if err != nil {
 		return 0, err
 	}

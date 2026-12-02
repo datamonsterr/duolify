@@ -19,8 +19,9 @@ import (
 
 const (
 	approvedHy4 = "usd-hy4-routing-2026-11-22"
-	// activeVersion is the owner-approved check-in successor of approvedHy4 (ADR 0020) and is what quotes resolve to.
-	activeVersion = "usd-voice-preview-2026-11-23"
+	// activeVersion is the newest owner-approved successor of approvedHy4 and is what quotes resolve to. Its
+	// action_models keep the Hy4/GLM route, which quotes use under LLM_PROVIDER=openrouter.
+	activeVersion = zaiVersion
 	// hy4Source is declared in approve_policy_carrying_draft_integration_test.go.
 )
 
@@ -29,6 +30,7 @@ const (
 // snapshot, usage settles at each model's own rate and a Claude model is refused.
 func TestApprovedHy4RoutingVersionIsActiveAndQuotesTheEngineRoute(t *testing.T) {
 	ctx := t.Context()
+	setLLMProvider(t, pricing.ProviderOpenRouter)
 	container, err := postgres.Run(ctx, "postgres:18", postgres.WithDatabase("approved_hy4"), postgres.WithUsername("fixture"), postgres.WithPassword("test-only"), postgres.BasicWaitStrategies())
 	if err != nil {
 		t.Fatal(err)

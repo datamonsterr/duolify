@@ -29,6 +29,9 @@ type Config struct {
 	LessonTestMaxVariantsPerTopic int
 	LessonTestMaxVariantsPerTest  int
 	LessonTestSessionTTL          time.Duration
+	// LLMProvider is the engine's text-task provider (LLM_PROVIDER, same variable and default as the
+	// engine). Quotes name the route the engine serves for it; an unknown value fails startup.
+	LLMProvider string
 }
 
 // Load reads a supplied environment, allowing tests without process-global mutations.
@@ -77,6 +80,11 @@ func Load(getenv func(string) string) (Config, error) {
 		if err != nil {
 			return Config{}, fmt.Errorf("ANALYTICS_OPT_OUT is invalid")
 		}
+	}
+	switch cfg.LLMProvider = defaultValue(getenv("LLM_PROVIDER"), "zai"); cfg.LLMProvider {
+	case "zai", "openrouter":
+	default:
+		return Config{}, fmt.Errorf("LLM_PROVIDER must be zai or openrouter")
 	}
 	if value := getenv("LESSON_TEST_TRACER_ENABLED"); value != "" {
 		var err error
