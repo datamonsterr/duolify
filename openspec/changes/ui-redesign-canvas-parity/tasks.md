@@ -11,6 +11,7 @@
 - [ ] 2.2 Integration: style lint fails on new color, font-size, radius or shadow literals outside token files
 - [ ] 2.3 Unit: emoji scan of non-test TSX returns 0; `Icon` names cover the replaced glyphs
 - [ ] 2.4 Code: replace literals with tokens (worst files first), emoji and glyphs with `Icon`, button and tab label wrapping, select and range styling
+- [ ] 2.5 Bug on main: add `.btn.sec:hover:not(:disabled){background:var(--raised)}` (`styles.css:872-883`) so secondary buttons keep a readable surface on hover; component test asserts the hover background is not `--primary-hover`
 
 ## 3. UI-1 Shell
 - [ ] 3.1 E2E: desktop sidebar lists every IA destination with `aria-current`; support rail at 1440 and hidden at 1100; More lists the rest on phone
@@ -29,6 +30,7 @@
 - [ ] 5.2 Integration: last slide footer, revisit mode, tutor estimate before send, Stop reachable
 - [ ] 5.3 Unit: toast placement and queue; sheet focus trap and restore
 - [ ] 5.4 Code: player layout, toolbar, footer, tutor panel (desktop) and sheet (phone), Quick note sheet in dark
+- [ ] 5.5 Bug on main: `TutorChat` renders no persona chip when the cast is empty (main shows an empty "TUTOR:" chip); Buo stays the default avatar; unit test for the empty-cast case
 
 ## 6. UI-7 Test and finish
 - [ ] 6.1 E2E: "Question n of m", feedback banners with icon and title, finish with N3 tiles and one green Continue; `lesson_test_*` events unchanged
@@ -59,6 +61,7 @@
 - [ ] 10.2 Integration: settings tabs (Appearance, Lessons & audio, Reminders, Privacy & social, Plan & account) autosave; `ui_appearance_changed` unchanged
 - [ ] 10.3 Unit: dark token mapping for fields and chips
 - [ ] 10.4 Code: dark fixes, Quick notes empty state with icon and Buo, settings layout
+- [ ] 10.5 Bug on main: `LessonTest.tsx:461` finish heading and "Back to your path" use mode tokens instead of inline `#2B2B2B` / white; `NotesPage.tsx` inline styles (about 40 raw hexes) move to token classes so note actions render on dark surfaces; axe in dark covers the finish screen and the note detail
 
 ## 11. UI-12 Motion (last)
 - [ ] 11.1 E2E: reduced motion (OS or setting, stricter wins) renders end states; no animation outside M1–M5

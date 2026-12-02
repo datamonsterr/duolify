@@ -58,6 +58,17 @@ Skill rules that conflict with the project and are **not** applied: unslop's 400
 | 12 | Mid-word breaks, dashed "disabled" look on enabled controls, native selects, missing H1s, H1 focus box on load | `screenshots/e15-market--desktop-light.png`, `screenshots/s14-friends--mobile-light.png`, `screenshots/s23-settings--desktop-light.png` |
 | 13 | 124 hex / 74 font-size / 62 radius / 40 shadow literals outside tokens | `apps/client/src/**/*.css` |
 
+### Pre-existing bugs on main
+
+Found while capturing "before" shots for the 2026-12 UI PR review (#454, #416). Not caused by those PRs. Each one is folded into the sub-issue that owns the code, with a "Bug on main" row in [boards/E22-BeforeAfter.png](boards/E22-BeforeAfter.png).
+
+| Bug | Where | Sub-issue | Before | After |
+| --- | --- | --- | --- | --- |
+| B1. Secondary buttons turn green on hover with unreadable blue text: `.btn:hover` sets `--primary-hover` and `.btn.sec` never resets it. Fix: `.btn.sec:hover:not(:disabled){background:var(--raised)}` | `apps/client/src/styles.css:872-883` | UI-2 | `screenshots/bug-sec-hover--desktop-light.png` ("TEACH IT BACK") | [after/ui02-sec-hover.png](after/ui02-sec-hover.png) |
+| B2. "Lesson complete!" heading is inline `#2B2B2B`, invisible in dark; "Back to your path" stays a white button in dark | `apps/client/src/features/lessontest/LessonTest.tsx:461` | UI-11 (UI-7 owns the finish redesign) | `screenshots/bug-finish--desktop-dark.png`, `screenshots/bug-finish--mobile-dark.png` | [after/ui11-finish-desktop-dark.png](after/ui11-finish-desktop-dark.png), [after/ui11-finish-phone-dark.png](after/ui11-finish-phone-dark.png) |
+| B3. About 40 raw hexes in 81 inline style blocks; "Back to notes", "Export markdown" and "Delete" render white in dark | `apps/client/src/features/notes/NotesPage.tsx` | UI-11 | `screenshots/bug-note-detail--mobile-dark.png` | [after/ui11-note-detail-phone-dark.png](after/ui11-note-detail-phone-dark.png) |
+| B4. Empty "TUTOR:" persona chip when the cast list is empty | `apps/client/src/features/chat/TutorChat.tsx` | UI-6 | `screenshots/bug-tutor-chip--mobile-light.png` | [after/ui06-tutor-test-phone.png](after/ui06-tutor-test-phone.png) |
+
 ## Sub-issues
 
 Order is the suggested build order. UI-1 and UI-2 unblock most others.
@@ -80,15 +91,16 @@ Order is the suggested build order. UI-1 and UI-2 unblock most others.
 ### UI-2: Foundations cleanup — tokens only, icons only, button rules
 
 - **Views**: all (CSS and shared components).
-- **Current**: 124 hex, 74 font-size, 62 radius, 40 raw shadow literals; 194 inline styles; 19 emoji in TSX; text glyphs `▶ ✓ ➤ ✦`; enabled tabs and secondary buttons drawn with the dashed "unavailable" outline (`button:disabled` rule plus `aria-disabled` reuse); desktop buttons stretch full width; labels break mid-word (`overflow-wrap: anywhere` on buttons and tabs); native `<select>` and range inputs unstyled.
-- **Target**: replace literals with `theme.css` variables (worst files first: `setup-chat.css`, `accounts.css`, `wallet.css`, `gamification.css`); emoji and glyphs → `Icon` with accessible names; dashed outline only on truly unavailable controls with visible reason; buttons `inline-size: auto` from 48rem up; `overflow-wrap: normal` + `hyphens: manual` for button/tab labels; `C2 Inputs` styling for select and range (track `raised`, fill `primary`, thumb with `primary-edge`).
+- **Current**: 124 hex, 74 font-size, 62 radius, 40 raw shadow literals; 194 inline styles; 19 emoji in TSX; text glyphs `▶ ✓ ➤ ✦`; enabled tabs and secondary buttons drawn with the dashed "unavailable" outline (`button:disabled` rule plus `aria-disabled` reuse); desktop buttons stretch full width; labels break mid-word (`overflow-wrap: anywhere` on buttons and tabs); native `<select>` and range inputs unstyled. Bug on main (B1): `.btn:hover` paints every `.btn.sec` primary-hover green under `--info` text (`styles.css:872-883`).
+- **Target**: replace literals with `theme.css` variables (worst files first: `setup-chat.css`, `accounts.css`, `wallet.css`, `gamification.css`); emoji and glyphs → `Icon` with accessible names; dashed outline only on truly unavailable controls with visible reason; buttons `inline-size: auto` from 48rem up; `overflow-wrap: normal` + `hyphens: manual` for button/tab labels; `C2 Inputs` styling for select and range (track `raised`, fill `primary`, thumb with `primary-edge`). Secondary hover keeps a surface fill: `.btn.sec:hover:not(:disabled){background:var(--raised)}`, text stays `--secondary`, in light and dark.
 - **Acceptance**:
   - A lint script (or stylelint rule via mise task) fails on new color/size/radius literals outside token files; the remaining allowlist is documented.
   - `grep` for emoji ranges in `apps/client/src/**/*.tsx` (non-test) returns 0.
   - No label in the audit set wraps mid-word at 390 or 1440 ("SEARCH", "Friends · 0", "Requests · 0").
   - Visual check of `Components.dc.html` states vs a Storybook-free component test page or e2e screenshot.
-- **Before**: `screenshots/e15-market--desktop-light.png`, `screenshots/s14-friends--mobile-light.png`, `screenshots/s03-courses--desktop-light.png`
-- **After**: `docs/design/canvas/E22-UI02-Foundations.dc.html` ([render](boards/E22-UI02-Foundations.png))
+  - B1: hovering any enabled `.btn.sec` keeps a `--raised` background and readable `--secondary` text in light and dark (component test plus e2e hover screenshot).
+- **Before**: `screenshots/e15-market--desktop-light.png`, `screenshots/s14-friends--mobile-light.png`, `screenshots/s03-courses--desktop-light.png`, `screenshots/bug-sec-hover--desktop-light.png` (B1)
+- **After**: `docs/design/canvas/E22-UI02-Foundations.dc.html` ([render](boards/E22-UI02-Foundations.png)); B1 frame [after/ui02-sec-hover.png](after/ui02-sec-hover.png)
 
 ### UI-3: Learn path — canvas S08 parity and one primary
 
@@ -131,14 +143,15 @@ Order is the suggested build order. UI-1 and UI-2 unblock most others.
 ### UI-6: Player sheets — Ask tutor and Quick note
 
 - **Views**: Ask tutor sheet, Quick note sheet, course tutor chat route.
-- **Current**: tutor sheet shows "Lesson paused" in warning colors, an unexplained "i" button, the internal label "TUTOR: PROVISIONAL GLINT", a "far" fragment, short/long reply as radio circles inside buttons, `➤` send and `🎤 Talk`. Notes empty state says "Tap Add note" while the button is "Quick note".
-- **Target**: `canvas/S09-Sheets.png` / `S19-Tutor.png`: `C12 Sheet` header "Ask tutor" + close icon, info-tone "Paused while a panel is open", context chip naming the slide, `C9 Chat bubbles`, estimate before send, Stop always reachable, reply length as a segmented control, send and voice as `Icon` buttons. Quick note sheet: labelled textarea, "Enrich with AI" checkbox with its credit estimate, one primary "Save quick note". Character display names only when the learner chose a character.
+- **Current**: tutor sheet shows "Lesson paused" in warning colors, an unexplained "i" button, the internal label "TUTOR: PROVISIONAL GLINT", a "far" fragment, short/long reply as radio circles inside buttons, `➤` send and `🎤 Talk`. Notes empty state says "Tap Add note" while the button is "Quick note". Bug on main (B4): `TutorChat` shows an empty "TUTOR:" persona chip when the cast list is empty (seen on the lesson-test hint sheet).
+- **Target**: `canvas/S09-Sheets.png` / `S19-Tutor.png`: `C12 Sheet` header "Ask tutor" + close icon, info-tone "Paused while a panel is open", context chip naming the slide, `C9 Chat bubbles`, estimate before send, Stop always reachable, reply length as a segmented control, send and voice as `Icon` buttons. Quick note sheet: labelled textarea, "Enrich with AI" checkbox with its credit estimate, one primary "Save quick note". Character display names only when the learner chose a character; with an empty cast no persona chip renders and Buo is the default avatar (B4).
 - **Acceptance**:
   - No internal identifiers in the sheet (test asserts text against a deny-list pattern: UUIDs, `provisional`, version ids).
   - F6, F7, F15 flows green; chat e2e specs green.
+  - B4: with an empty cast, `TutorChat` renders no persona chip (unit test) and the lesson-test hint sheet shows Buo.
 - **Analytics at risk**: `tutor_sheet` / `tutor_short` / `tutor_long` properties, `action_quote_shown`, `bookmark_added`, `captions_toggled`, `narration_*`.
-- **Before**: `screenshots/s09-sheet-ask-tutor--mobile-light.png`, `screenshots/s09-sheet-ask-tutor--desktop-light.png`, `screenshots/s09-sheet-quick-note--mobile-light.png`
-- **After**: `docs/design/canvas/E22-UI06-Sheets.dc.html` ([render](boards/E22-UI06-Sheets.png))
+- **Before**: `screenshots/s09-sheet-ask-tutor--mobile-light.png`, `screenshots/s09-sheet-ask-tutor--desktop-light.png`, `screenshots/s09-sheet-quick-note--mobile-light.png`, `screenshots/bug-tutor-chip--mobile-light.png` (B4)
+- **After**: `docs/design/canvas/E22-UI06-Sheets.dc.html` ([render](boards/E22-UI06-Sheets.png)); B4 frame [after/ui06-tutor-test-phone.png](after/ui06-tutor-test-phone.png)
 
 ### UI-7: Lesson test and finish — teaching feedback and the completion moment
 
@@ -190,15 +203,16 @@ Order is the suggested build order. UI-1 and UI-2 unblock most others.
 
 ### UI-11: Dark mode and settings pass
 
-- **Views**: Quick notes, Bookmarks, Settings, plus every route in dark at 1440/390.
-- **Current**: Quick notes H1 and empty-state heading near-invisible in dark, search field and "Not reviewed" chip stay light, white divider, `📝` empty icon. Settings has no H1, tabs wrap to two rows at 1440, the theme segmented control has no label and the Language label floats right of it, native selects, a detached Save bar.
-- **Target**: all colors from mode tokens (`color.dark`), no `#fff`/`#F5F5F5` literals; Notes list + detail per `canvas/S21-Notes.png` with an `Icon` empty state and Buo line. Settings per `canvas/S23-Settings.png`: H1 "Settings", tabs Appearance / Lessons & audio / Reminders / Privacy & social / Plan & account, label-left rows (Theme: System Light Dark; Language; Reduce motion with its explanation; Text size), save inline per section or autosave with toast.
+- **Views**: Quick notes (list and note detail), Bookmarks, Settings, lesson finish, plus every route in dark at 1440/390.
+- **Current**: Quick notes H1 and empty-state heading near-invisible in dark, search field and "Not reviewed" chip stay light, white divider, `📝` empty icon. Settings has no H1, tabs wrap to two rows at 1440, the theme segmented control has no label and the Language label floats right of it, native selects, a detached Save bar. Bugs on main: (B2) the finish heading "Lesson complete!" is inline `#2B2B2B` (`LessonTest.tsx:461`), invisible in dark, and "Back to your path" stays a white button; (B3) `NotesPage.tsx` has 81 inline style blocks with about 40 raw hexes, so "Back to notes", "Export markdown" and "Delete" render white in dark.
+- **Target**: all colors from mode tokens (`color.dark`), no `#fff`/`#F5F5F5` literals; Notes list + detail per `canvas/S21-Notes.png` with an `Icon` empty state and Buo line; note actions as secondary buttons on `--surface`, Delete with `--danger` text (B3). Finish heading and actions from mode tokens (B2; UI-7 owns the finish layout). Settings per `canvas/S23-Settings.png`: H1 "Settings", tabs Appearance / Lessons & audio / Reminders / Privacy & social / Plan & account, label-left rows (Theme: System Light Dark; Language; Reduce motion with its explanation; Text size), save inline per section or autosave with toast.
 - **Acceptance**:
   - axe passes on every audited route in dark, Quick notes included (remove the exclusion noted in `reviews/ux-simplify-2026-11-24/dark-contrast.md`).
   - Text/background pairs only from the contrast table in `design-system.md`.
   - F10 flow green.
-- **Before**: `screenshots/s21-notes--desktop-dark.png`, `screenshots/s21-notes--mobile-dark.png`, `screenshots/s23-settings--desktop-light.png`
-- **After**: `docs/design/canvas/E22-UI11-Dark-Settings.dc.html` ([render](boards/E22-UI11-Dark-Settings.png))
+  - B2 and B3: no inline color literals left in `LessonTest.tsx` or `NotesPage.tsx`; axe in dark covers the finish screen and the note detail.
+- **Before**: `screenshots/s21-notes--desktop-dark.png`, `screenshots/s21-notes--mobile-dark.png`, `screenshots/s23-settings--desktop-light.png`, `screenshots/bug-finish--desktop-dark.png` (B2), `screenshots/bug-note-detail--mobile-dark.png` (B3)
+- **After**: `docs/design/canvas/E22-UI11-Dark-Settings.dc.html` ([render](boards/E22-UI11-Dark-Settings.png)); B2 frames [after/ui11-finish-desktop-dark.png](after/ui11-finish-desktop-dark.png), [after/ui11-finish-phone-dark.png](after/ui11-finish-phone-dark.png); B3 frame [after/ui11-note-detail-phone-dark.png](after/ui11-note-detail-phone-dark.png)
 
 ### UI-12: Purposeful motion (tokens only)
 
