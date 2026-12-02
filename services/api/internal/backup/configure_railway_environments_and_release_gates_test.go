@@ -19,14 +19,14 @@ func TestRailwayLLMEnvironment(t *testing.T) {
 
 	for service, want := range map[string][]string{
 		"engine": {
-			`LLM_PROVIDER: "zai"`,
+			"LLM_PROVIDER: preserve()",
 			"ZAI_API_KEY: preserve()",
 			"OPENROUTER_API_KEY: preserve()",
 			"LLM_BASE_URL: preserve()",
 			"LLM_MODEL: preserve()",
 			"LLM_REASONING_EFFORT: preserve()",
 		},
-		"api": {"LLM_PROVIDER: engine.env.LLM_PROVIDER"},
+		"api": {`LLM_PROVIDER: ref(engine, "LLM_PROVIDER")`},
 	} {
 		_, body, found := strings.Cut(string(content), `service("`+service+`", {`)
 		if !found {

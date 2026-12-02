@@ -39,7 +39,9 @@ export default defineRailway((ctx) => {
     env: {
       ENGINE_ADDR_LISTEN: "[::]:50051",
       ENGINE_PROVIDER_MODE: envConfig.providerMode,
-      LLM_PROVIDER: "zai",
+      // Unset means zai (ADR 0026). The api reads the same value through a reference, so one
+      // dashboard change flips both services.
+      LLM_PROVIDER: preserve(),
       LLM_BASE_URL: preserve(),
       LLM_MODEL: preserve(),
       LLM_REASONING_EFFORT: preserve(),
@@ -88,7 +90,7 @@ export default defineRailway((ctx) => {
     preDeploy: "/api migrate",
     healthcheck: "/readyz",
     healthcheckTimeout: 120,
-    env: { ...runtime, LLM_PROVIDER: engine.env.LLM_PROVIDER },
+    env: { ...runtime, LLM_PROVIDER: ref(engine, "LLM_PROVIDER") },
   });
 
   const worker = service("worker", {
