@@ -471,8 +471,10 @@ jobs:
       # would ship an engine that closes every live AI feature. Ready PRs, main and merge queues
       # fail here (inside ci-ok) when the evidence is stale, missing or leaves a launch task
       # closed; drafts only warn. The message names the refresh commands (evals/README.md).
+      # While live LLM evals are paused (repo variable LLM_EVAL_PAUSED is not 'false') no fresh
+      # evidence can be produced, so every tier only warns. See docs/ci.md, "Live LLM eval pause".
       - name: mise run engine:evidence
-        run: mise run engine:evidence ${{ inputs.tier == 'full' && '-- --require-launch' || '' }}
+        run: mise run engine:evidence ${{ inputs.tier == 'full' && vars.LLM_EVAL_PAUSED == 'false' && '-- --require-launch' || '' }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -747,9 +749,10 @@ jobs:
   # explicit missing_secrets report (90-day artifact) and exits 0, so no live pass is fabricated (the
   # engine-eval evidence check still fails a ready PR whose committed evidence is stale). Cost: about
   # $0.003 OpenRouter and about 70 ElevenLabs characters per full 32-case run; EVAL_BUDGET_USD halts at $0.50.
+  # Paused (skipped, so ci-ok ignores it) unless the repo variable LLM_EVAL_PAUSED is 'false'.
   engine-eval-live:
     needs: changes
-    if: inputs.tier == 'full' && needs.changes.outputs.engine == 'true'
+    if: vars.LLM_EVAL_PAUSED == 'false' && inputs.tier == 'full' && needs.changes.outputs.engine == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

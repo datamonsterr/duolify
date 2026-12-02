@@ -25,6 +25,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
+      # Live LLM evals spend OpenRouter/ElevenLabs credits; refuse while paused (docs/ci.md).
+      - name: Live LLM eval pause
+        env:
+          LLM_EVAL_PAUSED: ${{ vars.LLM_EVAL_PAUSED }}
+        run: |
+          if [ "$LLM_EVAL_PAUSED" != false ]; then
+            echo "::error::Live LLM evals are paused. Set the repository variable LLM_EVAL_PAUSED=false to run this workflow (docs/ci.md)."
+            exit 1
+          fi
       - uses: actions/checkout@v7
         with:
           persist-credentials: false

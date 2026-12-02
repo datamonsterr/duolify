@@ -175,6 +175,26 @@ uploads `promotion-candidate.json` when it passes. Optional repository variables
 `HF_GOLDEN_REVISION`, `HF_GOLDEN_DATASET`, `EVAL_SAMPLE_LIMIT` and `EVAL_BUDGET_USD`. The job
 also prints `mise run engine:evidence`: whether a deployed engine built from the commit has
 valid promotion evidence (see `evals/README.md`, "Live promotion in a deployed engine").
+While live LLM evals are paused (next section) this job is skipped.
+
+### Live LLM eval pause
+
+Live LLM evals are paused while the project has no AI credits. One switch controls it: the
+repository variable `LLM_EVAL_PAUSED`. Any value other than `false`, including unset, means
+paused:
+
+- `engine-eval-live` is skipped, so `ci-ok` ignores it (skipped results pass `ci:aggregate`).
+- `engine-eval` still runs the offline mock eval, but `mise run engine:evidence` only warns on
+  stale or partial promotion evidence in every tier (no `--require-launch`), so ready PRs no
+  longer fail with "promotion evidence does not cover every launch task".
+- The manual `prompt-arms-eval` and `promotion-evidence` workflows fail at their first step,
+  before any secret is read, so a stray dispatch spends nothing.
+
+To re-enable: `gh variable set LLM_EVAL_PAUSED -R datamonsterr/duolify --body false`, then
+refresh the promotion evidence (`promotion-evidence` workflow, see `evals/README.md`) so ready
+PRs with engine changes pass the strict evidence check again. To pause again:
+`gh variable delete LLM_EVAL_PAUSED -R datamonsterr/duolify`.
+
 Other skipped steps:
 Railway plan, `deploy-dev` (`RAILWAY_TOKEN`) and the scheduled restore drill (the
 `BACKUP_*` owner credentials). Offline mock evals still run. GHCR uses the built-in

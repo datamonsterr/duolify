@@ -79,7 +79,9 @@ Any change to a fingerprinted source (above) makes the committed evidence stale.
 pipeline (ready PRs, main, merge queues) then fails inside `checks / ci-ok` at the `engine-eval`
 job's `mise run engine:evidence -- --require-launch` step, which also fails when the evidence
 leaves any launch task (`promotion::LAUNCH_TASKS`: the 15 gated RPC tasks plus
-`lesson_narration`) closed. Draft PRs only print a warning. Refresh on the commit to merge,
+`lesson_narration`) closed. Draft PRs only print a warning. While live LLM evals are paused
+(repository variable `LLM_EVAL_PAUSED`, see `docs/ci.md`) every tier only warns and the refresh
+below waits until the pause is lifted. Refresh on the commit to merge,
 after every other engine change:
 
 ```bash
