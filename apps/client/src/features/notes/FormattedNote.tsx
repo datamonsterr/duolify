@@ -2,6 +2,45 @@ import "./FormattedNote.css";
 import { useUiPreferences } from "../design/localization/Preferences";
 import type { QuickNoteItem } from "./NotesPage";
 
+type BodyBlock =
+  { kind: "paragraph"; text: string } | { kind: "list"; items: string[] };
+
+function parseFormattedBody(body: string): BodyBlock[] {
+  const blocks: BodyBlock[] = [];
+  let paragraphLines: string[] = [];
+  let listItems: string[] = [];
+
+  const flushParagraph = () => {
+    if (paragraphLines.length === 0) return;
+    blocks.push({ kind: "paragraph", text: paragraphLines.join("\n") });
+    paragraphLines = [];
+  };
+  const flushList = () => {
+    if (listItems.length === 0) return;
+    blocks.push({ kind: "list", items: listItems });
+    listItems = [];
+  };
+
+  for (const rawLine of body.split(/\r?\n/)) {
+    const trimmed = rawLine.trimStart();
+    if (trimmed.length === 0) {
+      flushParagraph();
+      flushList();
+      continue;
+    }
+    if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+      flushParagraph();
+      listItems.push(trimmed.slice(2));
+      continue;
+    }
+    flushList();
+    paragraphLines.push(rawLine);
+  }
+  flushParagraph();
+  flushList();
+  return blocks;
+}
+
 /** The AI-formatted title and body of a Voice note, with a switch back to the raw words. */
 export function FormattedNote({
   note,
@@ -14,14 +53,27 @@ export function FormattedNote({
 }) {
   const { t } = useUiPreferences();
   if (!note.formatted_body) return null;
+  const blocks = parseFormattedBody(note.formatted_body);
   return (
     <section
-      className="note-formatted"
+      className="note-card note-formatted"
       data-testid="note-formatted"
       aria-label={t("notes.formatted_note")}
     >
       {note.title && <h3 className="note-formatted-title">{note.title}</h3>}
-      <p className="note-formatted-body">{note.formatted_body}</p>
+      <div className="note-formatted-body">
+        {blocks.map((block, index) =>
+          block.kind === "list" ? (
+            <ul key={index}>
+              {block.items.map((item, itemIndex) => (
+                <li key={itemIndex}>{item}</li>
+              ))}
+            </ul>
+          ) : (
+            <p key={index}>{block.text}</p>
+          ),
+        )}
+      </div>
       <button
         type="button"
         className="note-formatted-toggle"

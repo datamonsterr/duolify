@@ -1,6 +1,9 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
-import { createRef } from "react";
+import { createRef, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import approvedPricing from "../pricing/fixtures/approved.json";
+import { pricingQueryKey } from "../pricing/query";
 
 const saveNote = vi.fn();
 const undoSavedNote = vi.fn();
@@ -30,7 +33,7 @@ import {
   type QuickNotePlayer,
 } from "./useVoiceQuickNote";
 
-function setup(over: Partial<QuickNotePlayer> = {}) {
+function setup(over: Partial<QuickNotePlayer> = {}, quickNoteCredits?: number) {
   const player: QuickNotePlayer = {
     courseId: "c1",
     lessonId: "l1",
@@ -43,12 +46,30 @@ function setup(over: Partial<QuickNotePlayer> = {}) {
     ...over,
   };
   const controls = createRef<{ press: () => void; release: () => void }>();
-  const hook = renderHook(() =>
-    useVoiceQuickNote({
-      surface: "immersive",
-      controls,
-      getPlayer: () => player,
-    }),
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  if (quickNoteCredits !== undefined) {
+    const pricing = structuredClone(approvedPricing);
+    pricing.actions.quick_note.credits = quickNoteCredits;
+    queryClient.setQueryData(pricingQueryKey, pricing);
+  }
+  const wrapper =
+    quickNoteCredits !== undefined
+      ? ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={queryClient}>
+            {children}
+          </QueryClientProvider>
+        )
+      : undefined;
+  const hook = renderHook(
+    () =>
+      useVoiceQuickNote({
+        surface: "immersive",
+        controls,
+        getPlayer: () => player,
+      }),
+    { wrapper },
   );
   return { player, controls, hook };
 }
@@ -197,7 +218,7 @@ describe("useVoiceQuickNote", () => {
     expect(showToast.mock.calls[0][0].action.label).toBe("Undo");
   });
 
-  it("past the free formats the saved toast offers one action, Format, and asks the API only when pressed", async () => {
+  it("past the free formats the saved toast shows the credit price and offers one action, Format, asking the API only when pressed", async () => {
     saveNote.mockResolvedValue({
       actionKey: "k1",
       id: "n1",
@@ -206,15 +227,49 @@ describe("useVoiceQuickNote", () => {
       formatOffer: true,
     });
     requestFormat.mockResolvedValue({ status: "enrichment_pending" });
-    const { hook } = setup();
+    const { hook } = setup({}, 2);
     act(() => hook.result.current.onRecording(true));
     await act(() =>
       hook.result.current.onTranscript({ text: "hello", language: "en" }),
     );
     const toast = showToast.mock.calls[0][0];
+    expect(toast.message).toBe("Saved. Format it for 2 credits?");
     expect(toast.action.label).toBe("Format");
     expect(requestFormat).not.toHaveBeenCalled();
     act(() => toast.action.onAction());
     expect(requestFormat).toHaveBeenCalledWith("n1");
+  });
+
+  it("uses singular credit wording for 1 credit and avoids literal placeholders when pricing is unavailable", async () => {
+    saveNote.mockResolvedValue({
+      actionKey: "k1",
+      id: "n1",
+      synced: true,
+      freeFormatsLeft: 0,
+      formatOffer: true,
+    });
+    const singular = setup({}, 1);
+    act(() => singular.hook.result.current.onRecording(true));
+    await act(() =>
+      singular.hook.result.current.onTranscript({
+        text: "hello",
+        language: "en",
+      }),
+    );
+    expect(showToast.mock.calls[0][0].message).toBe(
+      "Saved. Format it for 1 credit?",
+    );
+
+    const noPrice = setup();
+    act(() => noPrice.hook.result.current.onRecording(true));
+    await act(() =>
+      noPrice.hook.result.current.onTranscript({
+        text: "hello",
+        language: "en",
+      }),
+    );
+    const fallbackMessage = showToast.mock.calls[1][0].message;
+    expect(fallbackMessage).not.toContain("{count}");
+    expect(fallbackMessage).not.toContain("(credits)");
   });
 });

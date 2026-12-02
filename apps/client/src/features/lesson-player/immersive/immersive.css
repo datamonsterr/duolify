@@ -120,6 +120,16 @@ html[data-imm-rotated] body {
       var(--size-target) + var(--space-2)
   );
 }
+/* When rotated 90deg on portrait screens, the top bar sits along the right edge. */
+html[data-imm-rotated="true"] .player.immersive .ui-toast-host {
+  padding-right: calc(
+    var(--sa-r, env(safe-area-inset-right, 0px)) + var(--space-3) +
+      var(--size-target) + var(--space-2)
+  );
+}
+.player.immersive .ui-toast {
+  font-size: var(--font-size-caption);
+}
 .imm-controls {
   position: absolute;
   inset: 0;
@@ -738,16 +748,20 @@ html[data-imm-rotated="true"][data-imm-panel] .imm-caption {
   position: absolute;
   inset-block-start: -2px;
   inset-inline-end: -2px;
-  min-inline-size: 18px;
-  block-size: 18px;
-  padding-inline: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--space-5);
+  block-size: var(--space-5);
+  padding-inline: var(--space-1);
   box-sizing: border-box;
-  border-radius: 999px;
-  background: var(--primary);
-  color: var(--on-primary);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--info-bg);
+  color: var(--info);
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-strong);
+  line-height: 1;
   text-align: center;
   pointer-events: none;
 }

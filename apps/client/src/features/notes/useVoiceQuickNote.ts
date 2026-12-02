@@ -1,10 +1,22 @@
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  type RefObject,
+} from "react";
+import {
+  QueryClient,
+  QueryClientContext,
+  useQuery,
+} from "@tanstack/react-query";
 import { showToast } from "../../components/toast";
 import {
   trackVoiceQuickNote,
   type VoiceQuickNoteSurface,
 } from "../../lib/analytics";
 import { useUiPreferences } from "../design/localization/Preferences";
+import { pricingQueryOptions } from "../pricing/query";
 import type { Transcript, VoiceNotice } from "../voice/useVoiceInput";
 import type { VoiceBubbleControls } from "../voice/VoiceBubble";
 import type { NoteAnchor } from "./note-queue";
@@ -53,6 +65,9 @@ export function stopVoiceQuickNote(): boolean {
   return true;
 }
 
+/** Components rendered without an app QueryClient (tests, previews) never fetch pricing. */
+const noClient = new QueryClient();
+
 /**
  * Headless Voice quick note: pause on press, save the transcript at once as a raw note anchored
  * to the moment of the press, offer Undo, resume only what it paused. Wire the returned props
@@ -68,9 +83,15 @@ export function useVoiceQuickNote({
   controls: RefObject<VoiceBubbleControls | null>;
 }) {
   const { t } = useUiPreferences();
-  const latest = useRef({ getPlayer, surface, t });
+  const appClient = useContext(QueryClientContext);
+  const pricing = useQuery(
+    { ...pricingQueryOptions(), enabled: !!appClient },
+    appClient ?? noClient,
+  );
+  const formatCredits = pricing.data?.actions.quick_note?.credits;
+  const latest = useRef({ getPlayer, surface, t, formatCredits });
   useEffect(() => {
-    latest.current = { getPlayer, surface, t };
+    latest.current = { getPlayer, surface, t, formatCredits };
   });
   // The moment of the press: the note belongs there, not where the Learner is at release.
   const pressed = useRef<{
@@ -129,7 +150,7 @@ export function useVoiceQuickNote({
     const start = pressed.current;
     pressed.current = null;
     const body = text.trim().slice(0, 2000);
-    const { surface: s, t: tr } = latest.current;
+    const { surface: s, t: tr, formatCredits: credits } = latest.current;
     if (!start || !body) return;
     const duration = Date.now() - start.at;
     const online = typeof navigator === "undefined" || navigator.onLine;
@@ -160,7 +181,10 @@ export function useVoiceQuickNote({
       const id = saved.id;
       showToast({
         id: "note-saved",
-        message: tr("imm.saved_format"),
+        message:
+          credits !== undefined
+            ? tr("imm.saved_format", { count: credits })
+            : tr("imm.saved_format_unknown"),
         action: {
           label: tr("imm.format"),
           onAction: () => {

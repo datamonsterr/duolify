@@ -92,7 +92,7 @@ for (const vp of [VIEWPORTS[0], VIEWPORTS[1]]) {
         await expect(badge).toHaveText("5");
         await expect(badge).toHaveAttribute(
           "aria-label",
-          "5 free formats left",
+          "5 free formats left today",
         );
         await snap(page, info, vp, scheme, "5-rail-badge-5");
         left = 1;
@@ -102,7 +102,10 @@ for (const vp of [VIEWPORTS[0], VIEWPORTS[1]]) {
         await enterImmersive(page);
         await openRail(page);
         await expect(badge).toHaveText("1");
-        await expect(badge).toHaveAttribute("aria-label", "1 free format left");
+        await expect(badge).toHaveAttribute(
+          "aria-label",
+          "1 free format left today",
+        );
         await snap(page, info, vp, scheme, "6-rail-badge-1");
         left = 0;
         await page.reload();
@@ -154,7 +157,9 @@ for (const vp of [VIEWPORTS[0], VIEWPORTS[1]]) {
           .toBeGreaterThan(2);
         await expect(page.getByTestId("voice-timer")).not.toHaveText("0:00");
         await page.mouse.up();
-        await expect(page.getByTestId("toast")).toContainText(/Saved/i);
+        await expect(page.getByTestId("toast")).toContainText(
+          /Saved\. Format it for 2 credits\?/i,
+        );
         await expect(page.getByTestId("toast-action")).toHaveText("Format");
         expect(formatted).toHaveLength(0);
         await expectToastClearOfTitle(page);
@@ -207,6 +212,9 @@ for (const vp of [VIEWPORTS[0], VIEWPORTS[1]]) {
         await page.getByText("Unbuffered channels").first().click();
         const formatted = page.getByTestId("note-formatted");
         await expect(formatted).toContainText("unbuffered channel blocks");
+        await expect(formatted.getByRole("listitem")).toHaveText(
+          "An unbuffered channel blocks the sender until a receiver is ready.",
+        );
         const original = page.locator("p", { hasText: "chanel" });
         await expect(original).toBeHidden();
         await snap(page, info, vp, scheme, "8-notes-formatted");

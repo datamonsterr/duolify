@@ -1072,21 +1072,21 @@ export function NotesPage() {
                 onToggle={() => setShowOriginal((v) => !v)}
               />
               <div
-                style={{
-                  background: "#fff",
-                  border: "2px solid #E3E3E3",
-                  borderRadius: "18px",
-                  padding: "18px 20px",
-                  display:
-                    selectedNote.formatted_body && !showOriginal && !isEditing
-                      ? "none"
-                      : "flex",
-                  flexDirection: "column",
-                  gap: "10px",
-                }}
+                className="note-card"
+                style={
+                  selectedNote.formatted_body && !showOriginal && !isEditing
+                    ? { display: "none" }
+                    : undefined
+                }
               >
                 <div style={{ display: "flex", alignItems: "center" }}>
-                  <b style={{ flex: 1, fontSize: "16px", color: "#2B2B2B" }}>
+                  <b
+                    style={{
+                      flex: 1,
+                      fontSize: "16px",
+                      color: "var(--text)",
+                    }}
+                  >
                     Your original note
                   </b>
                   {!isEditing && (
@@ -1204,7 +1204,7 @@ export function NotesPage() {
                         margin: 0,
                         fontSize: "15px",
                         lineHeight: 1.5,
-                        color: "#2B2B2B",
+                        color: "var(--text)",
                         whiteSpace: "pre-wrap",
                       }}
                     >

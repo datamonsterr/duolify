@@ -519,10 +519,14 @@ export const en = {
   "imm.note": "Quick note",
   "imm.voice_note": "Voice note",
   "imm.free_formats_left": {
-    one: "{count} free format left",
-    other: "{count} free formats left",
+    one: "{count} free format left today",
+    other: "{count} free formats left today",
   },
-  "imm.saved_format": "Saved · Format (credits)",
+  "imm.saved_format": {
+    one: "Saved. Format it for {count} credit?",
+    other: "Saved. Format it for {count} credits?",
+  },
+  "imm.saved_format_unknown": "Saved. Format it?",
   "imm.format": "Format",
   "imm.formatting": "Formatting your note",
   "imm.format_failed": "Couldn't format. Nothing charged.",
