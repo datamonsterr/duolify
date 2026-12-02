@@ -25,6 +25,7 @@ describe("Marketplace offload in workerd", () => {
       `${market}/${fixture.course}`,
       `${market}?language=en&sort=new`,
     ];
+    const warmedAt = Date.now();
     const snapshots = await Promise.all(
       paths.map(async (path) => {
         const response = await workerInMode("go_cache", path);
@@ -33,6 +34,8 @@ describe("Marketplace offload in workerd", () => {
       }),
     );
     const outbound = vi.spyOn(globalThis, "fetch");
+    // Read within the 2 s TTL however long the warm-up took on a busy host.
+    const clock = vi.spyOn(Date, "now").mockReturnValue(warmedAt);
     try {
       for (const [index, path] of paths.entries()) {
         const response = await workerInMode("go_cache", path);
@@ -41,6 +44,7 @@ describe("Marketplace offload in workerd", () => {
       }
       expect(outbound).not.toHaveBeenCalled();
     } finally {
+      clock.mockRestore();
       outbound.mockRestore();
     }
   });

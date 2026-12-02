@@ -201,6 +201,54 @@ describe("public read conformance against seeded Go handlers", () => {
     }
   });
 
+  it("serves a marketplace cache hit only after the edge limiter allows it", async () => {
+    const path = `${market}?category=tech&sort=new`;
+    const warmedAt = Date.now();
+    expect((await workerInMode("go_cache", path)).status).toBe(200);
+    const limiter = (decide: () => Promise<{ success: boolean }>) => ({
+      MARKETPLACE_RATE_LIMIT: { limit: vi.fn(decide) },
+    });
+    const outbound = vi.spyOn(globalThis, "fetch");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(warmedAt);
+    try {
+      const allowed = limiter(async () => ({ success: true }));
+      const hit = await workerInMode("go_cache", path, undefined, allowed);
+      expect(hit.status).toBe(200);
+      expect(allowed.MARKETPLACE_RATE_LIMIT.limit).toHaveBeenCalledOnce();
+      expect(outbound).not.toHaveBeenCalled();
+
+      const denied = await workerInMode(
+        "go_cache",
+        path,
+        undefined,
+        limiter(async () => ({ success: false })),
+      );
+      expect(denied.status).toBe(429);
+      expect(outbound).not.toHaveBeenCalled();
+
+      for (const unavailable of [
+        limiter(async () => {
+          throw new Error("synthetic limiter outage");
+        }),
+        { MARKETPLACE_RATE_LIMIT: undefined },
+      ]) {
+        outbound.mockClear();
+        const fallback = await workerInMode(
+          "go_cache",
+          path,
+          undefined,
+          unavailable,
+        );
+        expect(fallback.status).toBe(200);
+        // No affirmative edge decision: the Go origin and its limiter serve the read.
+        expect(outbound).toHaveBeenCalledOnce();
+      }
+    } finally {
+      clock.mockRestore();
+      outbound.mockRestore();
+    }
+  });
+
   it("serves fresh cache during an outage and refuses replay after expiry", async () => {
     const path = `${market}?category=languages`;
     expect((await workerInMode("go_cache", path)).status).toBe(200);

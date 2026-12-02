@@ -222,6 +222,7 @@ async function serve(
       : undefined;
   const startedAt = Date.now();
   const browserOrigin = request.headers.get("Origin");
+  // Marketplace reads, cached or not, need an affirmative edge limiter decision.
   let canQuery = false;
   if (market && key) {
     if (!allowedOrigin(browserOrigin, env)) {
@@ -244,12 +245,12 @@ async function serve(
         canQuery = true;
       }
     } catch {
-      // Keep the existing Go limiter on misses when the edge limiter is unavailable.
+      // Without a decision the read goes to Go, whose limiter still applies.
     }
   }
 
   const cacheable = key && (!market || marketTTL > 0);
-  if (cacheable) {
+  if (cacheable && (!market || canQuery)) {
     const entry = await match(key);
     if (entry) {
       const lastRead = Number(entry.headers.get(edgeHeaders.readAt));

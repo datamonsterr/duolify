@@ -16,6 +16,8 @@ export default defineConfig({
         bindings: {
           PUBLIC_READ_MODE: "go_cache",
           MARKETPLACE_PAGE_SIZE: "3",
+          // A busy CI host must not turn a Hyperdrive parity read into a Go fallback.
+          MARKETPLACE_DB_TIMEOUT_MS: "20000",
           API_ALLOWED_ORIGINS:
             "https://one.example.test,https://two.example.test",
           EDGE_FIXTURE: process.env.EDGE_FIXTURE ?? "",

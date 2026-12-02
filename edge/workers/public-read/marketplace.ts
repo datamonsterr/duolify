@@ -7,6 +7,7 @@ export interface MarketplaceConfig {
   MARKETPLACE_MAX_QUERY_LENGTH?: string;
   MARKETPLACE_RATING_MIN_COUNT?: string;
   MARKETPLACE_RATING_PRIOR?: string;
+  MARKETPLACE_DB_TIMEOUT_MS?: string;
 }
 
 interface MarketResult {
@@ -203,10 +204,15 @@ export async function readMarketplace(
   const browse =
     surface === "marketplace" ? browseParameters(url, config) : undefined;
   if (browse && "status" in browse) return browse;
+  const timeout = integerSetting(
+    config.MARKETPLACE_DB_TIMEOUT_MS,
+    2000,
+    30_000,
+  );
   const client = new Client({
     connectionString: binding.connectionString,
-    connectionTimeoutMillis: 2000,
-    query_timeout: 2500,
+    connectionTimeoutMillis: timeout,
+    query_timeout: timeout + 500,
   });
   try {
     await client.connect();
