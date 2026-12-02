@@ -143,7 +143,7 @@ impl EngineStartupConfig {
 
             // Gate 3: Required provider credentials in live provider mode.
             if self.provider_mode == "live" {
-                // OpenRouter serves transcription on every text provider (ADR 0026); the text
+                // OpenRouter serves transcription on every text provider (ADR 0030); the text
                 // provider's own key (`ZAI_API_KEY` by default) is checked when the router is built.
                 if self.openrouter_api_key.is_none() {
                     return Err(EngineConfigError::MissingDependency(

@@ -1852,7 +1852,7 @@ impl Runner {
         } else {
             None
         };
-        // ADR 0026: evidence-exempt (non-LLM) cases need their own vendor credentials. A live run
+        // ADR 0030: evidence-exempt (non-LLM) cases need their own vendor credentials. A live run
         // without them, or with EVAL_SKIP_EXEMPT_TASKS=1, skips those cases (declared in the
         // report) instead of calling OpenRouter ASR or ElevenLabs.
         let mut exempt_skipped = std::collections::BTreeMap::<String, usize>::new();

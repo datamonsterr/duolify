@@ -48,7 +48,7 @@ pub const LAUNCH_TASKS: [&str; 17] = [
     "transcribe",
 ];
 
-/// Launch tasks that are not LLM text tasks (ADR 0026): `transcribe` (OpenRouter ASR) and
+/// Launch tasks that are not LLM text tasks (ADR 0030): `transcribe` (OpenRouter ASR) and
 /// `lesson_narration` (ElevenLabs TTS) did not change when the text tasks moved to Z.ai. A live
 /// run may skip their cases when it has no OpenRouter or ElevenLabs credentials, declaring them
 /// in `exempt_skipped`; they then stay open on the run's LLM evidence alone, as they ran on the

@@ -159,7 +159,7 @@ be supplied by the operator (codes: the test inbox in [infra/e2e-mailbox.md](inf
 | --- | --- |
 | `RAILWAY_TOKEN` | Repository secret for full-tier plans; dev environment secret for deploys. Scope to development. |
 | `ANTHROPIC_API_KEY` | Unused by the engine since ADR 0015. |
-| `ZAI_API_KEY` | Live sample eval LLM provider (Z.ai `glm-5.3-flash`, ADR 0026). |
+| `ZAI_API_KEY` | Live sample eval LLM provider (Z.ai `glm-5.3-flash`, ADR 0030). |
 | `OPENROUTER_API_KEY` | Live `transcribe` cases (OpenRouter ASR), and the LLM provider when `LLM_PROVIDER=openrouter`. Optional: without it the evidence-exempt transcribe cases are skipped. |
 | `HF_TOKEN` | Live golden-set access (read on `datamonsterr/duolify-golden`). Not set: ready PRs record `missing_secrets`. |
 | `POSTHOG_API_KEY` | Optional dev deployment analytics; no analytics key is passed to PR tests. |
@@ -230,7 +230,7 @@ reported at once. The job summary is not available through the API, so each job'
 ## LLM provider: Z.ai
 
 Every LLM text task runs on Z.ai `glm-5.3-flash` by default, in local runs, CI, staging and
-production (ADR 0026). The engine reads:
+production (ADR 0030). The engine reads:
 
 | Variable | Default | Meaning |
 |---|---|---|

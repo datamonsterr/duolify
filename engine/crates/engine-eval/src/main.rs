@@ -187,7 +187,7 @@ async fn main() -> Result<()> {
             return Ok(());
         }
 
-        // The LLM text provider's key (ADR 0026: ZAI_API_KEY by default, OPENROUTER_API_KEY when
+        // The LLM text provider's key (ADR 0030: ZAI_API_KEY by default, OPENROUTER_API_KEY when
         // LLM_PROVIDER=openrouter). `transcribe` (OpenRouter) and `lesson_narration` (ElevenLabs)
         // cases are evidence-exempt: without their credentials the runner skips them.
         let llm_key_var = engine_core::LlmConfig::from_env()?.provider.key_var();

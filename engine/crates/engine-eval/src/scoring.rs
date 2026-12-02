@@ -593,7 +593,7 @@ mod tests {
         assert!(err.contains("sample"), "{err}");
         report.dataset_cases = 6;
         assert!(check_promotion_gate(&report).is_ok());
-        // Skipped evidence-exempt cases (ADR 0026) count toward the full set; others never do.
+        // Skipped evidence-exempt cases (ADR 0030) count toward the full set; others never do.
         report.dataset_cases = 9;
         report.exempt_skipped = [("transcribe".into(), 2), ("lesson_narration".into(), 1)].into();
         assert!(check_promotion_gate(&report).is_ok());

@@ -1,4 +1,4 @@
-# ADR 0026: LLM text tasks on Z.ai, selectable by environment
+# ADR 0030: LLM text tasks on Z.ai, selectable by environment
 
 - Status: Accepted (Z.ai cost above the approved quote rates pending owner review, see Consequences)
 - Date: 2026-12-03

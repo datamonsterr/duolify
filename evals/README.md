@@ -80,7 +80,7 @@ pipeline (ready PRs, main, merge queues) then fails inside `checks / ci-ok` at t
 job's `mise run engine:evidence -- --require-launch` step, which also fails when the evidence
 leaves any launch task (`promotion::LAUNCH_TASKS`: the 15 gated RPC tasks plus
 `lesson_narration`) closed. Draft PRs only print a warning. Refresh on the commit to merge,
-after every other engine change. LLM text tasks run on Z.ai `glm-5.3-flash` (ADR 0026, docs/ci.md
+after every other engine change. LLM text tasks run on Z.ai `glm-5.3-flash` (ADR 0030, docs/ci.md
 "LLM provider: Z.ai"):
 
 ```bash

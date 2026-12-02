@@ -153,7 +153,7 @@ impl Models {
     pub fn embedded() -> Result<Self> {
         Ok(toml::from_str(include_str!("../../../config/models.toml"))?)
     }
-    /// Applies the LLM text provider selection (ADR 0026). With `LLM_MODEL` set, every text task
+    /// Applies the LLM text provider selection (ADR 0030). With `LLM_MODEL` set, every text task
     /// (every task without an audio `endpoint`) runs that one model, and its second slot retries
     /// the same model; the per-task primaries and fallbacks are ignored. Without it the
     /// `models.toml` routing stays. `transcribe` never changes.
@@ -182,7 +182,7 @@ impl Models {
         self
     }
 }
-/// Which API serves the LLM text tasks (ADR 0026). Transcription and narration never change.
+/// Which API serves the LLM text tasks (ADR 0030). Transcription and narration never change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LlmProviderKind {
     Zai,
@@ -250,7 +250,7 @@ impl LlmConfig {
             reasoning_effort: get("LLM_REASONING_EFFORT"),
         })
     }
-    /// OpenRouter with the `models.toml` routing (the pre-ADR 0026 default).
+    /// OpenRouter with the `models.toml` routing (the pre-ADR 0030 default).
     pub fn openrouter() -> Self {
         Self::from_lookup(|k| (k == "LLM_PROVIDER").then(|| "openrouter".into()))
             .expect("static config")

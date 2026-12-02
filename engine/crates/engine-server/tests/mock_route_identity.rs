@@ -1,5 +1,5 @@
 //! Mock mode serves the same route identity as live (provider name and models.toml model ids,
-//! or the `LLM_MODEL` pin; ADR 0026), so the API's live quote runs end to end without paid
+//! or the `LLM_MODEL` pin; ADR 0030), so the API's live quote runs end to end without paid
 //! calls; unknown routes stay refused. These tests pin the LLM config instead of reading the
 //! environment.
 use engine_core::{LlmProvider, ProviderRouter};

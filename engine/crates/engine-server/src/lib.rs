@@ -1226,7 +1226,7 @@ impl EngineService for Service {
         };
         providers.push(mode.to_string());
         providers.extend(self.router.models.tasks.iter().map(|(task, m)| {
-            // Audio routes (`transcribe`) stay on OpenRouter whatever serves text (ADR 0026).
+            // Audio routes (`transcribe`) stay on OpenRouter whatever serves text (ADR 0030).
             let (primary, fallback) = if m.endpoint.is_some() {
                 ("openrouter", "openrouter")
             } else {

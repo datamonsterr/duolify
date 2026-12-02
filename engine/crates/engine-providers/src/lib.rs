@@ -22,7 +22,7 @@ pub struct HttpProvider {
     url: String,
     key: String,
     anthropic: bool,
-    /// Z.ai chat completions (ADR 0026): `reasoning_effort` instead of OpenRouter's `reasoning`,
+    /// Z.ai chat completions (ADR 0030): `reasoning_effort` instead of OpenRouter's `reasoning`,
     /// and no OpenRouter provider preferences.
     zai: bool,
     /// OpenRouter key and chat URL for transcription when the text route is Z.ai.
@@ -52,7 +52,7 @@ impl HttpProvider {
         }
     }
     /// Z.ai text route; `audio` is the OpenRouter `(key, chat url)` that keeps serving
-    /// transcription (ADR 0026).
+    /// transcription (ADR 0030).
     pub fn zai(key: String, url: String, audio: Option<(String, String)>) -> Self {
         Self {
             client: reqwest::Client::new(),
@@ -546,7 +546,7 @@ impl LlmProvider for HttpProvider {
         if self.anthropic {
             bail!("the direct Anthropic route has no transcription endpoint");
         }
-        // Transcription stays on OpenRouter whatever serves the text tasks (ADR 0026).
+        // Transcription stays on OpenRouter whatever serves the text tasks (ADR 0030).
         let (key, url) = if self.zai {
             let (key, url) = self
                 .audio
@@ -669,7 +669,7 @@ impl LlmProvider for RouteMock {
 const OPENROUTER_CHAT_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
 
 /// The engine's router for `mode` (`mock` or `live`) and the LLM provider in the environment
-/// (`LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_REASONING_EFFORT`; ADR 0026).
+/// (`LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_REASONING_EFFORT`; ADR 0030).
 pub fn router(mode: &str) -> Result<engine_core::ProviderRouter> {
     router_with(mode, &engine_core::LlmConfig::from_env()?)
 }

@@ -47,7 +47,7 @@ output_nanos = 141
 cache_write_nanos = 35
 cache_read_nanos = 2
 
-# Z.ai direct (ADR 0026): GLM-5.3-Flash list price on docs.z.ai/guides/overview/pricing (2026-12-03):
+# Z.ai direct (ADR 0030): GLM-5.3-Flash list price on docs.z.ai/guides/overview/pricing (2026-12-03):
 # $0.15 in / $0.50 out / $0.03 cached input per 1M tokens; cache storage is free for a limited
 # time, so cache writes bill as input. Reasoning tokens are inside `completion_tokens`.
 [models."glm-5.3-flash"]
