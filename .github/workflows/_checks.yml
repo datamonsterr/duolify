@@ -792,9 +792,9 @@ jobs:
           JOB_STATUS: ${{ job.status }}
         run: mise run ci:summary
 
-  # E10-06 ready gate: a pinned, task-stratified, budget-bounded live sample needs ZAI_API_KEY and HF_TOKEN.
-  # The eval records missing_secrets when either is absent. OpenRouter and ElevenLabs credentials are
-  # optional for the evidence-exempt transcription and narration cases.
+  # E10-06 ready gate: a budget-bounded live run of every case of the pinned golden revision on the
+  # configured LLM route (ADR 0030). It needs only ZAI_API_KEY; without it the eval records
+  # missing_secrets. transcribe and lesson_narration are evidence-exempt and never called live.
   engine-eval-live:
     needs: changes
     if: inputs.tier == 'full' && needs.changes.outputs.engine == 'true'
@@ -805,44 +805,59 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-tools
+      # The live eval runs the pinned local golden copy (dataset_source repo, verified against
+      # evals/pinned-datasets.toml), pinned to the configured LLM route: it needs only ZAI_API_KEY.
+      # Without it the run records missing_secrets and exits 0 (missing secrets never fail CI).
       - name: mise run ci:require-secrets
         id: credentials
         run: mise run ci:require-secrets -- 'live eval (status missing_secrets, live promotion disabled)'
         env:
-          REQUIRED_SECRETS: ZAI_API_KEY HF_TOKEN
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          REQUIRED_SECRETS: ZAI_API_KEY
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
       - uses: ./.github/actions/setup-engine
         with:
           cache-key: build
       - name: mise run engine:evidence
         run: mise run engine:evidence
+      # The course_preview cases read the active preview output cap from the pricing API.
+      - uses: ./.github/actions/setup-api
+        if: steps.credentials.outputs.enabled == 'true'
+        with:
+          tools: go
+          area: pricing-e2e
+      - name: Start pricing server
+        if: steps.credentials.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          E2E_API_ADDR=127.0.0.1:4721 ALLOW_UNAPPROVED_PRICING=true \
+            nohup mise run api:pricing-e2e-server >"$RUNNER_TEMP/pricing.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -sf http://127.0.0.1:4721/healthz >/dev/null && exit 0
+            sleep 3
+          done
+          tail -n 50 "$RUNNER_TEMP/pricing.log"
+          exit 1
       - name: mise run engine:eval-live
         run: mise run engine:eval-live
         timeout-minutes: 15
         env:
           LLM_PROVIDER: zai
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
-          HF_GOLDEN_DATASET: ${{ vars.HF_GOLDEN_DATASET || 'datamonsterr/duolify-golden' }}
-          # Pinned revision (evals/pinned-datasets.toml); a repo variable may pin a newer reviewed one.
-          HF_GOLDEN_REVISION: ${{ vars.HF_GOLDEN_REVISION || 'd902ce8cfacc2abf8d585930e2a15d471515b07a' }}
-          # 90 = every case of the pinned revision; a smaller sample cannot cover all 17 tasks.
-          EVAL_SAMPLE_LIMIT: ${{ vars.EVAL_SAMPLE_LIMIT || '90' }}
+          EVAL_PRICING_URL: http://127.0.0.1:4721/v1/pricing
           EVAL_BUDGET_USD: ${{ vars.EVAL_BUDGET_USD || '0.50' }}
+      # With ZAI_API_KEY present a report without evaluated LLM cases fails here.
       - name: mise run engine:gate
         if: always()
         run: mise run engine:gate evals/reports/latest.json
+        env:
+          LLM_PROVIDER: zai
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
       - name: mise run engine:promote
         # A passing live run of this commit yields candidate evidence; committing it is a reviewed change.
         if: success() && steps.credentials.outputs.enabled == 'true'
         run: mise run engine:promote ../evals/reports/latest.json ../evals/reports/promotion-candidate.json
+        env:
+          LLM_PROVIDER: zai
       - uses: actions/upload-artifact@v7
         if: always()
         with:

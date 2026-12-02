@@ -10,10 +10,6 @@ on:
         description: Live budget in USD
         default: "0.5"
         type: string
-      skip_exempt_tasks:
-        description: Skip transcription and lesson narration cases
-        default: true
-        type: boolean
 
 concurrency:
   group: promotion-evidence-${{ github.ref }}
@@ -38,10 +34,7 @@ jobs:
         run: mise run ci:require-secrets -- 'promotion evidence'
         env:
           REQUIRED_SECRETS: ZAI_API_KEY
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
       - uses: ./.github/actions/setup-engine
         with:
           cache-key: build
@@ -62,17 +55,13 @@ jobs:
           done
           tail -n 50 "$RUNNER_TEMP/pricing.log"
           exit 1
+      # Pinned to the configured LLM route; transcribe and lesson_narration are always skipped.
       - name: mise run engine:eval-golden
         if: steps.credentials.outputs.enabled == 'true'
         timeout-minutes: 25
         run: mise run engine:eval-golden
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
-          NARRATION_LIVE_ENABLED: "true"
-          EVAL_SKIP_EXEMPT_TASKS: ${{ inputs.skip_exempt_tasks && '1' || '0' }}
           EVAL_PRICING_URL: http://127.0.0.1:4721/v1/pricing
           EVAL_BUDGET_USD: ${{ inputs.budget_usd }}
       - name: mise run engine:promote
