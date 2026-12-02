@@ -32,7 +32,7 @@ func (f *fakeStore) DeleteBucket(context.Context, *s3.DeleteBucketInput, ...func
 }
 
 func TestCleanupReportsLeftovers(t *testing.T) {
-	warnings := cleanup(context.Background(), &fakeStore{}, "bkt", "", true)
+	warnings := cleanup(context.Background(), &fakeStore{}, "bkt", "", true, ProfileRustFS)
 	if len(warnings) != 1 {
 		t.Fatalf("want 1 warning, got %v", warnings)
 	}
@@ -43,14 +43,42 @@ func TestCleanupReportsLeftovers(t *testing.T) {
 	}
 }
 
-func TestCleanupCleanStoreHasNoWarning(t *testing.T) {
-	if w := cleanup(context.Background(), &emptyStore{}, "bkt", "p/", false); len(w) != 0 {
+func TestS3CleanupR2OnlyDeletesObjectsUnderItsPrefix(t *testing.T) {
+	store := &r2Store{t: t}
+	if w := cleanup(context.Background(), store, "bkt", "p/", false, ProfileR2); len(w) != 0 {
 		t.Fatalf("unexpected warnings %v", w)
+	}
+	if store.deletes != 1 {
+		t.Errorf("deleted %d objects, want 1", store.deletes)
 	}
 }
 
-type emptyStore struct{ fakeStore }
+type r2Store struct {
+	t       *testing.T
+	deletes int
+}
 
-func (emptyStore) ListObjectVersions(context.Context, *s3.ListObjectVersionsInput, ...func(*s3.Options)) (*s3.ListObjectVersionsOutput, error) {
-	return &s3.ListObjectVersionsOutput{}, nil
+func (s *r2Store) ListObjectVersions(context.Context, *s3.ListObjectVersionsInput, ...func(*s3.Options)) (*s3.ListObjectVersionsOutput, error) {
+	s.t.Error("R2 cleanup listed object versions")
+	return nil, errors.New("unsupported")
+}
+
+func (s *r2Store) ListObjectsV2(_ context.Context, in *s3.ListObjectsV2Input, _ ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
+	if aws.ToString(in.Prefix) != "p/" {
+		s.t.Errorf("cleanup list prefix = %q, want p/", aws.ToString(in.Prefix))
+	}
+	return &s3.ListObjectsV2Output{Contents: []types.Object{{Key: aws.String("p/test")}, {Key: aws.String("p-neighbor/test")}}}, nil
+}
+
+func (s *r2Store) DeleteObject(_ context.Context, in *s3.DeleteObjectInput, _ ...func(*s3.Options)) (*s3.DeleteObjectOutput, error) {
+	s.deletes++
+	if aws.ToString(in.Key) != "p/test" || in.VersionId != nil || in.BypassGovernanceRetention != nil {
+		s.t.Errorf("unexpected R2 cleanup delete: %+v", in)
+	}
+	return &s3.DeleteObjectOutput{}, nil
+}
+
+func (s *r2Store) DeleteBucket(context.Context, *s3.DeleteBucketInput, ...func(*s3.Options)) (*s3.DeleteBucketOutput, error) {
+	s.t.Error("R2 cleanup deleted a supplied bucket")
+	return nil, errors.New("unexpected bucket delete")
 }

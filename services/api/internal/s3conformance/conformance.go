@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -23,12 +22,21 @@ import (
 	"github.com/aws/smithy-go"
 )
 
-// Config is the target store. Bucket empty means the suite creates (and removes)
-// its own object-lock bucket; otherwise it only writes under a unique prefix and
-// never changes that bucket's versioning.
+// Profile selects the checks and bucket setup for a storage backend.
+type Profile string
+
+// Supported conformance profiles.
+const (
+	ProfileR2     Profile = "r2"
+	ProfileRustFS Profile = "rustfs"
+)
+
+// Config is the target store. An empty Bucket gives the suite its own temporary
+// bucket. In a supplied bucket the suite writes under a unique prefix.
 type Config struct {
 	Endpoint, Region, Bucket, AccessKey, SecretKey string
 	PathStyle                                      bool
+	Profile                                        Profile
 }
 
 // ConfigFromEnv reads S3_CONFORMANCE_* variables.
@@ -37,13 +45,24 @@ func ConfigFromEnv(getenv func(string) string) (Config, error) {
 		Endpoint: getenv("S3_CONFORMANCE_ENDPOINT"), Region: getenv("S3_CONFORMANCE_REGION"), Bucket: getenv("S3_CONFORMANCE_BUCKET"),
 		AccessKey: getenv("S3_CONFORMANCE_ACCESS_KEY_ID"), SecretKey: getenv("S3_CONFORMANCE_SECRET_ACCESS_KEY"),
 		PathStyle: getenv("S3_CONFORMANCE_PATH_STYLE") != "false",
+		Profile:   Profile(getenv("S3_CONFORMANCE_PROFILE")),
+	}
+	switch cfg.Profile {
+	case "":
+		cfg.Profile = ProfileR2
+	case ProfileR2, ProfileRustFS:
+	default:
+		return Config{}, errors.New("S3_CONFORMANCE_PROFILE must be r2 or rustfs")
 	}
 	if cfg.Region == "" {
-		cfg.Region = "us-east-1"
+		cfg.Region = "auto"
+		if cfg.Profile == ProfileRustFS {
+			cfg.Region = "us-east-1"
+		}
 	}
 	u, err := url.Parse(cfg.Endpoint)
-	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-		return Config{}, errors.New("S3_CONFORMANCE_ENDPOINT must be an http(s) URL")
+	if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return Config{}, errors.New("S3_CONFORMANCE_ENDPOINT must be an http(s) URL without user info")
 	}
 	if cfg.AccessKey == "" || cfg.SecretKey == "" {
 		return Config{}, errors.New("S3_CONFORMANCE_ACCESS_KEY_ID and S3_CONFORMANCE_SECRET_ACCESS_KEY are required")
@@ -112,20 +131,30 @@ type Operation struct {
 
 // ExemptCalls are product S3 calls deliberately outside the suite, with the reason.
 var ExemptCalls = map[string]string{
+	"CopyObject":      "one-off asset metadata repair via cmd/rewrite-asset-metadata",
 	"PutBucketPolicy": "local RustFS IAM provisioning only; hosted stores use their own access-key scoping",
 }
 
-// Operations is the ordered table of checks.
-func Operations() []Operation {
-	return []Operation{
-		{"bucket versioning", []string{"CreateBucket", "HeadBucket", "PutBucketVersioning", "GetBucketVersioning"}, checkVersioning},
-		{"versioned put", []string{"PutObject", "HeadObject"}, checkVersionedPut},
-		{"list versions", []string{"ListObjectVersions", "ListObjectsV2", "ListObjectVersionsPaginator"}, checkListVersions},
-		{"get by version", []string{"GetObject"}, checkGetByVersion},
-		{"delete-marker restore", []string{"DeleteObject"}, checkDeleteMarkerRestore},
+// Operations returns the ordered checks for a profile.
+func Operations(profile Profile) []Operation {
+	common := []Operation{
+		{"put", []string{"PutObject"}, checkPut},
+		{"list", []string{"PutObject", "ListObjectsV2"}, checkList},
+		{"get", []string{"PutObject", "GetObject"}, checkGet},
 		{"conditional create (If-None-Match: *)", []string{"PutObject"}, checkConditionalCreate},
-		{"retention lock", []string{"PutObject", "GetObjectRetention", "DeleteObject"}, checkRetentionLock},
+		{"plain delete", []string{"PutObject", "DeleteObject", "GetObject"}, checkPlainDelete},
 	}
+	if profile != ProfileRustFS {
+		return common
+	}
+	return append(common,
+		Operation{"bucket versioning", []string{"CreateBucket", "HeadBucket", "PutBucketVersioning", "GetBucketVersioning"}, checkVersioning},
+		Operation{"versioned put", []string{"PutObject", "HeadObject"}, checkVersionedPut},
+		Operation{"list versions", []string{"ListObjectVersions", "ListObjectsV2", "ListObjectVersionsPaginator"}, checkListVersions},
+		Operation{"get by version", []string{"GetObject"}, checkGetByVersion},
+		Operation{"delete-marker restore", []string{"DeleteObject"}, checkDeleteMarkerRestore},
+		Operation{"retention lock", []string{"PutObject", "GetObjectRetention", "DeleteObject"}, checkRetentionLock},
+	)
 }
 
 // Run executes every operation and always cleans up what it created. The second
@@ -133,24 +162,25 @@ func Operations() []Operation {
 // are not conformance failures.
 func Run(ctx context.Context, cfg Config) (results []Result, warnings []string) {
 	client := cfg.Client()
+	ops := Operations(cfg.Profile)
 	env := Env{Client: client, Bucket: cfg.Bucket, Prefix: "s3-conformance/" + randomID() + "/"}
 	ownBucket := cfg.Bucket == ""
 	if ownBucket {
 		env.Bucket = "s3conf-" + randomID()
 		env.Prefix = ""
-		if err := createOwnBucket(ctx, client, env.Bucket); err != nil {
-			return failAll(cfg, "create test bucket: "+err.Error()), nil
+		if err := createOwnBucket(ctx, client, env.Bucket, cfg.Profile); err != nil {
+			return failAll(cfg, ops, "create test bucket: "+err.Error()), nil
 		}
 	} else if _, err := client.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(env.Bucket)}); err != nil {
-		return failAll(cfg, "bucket not reachable: "+err.Error()), nil
+		return failAll(cfg, ops, "bucket not reachable: "+err.Error()), nil
 	}
 	defer func() {
-		for _, w := range cleanup(context.Background(), client, env.Bucket, env.Prefix, ownBucket) {
+		for _, w := range cleanup(context.Background(), client, env.Bucket, env.Prefix, ownBucket, cfg.Profile) {
 			warnings = append(warnings, cfg.Redact(w))
 		}
 	}()
 
-	for _, op := range Operations() {
+	for _, op := range ops {
 		r := Result{Operation: op.Name, Status: StatusPass}
 		if err := op.Run(ctx, env); err != nil {
 			r.Status, r.Detail = StatusFail, cfg.Redact(err.Error())
@@ -160,20 +190,27 @@ func Run(ctx context.Context, cfg Config) (results []Result, warnings []string) 
 	return results, nil
 }
 
-func failAll(cfg Config, detail string) []Result {
+func failAll(cfg Config, ops []Operation, detail string) []Result {
 	var out []Result
-	for _, op := range Operations() {
+	for _, op := range ops {
 		out = append(out, Result{op.Name, StatusFail, cfg.Redact(detail)})
 	}
 	return out
 }
 
-// createOwnBucket asks for object lock (needed for retention); a store that
-// rejects it still gets a plain bucket so the retention check fails by name.
-func createOwnBucket(ctx context.Context, c *s3.Client, bucket string) error {
-	if _, err := c.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String(bucket), ObjectLockEnabledForBucket: aws.Bool(true)}); err != nil {
-		if _, err2 := c.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String(bucket)}); err2 != nil {
-			return err2
+// createOwnBucket requests object lock on RustFS so it can exercise retention.
+func createOwnBucket(ctx context.Context, c *s3.Client, bucket string, profile Profile) error {
+	in := &s3.CreateBucketInput{Bucket: aws.String(bucket)}
+	if profile != ProfileRustFS {
+		_, err := c.CreateBucket(ctx, in)
+		return err
+	}
+	in.ObjectLockEnabledForBucket = aws.Bool(true)
+	if _, err := c.CreateBucket(ctx, in); err != nil {
+		// A plain bucket still lets the retention check report its own failure.
+		in.ObjectLockEnabledForBucket = nil
+		if _, err := c.CreateBucket(ctx, in); err != nil {
+			return err
 		}
 	}
 	// Failure here surfaces as the "bucket versioning" check failing.
@@ -189,10 +226,9 @@ type cleanupAPI interface {
 	DeleteBucket(context.Context, *s3.DeleteBucketInput, ...func(*s3.Options)) (*s3.DeleteBucketOutput, error)
 }
 
-// cleanup removes every version and delete marker under our prefix (bypassing
-// governance retention) and the bucket only when we created it. It returns one
-// warning naming what it could not remove, or nil.
-func cleanup(ctx context.Context, api cleanupAPI, bucket, prefix string, ownBucket bool) []string {
+// cleanup removes objects under the test prefix and any bucket the suite created.
+// On RustFS it also removes versions and delete markers.
+func cleanup(ctx context.Context, api cleanupAPI, bucket, prefix string, ownBucket bool, profile Profile) []string {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	var left []string
@@ -204,6 +240,9 @@ func cleanup(ctx context.Context, api cleanupAPI, bucket, prefix string, ownBuck
 		}
 	}
 	del := func(key, version *string, bypass bool) {
+		if !strings.HasPrefix(aws.ToString(key), prefix) {
+			return
+		}
 		in := &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: key, VersionId: version}
 		if bypass {
 			in.BypassGovernanceRetention = aws.Bool(true)
@@ -216,22 +255,25 @@ func cleanup(ctx context.Context, api cleanupAPI, bucket, prefix string, ownBuck
 			fail(what, err)
 		}
 	}
-	pages := s3.NewListObjectVersionsPaginator(api, &s3.ListObjectVersionsInput{Bucket: aws.String(bucket), Prefix: aws.String(prefix)})
-	for pages.HasMorePages() {
-		page, err := pages.NextPage(ctx)
-		if err != nil {
-			fail("unlisted versions under prefix "+prefix, err)
-			break
-		}
-		for _, v := range page.Versions {
-			del(v.Key, v.VersionId, true)
-		}
-		for _, m := range page.DeleteMarkers {
-			del(m.Key, m.VersionId, true)
+	if profile == ProfileRustFS {
+		pages := s3.NewListObjectVersionsPaginator(api, &s3.ListObjectVersionsInput{Bucket: aws.String(bucket), Prefix: aws.String(prefix)})
+		for pages.HasMorePages() {
+			page, err := pages.NextPage(ctx)
+			if err != nil {
+				fail("unlisted versions under prefix "+prefix, err)
+				break
+			}
+			for _, v := range page.Versions {
+				del(v.Key, v.VersionId, true)
+			}
+			for _, m := range page.DeleteMarkers {
+				del(m.Key, m.VersionId, true)
+			}
 		}
 	}
-	// Stores without versioning return plain objects here.
-	if out, err := api.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(bucket), Prefix: aws.String(prefix)}); err == nil {
+	if out, err := api.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(bucket), Prefix: aws.String(prefix)}); err != nil {
+		fail("unlisted objects under prefix "+prefix, err)
+	} else {
 		for _, o := range out.Contents {
 			del(o.Key, nil, false)
 		}
@@ -248,9 +290,7 @@ func cleanup(ctx context.Context, api cleanupAPI, bucket, prefix string, ownBuck
 }
 
 func randomID() string {
-	b := make([]byte, 6)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
+	return strings.ToLower(rand.Text())
 }
 
 func put(ctx context.Context, e Env, key, body string) (*s3.PutObjectOutput, error) {
@@ -265,6 +305,58 @@ func read(ctx context.Context, e Env, key string, version *string) (string, erro
 	defer func() { _ = out.Body.Close() }()
 	raw, err := io.ReadAll(out.Body)
 	return string(bytes.TrimSpace(raw)), err
+}
+
+func checkPut(ctx context.Context, e Env) error {
+	_, err := put(ctx, e, e.Prefix+"put", "written")
+	return err
+}
+
+func checkList(ctx context.Context, e Env) error {
+	key := e.Prefix + "list"
+	if _, err := put(ctx, e, key, "listed"); err != nil {
+		return fmt.Errorf("put object to list: %w", err)
+	}
+	out, err := e.Client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(e.Bucket), Prefix: aws.String(key)})
+	if err != nil {
+		return err
+	}
+	for _, obj := range out.Contents {
+		if aws.ToString(obj.Key) == key {
+			return nil
+		}
+	}
+	return errors.New("list did not return the test object")
+}
+
+func checkGet(ctx context.Context, e Env) error {
+	key := e.Prefix + "get"
+	const body = "read back"
+	if _, err := put(ctx, e, key, body); err != nil {
+		return fmt.Errorf("put object to read: %w", err)
+	}
+	got, err := read(ctx, e, key, nil)
+	if err != nil {
+		return err
+	}
+	if got != body {
+		return fmt.Errorf("get returned %q, want %q", got, body)
+	}
+	return nil
+}
+
+func checkPlainDelete(ctx context.Context, e Env) error {
+	key := e.Prefix + "delete"
+	if _, err := put(ctx, e, key, "deleted"); err != nil {
+		return fmt.Errorf("put object to delete: %w", err)
+	}
+	if _, err := e.Client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(e.Bucket), Key: aws.String(key)}); err != nil {
+		return err
+	}
+	if _, err := read(ctx, e, key, nil); apiCode(err) != "NoSuchKey" {
+		return fmt.Errorf("read after delete should be NoSuchKey, got %v", err)
+	}
+	return nil
 }
 
 func checkVersioning(ctx context.Context, e Env) error {

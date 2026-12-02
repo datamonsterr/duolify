@@ -1,66 +1,52 @@
 # S3 conformance
 
-`mise run infra:s3-conformance` checks that an S3-compatible store supports every
-operation the product relies on in `services/api/internal/backup` and
-`services/api/internal/player`. Any store that replaces the current one must pass
-it before data moves (spec: `infra-hosting`, "Object storage conformance before
-migration"; ADR 0014).
+`mise run infra:s3-conformance` checks the S3 operations for the selected
+storage profile. Cloudflare R2 stores app assets and backups (ADR 0015).
 
-| Operation | What it proves |
-|---|---|
-| bucket versioning | `GetBucketVersioning` reports `Enabled` |
-| versioned put | each put returns a distinct version ID; `HeadObject` by version works |
-| list versions | `ListObjectVersions` returns both versions, newest is latest |
-| get by version | `GetObject` with `VersionId` returns the old body |
-| delete-marker restore | `DeleteObject` makes a marker, reads give `NoSuchKey`, deleting the marker restores the object |
-| conditional create | `If-None-Match: *` succeeds on a new key and returns HTTP 412 on an existing one |
-| retention lock | a governance-locked object on the deletion-ledger prefix cannot be deleted by version |
+## Cloudflare R2
 
-The run prints one `PASS`/`FAIL` line per operation, names the failing operation,
-exits non-zero on any failure, and replaces both credentials with `[redacted]` in
-all output. The table lives in `services/api/internal/s3conformance`; a unit test
-fails if backup or player code starts using an S3 call that the table does not
-cover (or that `ExemptCalls` does not explain).
+Use the account's S3 API endpoint, region `auto`, and credentials with read
+and write access to the test bucket. Load the credentials from the owner's
+secret store into `S3_CONFORMANCE_ACCESS_KEY_ID` and
+`S3_CONFORMANCE_SECRET_ACCESS_KEY` before running:
 
-## Local (compose RustFS)
+```sh
+S3_CONFORMANCE_ENDPOINT='https://<account>.r2.cloudflarestorage.com' \
+S3_CONFORMANCE_PROFILE=r2 \
+S3_CONFORMANCE_REGION=auto \
+S3_CONFORMANCE_BUCKET=my-test-bucket \
+mise run infra:s3-conformance
+```
 
-With no `S3_CONFORMANCE_ENDPOINT` set, the task starts the compose `objectstore`
-and uses its root credentials:
+Configured endpoints default to the `r2` profile and region `auto`. The R2
+profile puts, lists, and reads objects. It verifies that `If-None-Match: *`
+returns HTTP 412 for an existing key and that a plain delete makes the object
+unreadable. See [Cloudflare's S3 API compatibility table](https://developers.cloudflare.com/r2/api/s3/api/).
+
+The suite writes under a unique `s3-conformance/<random>/` prefix in a supplied
+bucket and only removes objects from that prefix. Omit `S3_CONFORMANCE_BUCKET`
+to create and remove a temporary plain bucket with credentials that allow bucket
+creation and deletion.
+
+## Local fallback (RustFS)
+
+Leave `S3_CONFORMANCE_ENDPOINT` unset to start the Compose `objectstore` and use
+its local root credentials.
 
 ```sh
 mise run infra:s3-conformance
 ```
 
-Result on `rustfs/rustfs:1.0.4`: all seven operations pass, including retention lock.
+For a running RustFS endpoint, set `S3_CONFORMANCE_PROFILE=rustfs` and supply the
+endpoint and credentials. The default RustFS region is `us-east-1`. In addition
+to the R2 checks, RustFS checks bucket versioning, versioned puts, listing
+versions, reading by version, restoring an object by removing its delete marker,
+and governance retention. The suite enables versioning and object lock on its
+temporary bucket. A supplied RustFS bucket needs both enabled in advance.
 
-## Hosted stores
-
-Set the variables (see `.env.example`) and run the same task. Credentials come from
-the owner's secret store and are never committed.
-
-```sh
-S3_CONFORMANCE_ENDPOINT=https://hel1.your-objectstorage.com \
-S3_CONFORMANCE_REGION=hel1 \
-S3_CONFORMANCE_ACCESS_KEY_ID=... S3_CONFORMANCE_SECRET_ACCESS_KEY=... \
-mise run infra:s3-conformance
-```
-
-- **Assets**: Hetzner Object Storage `hel1` (Helsinki).
-- **Backup/DR bucket**: Hetzner Object Storage in Falkenstein or Nuremberg; use that
-  location's endpoint and region.
-- Leave `S3_CONFORMANCE_BUCKET` unset: the suite creates its own object-lock bucket
-  (`s3conf-<random>`), enables versioning and deletes everything it made. The key
-  needs bucket create/delete, versioning, object lock and `BypassGovernanceRetention`
-  rights. If you only have a pre-made bucket, set `S3_CONFORMANCE_BUCKET`: the suite
-  then writes under `s3-conformance/<random>/`, leaves versioning untouched (a
-  bucket with versioning off fails by design) and never deletes the bucket. Retention
-  lock needs a bucket created with object lock.
-- If cleanup cannot remove something (a key without `BypassGovernanceRetention` cannot delete the locked test object), the task prints a `WARN` line naming the leftover bucket or keys with version IDs and still exits 0; delete them by hand, or wait: the lock expires after one hour.
-- Use `S3_CONFORMANCE_PATH_STYLE=false` if the provider requires virtual-hosted style.
-- Runs against the real Hetzner stores are tracked in #238 (owner-provided accounts).
-
-## Fallback
-
-If Hetzner Object Storage fails any operation, RustFS on a Hetzner Volume is the
-documented fallback. Run this suite against that RustFS endpoint too; it must pass
-before data moves.
+Both profiles use path-style requests by default. Set
+`S3_CONFORMANCE_PATH_STYLE=false` for virtual-hosted style. The suite prints
+one `PASS` or `FAIL` line per operation, redacts credentials and exits non-zero
+if any operation fails. Cleanup failures produce a `WARN` line naming what
+remains. RustFS cleanup requires permission to bypass governance retention. The
+test lock expires after one hour.

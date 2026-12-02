@@ -13,6 +13,34 @@ import (
 	"github.com/testcontainers/testcontainers-go/wait"
 )
 
+func TestS3R2ProfileKeepsExistingObjectsInSuppliedBucket(t *testing.T) {
+	cfg := startRustFS(t)
+	cfg.Profile, cfg.Bucket = ProfileR2, "supplied"
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	client := cfg.Client()
+	if _, err := client.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String(cfg.Bucket)}); err != nil {
+		t.Fatal(err)
+	}
+	const existing = "s3-conformance/other-run/object"
+	if _, err := put(ctx, Env{Client: client, Bucket: cfg.Bucket}, existing, "keep"); err != nil {
+		t.Fatal(err)
+	}
+	results, warnings := Run(ctx, cfg)
+	for _, r := range results {
+		if r.Status != StatusPass {
+			t.Error(r.String())
+		}
+	}
+	if len(warnings) != 0 {
+		t.Errorf("unexpected cleanup warnings: %v", warnings)
+	}
+	list, err := client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(cfg.Bucket)})
+	if err != nil || len(list.Contents) != 1 || aws.ToString(list.Contents[0].Key) != existing {
+		t.Fatalf("supplied bucket should contain only %q: %v %v", existing, list, err)
+	}
+}
+
 func startRustFS(t *testing.T) Config {
 	t.Helper()
 	ctx := context.Background()
@@ -28,10 +56,10 @@ func startRustFS(t *testing.T) Config {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Config{Endpoint: endpoint, Region: "us-east-1", AccessKey: "conf-root", SecretKey: "conf-root-secret", PathStyle: true}
+	return Config{Endpoint: endpoint, Region: "us-east-1", AccessKey: "conf-root", SecretKey: "conf-root-secret", PathStyle: true, Profile: ProfileRustFS}
 }
 
-func TestSuitePassesAgainstRustFSAndCleansUp(t *testing.T) {
+func TestS3SuitePassesAgainstRustFSAndCleansUp(t *testing.T) {
 	cfg := startRustFS(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -42,8 +70,8 @@ func TestSuitePassesAgainstRustFSAndCleansUp(t *testing.T) {
 			t.Errorf("operation %q: %s", r.Operation, r.Detail)
 		}
 	}
-	if len(results) != len(Operations()) {
-		t.Fatalf("expected %d results, got %d", len(Operations()), len(results))
+	if want := len(Operations(cfg.Profile)); len(results) != want {
+		t.Fatalf("expected %d results, got %d", want, len(results))
 	}
 	out, err := cfg.Client().ListBuckets(ctx, &s3.ListBucketsInput{})
 	if err != nil || len(out.Buckets) != 0 {
@@ -51,7 +79,7 @@ func TestSuitePassesAgainstRustFSAndCleansUp(t *testing.T) {
 	}
 }
 
-func TestSuiteFailsNamingVersionedPutWhenVersioningIsOff(t *testing.T) {
+func TestS3SuiteFailsNamingVersionedPutWhenVersioningIsOff(t *testing.T) {
 	cfg := startRustFS(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

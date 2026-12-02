@@ -18,7 +18,7 @@
 
 ## 3. Objects
 
-- [ ] 3.1 Integration: `infra:s3-conformance` covers put/list/get, `If-None-Match: *` 412 and the delete behaviour that applies to Cloudflare R2 (R2 has no bucket versioning, so versioned put/list/get-by-version and retention lock are checked only on RustFS). It runs against an env-provided endpoint: R2 first, RustFS as the local fallback (draft PR #260). Hetzner Object Storage and Contabo are dropped (ADR 0015).
+- [x] 3.1 Integration: `infra:s3-conformance` covers put/list/get, `If-None-Match: *` 412 and the delete behaviour that applies to Cloudflare R2 (R2 has no bucket versioning, so versioned put/list/get-by-version and retention lock are checked only on RustFS). It runs against an env-provided endpoint: R2 first, RustFS as the local fallback (draft PR #260). Hetzner Object Storage and Contabo are dropped (ADR 0015).
 
 - [~] 3.2 Obsolete (ADR 0015 D1): no copy from an old store, there is no old store to copy from.
 

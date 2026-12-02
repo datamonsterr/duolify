@@ -1,5 +1,5 @@
-// Command s3-conformance checks an S3-compatible store against every operation
-// the product relies on. Configuration is read from S3_CONFORMANCE_* variables
+// Command s3-conformance checks the S3 operations for the selected storage
+// profile. Configuration is read from S3_CONFORMANCE_* variables
 // and credentials never appear in the output.
 package main
 
@@ -30,7 +30,7 @@ func run() int {
 	if bucket == "" {
 		bucket = "(own temporary bucket)"
 	}
-	fmt.Printf("S3 conformance against %s, bucket %s\n", cfg.Endpoint, bucket)
+	fmt.Println(cfg.Redact(fmt.Sprintf("S3 conformance (%s) against %s, bucket %s", cfg.Profile, cfg.Endpoint, bucket)))
 	failed := 0
 	results, warnings := s3conformance.Run(ctx, cfg)
 	for _, r := range results {

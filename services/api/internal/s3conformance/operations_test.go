@@ -1,9 +1,12 @@
 package s3conformance
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -45,7 +48,7 @@ func observedS3Calls(t *testing.T) map[string][]string {
 // A newly used S3 call without conformance coverage (or a written exemption) fails here.
 func TestEveryProductS3CallHasConformanceCoverage(t *testing.T) {
 	covered := map[string]bool{}
-	for _, op := range Operations() {
+	for _, op := range Operations(ProfileRustFS) {
 		for _, call := range op.Calls {
 			covered[call] = true
 		}
@@ -71,18 +74,23 @@ func TestEveryProductS3CallHasConformanceCoverage(t *testing.T) {
 	}
 }
 
-func TestOperationTableNamesTheRequiredOperations(t *testing.T) {
-	have := map[string]bool{}
-	for _, op := range Operations() {
-		have[op.Name] = true
-		if op.Run == nil || len(op.Calls) == 0 {
-			t.Errorf("operation %q has no run function or calls", op.Name)
-		}
-	}
-	for _, name := range []string{"bucket versioning", "versioned put", "list versions", "get by version", "delete-marker restore", "conditional create (If-None-Match: *)", "retention lock"} {
-		if !have[name] {
-			t.Errorf("missing operation %q", name)
-		}
+func TestS3OperationsByProfile(t *testing.T) {
+	for profile, want := range map[Profile][]string{
+		ProfileR2:     {"put", "list", "get", "conditional create (If-None-Match: *)", "plain delete"},
+		ProfileRustFS: {"put", "list", "get", "conditional create (If-None-Match: *)", "plain delete", "bucket versioning", "versioned put", "list versions", "get by version", "delete-marker restore", "retention lock"},
+	} {
+		t.Run(string(profile), func(t *testing.T) {
+			var names []string
+			for _, op := range Operations(profile) {
+				names = append(names, op.Name)
+				if op.Run == nil || len(op.Calls) == 0 {
+					t.Errorf("operation %q has no run function or calls", op.Name)
+				}
+			}
+			if !slices.Equal(names, want) {
+				t.Errorf("operations %q, want %q", names, want)
+			}
+		})
 	}
 }
 
@@ -97,13 +105,85 @@ func TestRedactorHidesCredentialsEverywhere(t *testing.T) {
 	}
 }
 
-func TestConfigFromEnvRequiresEndpointAndCredentials(t *testing.T) {
-	env := map[string]string{"S3_CONFORMANCE_ENDPOINT": "https://hel1.example.com", "S3_CONFORMANCE_ACCESS_KEY_ID": "a", "S3_CONFORMANCE_SECRET_ACCESS_KEY": "b"}
-	cfg, err := ConfigFromEnv(func(k string) string { return env[k] })
-	if err != nil || cfg.Region != "us-east-1" || !cfg.PathStyle || cfg.Bucket != "" {
-		t.Fatalf("defaults: %+v %v", cfg, err)
+func TestS3R2TemporaryBucketOmitsObjectLock(t *testing.T) {
+	cfg := Config{Profile: ProfileR2, Region: "auto", PathStyle: true, AccessKey: "test-key", SecretKey: "test-secret"}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut || !strings.HasPrefix(r.URL.Path, "/s3conf-") ||
+			r.Header.Get("X-Amz-Bucket-Object-Lock-Enabled") != "" || r.URL.RawQuery != "" {
+			t.Errorf("unexpected bucket request: %s %s", r.Method, r.URL)
+		}
+		w.Header().Set("Content-Type", "application/xml")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte("<Error><Code>AccessDenied</Code><Message>test-key test-secret</Message></Error>"))
+	}))
+	defer server.Close()
+	cfg.Endpoint = server.URL
+
+	results, _ := Run(t.Context(), cfg)
+	if len(results) != 5 || results[0].Operation != "put" || results[0].Status != StatusFail {
+		t.Fatalf("unexpected R2 results: %v", results)
 	}
-	if _, err := ConfigFromEnv(func(string) string { return "" }); err == nil {
-		t.Fatal("expected an error without endpoint and credentials")
+	for _, r := range results {
+		if !strings.Contains(r.Detail, "AccessDenied") || !strings.Contains(r.Detail, "[redacted]") ||
+			strings.Contains(r.Detail, cfg.AccessKey) || strings.Contains(r.Detail, cfg.SecretKey) {
+			t.Errorf("expected a redacted setup error, got %q", r.Detail)
+		}
+	}
+}
+
+func TestConfigFromEnvRequiresEndpointAndCredentials(t *testing.T) {
+	env := map[string]string{"S3_CONFORMANCE_ACCESS_KEY_ID": "test-key", "S3_CONFORMANCE_SECRET_ACCESS_KEY": "test-secret"}
+	getenv := func(k string) string { return env[k] }
+	if _, err := ConfigFromEnv(getenv); err == nil {
+		t.Fatal("expected an error without an endpoint")
+	}
+	env["S3_CONFORMANCE_ENDPOINT"] = "https://account.r2.cloudflarestorage.com"
+	delete(env, "S3_CONFORMANCE_SECRET_ACCESS_KEY")
+	if _, err := ConfigFromEnv(getenv); err == nil {
+		t.Fatal("expected an error without credentials")
+	}
+}
+
+func TestConfigFromEnvSelectsProfile(t *testing.T) {
+	for _, tc := range []struct {
+		name, profile, region, pathStyle string
+		wantProfile                      Profile
+		wantRegion                       string
+		wantPathStyle                    bool
+	}{
+		{name: "hosted endpoint defaults to R2", wantProfile: ProfileR2, wantRegion: "auto", wantPathStyle: true},
+		{name: "explicit R2", profile: "r2", wantProfile: ProfileR2, wantRegion: "auto", wantPathStyle: true},
+		{name: "explicit RustFS", profile: "rustfs", wantProfile: ProfileRustFS, wantRegion: "us-east-1", wantPathStyle: true},
+		{name: "overrides", profile: "rustfs", region: "custom", pathStyle: "false", wantProfile: ProfileRustFS, wantRegion: "custom"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := map[string]string{
+				"S3_CONFORMANCE_ENDPOINT":          "https://storage.example.com",
+				"S3_CONFORMANCE_ACCESS_KEY_ID":     "test-key",
+				"S3_CONFORMANCE_SECRET_ACCESS_KEY": "test-secret",
+				"S3_CONFORMANCE_PROFILE":           tc.profile,
+				"S3_CONFORMANCE_REGION":            tc.region,
+				"S3_CONFORMANCE_PATH_STYLE":        tc.pathStyle,
+			}
+			cfg, err := ConfigFromEnv(func(k string) string { return env[k] })
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Profile != tc.wantProfile || cfg.Region != tc.wantRegion || cfg.PathStyle != tc.wantPathStyle {
+				t.Errorf("profile %q, region %q, path style %t; want %q, %q, %t", cfg.Profile, cfg.Region, cfg.PathStyle, tc.wantProfile, tc.wantRegion, tc.wantPathStyle)
+			}
+		})
+	}
+}
+
+func TestConfigFromEnvRejectsUnknownProfile(t *testing.T) {
+	env := map[string]string{
+		"S3_CONFORMANCE_ENDPOINT":          "https://storage.example.com",
+		"S3_CONFORMANCE_ACCESS_KEY_ID":     "test-key",
+		"S3_CONFORMANCE_SECRET_ACCESS_KEY": "test-secret",
+		"S3_CONFORMANCE_PROFILE":           "typo",
+	}
+	if _, err := ConfigFromEnv(func(k string) string { return env[k] }); err == nil || !strings.Contains(err.Error(), "S3_CONFORMANCE_PROFILE") {
+		t.Fatalf("expected profile configuration error, got %v", err)
 	}
 }
