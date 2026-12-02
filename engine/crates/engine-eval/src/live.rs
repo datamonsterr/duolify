@@ -18,7 +18,7 @@ pub struct Live {
 }
 
 /// Tasks whose live cases go through production builders here (screens run in the runner).
-pub const TASKS: [&str; 14] = [
+pub const TASKS: [&str; 15] = [
     "input_guard",
     "skill_router",
     "course_preview",
