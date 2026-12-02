@@ -25,7 +25,7 @@
 | [0022](0022-security-headers-and-csp.md) | Security headers and CSP: edge-set web policy, sandboxed lesson frame with its own policy, API middleware | Accepted |
 | [0024](0024-scripted-guided-chat-and-mascot.md) | Scripted guided chat and original mascot | Accepted |
 | [0025](0025-prompt-skills-router-and-input-guard.md) | Prompt skills, skill router and consolidated input guard | Accepted |
-| [0026](0026-course-builder-funding-and-prebuild.md) | Course builder funding and prebuild after approval | Proposed — E12 sign-off open |
+| [0026](0026-course-builder-funding-and-prebuild.md) | Course builder funding and prebuild after approval | Accepted |
 | [0029](0029-lesson-assignments-outside-slide-bundle.md) | Lesson assignments live outside the Slide bundle, scheduled on the media clock | Accepted |
 
 New ADR: copy the newest file, increase the number, keep it under one page.

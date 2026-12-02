@@ -1,6 +1,6 @@
 # ADR 0026: Course builder funding and prebuild after approval
 
-- Status: Proposed — E12 funding sign-off OPEN QUESTION
+- Status: Accepted (owner accepted the recorded E12 defaults on 2026-12-03)
 - Date: 2026-11-30
 - Change: `openspec/changes/course-builder-chat` (CB01, PR #466)
 
@@ -22,4 +22,4 @@ The platform bears free-preview abuse/cost risk and must enforce distributed att
 
 CB15 implements the charge: Approve quotes the existing creation action once per snapshot, holds that price through the existing reservation machinery, and records quote expiry, release and settlement rules (`design.md`). CB16 builds the remaining Lessons under that hold, leasing its deadline while a build runs, and settles once on full success. Settlement of a partial build is not implemented: the hold stays reserved (a failed or stopped build retries only unfinished work) or lapses to the reaper.
 
-**OPEN QUESTION — E12 sign-off:** authorize free-until-Approve funding, numeric platform budgets and precise settlement/refund treatment when only part of the remaining build succeeds. The existing fixed creation price is intended. This proposed ADR records the requested direction; it does not supply that approval. Production funding remains gated until approved terms are recorded and tested.
+**E12 sign-off (2026-12-03):** the owner accepted the recorded defaults: free-until-Approve funding, the `limits.builder_free` values and the partial-build settlement described here. The existing fixed creation price stays.
