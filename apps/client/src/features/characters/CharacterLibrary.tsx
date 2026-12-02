@@ -2,10 +2,9 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import { Button } from "../design/Button";
 import { Feedback } from "../design/chat/Feedback";
-import { AuthError } from "../accounts/session";
 import { useCharacterT } from "./useCharacterT";
 import {
-  characterRequestFailureMessageKey,
+  characterErrorMessageKey,
   draftFailureMessageKey,
   type CharactersV2Id,
 } from "./messages";
@@ -29,18 +28,7 @@ const GuidedCharacterCreate = lazy(() =>
   })),
 );
 
-function failure(error: unknown): CharactersV2Id {
-  if (
-    error instanceof TypeError ||
-    (typeof navigator !== "undefined" && !navigator.onLine)
-  ) {
-    return "characters.request_failed.connection";
-  }
-  if (error instanceof AuthError || error instanceof Error) {
-    return characterRequestFailureMessageKey(error.message);
-  }
-  return "characters.request_failed.generic";
-}
+const failure = characterErrorMessageKey;
 
 export function CharacterPreview({
   spec,

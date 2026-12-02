@@ -9,6 +9,7 @@ import {
   type Tab,
 } from "./CharacterSelector";
 import { applyDraftPatch, defaultDraft } from "./draft";
+import { characterErrorMessageKey, type CharactersV2Id } from "./messages";
 import { characterLibrary, type CharacterRecord } from "./library";
 import { POSES } from "./rig-v2";
 import { validateSpecV2 } from "./schema-v2";
@@ -44,7 +45,7 @@ export function CharacterCreator({
   const [expression, setExpression] = useState<ExpressionV2>("idle");
   const [rejected, setRejected] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<CharactersV2Id | "">("");
   const [saved, setSaved] = useState(false);
   const valid = validateSpecV2(spec).valid && spec.info.name.trim() !== "";
   const submit = async () => {
@@ -57,7 +58,7 @@ export function CharacterCreator({
       setSaved(true);
       onSaved(out);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "unavailable");
+      setError(characterErrorMessageKey(e));
     } finally {
       setPending(false);
     }
@@ -140,7 +141,15 @@ export function CharacterCreator({
           }}
         />
         {rejected && <p role="alert">{t("characters.v2.invalid")}</p>}
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <Feedback
+            tone="danger"
+            title={t("characters.request_failed.title")}
+            blocking
+          >
+            {t(error)}
+          </Feedback>
+        )}
         {saved && <p role="status">{t("characters.v2.saved")}</p>}
       </div>
     </section>

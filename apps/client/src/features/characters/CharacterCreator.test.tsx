@@ -79,6 +79,21 @@ describe("CharacterCreator", () => {
     expect(sent.schema_version).toBe(2);
   });
 
+  it("shows a save failure such as limit_exceeded as localized danger Feedback, not the raw code", async () => {
+    vi.mocked(characterLibrary.createV2).mockRejectedValue(
+      new Error("limit_exceeded"),
+    );
+    render(<CharacterCreator onSaved={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(tab("About"));
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Mira" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Character request failed");
+    expect(alert.textContent).not.toContain("limit_exceeded");
+  });
+
   it("renders draftFailure with a short title, reason body, and Try again action", () => {
     const onClose = vi.fn();
     render(

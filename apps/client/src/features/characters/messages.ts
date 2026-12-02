@@ -189,6 +189,20 @@ export function characterRequestFailureMessageKey(
   }
 }
 
+/** Map any character request error to its localized message key. */
+export function characterErrorMessageKey(error: unknown): CharactersV2Id {
+  if (
+    error instanceof TypeError ||
+    (typeof navigator !== "undefined" && !navigator.onLine)
+  ) {
+    return "characters.request_failed.connection";
+  }
+  if (error instanceof Error) {
+    return characterRequestFailureMessageKey(error.message);
+  }
+  return "characters.request_failed.generic";
+}
+
 export const charactersV2Ar: Record<CharactersV2Id, string> = {
   "characters.v2.title": "أنشئ شخصية",
   "characters.v2.free": "مجاني. لا يُخصم أي رصيد.",
