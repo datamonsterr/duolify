@@ -216,20 +216,23 @@ test("builder_approve_button_builds_and_shows_credits_link", async ({
   await page.addInitScript(() =>
     localStorage.setItem("duolify.guided.course_builder", "on"),
   );
-  await page.route("**/v1/builder-sessions**", async (route) => {
-    const original = route.request();
-    const target = new URL(original.url());
-    target.host = new URL(apiBase).host;
-    const headers = original.headers();
-    delete headers.origin;
-    await route.fulfill({
-      response: await request.fetch(target.href, {
-        method: original.method(),
-        headers,
-        data: original.postData() ?? undefined,
-      }),
-    });
-  });
+  await page.route(
+    /\/v1\/(builder-sessions|pricing|courses\/[^/?]+)([/?]|$)/,
+    async (route) => {
+      const original = route.request();
+      const target = new URL(original.url());
+      target.host = new URL(apiBase).host;
+      const headers = original.headers();
+      delete headers.origin;
+      await route.fulfill({
+        response: await request.fetch(target.href, {
+          method: original.method(),
+          headers,
+          data: original.postData() ?? undefined,
+        }),
+      });
+    },
+  );
   await page.goto("/courses");
   const tokens = await page.evaluate(() =>
     JSON.parse(
@@ -239,6 +242,8 @@ test("builder_approve_button_builds_and_shows_credits_link", async ({
   const auth = { Authorization: `Bearer ${tokens.access_token}` };
 
   await page.goto("/courses/create");
+  const header = page.locator(".builder-header");
+  await expect(header.getByText("Preview free")).toBeVisible();
   await page.getByLabel("Message").fill("Astronomy");
   await page.getByRole("button", { name: "Send" }).click();
   await page.getByRole("button", { name: "Just for fun" }).click();
@@ -250,6 +255,7 @@ test("builder_approve_button_builds_and_shows_credits_link", async ({
   await expect(
     page.getByRole("heading", { name: /^Lesson 1 .*v1$/ }),
   ).toBeVisible({ timeout: 30_000 });
+  await expect(header.getByText(/^Approve: \d+ credits?$/)).toBeVisible();
 
   const approve = page.getByRole("button", {
     name: "Approve · build the rest",
@@ -285,8 +291,19 @@ test("builder_approve_button_builds_and_shows_credits_link", async ({
   await expect(page.getByText("All lessons are built")).toBeVisible({
     timeout: 60_000,
   });
+  await expect(page.getByText("5 of 5 done")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Checkpoints 10/10" }),
+  ).toBeVisible();
+  await expect(header.locator(".builder-credits")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
   await expect(
     page.locator("li.cp-row.done", { hasText: "Remaining lessons" }).first(),
   ).toBeAttached();
+  const start = page.getByRole("link", { name: "Start lesson 1" });
+  await expect(start).toHaveClass(/\bprimary\b/);
+  const href = await start.getAttribute("href");
+  expect(href).toMatch(/^\/lesson\/[^?]+\?returnTo=%2Fcourse%2F/);
+  await start.click();
+  await expect(page).toHaveURL(new URL(href!, page.url()).toString());
 });

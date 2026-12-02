@@ -1,44 +1,49 @@
 .plan-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .plan-card-why {
   margin: 0;
-  padding-inline-start: 20px;
+  padding-inline-start: var(--space-5);
   list-style: disc;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-regular);
   color: var(--bb-detail, var(--text));
-  line-height: 1.55;
+  line-height: var(--leading-body);
 }
 .plan-card-why[hidden] {
   display: none;
 }
 .plan-card-ready {
-  border-color: var(--bb-approval-border, var(--lime));
+  border-color: var(--bb-approval-border, var(--success));
 }
 .plan-card-cost {
-  font-weight: 800;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
 }
 .plan-card-stale {
   color: var(--warning, var(--text));
-  font-weight: 700;
+  font-weight: var(--weight-strong);
 }
 .plan-card .bb-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+  opacity: 1;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  box-shadow: none;
+  cursor: default;
 }
 .plan-outline {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .plan-outline-label {
   margin: 0;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.6px;
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-heavy);
+  letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -51,40 +56,40 @@
 }
 .plan-outline li {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: var(--space-8) minmax(0, 1fr);
+  gap: var(--space-3);
   align-items: center;
-  padding: 8px 0;
-  border-top: 2px solid var(--bb-rule, #f3f3f3);
+  padding: var(--space-2) 0;
+  border-block-start: 2px solid var(--bb-rule, var(--line));
 }
 .plan-outline li:first-child {
-  border-top: none;
+  border-block-start: none;
 }
 .plan-outline-dot {
-  inline-size: 26px;
-  block-size: 26px;
-  border-radius: 50%;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  border-radius: var(--radius-pill);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
-  font-weight: 900;
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-heavy);
   background: var(--surface);
-  border: 2px solid var(--bb-secondary-border, #d3d3d3);
+  border: 2px solid var(--bb-secondary-border, var(--line));
   color: var(--muted);
 }
 .plan-outline-dot.now {
-  background: var(--secondary);
-  border-color: var(--secondary);
-  color: var(--on-secondary);
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
 }
 .plan-outline b {
-  font-size: 14px;
-  font-weight: 800;
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-strong);
 }
 .plan-outline small {
   display: block;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-regular);
   color: var(--muted);
 }

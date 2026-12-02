@@ -1,10 +1,7 @@
 import { useId, useRef, type RefObject } from "react";
+import { Icon } from "../../design/Icon";
 import { Sheet } from "../../design/sheet/Sheet";
-import {
-  BuilderIcon,
-  type BuilderPanel,
-  type BuilderPanelsProps,
-} from "./BuilderSidebar";
+import { type BuilderPanel, type BuilderPanelsProps } from "./BuilderSidebar";
 
 export function BuilderSheet({
   open,
@@ -69,8 +66,11 @@ export function BuilderSheet({
                 tabs.current[next]?.focus();
               }}
             >
-              <BuilderIcon name={panel === "checkpoints" ? "flag" : "eye"} />
-              {labels[panel]}{" "}
+              <Icon
+                name={panel === "checkpoints" ? "flag" : "eye"}
+                className="builder-icon"
+              />
+              <span>{labels[panel]}</span>{" "}
               <span>
                 {panel === "checkpoints" ? checkpointCount : previewCount}
               </span>

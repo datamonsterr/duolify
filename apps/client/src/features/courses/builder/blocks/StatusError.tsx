@@ -16,7 +16,7 @@ export function StatusError(props: Props<"status.error">) {
   return (
     <div className="bb-card bb-error" role="alert">
       <h4>
-        <Icon name="alert" />
+        <Icon name="warning" />
         {c[p.reason_code]}
       </h4>
       {p.safe_checkpoint_ids.length > 0 && (

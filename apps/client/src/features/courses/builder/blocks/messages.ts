@@ -70,5 +70,8 @@ export const blockCopy = {
   addCredits: "Add credits",
   buildingLessons: "Building lessons",
   lessonsBuilt: "All lessons are built",
+  lessonSaved: "Lesson 1 saved",
+  moreLessonsSaved: (count: number) =>
+    `${count} more ${count === 1 ? "lesson" : "lessons"} saved`,
 };
 export type BlockCopy = typeof blockCopy;

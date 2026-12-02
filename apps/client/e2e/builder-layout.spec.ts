@@ -1,11 +1,12 @@
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { createServer, type ViteDevServer } from "vite";
 
 let server: ViteDevServer;
 let base: string;
 test.beforeAll(async () => {
   server = await createServer({
-    server: { port: 0, strictPort: false, host: "127.0.0.1" },
+    server: { port: 0, strictPort: false, host: "127.0.0.1", hmr: false },
   });
   await server.listen();
   base = server.resolvedUrls!.local[0];
@@ -41,7 +42,7 @@ test("builder_desktop_alignment", async ({ page }) => {
     width: 760,
     avatar: 36,
     gap: "12px",
-    turnGap: "18px",
+    turnGap: "16px",
     blockGap: "8px",
     blockMax: "620px",
     bubbleLeft: geometry.blockLeft,
@@ -110,4 +111,51 @@ test("builder_mobile_sheet_navigation", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 844 });
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole("complementary")).toBeVisible();
+});
+
+test("builder phone sheet uses accessible light and dark tabs and version controls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${base}e2e/builder-layout.html`);
+  await page
+    .getByRole("button", { name: "Open checkpoints and preview" })
+    .click();
+  const tablist = page.getByRole("tablist");
+  await expect(tablist).toBeVisible();
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.evaluate((mode) => {
+      document.documentElement.dataset.theme = mode;
+    }, theme);
+    await tablist.getByRole("tab", { name: /^Checkpoints/ }).click();
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include(".builder-tabs")
+          .withRules(["color-contrast"])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    const trackColor = await tablist.evaluate((tabs, sentinel) => {
+      tabs.style.setProperty("--raised", sentinel);
+      const color = getComputedStyle(tabs).backgroundColor;
+      tabs.style.removeProperty("--raised");
+      return color;
+    }, "rgb(13, 47, 89)");
+    expect(trackColor).toEqual("rgb(13, 47, 89)");
+    const preview = tablist.getByRole("tab", { name: /^Preview/ });
+    await preview.click();
+    const versions = page.getByRole("group", { name: "Version" });
+    await expect(versions).toBeVisible();
+    const targets = [
+      ...(await tablist.getByRole("tab").all()),
+      ...(await versions.getByRole("button").all()),
+    ];
+    for (const target of targets) {
+      const box = await target.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+    }
+  }
 });

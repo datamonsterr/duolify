@@ -20,21 +20,7 @@
   block-size: 100%;
 }
 .builder-layout {
-  /* Design rules are soft (decorative); the strong --line stays for input edges. */
-  --builder-rule: #efefef;
-  --builder-border: #e3e3e3;
-  --builder-input-border: #cfcfcf;
-  --builder-grab: #d3d3d3;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .builder-layout {
-    --builder-rule: var(--line);
-    --builder-border: var(--line);
-    --builder-input-border: var(--line);
-    --builder-grab: var(--line);
-  }
-}
-:root[data-theme="dark"] .builder-layout {
+  /* Design rules and control borders share the canonical --line token. */
   --builder-rule: var(--line);
   --builder-border: var(--line);
   --builder-input-border: var(--line);
@@ -59,22 +45,22 @@
 .builder-header {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   flex-wrap: wrap;
-  padding: max(12px, env(safe-area-inset-top))
-    max(20px, env(safe-area-inset-right)) 12px
-    max(20px, env(safe-area-inset-left));
+  padding: max(var(--space-3), env(safe-area-inset-top))
+    max(var(--space-5), env(safe-area-inset-right)) var(--space-3)
+    max(var(--space-5), env(safe-area-inset-left));
   background: var(--surface);
   border-block-end: 2px solid var(--builder-rule);
 }
 .builder-header h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--font-size-title);
   font-weight: var(--weight-heavy);
 }
 .builder-icon {
-  inline-size: 20px;
-  block-size: 20px;
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
   flex: none;
   fill: none;
   stroke: currentColor;
@@ -83,36 +69,48 @@
   stroke-linejoin: round;
 }
 .builder-icon-button {
-  inline-size: 40px;
-  block-size: 40px;
+  inline-size: var(--size-target);
+  block-size: var(--size-target);
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--builder-icon-border, #e0e0e0);
-  border-radius: 12px;
+  border: 2px solid var(--builder-icon-border, var(--line));
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .builder-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  border-radius: 10px;
-  padding: 3px 9px;
-  font-size: 12px;
+  gap: var(--space-1);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-small);
   font-weight: var(--weight-strong);
-  white-space: nowrap;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 }
-.builder-icon-flag {
+.builder-icon[data-icon="flag"] {
   color: var(--primary);
 }
-.builder-icon-eye {
+.builder-icon[data-icon="eye"] {
   color: var(--secondary);
 }
 .builder-credits {
   margin-inline-start: auto;
+  color: var(--muted);
+  background: var(--raised);
+}
+.builder-credit-estimate {
   color: var(--credit);
   background: var(--credit-bg);
+  font-variant-numeric: tabular-nums;
+}
+.builder-sidebar-toggle {
+  margin-inline-start: auto;
+}
+.builder-credits + .builder-sidebar-toggle {
+  margin-inline-start: 0;
 }
 .builder-info {
   color: var(--info);
@@ -125,36 +123,36 @@
 .builder-stepper {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: var(--font-size-small);
   font-weight: var(--weight-heavy);
 }
 .builder-step {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 10px;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
   background: var(--canvas);
   color: var(--muted);
 }
 .builder-step .builder-icon {
-  inline-size: 16px;
-  block-size: 16px;
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
 }
 .builder-step.done {
   background: var(--success-bg);
   color: var(--success);
 }
 .builder-step.now {
-  background: var(--secondary);
-  color: var(--on-secondary);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 .builder-step-separator {
-  inline-size: 14px;
+  inline-size: var(--space-3);
   block-size: 2px;
-  border-radius: 2px;
+  border-radius: var(--radius-pill);
   background: var(--line);
 }
 .builder-workspace {
@@ -173,20 +171,20 @@
   flex: 1;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 24px 32px 28px;
-  scroll-padding-block-end: 28px;
+  padding: var(--space-6) var(--space-8) var(--space-8);
+  scroll-padding-block-end: var(--space-8);
 }
 .builder-thread {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-4);
   max-inline-size: 760px;
   margin-inline: auto;
 }
 .builder-turn {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr);
-  column-gap: 12px;
+  column-gap: var(--space-3);
   align-items: start;
 }
 .builder-turn-user {
@@ -195,12 +193,10 @@
 .builder-avatar {
   inline-size: 36px;
   block-size: 36px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--primary);
-  color: var(--on-primary);
   overflow: hidden;
 }
 .builder-avatar img {
@@ -212,7 +208,7 @@
 .builder-blocks {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   min-inline-size: 0;
 }
 .builder-turn-content {
@@ -222,20 +218,20 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  min-block-size: 20px;
+  gap: var(--space-2);
+  min-block-size: var(--space-5);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   font-weight: var(--weight-heavy);
 }
 .builder-bubble {
-  padding: 11px 14px;
+  padding: var(--space-3) var(--space-4);
   border: 2px solid var(--builder-border);
-  border-radius: 16px;
-  border-start-start-radius: 6px;
+  border-radius: var(--radius-md);
+  border-start-start-radius: var(--radius-sm);
   background: var(--surface);
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: var(--font-size-body);
+  line-height: var(--leading-body);
   max-inline-size: 560px;
   overflow-wrap: anywhere;
 }
@@ -254,12 +250,13 @@
 }
 .builder-turn-user .builder-bubble {
   border: none;
-  border-start-start-radius: 16px;
-  border-start-end-radius: 6px;
+  border-start-start-radius: var(--radius-md);
+  border-start-end-radius: var(--radius-sm);
 }
 .builder-composer-slot {
-  padding: 8px max(32px, env(safe-area-inset-right))
-    max(18px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
+  padding: var(--space-2) max(var(--space-8), env(safe-area-inset-right))
+    max(var(--space-5), env(safe-area-inset-bottom))
+    max(var(--space-8), env(safe-area-inset-left));
 }
 .builder-composer-slot > * {
   max-inline-size: 760px;
@@ -267,22 +264,23 @@
 }
 .builder-composer {
   border: 2px solid var(--builder-input-border);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   background: var(--surface);
-  padding: 10px 10px 10px 14px;
+  padding-block: var(--space-3);
+  padding-inline: var(--space-4) var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .builder-answering {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-small);
   font-weight: var(--weight-strong);
 }
 .builder-composer-controls {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .builder-composer-editor {
   flex: 1;
@@ -295,30 +293,35 @@
   resize: none;
   border: none;
   background: var(--surface);
-  font-size: 15px;
-  line-height: 1.5;
+  color: var(--text);
+  font-size: var(--font-size-body);
+  line-height: var(--leading-body);
 }
 .builder-composer-controls > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-inline-size: 44px;
-  block-size: 44px;
+  min-inline-size: var(--size-target);
+  min-block-size: var(--size-target);
   border: none;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .builder-composer-controls > .builder-send {
   flex: none;
-  inline-size: 44px;
+  inline-size: var(--size-target);
   padding: 0;
   background: var(--primary);
   color: var(--on-primary);
-  box-shadow: 0 3px 0 var(--primary-edge);
+  border: 1px solid var(--primary-edge);
+  box-shadow: var(--elevation-press);
   cursor: pointer;
 }
 .builder-composer-controls > .builder-send:disabled {
-  opacity: 0.5;
+  opacity: 1;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px dashed var(--line);
   box-shadow: none;
   cursor: default;
 }
@@ -351,10 +354,11 @@
 .builder-panel-heading {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   inline-size: 100%;
-  min-block-size: 48px;
-  padding: 12px 14px;
+  min-block-size: var(--space-12);
+  padding: var(--space-3) var(--space-4);
   text-align: start;
   border: none;
   background: transparent;
@@ -362,17 +366,19 @@
 }
 .builder-panel-heading b {
   flex: 1;
-  font-size: 13px;
+  min-inline-size: 0;
+  font-size: var(--font-size-caption);
   font-weight: var(--weight-heavy);
-  letter-spacing: 0.6px;
+  letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 .builder-panel-chevron {
   display: flex;
 }
 .builder-panel-chevron .builder-icon {
-  inline-size: 16px;
-  block-size: 16px;
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
 }
 .builder-panel[data-expanded="false"] .builder-panel-chevron {
   transform: rotate(-90deg);
@@ -381,7 +387,7 @@
   transform: rotate(90deg);
 }
 .builder-panel-body {
-  padding: 4px 16px 16px;
+  padding: var(--space-1) var(--space-4) var(--space-4);
   overflow: auto;
   overscroll-behavior: contain;
   min-block-size: 0;
@@ -396,23 +402,24 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 12px 8px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2);
 }
 .builder-rail-controls .builder-chip {
-  padding: 2px 6px;
+  padding: var(--space-1);
 }
 .builder-layout .builder-progress {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   background: var(--surface);
   color: var(--info);
   border: none;
   border-block-end: 2px solid var(--builder-rule);
-  min-block-size: 44px;
-  padding: 10px 16px;
-  font-size: 12px;
+  min-block-size: var(--size-target);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-small);
   font-weight: var(--weight-heavy);
 }
 .builder-progress-segments {
@@ -420,19 +427,19 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   flex: 1;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .builder-progress-segments i {
   display: block;
-  block-size: 8px;
+  block-size: var(--space-2);
   border-radius: var(--radius-pill);
-  background: #e5e5e5;
+  background: var(--raised);
 }
 .builder-progress-segments .done {
   background: var(--lime);
 }
 .builder-progress-segments .now {
-  background: var(--secondary);
+  background: var(--primary);
 }
 .builder-sheet-host .guided-sheet.modal {
   inset-block: auto 0;
@@ -441,12 +448,13 @@
   inline-size: 100%;
   max-inline-size: 100%;
   max-block-size: 85dvh;
-  border-radius: 24px 24px 0 0;
-  padding: 10px max(16px, env(safe-area-inset-right))
-    max(22px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: var(--space-3) max(var(--space-4), env(safe-area-inset-right))
+    max(var(--space-6), env(safe-area-inset-bottom))
+    max(var(--space-4), env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .builder-sheet-host .guided-sheet:not([open]) {
   display: none;
@@ -454,57 +462,58 @@
 .builder-sheet-host .guided-panel-header {
   order: -1;
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   align-items: center;
 }
 .builder-sheet-host .guided-panel-header h2 {
-  font-size: 15px;
+  font-size: var(--font-size-body);
 }
 .builder-grab {
   order: -2;
-  inline-size: 44px;
-  block-size: 5px;
+  inline-size: var(--size-target);
+  block-size: var(--space-1);
   flex: none;
   border-radius: var(--radius-pill);
   background: var(--builder-grab);
   align-self: center;
 }
-/* The shared phone-sheet handle would double the one above. */
+/* The shared phone-sheet handle would double the one above; scrim is inherited from guided-chat.css. */
 .builder-sheet-host dialog:modal::before {
   display: none;
-}
-.builder-sheet-host .guided-sheet::backdrop {
-  background: #141413;
-  opacity: 0.38;
 }
 .builder-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  background: #f1f1f1;
-  border-radius: 12px;
-  padding: 4px;
-  gap: 4px;
+  background: var(--raised);
+  border-radius: var(--radius-md);
+  padding: var(--space-1);
+  gap: var(--space-1);
   flex: none;
 }
 .builder-tabs button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-block-size: 40px;
-  border: none;
-  border-radius: 9px;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-inline-size: var(--size-target);
+  min-block-size: var(--size-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-md) - var(--space-1));
   background: transparent;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   font-weight: var(--weight-heavy);
   color: var(--text);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .builder-tabs button[aria-selected="true"] {
   background: var(--surface);
   color: var(--info);
-  box-shadow: 0 2px 0 #dadada;
+  border-color: var(--line);
 }
 .builder-sheet-panel {
   min-block-size: 0;
@@ -513,48 +522,35 @@
 }
 @media (width < 48rem) {
   .builder-header {
-    gap: 10px;
+    gap: var(--space-2);
     flex-wrap: nowrap;
-    padding-left: max(12px, env(safe-area-inset-left));
-    padding-right: max(12px, env(safe-area-inset-right));
+    padding-block: var(--space-3);
+    padding-inline: max(var(--space-3), env(safe-area-inset-left))
+      max(var(--space-3), env(safe-area-inset-right));
   }
   .builder-header h1 {
-    font-size: 17px;
+    font-size: var(--font-size-body);
   }
   .builder-thread-scroll {
-    padding: 16px max(12px, env(safe-area-inset-right)) 12px
-      max(12px, env(safe-area-inset-left));
+    padding: var(--space-4) max(var(--space-3), env(safe-area-inset-right))
+      var(--space-3) max(var(--space-3), env(safe-area-inset-left));
   }
   .builder-composer-slot {
-    padding-left: max(12px, env(safe-area-inset-left));
-    padding-right: max(12px, env(safe-area-inset-right));
-  }
-  .builder-turn-meta .builder-chip {
-    white-space: normal;
-  }
-  .builder-header {
-    padding-block: 14px 10px;
-  }
-  .builder-icon-button {
-    inline-size: 44px;
-    block-size: 44px;
-    border-radius: 14px;
-  }
-  .builder-thread {
-    gap: 16px;
+    padding-inline: max(var(--space-3), env(safe-area-inset-left))
+      max(var(--space-3), env(safe-area-inset-right));
+    padding-block: var(--space-3)
+      max(var(--space-5), env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-block-start: 2px solid var(--builder-rule);
   }
   .builder-turn {
-    grid-template-columns: 30px minmax(0, 1fr);
-    column-gap: 10px;
+    grid-template-columns: var(--space-8) minmax(0, 1fr);
+    column-gap: var(--space-3);
   }
   .builder-avatar {
-    inline-size: 30px;
-    block-size: 30px;
-    border-radius: 10px;
-  }
-  .builder-avatar .builder-icon {
-    inline-size: 16px;
-    block-size: 16px;
+    inline-size: var(--space-8);
+    block-size: var(--space-8);
+    border-radius: var(--radius-sm);
   }
   /* The learner's own turn has no avatar on a phone. */
   .builder-turn-user {
@@ -564,19 +560,14 @@
     display: none;
   }
   .builder-turn-user .builder-bubble {
-    max-inline-size: 280px;
+    max-inline-size: var(--size-rail);
   }
   .builder-bubble {
-    padding: 10px 12px;
-    line-height: 1.45;
-  }
-  .builder-composer-slot {
-    padding-block: 10px max(20px, env(safe-area-inset-bottom));
-    background: var(--surface);
-    border-block-start: 2px solid var(--builder-rule);
+    padding: var(--space-3);
+    line-height: var(--leading-body);
   }
   .builder-composer {
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     padding: 0;
     border: none;
     flex-direction: row;
@@ -595,7 +586,7 @@
   }
   .builder-composer-editor {
     border: 2px solid var(--builder-input-border);
-    border-radius: 14px;
-    padding: 8px 12px;
+    border-radius: var(--radius-md);
+    padding: var(--space-2) var(--space-3);
   }
 }

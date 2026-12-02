@@ -30,9 +30,14 @@ test("builder_details_to_plan", async ({ page, request }) => {
   await page.getByRole("button", { name: "Continue · 2 picked" }).click();
 
   // The estimate chip and the generated plan come from one policy.
-  await page.getByRole("button", { name: "3 months" }).click();
-  for (let i = 0; i < 3; i++)
+  const duration = page.getByRole("button", { name: "3 months" });
+  await duration.click();
+  await expect(duration).toHaveAttribute("aria-pressed", "true");
+  const days = page.getByRole("status", { name: "Days a week" });
+  for (const count of [5, 6, 7]) {
     await page.getByRole("button", { name: "More days" }).click();
+    await expect(days).toHaveText(String(count));
+  }
   await expect(page.getByText("About 76 lessons").first()).toBeVisible();
   await page.getByRole("button", { name: "Make a plan" }).click();
 

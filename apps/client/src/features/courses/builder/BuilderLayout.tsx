@@ -6,10 +6,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Icon } from "../../design/Icon";
 import { useMobileLayout } from "../../shell/AdaptiveLayouts";
 import { BuilderSheet } from "./BuilderSheet";
 import {
-  BuilderIcon,
   BuilderSidebar,
   readBuilderPanelState,
   writeBuilderPanelState,
@@ -27,7 +27,7 @@ export type BuilderLayoutProps = BuilderPanelsProps & {
   viewerId: string;
   title: ReactNode;
   steps: readonly BuilderStep[];
-  credits: ReactNode;
+  credits?: { label: string; estimate?: boolean };
   children: ReactNode;
   composer: ReactNode;
   onClose: () => void;
@@ -93,6 +93,7 @@ function BuilderWorkspace({
     steps.findIndex((step) => step.state === "now"),
   );
   const { labels } = panels;
+  const complete = steps.every((step) => step.state === "done");
   function change(next: BuilderPanelState) {
     setState(next);
     writeBuilderPanelState(viewerId, next);
@@ -106,7 +107,7 @@ function BuilderWorkspace({
           aria-label={labels.close}
           onClick={onClose}
         >
-          <BuilderIcon name="close" />
+          <Icon name="close" className="builder-icon" />
         </button>
         <h1>{title}</h1>
         {!mobile && (
@@ -121,7 +122,7 @@ function BuilderWorkspace({
                   aria-current={step.state === "now" ? "step" : undefined}
                 >
                   {step.state === "done" ? (
-                    <BuilderIcon name="check" />
+                    <Icon name="check" className="builder-icon" />
                   ) : (
                     index + 1
                   )}{" "}
@@ -131,14 +132,18 @@ function BuilderWorkspace({
             ))}
           </nav>
         )}
-        <span className="builder-chip builder-credits">
-          <BuilderIcon name="credits" />
-          {credits}
-        </span>
+        {credits && (
+          <span
+            className={`builder-chip builder-credits${credits.estimate ? " builder-credit-estimate" : ""}`}
+          >
+            {credits.estimate && <Icon name="gem" className="builder-icon" />}
+            {credits.label}
+          </span>
+        )}
         {!mobile && (
           <button
             type="button"
-            className="builder-icon-button"
+            className="builder-icon-button builder-sidebar-toggle"
             aria-label={
               state.sidebarOpen ? labels.collapseSidebar : labels.expandSidebar
             }
@@ -148,7 +153,7 @@ function BuilderWorkspace({
               change({ ...state, sidebarOpen: !state.sidebarOpen })
             }
           >
-            <BuilderIcon name="panel" />
+            <Icon name="panel" className="builder-icon" />
           </button>
         )}
       </header>
@@ -169,9 +174,11 @@ function BuilderWorkspace({
             ))}
           </span>
           <span id={progressId}>
-            {activeIndex + 1}/{steps.length} {steps[activeIndex]?.label}
+            {complete
+              ? labels.complete
+              : `${activeIndex + 1}/${steps.length} ${steps[activeIndex]?.label}`}
           </span>
-          <BuilderIcon name="chevron" />
+          <Icon name="chevronDown" className="builder-icon" />
         </button>
       )}
       <div className="builder-workspace">

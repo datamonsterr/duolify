@@ -4,6 +4,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { Icon } from "../../design/Icon";
 import { SandboxFrame } from "../../lesson-player/SandboxFrame";
 import { sandboxDocument } from "../../player/manifest";
 import { PlaybackClock } from "../../player/playback";
@@ -115,19 +116,13 @@ function Deck({ version }: { version: PreviewVersion }) {
           aria-pressed={playback.playing}
           onClick={toggle}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            {playback.playing ? (
-              <path d="M8 5v14M16 5v14" />
-            ) : (
-              <path d="M8 5l11 7-11 7z" />
-            )}
-          </svg>
+          <Icon name={playback.playing ? "pause" : "play"} />
         </button>
         <span className="preview-slide-count">
           <span>{pc.slideOf(index + 1, slides.length)}</span>
           <span> · {rc.aboutMinutes(version.duration_ms)}</span>
         </span>
-        <span className="bb-chip bb-violet">{rc.motionHtml}</span>
+        <span className="bb-chip bb-info">{rc.motionHtml}</span>
         {slides.length > 1 && (
           <>
             <button

@@ -28,21 +28,28 @@ export function planBlockOf(turn: unknown): PlanBlock | null {
   return block?.type === "plan" ? block : null;
 }
 
-/** Step states shown on the card. A stale plan puts the outline back at "now" and re-queues the
- * rest; a created course completes Create and starts the lesson 1 preview. */
+/** Local creation, approval and build states advance the saved plan's steps. */
 export function planStepStatus(
   steps: readonly PlanStep[],
-  { created, stale }: { created: boolean; stale: boolean },
+  {
+    created,
+    stale,
+    approved = false,
+    built = false,
+  }: { created: boolean; stale: boolean; approved?: boolean; built?: boolean },
 ): PlanStep[] {
   if (stale)
     return steps.map((s, i) => ({
       id: s.id,
       state: i === 0 ? "now" : "next",
     }));
-  if (!created) return steps.map((s) => ({ ...s }));
   return steps.map((s) => {
-    if (s.id === "create") return { id: s.id, state: "done" };
-    if (s.id === "preview") return { id: s.id, state: "now" };
+    if (built) return { ...s, state: "done" };
+    if (approved && s.id === "build") return { ...s, state: "now" };
+    if (approved && (s.id === "preview" || s.id === "review"))
+      return { ...s, state: "done" };
+    if (created && s.id === "create") return { ...s, state: "done" };
+    if (created && s.id === "preview") return { ...s, state: "now" };
     return { ...s };
   });
 }
