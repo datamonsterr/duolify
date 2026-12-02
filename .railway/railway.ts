@@ -39,8 +39,13 @@ export default defineRailway((ctx) => {
     env: {
       ENGINE_ADDR_LISTEN: "[::]:50051",
       ENGINE_PROVIDER_MODE: envConfig.providerMode,
+      LLM_PROVIDER: "zai",
+      LLM_BASE_URL: preserve(),
+      LLM_MODEL: preserve(),
+      LLM_REASONING_EFFORT: preserve(),
       ANTHROPIC_API_KEY: preserve(),
       OPENROUTER_API_KEY: preserve(),
+      ZAI_API_KEY: preserve(),
     },
   });
 
@@ -83,7 +88,7 @@ export default defineRailway((ctx) => {
     preDeploy: "/api migrate",
     healthcheck: "/readyz",
     healthcheckTimeout: 120,
-    env: runtime,
+    env: { ...runtime, LLM_PROVIDER: engine.env.LLM_PROVIDER },
   });
 
   const worker = service("worker", {

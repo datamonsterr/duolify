@@ -14,8 +14,8 @@
 #   stack.sh compose ...   any docker compose command against this stack
 #
 # Provider mode: mock (deterministic, free) by default. E2E_LIVE=1 runs the engine with
-# ENGINE_PROVIDER_MODE=live and needs OPENROUTER_API_KEY in the caller's environment; the
-# key is passed to Compose through the process environment only, never written to disk.
+# ENGINE_PROVIDER_MODE=live and needs the selected text provider's key in the caller's environment.
+# Provider keys are passed to Compose through the process environment only, never written to disk.
 set -euo pipefail
 
 e2e_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -35,8 +35,8 @@ live() { [[ ${E2E_LIVE:-} == 1 || ${E2E_LIVE:-} == true ]]; }
 # development .env that mise exports into every task.
 compose() {
   [[ -f $env_file ]] || die "missing $env_file; run: $0 up"
-  local keep=(PATH HOME USER DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG DOCKER_CERT_PATH DOCKER_TLS_VERIFY XDG_RUNTIME_DIR BUILDKIT_PROGRESS E2E_LESSON_TEST_TRACER_ENABLED)
-  if live; then keep+=(OPENROUTER_API_KEY); fi
+  local keep=(PATH HOME USER DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG DOCKER_CERT_PATH DOCKER_TLS_VERIFY XDG_RUNTIME_DIR BUILDKIT_PROGRESS E2E_LESSON_TEST_TRACER_ENABLED LLM_PROVIDER)
+  if live; then keep+=(OPENROUTER_API_KEY ZAI_API_KEY LLM_BASE_URL LLM_MODEL LLM_REASONING_EFFORT); fi
   local pass=() name
   for name in "${keep[@]}"; do
     if [[ -n ${!name:-} ]]; then pass+=("$name=${!name}"); fi
@@ -72,7 +72,11 @@ cmd_init() {
   set_setting DUOLIFY_ENV development
   set_setting ANALYTICS_OPT_OUT true
   if live; then
-    [[ -n ${OPENROUTER_API_KEY:-} ]] || die "E2E_LIVE=1 needs OPENROUTER_API_KEY in the environment"
+    case ${LLM_PROVIDER:-zai} in
+      zai) [[ -n ${ZAI_API_KEY:-} ]] || die "E2E_LIVE=1 with LLM_PROVIDER=zai needs ZAI_API_KEY in the environment" ;;
+      openrouter) [[ -n ${OPENROUTER_API_KEY:-} ]] || die "E2E_LIVE=1 with LLM_PROVIDER=openrouter needs OPENROUTER_API_KEY in the environment" ;;
+      *) die "LLM_PROVIDER must be zai or openrouter" ;;
+    esac
     set_setting ENGINE_PROVIDER_MODE live
   else
     set_setting ENGINE_PROVIDER_MODE mock

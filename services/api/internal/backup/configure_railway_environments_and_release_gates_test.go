@@ -4,11 +4,42 @@ import (
 	"bytes"
 	"encoding/json"
 	"log/slog"
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/datamonsterr/duolify/services/api/internal/backup"
 )
+
+func TestRailwayLLMEnvironment(t *testing.T) {
+	content, err := os.ReadFile("../../../../.railway/railway.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for service, want := range map[string][]string{
+		"engine": {
+			`LLM_PROVIDER: "zai"`,
+			"ZAI_API_KEY: preserve()",
+			"OPENROUTER_API_KEY: preserve()",
+			"LLM_BASE_URL: preserve()",
+			"LLM_MODEL: preserve()",
+			"LLM_REASONING_EFFORT: preserve()",
+		},
+		"api": {"LLM_PROVIDER: engine.env.LLM_PROVIDER"},
+	} {
+		_, body, found := strings.Cut(string(content), `service("`+service+`", {`)
+		if !found {
+			t.Fatalf("missing Railway service %s", service)
+		}
+		block, _, _ := strings.Cut(body, "\n  });")
+		for _, entry := range want {
+			if !strings.Contains(block, entry) {
+				t.Errorf("Railway service %s is missing %s", service, entry)
+			}
+		}
+	}
+}
 
 func validBasePlan() backup.EnvironmentPlanRequest {
 	return backup.EnvironmentPlanRequest{
