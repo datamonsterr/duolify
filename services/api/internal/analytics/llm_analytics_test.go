@@ -2,6 +2,7 @@ package analytics
 
 import (
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -71,5 +72,27 @@ func TestAIGenerationSanitizesPlanPresent(t *testing.T) {
 	})
 	if _, ok := other["plan_present"]; ok {
 		t.Fatalf("non-$ai_generation event must drop plan_present: %v", other)
+	}
+}
+
+func TestAIGenerationAllowsOnlyClosedQualityWarnings(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		input any
+		want  []string
+	}{
+		{"typed list", []string{"visible_words", "private lesson text"}, []string{"visible_words"}},
+		{"outbox list", []any{"narration_wpm", 1, "private lesson text", "narration_overlap"}, []string{"narration_wpm", "narration_overlap"}},
+		{"only unknown codes", []any{"private lesson text"}, nil},
+		{"scalar", "visible_words", nil},
+		{"empty list", []string{}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, exists := safeProperties("$ai_generation", map[string]any{"quality_warnings": tc.input})["quality_warnings"]
+			warnings, _ := got.([]string)
+			if exists != (len(tc.want) > 0) || !slices.Equal(warnings, tc.want) {
+				t.Fatalf("quality_warnings = %v (present: %t), want %v", got, exists, tc.want)
+			}
+		})
 	}
 }

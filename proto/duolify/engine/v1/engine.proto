@@ -220,6 +220,8 @@ message Usage {
   string prompt_mode = 18;
   string router_source = 19;
   uint32 skill_count = 20;
+  // Closed lesson quality warning codes, never generated text.
+  repeated string quality_warnings = 21;
 }
 
 // Bounds come only from the API's immutable Pricing quote, never client prices.

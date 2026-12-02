@@ -180,6 +180,49 @@ async fn lesson_without_pool_calls_real_retry_path() {
 }
 
 #[tokio::test]
+async fn lesson_quality_warning_is_reported_on_usage_without_repair() {
+    use futures::StreamExt;
+    use pb::generate_lesson_event::Event;
+
+    let lesson = serde_json::json!({
+        "slides": [{
+            "slide_id": "s1",
+            "html": "<div id=\"root\"><p data-slot=\"body\">Stars</p></div>",
+            "regions": [{"slot": "body", "role": "explanation", "description": "Stars", "start_ms": 0, "end_ms": 0}],
+            "narration": "Fusion powers stars.",
+            "topic_ids": ["stars"],
+            "duration_ms": 3000
+        }],
+        "test": [{
+            "question_id": "q1", "topic_id": "stars", "prompt": source().prompt,
+            "choices": source().choices, "answer_index": 0, "explanation": "Fusion produces light."
+        }],
+        "variant_pool": [{
+            "topic_id": "stars",
+            "variants": serde_json::from_str::<serde_json::Value>(&variant()).unwrap()["variants"]
+        }]
+    });
+    let (s, p) = service(vec![lesson.to_string()]);
+    let events = s
+        .generate_lesson(Request::new(pb::GenerateLessonRequest {
+            limits: Some(limits()),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .into_inner()
+        .map(|event| event.unwrap().event.unwrap())
+        .collect::<Vec<_>>()
+        .await;
+    let [Event::Attempt(usage), Event::Slide(_), Event::Lesson(_)] = events.as_slice() else {
+        panic!("expected one attempt followed by the delivered lesson, got {events:?}");
+    };
+    assert!(usage.delivered);
+    assert_eq!(usage.quality_warnings, ["narration_wpm"]);
+    assert_eq!(p.calls.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
 async fn steering_grpc_screening_and_escaped_prompt_preserve_mastery() {
     use pb::{
         engine_service_client::EngineServiceClient, engine_service_server::EngineServiceServer,

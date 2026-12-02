@@ -639,6 +639,9 @@ func (s *Service) finalize(ctx context.Context, owner, id string, usage []*engin
 		if u.ErrorCode != "" {
 			properties["error_code"] = u.ErrorCode
 		}
+		if len(u.QualityWarnings) > 0 {
+			properties["quality_warnings"] = u.QualityWarnings
+		}
 		if envelope, ok := strings.CutPrefix(q.Action, "tutor_"); ok {
 			// The short/long envelope and how the prompt cache was used; counts only, never prompt text.
 			properties["envelope"] = envelope

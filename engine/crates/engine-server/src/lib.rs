@@ -1678,6 +1678,10 @@ impl EngineService for Service {
                 variants: response.variants,
             });
         }
+        // The delivered Lesson attempt precedes any generated Retry variants.
+        if let Some(attempt) = attempts.iter_mut().find(|a| a.delivered) {
+            attempt.quality_warnings = quality_warnings.into_iter().map(str::to_owned).collect();
+        }
         Ok(lesson_events(
             Some(pb::Lesson {
                 applied_instruction_ids: req.instructions.iter().map(|i| i.id.clone()).collect(),
