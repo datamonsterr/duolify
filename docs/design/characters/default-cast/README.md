@@ -1,5 +1,7 @@
 # Default cast: character review sheet (E17-02, #40)
 
+> **Provisional.** Art and names on this sheet are not approved. They stay provisional until the owner approves them in issue #40, which stays open.
+
 ![Default cast: 3 characters x 5 expressions](sheet.png)
 
 Rendered with the real `original-v1` rig (`compileRigSvg` in `apps/client/src/features/characters/rig.ts`) from the specs in `fixtures.ts`. Regenerate with `mise run client:character-sheet`; output is deterministic.
@@ -13,6 +15,10 @@ Files: `sheet.svg`, `sheet-dark.svg` (dark background), `sheet.png`, and one SVG
 | Provisional Glint | star, round, smile  | `#FFD23F` | `#EE4266` | `#1A1A24` | badge       |
 | Provisional Moss  | bean, oval, open    | `#38B000` | `#70E000` | `#004B23` | scarf       |
 | Provisional Echo  | round, sleepy, line | `#4361EE` | `#4CC9F0` | `#14213D` | glasses     |
+
+## Relation to Buo
+
+The built-in guide mascot is **Buo**, the green robot in guided chat (owner-approved name, PR #452; see `CONTEXT.md` and `apps/client/src/components/mascot`). Buo is also the fallback when a chosen guide Character is missing (`CharacterGuide.tsx`). This sheet covers only the three `original-v1` default-cast lesson Characters; it does not rename or replace Buo.
 
 ## Reduced motion
 
