@@ -14,10 +14,6 @@
   margin: 0;
 }
 
-.turnstile-check [role="alert"] {
-  color: var(--danger);
-}
-
 .turnstile-check button {
   justify-self: start;
 }

@@ -7,6 +7,8 @@ import {
   type PublicPreview,
 } from "./links";
 import { EnrollPanel } from "./EnrollPanel";
+import { Brand } from "../design/brand/Brand";
+import { useUiPreferences } from "../design/localization/Preferences";
 import { session } from "../accounts/session";
 import {
   isTurnstileFailure,
@@ -28,6 +30,7 @@ export function PublicPreviewPage({ token }: { token: string }) {
 }
 
 function PublicPreview({ token }: { token: string }) {
+  const { t } = useUiPreferences();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [slide, setSlide] = useState(0);
   const [outline, setOutline] = useState(false);
@@ -94,7 +97,15 @@ function PublicPreview({ token }: { token: string }) {
       }
       aria-busy={loading}
     >
-      <header className="share-preview-brand">duolify</header>
+      <header className="share-preview-brand">
+        <Brand />
+      </header>
+      {widget && (
+        <>
+          <h1>{t("share.opening")}</h1>
+          <p>{t("share.check_first")}</p>
+        </>
+      )}
       {widget}
       {loading && (
         <p role="status">

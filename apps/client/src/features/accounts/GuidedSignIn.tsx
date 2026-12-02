@@ -111,12 +111,16 @@ export function GuidedSignIn({
             verifyCode(email.current, String(answers.code ?? ""), true, proof),
           );
         }}
+        stepGate={(step) =>
+          step.id === "age"
+            ? emailCheck.widget
+            : step.id === "code"
+              ? signupCheck.widget
+              : null
+        }
         stepActions={(step) =>
-          step.id === "age" ? (
-            emailCheck.widget
-          ) : step.id === "code" ? (
+          step.id === "code" ? (
             <>
-              {signupCheck.widget}
               <div className="gc-actions">
                 <Button
                   variant="quiet"

@@ -60,6 +60,8 @@ export type GuidedScriptChatProps = {
   /** Names an answer that holds an id (e.g. a Character) in the transcript and summary. */
   describe?: (step: Step, value: Value) => string | null;
   stepDisabled?: (step: Step) => boolean;
+  /** A gate the learner meets before the active widget (e.g. a security check). */
+  stepGate?: (step: Step) => ReactNode;
   /** Extra controls under the active widget (e.g. Resend code). */
   stepActions?: (step: Step) => ReactNode;
   /** Focus the first control on mount (a screen whose only job is the chat, e.g. sign-in). */
@@ -84,6 +86,7 @@ export function GuidedScriptChat({
   onStepCommit,
   describe,
   stepDisabled,
+  stepGate,
   stepActions,
   focusOnMount = false,
 }: GuidedScriptChatProps) {
@@ -522,6 +525,7 @@ export function GuidedScriptChat({
         )}
         {step && status !== "done" && (
           <div ref={widgetBox} className="gc-slot">
+            {stepGate?.(step)}
             <StepWidget
               key={`${step.id}:${state.editing ?? ""}:${Object.keys(state.answers).length}`}
               step={step}

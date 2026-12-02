@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { Button } from "../design/Button";
+import { Feedback } from "../design/chat/Feedback";
 import { useUiPreferences } from "../design/localization/Preferences";
 import type { TurnstileWidgetProps } from "./turnstile-check";
 import "./turnstile.css";
@@ -189,7 +190,9 @@ export function useTurnstile(
         )}
         {status === "failed" && (
           <>
-            <p role="alert">{t("turnstile.failed")}</p>
+            <Feedback tone="danger" title={t("turnstile.failed")} blocking>
+              {t("turnstile.try_again")}
+            </Feedback>
             <Button
               ref={retryButton}
               variant="secondary"
