@@ -48,6 +48,14 @@ pub const LAUNCH_TASKS: [&str; 17] = [
     "transcribe",
 ];
 
+/// Launch tasks that are not LLM text tasks (ADR 0026): `transcribe` (OpenRouter ASR) and
+/// `lesson_narration` (ElevenLabs TTS) did not change when the text tasks moved to Z.ai. A live
+/// run may skip their cases when it has no OpenRouter or ElevenLabs credentials, declaring them
+/// in `exempt_skipped`; they then stay open on the run's LLM evidence alone, as they ran on the
+/// last evidence that evaluated them. A run that evaluates one still needs it to pass. Refresh
+/// their evidence once OpenRouter and ElevenLabs credits return (docs/ci.md).
+pub const EVIDENCE_EXEMPT_TASKS: [&str; 2] = ["lesson_narration", "transcribe"];
+
 /// Inputs that decide what a live run evaluated. Any byte change makes recorded evidence stale.
 /// `fingerprint_sources_cover_every_ai_module` keeps this list complete.
 pub const SOURCES: &[(&str, &str)] = &[
@@ -362,6 +370,9 @@ struct Report {
     /// Cases in the pinned revision before any `--limit` sampling (0 in legacy reports).
     #[serde(default)]
     dataset_cases: usize,
+    /// Cases of `EVIDENCE_EXEMPT_TASKS` the run skipped, per task.
+    #[serde(default)]
+    exempt_skipped: BTreeMap<String, usize>,
     task_reports: BTreeMap<String, TaskReport>,
 }
 
@@ -376,6 +387,8 @@ pub struct Summary {
     pub dataset: String,
     pub dataset_revision: String,
     pub passed_tasks: Vec<String>,
+    /// Evidence-exempt tasks the run skipped; they stay open (`EVIDENCE_EXEMPT_TASKS`).
+    pub exempt_tasks: Vec<String>,
 }
 
 impl Gate {
@@ -399,6 +412,7 @@ impl Gate {
                 dataset: "verified-by-caller".into(),
                 dataset_revision: String::new(),
                 passed_tasks: tasks.iter().map(|t| t.to_string()).collect(),
+                exempt_tasks: Vec::new(),
             }),
         }
     }
@@ -406,7 +420,12 @@ impl Gate {
     /// Ok when `task` may run on a live route.
     pub fn check(&self, task: &str) -> Result<(), Denial> {
         let summary = self.run.as_ref().map_err(Clone::clone)?;
-        if summary.passed_tasks.iter().any(|t| t == task) {
+        if summary
+            .passed_tasks
+            .iter()
+            .chain(&summary.exempt_tasks)
+            .any(|t| t == task)
+        {
             Ok(())
         } else {
             Err(Denial::TaskNotPromoted)
@@ -471,7 +490,19 @@ fn evaluate(raw: &str, current_fingerprint: &str, pins: &str) -> Result<Summary,
         None => return reject("dataset revision is not pinned in the repository"),
     }
     // A sample can skip every must-block row of a screen; only the whole pinned set promotes.
-    let evaluated: usize = report.task_reports.values().map(|t| t.total_cases).sum();
+    if let Some(task) = report
+        .exempt_skipped
+        .keys()
+        .find(|t| !EVIDENCE_EXEMPT_TASKS.contains(&t.as_str()))
+    {
+        return reject(&format!("skipped task {task} is not evidence-exempt"));
+    }
+    let evaluated: usize = report
+        .task_reports
+        .values()
+        .map(|t| t.total_cases)
+        .sum::<usize>()
+        + report.exempt_skipped.values().sum::<usize>();
     if report.dataset_cases == 0 || evaluated < report.dataset_cases {
         return reject("report is a sample, not every case of the pinned revision");
     }
@@ -494,6 +525,12 @@ fn evaluate(raw: &str, current_fingerprint: &str, pins: &str) -> Result<Summary,
             .iter()
             .filter(|(_, t)| ok(t))
             .map(|(name, _)| name.clone())
+            .collect(),
+        exempt_tasks: report
+            .exempt_skipped
+            .into_iter()
+            .filter(|(task, _)| !report.task_reports.contains_key(task))
+            .map(|(task, _)| task)
             .collect(),
     })
 }

@@ -179,6 +179,10 @@ pub struct EvalReport {
     /// Cases that failed first and passed on the one gate retry.
     #[serde(default)]
     pub retried_cases: usize,
+    /// Cases of `engine_core::promotion::EVIDENCE_EXEMPT_TASKS` skipped without their
+    /// (non-LLM) provider credentials, per task. They count toward the full set.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub exempt_skipped: BTreeMap<String, usize>,
     pub task_reports: BTreeMap<String, TaskReport>,
     pub results: Vec<CaseResult>,
 }
@@ -217,6 +221,7 @@ impl Default for EvalReport {
             dataset_cases: 0,
             preview_output_limit: None,
             retried_cases: 0,
+            exempt_skipped: Default::default(),
             task_reports: BTreeMap::new(),
             results: Vec::new(),
         }
@@ -269,7 +274,19 @@ pub fn check_promotion_gate(report: &EvalReport) -> anyhow::Result<()> {
         );
     }
 
-    let evaluated: usize = report.task_reports.values().map(|t| t.total_cases).sum();
+    if let Some(task) = report
+        .exempt_skipped
+        .keys()
+        .find(|t| !engine_core::promotion::EVIDENCE_EXEMPT_TASKS.contains(&t.as_str()))
+    {
+        anyhow::bail!("promotion gate failed: skipped task '{task}' is not evidence-exempt");
+    }
+    let evaluated: usize = report
+        .task_reports
+        .values()
+        .map(|t| t.total_cases)
+        .sum::<usize>()
+        + report.exempt_skipped.values().sum::<usize>();
     if report.dataset_cases == 0 || evaluated < report.dataset_cases {
         anyhow::bail!(
             "promotion gate failed: report is a sample ({evaluated} of {} cases); promotion needs every case of the pinned revision, including each screen's must-block rows",
@@ -576,6 +593,14 @@ mod tests {
         assert!(err.contains("sample"), "{err}");
         report.dataset_cases = 6;
         assert!(check_promotion_gate(&report).is_ok());
+        // Skipped evidence-exempt cases (ADR 0026) count toward the full set; others never do.
+        report.dataset_cases = 9;
+        report.exempt_skipped = [("transcribe".into(), 2), ("lesson_narration".into(), 1)].into();
+        assert!(check_promotion_gate(&report).is_ok());
+        report.exempt_skipped.insert("steer_screen".into(), 1);
+        report.dataset_cases = 10;
+        let err = check_promotion_gate(&report).unwrap_err().to_string();
+        assert!(err.contains("evidence-exempt"), "{err}");
     }
 
     #[test]

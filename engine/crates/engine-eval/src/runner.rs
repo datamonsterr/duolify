@@ -1852,6 +1852,35 @@ impl Runner {
         } else {
             None
         };
+        // ADR 0026: evidence-exempt (non-LLM) cases need their own vendor credentials. A live run
+        // without them, or with EVAL_SKIP_EXEMPT_TASKS=1, skips those cases (declared in the
+        // report) instead of calling OpenRouter ASR or ElevenLabs.
+        let mut exempt_skipped = std::collections::BTreeMap::<String, usize>::new();
+        let cases: Vec<Case> = if self.provider_name != "mock" && self.custom_router.is_none() {
+            let set = |k: &str| std::env::var(k).is_ok_and(|v| !v.trim().is_empty());
+            let skip_all = std::env::var("EVAL_SKIP_EXEMPT_TASKS").is_ok_and(|v| v.trim() == "1");
+            cases
+                .into_iter()
+                .filter(|case| {
+                    let task = canonical_task_name(&case.task);
+                    let configured = match task.as_str() {
+                        "transcribe" => set("OPENROUTER_API_KEY"),
+                        "lesson_narration" => {
+                            set("ELEVENLABS_API_KEY") && set("ELEVENLABS_VOICE_ID")
+                        }
+                        _ => return true,
+                    };
+                    if configured && !skip_all {
+                        return true;
+                    }
+                    *exempt_skipped.entry(task).or_default() += 1;
+                    false
+                })
+                .collect()
+        } else {
+            cases
+        };
+        let skipped_cases: usize = exempt_skipped.values().sum();
         let price_table = PriceTable::load();
         let needs_preview = cases.iter().any(|case| case.task == "course_preview");
         let preview_limit = if needs_preview
@@ -1978,9 +2007,10 @@ impl Runner {
             live_promoted: false,
             passed: final_passed,
             critical_failure: final_critical,
-            dataset_cases: self.dataset_cases.unwrap_or(cases.len()),
+            dataset_cases: self.dataset_cases.unwrap_or(cases.len() + skipped_cases),
             preview_output_limit: preview_limit,
             retried_cases: results.iter().filter(|r| r.retried).count(),
+            exempt_skipped,
             task_reports,
             results,
         };

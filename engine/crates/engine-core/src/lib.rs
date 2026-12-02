@@ -148,6 +148,117 @@ impl Model {
         }
     }
 }
+impl Models {
+    /// The committed `engine/config/models.toml`.
+    pub fn embedded() -> Result<Self> {
+        Ok(toml::from_str(include_str!("../../../config/models.toml"))?)
+    }
+    /// Applies the LLM text provider selection (ADR 0026). With `LLM_MODEL` set, every text task
+    /// (every task without an audio `endpoint`) runs that one model, and its second slot retries
+    /// the same model; the per-task primaries and fallbacks are ignored. Without it the
+    /// `models.toml` routing stays. `transcribe` never changes.
+    pub fn with_llm(mut self, cfg: &LlmConfig) -> Self {
+        let Some(pinned) = cfg.model.as_deref() else {
+            return self;
+        };
+        for model in self.tasks.values_mut().filter(|m| m.endpoint.is_none()) {
+            let effort = cfg
+                .reasoning_effort
+                .clone()
+                .or_else(|| model.reasoning_effort.clone())
+                .unwrap_or_else(|| "low".into());
+            // GLM always reasons: it rejects disabling it, so `none` is its lowest effort, `low`.
+            let effort = if effort == "none" && pinned.contains("glm") {
+                "low".to_string()
+            } else {
+                effort
+            };
+            model.model = pinned.into();
+            model.fallback_model = pinned.into();
+            model.fallback_models = vec![pinned.into()];
+            model.reasoning = BTreeMap::from([(pinned.to_string(), effort.clone())]);
+            model.reasoning_effort = Some(effort);
+        }
+        self
+    }
+}
+/// Which API serves the LLM text tasks (ADR 0026). Transcription and narration never change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LlmProviderKind {
+    Zai,
+    OpenRouter,
+}
+impl LlmProviderKind {
+    /// The route identity name quotes and usage carry.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Zai => "zai",
+            Self::OpenRouter => "openrouter",
+        }
+    }
+    /// Environment variable holding this provider's API key.
+    pub fn key_var(self) -> &'static str {
+        match self {
+            Self::Zai => "ZAI_API_KEY",
+            Self::OpenRouter => "OPENROUTER_API_KEY",
+        }
+    }
+    fn default_base_url(self) -> &'static str {
+        match self {
+            Self::Zai => "https://api.z.ai/api/paas/v4",
+            Self::OpenRouter => "https://openrouter.ai/api/v1",
+        }
+    }
+}
+/// LLM text provider selection from `LLM_PROVIDER` (`zai` default, or `openrouter`),
+/// `LLM_BASE_URL`, `LLM_MODEL` (default `glm-5.3-flash` on Z.ai) and `LLM_REASONING_EFFORT`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LlmConfig {
+    pub provider: LlmProviderKind,
+    /// API root; chat completions are `{base_url}/chat/completions`.
+    pub base_url: String,
+    /// Pins every text task to one model; `None` keeps the `models.toml` routing.
+    pub model: Option<String>,
+    /// Overrides every text task's effort.
+    pub reasoning_effort: Option<String>,
+}
+impl LlmConfig {
+    pub fn from_env() -> Result<Self> {
+        Self::from_lookup(|k| std::env::var(k).ok())
+    }
+    /// Blank values count as unset.
+    pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Self> {
+        let get = |k: &str| {
+            get(k)
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty())
+        };
+        let provider = match get("LLM_PROVIDER").map(|p| p.to_lowercase()).as_deref() {
+            None | Some("zai") => LlmProviderKind::Zai,
+            Some("openrouter") => LlmProviderKind::OpenRouter,
+            Some(other) => anyhow::bail!("LLM_PROVIDER must be zai or openrouter, got {other:?}"),
+        };
+        let model = get("LLM_MODEL")
+            .or_else(|| (provider == LlmProviderKind::Zai).then(|| "glm-5.3-flash".to_string()));
+        Ok(Self {
+            provider,
+            base_url: get("LLM_BASE_URL")
+                .unwrap_or_else(|| provider.default_base_url().into())
+                .trim_end_matches('/')
+                .into(),
+            model,
+            reasoning_effort: get("LLM_REASONING_EFFORT"),
+        })
+    }
+    /// OpenRouter with the `models.toml` routing (the pre-ADR 0026 default).
+    pub fn openrouter() -> Self {
+        Self::from_lookup(|k| (k == "LLM_PROVIDER").then(|| "openrouter".into()))
+            .expect("static config")
+    }
+    pub fn chat_url(&self) -> String {
+        format!("{}/chat/completions", self.base_url)
+    }
+}
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Completion {
     pub text: String,
@@ -219,7 +330,7 @@ pub struct ProviderRouter {
 }
 impl ProviderRouter {
     pub fn new(primary: Arc<dyn LlmProvider>, fallback: Arc<dyn LlmProvider>) -> Result<Self> {
-        let models = toml::from_str(include_str!("../../../config/models.toml"))?;
+        let models = Models::embedded()?;
         Ok(Self {
             models,
             primary,

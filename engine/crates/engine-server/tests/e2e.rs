@@ -11,7 +11,9 @@ async fn all_rpcs() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let server = EngineServiceServer::new(Service {
-        router: Arc::new(engine_providers::router("mock").unwrap()),
+        router: Arc::new(
+            engine_providers::router_with("mock", &engine_core::LlmConfig::openrouter()).unwrap(),
+        ),
         speech: Arc::new(engine_core::narration::MockSpeechProvider),
         promotion: Default::default(),
     });

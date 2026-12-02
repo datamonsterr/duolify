@@ -25,7 +25,7 @@ pub use scoring::{
 pub use tasks::{CANONICAL_TASKS, TaskRegistry, canonical_task_name, model_route_for_task};
 
 /// How to refresh `evals/promotion/live-report.json` (evals/README.md, "Refreshing promotion evidence").
-pub const REFRESH_EVIDENCE: &str = "refresh it on this commit: mise run engine:eval-golden (needs OPENROUTER_API_KEY, ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID; about $0.003), then mise run engine:promote ../evals/reports/latest.json, then mise run engine:evidence -- --require-launch, and commit evals/promotion/live-report.json";
+pub const REFRESH_EVIDENCE: &str = "refresh it on this commit: mise run engine:eval-golden (needs ZAI_API_KEY, the LLM_PROVIDER key; OPENROUTER_API_KEY and ELEVENLABS_API_KEY/ELEVENLABS_VOICE_ID only to evaluate the evidence-exempt transcribe and lesson_narration cases), then mise run engine:promote ../evals/reports/latest.json, then mise run engine:evidence -- --require-launch, and commit evals/promotion/live-report.json";
 
 /// Verdict on committed promotion evidence for a build: `Ok` when it is valid and promotes every
 /// launch task, otherwise `Err` naming the reason, the closed tasks and the refresh commands.

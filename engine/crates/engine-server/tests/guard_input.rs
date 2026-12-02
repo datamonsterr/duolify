@@ -24,7 +24,9 @@ fn req(surface: &str, text: &str) -> Request<pb::GuardInputRequest> {
 
 #[tokio::test]
 async fn mock_mode_allows_study_text_and_blocks_by_code() {
-    let s = service(engine_providers::router("mock").unwrap());
+    let s = service(
+        engine_providers::router_with("mock", &engine_core::LlmConfig::openrouter()).unwrap(),
+    );
     let ok = s
         .guard_input(req("tutor_chat", "what is a slice?"))
         .await
@@ -54,7 +56,9 @@ async fn mock_mode_allows_study_text_and_blocks_by_code() {
 
 #[tokio::test]
 async fn unknown_surface_is_invalid() {
-    let s = service(engine_providers::router("mock").unwrap());
+    let s = service(
+        engine_providers::router_with("mock", &engine_core::LlmConfig::openrouter()).unwrap(),
+    );
     let e = s.guard_input(req("nope", "x")).await.unwrap_err();
     assert_eq!(e.code(), Code::InvalidArgument);
 }

@@ -162,6 +162,7 @@ async fn main() -> Result<()> {
                 dataset_cases: 0,
                 preview_output_limit: None,
                 retried_cases: 0,
+                exempt_skipped: Default::default(),
                 task_reports: std::collections::BTreeMap::new(),
                 results: Vec::new(),
             };
@@ -186,19 +187,17 @@ async fn main() -> Result<()> {
             return Ok(());
         }
 
-        let openrouter_key = std::env::var("OPENROUTER_API_KEY").unwrap_or_default();
+        // The LLM text provider's key (ADR 0026: ZAI_API_KEY by default, OPENROUTER_API_KEY when
+        // LLM_PROVIDER=openrouter). `transcribe` (OpenRouter) and `lesson_narration` (ElevenLabs)
+        // cases are evidence-exempt: without their credentials the runner skips them.
+        let llm_key_var = engine_core::LlmConfig::from_env()?.provider.key_var();
+        let llm_key = std::env::var(llm_key_var).unwrap_or_default();
         let hf_token = std::env::var("HF_TOKEN").unwrap_or_default();
-        // OpenRouter is the primary provider (ADR 0015); ANTHROPIC_API_KEY is optional.
-        // `lesson_narration` cases call the live ElevenLabs voice.
-        let has_voice = ["ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"]
-            .iter()
-            .all(|k| std::env::var(k).is_ok_and(|v| !v.trim().is_empty()));
-        let has_secrets =
-            !openrouter_key.is_empty() && (!needs_hf || !hf_token.is_empty()) && has_voice;
+        let has_secrets = !llm_key.trim().is_empty() && (!needs_hf || !hf_token.is_empty());
 
         if !has_secrets {
             println!(
-                "::notice::Live sample evals skipped: credentials unavailable (OPENROUTER_API_KEY, HF_TOKEN, ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID); feature activation stays disabled without fabricating a live pass."
+                "::notice::Live sample evals skipped: credentials unavailable ({llm_key_var}, HF_TOKEN); feature activation stays disabled without fabricating a live pass."
             );
             println!("eval status: missing_secrets; live promotion disabled");
 
@@ -230,6 +229,7 @@ async fn main() -> Result<()> {
                 dataset_cases: 0,
                 preview_output_limit: None,
                 retried_cases: 0,
+                exempt_skipped: Default::default(),
                 task_reports: std::collections::BTreeMap::new(),
                 results: Vec::new(),
             };

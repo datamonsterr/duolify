@@ -22,6 +22,11 @@ pub struct HttpProvider {
     url: String,
     key: String,
     anthropic: bool,
+    /// Z.ai chat completions (ADR 0026): `reasoning_effort` instead of OpenRouter's `reasoning`,
+    /// and no OpenRouter provider preferences.
+    zai: bool,
+    /// OpenRouter key and chat URL for transcription when the text route is Z.ai.
+    audio: Option<(String, String)>,
 }
 pub type AnthropicProvider = HttpProvider;
 pub type OpenRouterProvider = HttpProvider;
@@ -32,6 +37,8 @@ impl HttpProvider {
             url,
             key,
             anthropic: true,
+            zai: false,
+            audio: None,
         }
     }
     pub fn openrouter(key: String, url: String) -> Self {
@@ -40,6 +47,20 @@ impl HttpProvider {
             url,
             key,
             anthropic: false,
+            zai: false,
+            audio: None,
+        }
+    }
+    /// Z.ai text route; `audio` is the OpenRouter `(key, chat url)` that keeps serving
+    /// transcription (ADR 0026).
+    pub fn zai(key: String, url: String, audio: Option<(String, String)>) -> Self {
+        Self {
+            client: reqwest::Client::new(),
+            url,
+            key,
+            anthropic: false,
+            zai: true,
+            audio,
         }
     }
     /// Single-model routes for a fallback chain; `None` when the route is already one model.
@@ -77,7 +98,12 @@ impl HttpProvider {
         max_output: u32,
     ) -> reqwest::RequestBuilder {
         let mut body = json!({"model":model,"messages":[{"role":"user","content":input}],"stream":streaming,"max_tokens":max_output});
-        if !self.anthropic {
+        if self.zai {
+            // GLM always reasons and rejects `thinking: disabled`; `none` is sent as `low`.
+            if let Some(effort) = route.reasoning.get(model) {
+                body["reasoning_effort"] = json!(if effort == "none" { "low" } else { effort });
+            }
+        } else if !self.anthropic {
             if let Some(effort) = route.reasoning.get(model) {
                 body["reasoning"] = json!({"effort":effort});
             }
@@ -125,7 +151,9 @@ impl HttpProvider {
         {
             body["response_format"] = format.clone();
             // Only endpoints that honour `response_format` may serve a structured task.
-            body["provider"]["require_parameters"] = json!(true);
+            if !self.zai {
+                body["provider"]["require_parameters"] = json!(true);
+            }
         }
         let mut req = self.client.post(&self.url);
         if self.anthropic {
@@ -133,6 +161,8 @@ impl HttpProvider {
             req = req
                 .header("x-api-key", &self.key)
                 .header("anthropic-version", "2023-06-01");
+        } else if self.zai {
+            req = req.bearer_auth(&self.key);
         } else {
             req = req
                 .bearer_auth(&self.key)
@@ -166,6 +196,8 @@ impl LlmProvider for HttpProvider {
     fn name(&self) -> &'static str {
         if self.anthropic {
             "anthropic"
+        } else if self.zai {
+            "zai"
         } else {
             "openrouter"
         }
@@ -265,12 +297,7 @@ impl LlmProvider for HttpProvider {
                     .and_then(|v| u32::try_from(v).ok())
                     .is_none()
             }),
-            provider: if self.anthropic {
-                "anthropic"
-            } else {
-                "openrouter"
-            }
-            .into(),
+            provider: self.name().into(),
             // Fallbacks change the serving model; billing follows the model that served.
             model: value["model"]
                 .as_str()
@@ -333,6 +360,7 @@ impl LlmProvider for HttpProvider {
             .await?
             .error_for_status()?;
         let anthropic = self.anthropic;
+        let name = self.name();
         let model = route.model.clone();
         // Served model and reasoning tokens arrive in chunks; share them with the usage event.
         let served = std::sync::Arc::new(std::sync::Mutex::new((None::<String>, 0_u32)));
@@ -457,7 +485,7 @@ impl LlmProvider for HttpProvider {
                             emitted = true;
                             let usage = Completion {
                                 text: String::new(),
-                                provider: if anthropic { "anthropic" } else { "openrouter" }.into(),
+                                provider: name.into(),
                                 model: {
                                     let guard = served.lock().unwrap();
                                     guard.0.clone().unwrap_or(model)
@@ -518,6 +546,16 @@ impl LlmProvider for HttpProvider {
         if self.anthropic {
             bail!("the direct Anthropic route has no transcription endpoint");
         }
+        // Transcription stays on OpenRouter whatever serves the text tasks (ADR 0026).
+        let (key, url) = if self.zai {
+            let (key, url) = self
+                .audio
+                .as_ref()
+                .context("transcription needs OPENROUTER_API_KEY")?;
+            (key.as_str(), url.as_str())
+        } else {
+            (self.key.as_str(), self.url.as_str())
+        };
         let endpoint = route
             .endpoint
             .as_deref()
@@ -540,8 +578,8 @@ impl LlmProvider for HttpProvider {
         }
         let response = self
             .client
-            .post(audio_url(&self.url, endpoint))
-            .bearer_auth(&self.key)
+            .post(audio_url(url, endpoint))
+            .bearer_auth(key)
             .header("HTTP-Referer", "https://duolify.online")
             .header("X-Title", "Duolify")
             .json(&body)
@@ -583,17 +621,14 @@ fn billed_output(completion: u32, reasoning: u32) -> u32 {
         completion
     }
 }
-/// Name every routed provider answers to; the API quotes it (with the models.toml model ids).
-pub const ROUTE_PROVIDER: &str = "openrouter";
-
-/// Deterministic mock backend behind the production route identity: same provider name and the
-/// same per-task model ids as live, so a quote the API builds for live is the quote mock mode
-/// accepts. Only the transport differs.
-pub struct RouteMock;
+/// Deterministic mock backend behind the production route identity: the configured provider
+/// name (`LLM_PROVIDER`) and the same per-task model ids as live, so a quote the API builds for
+/// live is the quote mock mode accepts. Only the transport differs.
+pub struct RouteMock(pub &'static str);
 #[async_trait]
 impl LlmProvider for RouteMock {
     fn name(&self) -> &'static str {
-        ROUTE_PROVIDER
+        self.0
     }
     fn is_fixture(&self) -> bool {
         true
@@ -612,15 +647,16 @@ impl LlmProvider for RouteMock {
     }
     async fn complete(&self, model: &str, input: &str) -> Result<Completion> {
         let mut c = engine_core::MockProvider.complete(model, input).await?;
-        c.provider = ROUTE_PROVIDER.into();
+        c.provider = self.0.into();
         Ok(c)
     }
     async fn stream(&self, model: &str, input: &str) -> Result<CompletionStream> {
+        let name = self.0;
         let inner = engine_core::MockProvider.stream(model, input).await?;
-        Ok(Box::pin(inner.map(|event| {
+        Ok(Box::pin(inner.map(move |event| {
             event.map(|e| match e {
                 StreamEvent::Usage(mut u) => {
-                    u.provider = ROUTE_PROVIDER.into();
+                    u.provider = name.into();
                     StreamEvent::Usage(u)
                 }
                 other => other,
@@ -629,19 +665,74 @@ impl LlmProvider for RouteMock {
     }
 }
 
+/// OpenRouter chat completions; its audio endpoints share the API root.
+const OPENROUTER_CHAT_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
+
+/// The engine's router for `mode` (`mock` or `live`) and the LLM provider in the environment
+/// (`LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_REASONING_EFFORT`; ADR 0026).
 pub fn router(mode: &str) -> Result<engine_core::ProviderRouter> {
+    router_with(mode, &engine_core::LlmConfig::from_env()?)
+}
+
+pub fn router_with(
+    mode: &str,
+    cfg: &engine_core::LlmConfig,
+) -> Result<engine_core::ProviderRouter> {
     use std::sync::Arc;
-    if mode == "mock" {
-        return engine_core::ProviderRouter::new(Arc::new(RouteMock), Arc::new(RouteMock));
+    match mode {
+        "mock" => {
+            let name = cfg.provider.name();
+            let mut router = engine_core::ProviderRouter::new(
+                Arc::new(RouteMock(name)),
+                Arc::new(RouteMock(name)),
+            )?;
+            router.models = router.models.with_llm(cfg);
+            Ok(router)
+        }
+        "live" => {
+            let key = |k: &str| std::env::var(k).ok();
+            let built = router_live(cfg, key(cfg.provider.key_var()), key("OPENROUTER_API_KEY"))?;
+            if cfg.provider == engine_core::LlmProviderKind::OpenRouter {
+                install_decisions(built.1.expect("openrouter key checked"));
+            }
+            Ok(built.0)
+        }
+        other => bail!("unknown provider mode: '{other}'"),
     }
-    if mode != "live" {
-        bail!("unknown provider mode: '{mode}'");
-    }
-    let openrouter = std::env::var("OPENROUTER_API_KEY").context("OPENROUTER_API_KEY missing")?;
-    if openrouter.is_empty() {
-        bail!("OPENROUTER_API_KEY must not be empty");
-    }
-    let url = "https://openrouter.ai/api/v1/chat/completions";
+}
+
+/// Live router from explicit keys: `key` is the selected provider's key, `openrouter` the
+/// OpenRouter key (transcription on a Z.ai engine; optional there). Returns the router and, for
+/// the OpenRouter provider, its key.
+fn router_live(
+    cfg: &engine_core::LlmConfig,
+    key: Option<String>,
+    openrouter: Option<String>,
+) -> Result<(engine_core::ProviderRouter, Option<String>)> {
+    use std::sync::Arc;
+    let nonempty = |v: Option<String>| v.filter(|v| !v.trim().is_empty());
+    let var = cfg.provider.key_var();
+    let key = nonempty(key).with_context(|| format!("{var} missing or empty"))?;
+    let url = cfg.chat_url();
+    let (provider, decisions): (Arc<dyn engine_core::LlmProvider>, _) = match cfg.provider {
+        engine_core::LlmProviderKind::Zai => {
+            let audio = nonempty(openrouter).map(|k| (k, OPENROUTER_CHAT_URL.to_string()));
+            (Arc::new(HttpProvider::zai(key, url, audio)), None)
+        }
+        engine_core::LlmProviderKind::OpenRouter => (
+            Arc::new(HttpProvider::openrouter(key.clone(), url)),
+            Some(key),
+        ),
+    };
+    let mut router = engine_core::ProviderRouter::new(provider.clone(), provider)?;
+    router.models = router.models.with_llm(cfg);
+    Ok((router, decisions))
+}
+
+/// The OpenRouter Decisions skill router and fast input guard (ADR 0025). Only an OpenRouter
+/// text route installs them; on Z.ai the default skill sets and the chat classifier serve.
+fn install_decisions(openrouter: String) {
+    use std::sync::Arc;
     state::install_from_env();
     engine_core::router::install(Arc::new(decisions::DecisionsRouter::new(
         openrouter.clone(),
@@ -649,7 +740,7 @@ pub fn router(mode: &str) -> Result<engine_core::ProviderRouter> {
         decisions::ROUTER_MODEL.into(),
     )));
     engine_core::guard::install_fast(Arc::new(decisions::DecisionsGuard::new(
-        openrouter.clone(),
+        openrouter,
         decisions::ENDPOINT.into(),
         // `EVAL_GUARD_MODEL` swaps the fast guard model for one comparison run (engine-eval
         // stamps such a report as `model_override`, never promotable).
@@ -658,10 +749,6 @@ pub fn router(mode: &str) -> Result<engine_core::ProviderRouter> {
             .filter(|m| !m.trim().is_empty())
             .unwrap_or_else(|| decisions::GUARD_MODEL.into()),
     )));
-    engine_core::ProviderRouter::new(
-        Arc::new(HttpProvider::openrouter(openrouter.clone(), url.into())),
-        Arc::new(HttpProvider::openrouter(openrouter, url.into())),
-    )
 }
 
 #[cfg(test)]
@@ -682,5 +769,115 @@ mod truncation_tests {
             truncation_reason(&json!({"choices":[{"finish_reason":"stop"}]}), false),
             None
         );
+    }
+}
+
+#[cfg(test)]
+mod zai_tests {
+    use super::*;
+    use engine_core::{LlmConfig, Models};
+
+    fn body(p: &HttpProvider, route: &Route) -> (reqwest::Request, Value) {
+        let req = p
+            .request(route, "{\"task\":\"chat\"}", false, 300)
+            .build()
+            .unwrap();
+        let body = serde_json::from_slice(req.body().unwrap().as_bytes().unwrap()).unwrap();
+        (req, body)
+    }
+
+    #[test]
+    fn zai_request_sends_reasoning_effort_and_no_openrouter_fields() {
+        let cfg = LlmConfig::from_lookup(|_| None).unwrap();
+        let models = Models::embedded().unwrap().with_llm(&cfg);
+        let p = HttpProvider::zai("k".into(), cfg.chat_url(), None);
+        assert_eq!(p.name(), "zai");
+        let route = models.tasks["course_screen"].attempt_route(false);
+        let (req, body) = body(&p, &route);
+        assert_eq!(
+            req.url().as_str(),
+            "https://api.z.ai/api/paas/v4/chat/completions"
+        );
+        assert_eq!(req.headers()["authorization"], "Bearer k");
+        assert!(req.headers().get("HTTP-Referer").is_none());
+        assert_eq!(body["model"], "glm-5.3-flash");
+        assert_eq!(body["reasoning_effort"], "low");
+        assert_eq!(body["max_tokens"], 300);
+        // Z.ai rejects a disabled `thinking`; OpenRouter-only fields are never sent.
+        for field in ["thinking", "reasoning", "provider"] {
+            assert!(body.get(field).is_none(), "{field} in {body}");
+        }
+        assert!(body["response_format"].is_object());
+    }
+
+    #[test]
+    fn zai_maps_none_effort_to_low_for_glm() {
+        let p = HttpProvider::zai("k".into(), "http://x/chat/completions".into(), None);
+        let route = Route {
+            model: "glm-5.3-flash".into(),
+            reasoning: [("glm-5.3-flash".to_string(), "none".to_string())].into(),
+            ..Route::default()
+        };
+        assert_eq!(body(&p, &route).1["reasoning_effort"], "low");
+    }
+
+    #[test]
+    fn openrouter_request_is_unchanged() {
+        let models = Models::embedded().unwrap();
+        let p = HttpProvider::openrouter("k".into(), LlmConfig::openrouter().chat_url());
+        assert_eq!(p.name(), "openrouter");
+        let (req, body) = body(&p, &models.tasks["chat"].attempt_route(false));
+        assert_eq!(
+            req.url().as_str(),
+            "https://openrouter.ai/api/v1/chat/completions"
+        );
+        assert_eq!(body["model"], "tencent/hy4-flash");
+        assert_eq!(body["reasoning"], json!({"effort":"none"}));
+        assert_eq!(body["provider"]["data_collection"], "deny");
+        assert!(body.get("reasoning_effort").is_none());
+    }
+
+    #[tokio::test]
+    async fn zai_transcription_without_openrouter_key_fails_closed() {
+        let models = Models::embedded().unwrap();
+        let p = HttpProvider::zai(
+            "k".into(),
+            "http://127.0.0.1:9/chat/completions".into(),
+            None,
+        );
+        let route = models.tasks["transcribe"].attempt_route(false);
+        let err = p
+            .transcribe(&route, &route.model, &[1, 2], "wav", None)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("OPENROUTER_API_KEY"), "{err}");
+    }
+
+    #[test]
+    fn mock_router_serves_the_configured_identity() {
+        let zai = router_with("mock", &LlmConfig::from_lookup(|_| None).unwrap()).unwrap();
+        assert_eq!(zai.primary.name(), "zai");
+        assert_eq!(zai.fallback.name(), "zai");
+        assert_eq!(zai.models.tasks["lesson"].model, "glm-5.3-flash");
+        let or = router_with("mock", &LlmConfig::openrouter()).unwrap();
+        assert_eq!(or.primary.name(), "openrouter");
+        assert_eq!(or.models.tasks["lesson"].model, "tencent/hy4-flash");
+    }
+
+    #[test]
+    fn live_router_requires_the_selected_provider_key() {
+        // `router_live` takes keys explicitly so the test never reads the real environment.
+        let cfg = LlmConfig::from_lookup(|_| None).unwrap();
+        let err = router_live(&cfg, None, None).err().unwrap();
+        assert!(err.to_string().contains("ZAI_API_KEY"), "{err}");
+        // A Z.ai key does not serve the OpenRouter text route.
+        let err = router_live(&LlmConfig::openrouter(), Some(" ".into()), Some("z".into()))
+            .err()
+            .unwrap();
+        assert!(err.to_string().contains("OPENROUTER_API_KEY"), "{err}");
+        let (live, decisions) = router_live(&cfg, Some("z".into()), None).unwrap();
+        assert!(decisions.is_none());
+        assert_eq!(live.primary.name(), "zai");
+        assert_eq!(live.models.tasks["chat"].model, "glm-5.3-flash");
     }
 }

@@ -125,6 +125,7 @@ fn artifact_report_contracts_record_case_revision_provider_usage_budget_threshol
         dataset_cases: 1,
         preview_output_limit: None,
         retried_cases: 0,
+        exempt_skipped: Default::default(),
         task_reports,
         results: vec![],
     };
@@ -225,6 +226,7 @@ fn feature_promotion_verification_disallows_missing_secrets_and_fixture_passes()
         dataset_cases: 1,
         preview_output_limit: None,
         retried_cases: 0,
+        exempt_skipped: Default::default(),
         task_reports: task_reports.clone(),
         results: vec![],
     };
@@ -254,6 +256,7 @@ fn feature_promotion_verification_disallows_missing_secrets_and_fixture_passes()
         dataset_cases: 1,
         preview_output_limit: None,
         retried_cases: 0,
+        exempt_skipped: Default::default(),
         task_reports: task_reports.clone(),
         results: vec![],
     };
@@ -301,6 +304,7 @@ fn feature_promotion_verification_disallows_missing_secrets_and_fixture_passes()
         dataset_cases: 1,
         preview_output_limit: None,
         retried_cases: 0,
+        exempt_skipped: Default::default(),
         task_reports,
         results: vec![],
     };
@@ -571,6 +575,7 @@ fn test_promotion_gate_enforces_all_canonical_tasks_and_minimum_coverage() {
         dataset_cases: 1,
         preview_output_limit: None,
         retried_cases: 0,
+        exempt_skipped: Default::default(),
         task_reports: task_reports.clone(),
         results: vec![],
     };

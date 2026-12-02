@@ -154,6 +154,7 @@ mod tests {
             dataset_cases: 1,
             preview_output_limit: None,
             retried_cases: 0,
+            exempt_skipped: Default::default(),
             task_reports,
             results: vec![CaseResult {
                 id: "case-1".into(),

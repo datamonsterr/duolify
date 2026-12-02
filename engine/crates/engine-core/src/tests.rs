@@ -148,3 +148,119 @@ async fn router_retries_then_falls_back() {
     // Must make at most 1 attempt on primary before fallback (never 2 retries = 3 calls)
     assert_eq!(primary.0.load(Ordering::SeqCst), 1);
 }
+
+fn llm_env(pairs: &[(&str, &str)]) -> anyhow::Result<LlmConfig> {
+    LlmConfig::from_lookup(|k| {
+        pairs
+            .iter()
+            .find(|(name, _)| *name == k)
+            .map(|(_, v)| v.to_string())
+    })
+}
+
+#[test]
+fn llm_config_defaults_to_zai_glm() {
+    let cfg = llm_env(&[]).unwrap();
+    assert_eq!(cfg.provider, LlmProviderKind::Zai);
+    assert_eq!(cfg.provider.name(), "zai");
+    assert_eq!(cfg.provider.key_var(), "ZAI_API_KEY");
+    assert_eq!(cfg.base_url, "https://api.z.ai/api/paas/v4");
+    assert_eq!(
+        cfg.chat_url(),
+        "https://api.z.ai/api/paas/v4/chat/completions"
+    );
+    assert_eq!(cfg.model.as_deref(), Some("glm-5.3-flash"));
+    assert_eq!(cfg.reasoning_effort, None);
+}
+
+#[test]
+fn llm_config_openrouter_keeps_models_toml_routing() {
+    let cfg = llm_env(&[("LLM_PROVIDER", "openrouter")]).unwrap();
+    assert_eq!(cfg, LlmConfig::openrouter());
+    assert_eq!(cfg.provider.name(), "openrouter");
+    assert_eq!(cfg.provider.key_var(), "OPENROUTER_API_KEY");
+    assert_eq!(
+        cfg.chat_url(),
+        "https://openrouter.ai/api/v1/chat/completions"
+    );
+    assert_eq!(cfg.model, None);
+}
+
+#[test]
+fn llm_config_reads_overrides_and_rejects_unknown_provider() {
+    let cfg = llm_env(&[
+        ("LLM_PROVIDER", " OpenRouter "),
+        ("LLM_BASE_URL", "http://localhost:9/v1/"),
+        ("LLM_MODEL", "z-ai/glm-5.3-flash"),
+        ("LLM_REASONING_EFFORT", "high"),
+    ])
+    .unwrap();
+    assert_eq!(cfg.provider, LlmProviderKind::OpenRouter);
+    assert_eq!(cfg.chat_url(), "http://localhost:9/v1/chat/completions");
+    assert_eq!(cfg.model.as_deref(), Some("z-ai/glm-5.3-flash"));
+    assert_eq!(cfg.reasoning_effort.as_deref(), Some("high"));
+    // Blank values are unset.
+    let blank = llm_env(&[("LLM_PROVIDER", ""), ("LLM_MODEL", " ")]).unwrap();
+    assert_eq!(blank, llm_env(&[]).unwrap());
+    let err = llm_env(&[("LLM_PROVIDER", "anthropic")]).unwrap_err();
+    assert!(err.to_string().contains("LLM_PROVIDER"), "{err}");
+}
+
+#[test]
+fn llm_model_pins_every_text_task_but_not_transcribe() {
+    let models = Models::embedded().unwrap().with_llm(&llm_env(&[]).unwrap());
+    assert_eq!(models.tasks.len(), 17);
+    for (task, route) in &models.tasks {
+        if task == "transcribe" {
+            assert_eq!(route.model, "qwen/qwen3-asr-0.6b");
+            assert_eq!(route.fallback_models, ["openai/whisper-large-v3-turbo"]);
+            continue;
+        }
+        assert_eq!(route.model, "glm-5.3-flash", "{task}");
+        // The second slot retries the same model.
+        assert_eq!(route.fallback_models, ["glm-5.3-flash"], "{task}");
+        assert_eq!(route.fallback_model, "glm-5.3-flash", "{task}");
+        // GLM always reasons: `none` becomes `low`, `low` stays.
+        assert_eq!(route.reasoning.len(), 1, "{task}");
+        assert_eq!(route.reasoning["glm-5.3-flash"], "low", "{task}");
+        assert_eq!(route.reasoning_effort.as_deref(), Some("low"), "{task}");
+    }
+    // Structured output survives the override.
+    assert!(models.tasks["course_screen"].response_format.is_some());
+}
+
+#[test]
+fn llm_reasoning_effort_overrides_every_text_task() {
+    let models = Models::embedded()
+        .unwrap()
+        .with_llm(&llm_env(&[("LLM_REASONING_EFFORT", "max")]).unwrap());
+    assert_eq!(models.tasks["chat"].reasoning["glm-5.3-flash"], "max");
+    let none = Models::embedded()
+        .unwrap()
+        .with_llm(&llm_env(&[("LLM_REASONING_EFFORT", "none")]).unwrap());
+    assert_eq!(none.tasks["chat"].reasoning["glm-5.3-flash"], "low");
+    // A non-GLM model keeps `none`.
+    let other = Models::embedded().unwrap().with_llm(
+        &llm_env(&[
+            ("LLM_PROVIDER", "openrouter"),
+            ("LLM_MODEL", "tencent/hy4-flash"),
+        ])
+        .unwrap(),
+    );
+    assert_eq!(other.tasks["chat"].reasoning["tencent/hy4-flash"], "none");
+    assert_eq!(other.tasks["preview"].reasoning["tencent/hy4-flash"], "low");
+}
+
+#[test]
+fn unset_llm_model_keeps_models_toml_routing() {
+    let base = Models::embedded().unwrap();
+    let routed = base.clone().with_llm(&LlmConfig::openrouter());
+    for (task, route) in &routed.tasks {
+        assert_eq!(route.model, base.tasks[task].model, "{task}");
+        assert_eq!(
+            route.fallback_models, base.tasks[task].fallback_models,
+            "{task}"
+        );
+        assert_eq!(route.reasoning, base.tasks[task].reasoning, "{task}");
+    }
+}

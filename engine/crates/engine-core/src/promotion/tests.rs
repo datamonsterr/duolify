@@ -269,3 +269,69 @@ fn fingerprint_sources_cover_every_ai_module() {
         );
     }
 }
+
+#[test]
+fn exempt_tasks_are_the_non_llm_text_launch_tasks() {
+    assert_eq!(EVIDENCE_EXEMPT_TASKS, ["lesson_narration", "transcribe"]);
+    for t in EVIDENCE_EXEMPT_TASKS {
+        assert!(LAUNCH_TASKS.contains(&t), "{t}");
+        assert!(!CANONICAL_TASKS.contains(&t), "{t}");
+    }
+}
+
+fn skipped_report() -> Value {
+    // 16 evaluated cases plus 3 skipped narration and 2 skipped transcription cases.
+    let mut r = report();
+    r["dataset_cases"] = json!(21);
+    r["exempt_skipped"] = json!({"lesson_narration": 3, "transcribe": 2});
+    r
+}
+
+#[test]
+fn skipped_exempt_tasks_stay_open_on_llm_evidence_alone() {
+    let g = gate(&skipped_report());
+    assert_eq!(g.check("transcribe"), Ok(()));
+    assert_eq!(g.check("lesson_narration"), Ok(()));
+    assert_eq!(g.check("course_preview"), Ok(()));
+    // A non-exempt task the run did not evaluate stays closed.
+    assert_eq!(g.check("character_create"), Err(Denial::TaskNotPromoted));
+    assert!(!g.missing_launch_tasks().contains(&"transcribe"));
+    assert!(!g.missing_launch_tasks().contains(&"lesson_narration"));
+}
+
+#[test]
+fn exemption_needs_a_declared_skip_and_never_covers_a_failure() {
+    // Not evaluated and not declared skipped: closed.
+    assert_eq!(
+        gate(&report()).check("transcribe"),
+        Err(Denial::TaskNotPromoted)
+    );
+    // Evaluated and failed: closed even though the task is exempt.
+    let mut r = report();
+    r["task_reports"]["transcribe"] = task(false);
+    r["dataset_cases"] = json!(18);
+    assert_eq!(gate(&r).check("transcribe"), Err(Denial::TaskNotPromoted));
+    // Evaluated and passed: open as before.
+    let mut r = report();
+    r["task_reports"]["transcribe"] = task(true);
+    r["dataset_cases"] = json!(18);
+    assert_eq!(gate(&r).check("transcribe"), Ok(()));
+}
+
+#[test]
+fn only_exempt_tasks_may_be_skipped() {
+    let mut r = skipped_report();
+    r["exempt_skipped"]["steer_screen"] = json!(1);
+    r["dataset_cases"] = json!(22);
+    assert!(matches!(
+        gate(&r).check("course_preview"),
+        Err(Denial::EvidenceRejected(why)) if why.contains("exempt")
+    ));
+    // Skips count toward the full set, but cannot hide missing cases.
+    let mut r = skipped_report();
+    r["dataset_cases"] = json!(22);
+    assert!(matches!(
+        gate(&r).check("course_preview"),
+        Err(Denial::EvidenceRejected(why)) if why.contains("sample")
+    ));
+}

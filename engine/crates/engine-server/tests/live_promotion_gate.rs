@@ -328,7 +328,9 @@ async fn no_evidence_closes_learner_generation_rpcs_on_the_live_route() {
 #[tokio::test]
 async fn fixture_router_is_unchanged_without_evidence() {
     let svc = Service {
-        router: Arc::new(engine_providers::router("mock").unwrap()),
+        router: Arc::new(
+            engine_providers::router_with("mock", &engine_core::LlmConfig::openrouter()).unwrap(),
+        ),
         speech: Arc::new(engine_core::narration::MockSpeechProvider),
         promotion: Arc::new(Gate::from_report("{}", "x")),
     };
@@ -359,7 +361,9 @@ async fn live_narration_vendor_needs_narration_evidence() {
         }
     }
     let svc = Service {
-        router: Arc::new(engine_providers::router("mock").unwrap()),
+        router: Arc::new(
+            engine_providers::router_with("mock", &engine_core::LlmConfig::openrouter()).unwrap(),
+        ),
         speech: Arc::new(Vendor),
         promotion: Arc::new(Gate::from_report("{}", "x")),
     };
