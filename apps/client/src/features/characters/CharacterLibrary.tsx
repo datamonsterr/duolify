@@ -65,6 +65,7 @@ export function CharacterLibrary() {
   const [regenerating, setRegenerating] = useState<
     CharacterRecord | undefined
   >();
+  const [retryPrompt, setRetryPrompt] = useState<string>();
   const [selected, setSelected] = useState<CharacterRecord | null>(null);
   const [creator, setCreator] = useState<{
     record?: CharacterRecord;
@@ -157,11 +158,22 @@ export function CharacterLibrary() {
           record={creator.record}
           draft={creator.draft}
           draftFailure={
-            creator.draftFailureKey ? t(creator.draftFailureKey) : undefined
+            creator.draftFailureKey && (
+              <>
+                <p>{t(creator.draftFailureKey)}</p>
+                {creator.record && (
+                  <p>{t("characters.draft_failed.previous_unchanged")}</p>
+                )}
+              </>
+            )
           }
           draftPrompt={creator.draftPrompt}
           onClose={() => {
             if (creator.promptJob) forgetCharacterJob(creator.promptJob);
+            if (creator.draftFailureKey) {
+              setRegenerating(creator.record);
+              setRetryPrompt(creator.draftPrompt);
+            }
             setCreator(null);
             setError("");
           }}
@@ -209,6 +221,7 @@ export function CharacterLibrary() {
         <CreateCharacter
           key={regenerating?.id ?? "new"}
           record={regenerating}
+          initialPrompt={retryPrompt}
           onDraft={(job, prompt) => {
             const target = job.target ?? regenerating;
             const existing = target?.document;
@@ -232,6 +245,7 @@ export function CharacterLibrary() {
                   ? draftFailureMessageKey(job.reason_code)
                   : undefined,
             });
+            setRetryPrompt(undefined);
             setRegenerating(undefined);
           }}
           onCreated={(record) => {
@@ -239,6 +253,7 @@ export function CharacterLibrary() {
               ...(current ?? []).filter((r) => r.id !== record.id),
               record,
             ]);
+            setRetryPrompt(undefined);
             setRegenerating(undefined);
           }}
         />
@@ -312,6 +327,7 @@ export function CharacterLibrary() {
                   variant="secondary"
                   aria-label={`${t("characters.library.regenerate")} ${record.spec.info.name}`}
                   onClick={() => {
+                    setRetryPrompt(undefined);
                     setRegenerating(record);
                     window.scrollTo({ top: 0, behavior: "instant" });
                   }}

@@ -68,6 +68,12 @@
   resize: vertical;
   min-height: 88px;
 }
+.characters-page textarea[readonly],
+.cv2-side textarea[readonly] {
+  background: var(--raised);
+  resize: none;
+  cursor: default;
+}
 .character-preview {
   display: grid;
   gap: var(--space-2);

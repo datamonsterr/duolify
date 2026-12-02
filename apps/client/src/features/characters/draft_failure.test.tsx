@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { CharacterLibrary } from "./CharacterLibrary";
 import { characterLibrary } from "./library";
@@ -125,6 +126,18 @@ describe("CharacterLibrary draft failure Feedback rendering", () => {
       charactersV2En["characters.draft_failed.invalid_spec"],
     );
     expect(alert.textContent).not.toContain("invalid_spec");
+  });
+
+  it("returns to the original description when the learner tries again", async () => {
+    await runFailedDraft("invalid_spec", "en");
+    const alert = await screen.findByRole("alert");
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+
+    expect(
+      await screen.findByRole("textbox", {
+        name: "Describe your original character",
+      }),
+    ).toHaveValue("A curious robot");
   });
 
   it("renders an unknown reason code via generic Feedback in Arabic", async () => {

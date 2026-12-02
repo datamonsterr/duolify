@@ -89,8 +89,12 @@ export const charactersV2En = {
   "characters.library.delete": "Delete",
   "characters.v2.close": "Close",
   "characters.v2.saved": "Saved",
+  "characters.draft_failed.title": "Draft not created",
+  "characters.draft_failed.retry": "Try again",
+  "characters.draft_failed.previous_unchanged":
+    "Your previous character is unchanged.",
   "characters.draft_failed.invalid_spec":
-    "Some choices from your description couldn't be matched to the character editor. Adjust the draft below and try again. No character credits were spent.",
+    "Some choices from your description couldn't be matched to the character editor. Adjust the draft and try again. No character credits were spent.",
   "characters.draft_failed.limit_exceeded":
     "You've reached the private character limit or request limit. Delete an unused character or try again later. No character credits were spent.",
   "characters.draft_failed.screening_unavailable":
@@ -118,7 +122,19 @@ export const charactersV2En = {
   "characters.draft_failed.provider_unavailable":
     "We couldn't prepare your character draft right now. Try again in a moment. No character credits were spent.",
   "characters.draft_failed.generic":
-    "We couldn't prepare your character draft. Adjust the character below or try again. No character credits were spent.",
+    "We couldn't prepare your character draft. Adjust the draft and try again. No character credits were spent.",
+  "characters.request_failed.title": "Character request failed",
+  "characters.request_failed.generic":
+    "We couldn't complete your character request. Try again.",
+  "characters.request_failed.connection": "Connect and retry.",
+  "characters.request_failed.retry_connection": "Retry connection",
+  "characters.request_failed.insufficient_credits":
+    "You don't have enough credits for this character request.",
+  "characters.request_failed.credits_link": "Review Credits",
+  "characters.request_failed.quote_unavailable":
+    "This quote is no longer valid. Cancel this request and review a new quote.",
+  "characters.request_failed.not_found":
+    "We couldn't find this character request. Start a new one.",
 } as const;
 export type CharactersV2Id = keyof typeof charactersV2En;
 export const DRAFT_FAILURE_REASON_CODES = [
@@ -149,6 +165,27 @@ export function draftFailureMessageKey(
   }
   return "characters.draft_failed.generic";
 }
+
+export function characterRequestFailureMessageKey(
+  code?: string,
+): CharactersV2Id {
+  switch (code) {
+    case "insufficient_credits":
+      return "characters.request_failed.insufficient_credits";
+    case "quote_expired":
+    case "quote_mismatch":
+      return "characters.request_failed.quote_unavailable";
+    case "not_found":
+      return "characters.request_failed.not_found";
+    default: {
+      const key = draftFailureMessageKey(code);
+      return key === "characters.draft_failed.generic"
+        ? "characters.request_failed.generic"
+        : key;
+    }
+  }
+}
+
 export const charactersV2Ar: Record<CharactersV2Id, string> = {
   "characters.v2.title": "أنشئ شخصية",
   "characters.v2.free": "مجاني. لا يُخصم أي رصيد.",
@@ -238,8 +275,11 @@ export const charactersV2Ar: Record<CharactersV2Id, string> = {
   "characters.library.delete": "حذف",
   "characters.v2.close": "إغلاق",
   "characters.v2.saved": "تم الحفظ",
+  "characters.draft_failed.title": "لم تُنشأ المسودة",
+  "characters.draft_failed.retry": "حاول مرة أخرى",
+  "characters.draft_failed.previous_unchanged": "لم تتغيّر شخصيتك السابقة.",
   "characters.draft_failed.invalid_spec":
-    "تعذّر مطابقة بعض تفاصيل وصفك مع محرر الشخصيات. عدّل المسودة أدناه وحاول مجددًا. لم يُخصم أي رصيد للشخصيات.",
+    "تعذّر مطابقة بعض تفاصيل وصفك مع محرر الشخصيات. عدّل المسودة وحاول مجددًا. لم يُخصم أي رصيد للشخصيات.",
   "characters.draft_failed.limit_exceeded":
     "بلغت الحد الأقصى للشخصيات الخاصة أو للطلبات. احذف شخصية غير مستخدمة أو حاول لاحقًا. لم يُخصم أي رصيد للشخصيات.",
   "characters.draft_failed.screening_unavailable":
@@ -267,7 +307,17 @@ export const charactersV2Ar: Record<CharactersV2Id, string> = {
   "characters.draft_failed.provider_unavailable":
     "تعذّر إعداد مسودة شخصيتك الآن. حاول مجددًا بعد قليل. لم يُخصم أي رصيد للشخصيات.",
   "characters.draft_failed.generic":
-    "تعذّر إعداد مسودة شخصيتك. عدّل الشخصية أدناه أو حاول مجددًا. لم يُخصم أي رصيد للشخصيات.",
+    "تعذّر إعداد مسودة شخصيتك. عدّل المسودة وحاول مجددًا. لم يُخصم أي رصيد للشخصيات.",
+  "characters.request_failed.title": "فشل طلب الشخصية",
+  "characters.request_failed.generic": "تعذّر إكمال طلب الشخصية. حاول مرة أخرى.",
+  "characters.request_failed.connection": "تحقّق من اتصالك وحاول مرة أخرى.",
+  "characters.request_failed.retry_connection": "أعد محاولة الاتصال",
+  "characters.request_failed.insufficient_credits": "رصيدك غير كافٍ لهذا الطلب.",
+  "characters.request_failed.credits_link": "راجع رصيدك",
+  "characters.request_failed.quote_unavailable":
+    "انتهت صلاحية عرض التكلفة. ألغِ هذا الطلب وراجع عرضًا جديدًا.",
+  "characters.request_failed.not_found":
+    "لم نعثر على طلب الشخصية. ابدأ طلبًا جديدًا.",
 };
 
 const OPTION_AR: Record<string, string> = {

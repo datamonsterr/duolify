@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "../design/Button";
 import { Feedback } from "../design/chat/Feedback";
 import { useCharacterT } from "./useCharacterT";
@@ -30,7 +30,7 @@ export function CharacterCreator({
 }: {
   record?: CharacterRecord;
   draft?: CharacterSpecV2;
-  draftFailure?: string;
+  draftFailure?: ReactNode;
   draftPrompt?: string;
   onSaved: (record: CharacterRecord) => void;
   onClose: () => void;
@@ -110,11 +110,19 @@ export function CharacterCreator({
         {draftPrompt && (
           <label>
             {t("characters.v2.draft_prompt")}
-            <textarea value={draftPrompt} readOnly />
+            <textarea value={draftPrompt} readOnly dir="auto" />
           </label>
         )}
         {draftFailure && (
-          <Feedback tone="danger" title={draftFailure} blocking />
+          <Feedback
+            tone="danger"
+            title={t("characters.draft_failed.title")}
+            action={t("characters.draft_failed.retry")}
+            onAction={onClose}
+            blocking
+          >
+            {draftFailure}
+          </Feedback>
         )}
         <CharacterSelector
           spec={spec}
