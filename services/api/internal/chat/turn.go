@@ -62,7 +62,8 @@ func settlementUsage(q pricing.Quote, promptSize int, delivered string, reported
 		u.LatencyMs = min(reported.LatencyMs, u32(q.Bounds["timeout_ms"]))
 		u.UsageUnavailable = reported.UsageUnavailable
 		u.Estimated = reported.Estimated
-		u.FallbackUsed = reported.Provider != q.Rate.Provider || reported.Model != q.Rate.Model
+		// A same-model retry (Z.ai) is only identifiable by the engine's own flag.
+		u.FallbackUsed = reported.FallbackUsed || reported.Provider != q.Rate.Provider || reported.Model != q.Rate.Model
 	} else {
 		u.InputTokens = u32(min(estimateTokens(promptSize), q.Bounds["input_tokens"]))
 		u.OutputTokens = u32(min(estimateTokens(len(delivered)), q.Bounds["output_tokens"]))

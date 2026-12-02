@@ -46,8 +46,9 @@ func (e *stopEngine) Chat(r *enginev1.ChatRequest, stream enginev1.EngineService
 	send := func(s string) error {
 		return stream.Send(&enginev1.ChatEvent{Event: &enginev1.ChatEvent_Delta{Delta: s}})
 	}
-	usage := func(estimated bool, provider, model string) error {
-		return stream.Send(&enginev1.ChatEvent{Event: &enginev1.ChatEvent_Usage{Usage: &enginev1.Usage{Provider: provider, Model: model, InputTokens: 120, OutputTokens: 6, Estimated: estimated}}})
+	// fallback mirrors the engine's flag on the fallback attempt; under zai that is the same provider and model.
+	usage := func(estimated, fallback bool, provider, model string) error {
+		return stream.Send(&enginev1.ChatEvent{Event: &enginev1.ChatEvent_Usage{Usage: &enginev1.Usage{Provider: provider, Model: model, InputTokens: 120, OutputTokens: 6, Estimated: estimated, FallbackUsed: fallback}}})
 	}
 	typed := func(code string, retryable bool) error {
 		return stream.Send(&enginev1.ChatEvent{Event: &enginev1.ChatEvent_StreamError{StreamError: &enginev1.ChatStreamError{Code: code, Retryable: retryable}}})
@@ -68,14 +69,14 @@ func (e *stopEngine) Chat(r *enginev1.ChatRequest, stream enginev1.EngineService
 		_ = send("Moons ")
 		_ = send("orbit ")
 		_ = typed("idle_timeout", true)
-		return usage(true, r.Limits.Provider, r.Limits.Model)
+		return usage(true, false, r.Limits.Provider, r.Limits.Model)
 	case strings.HasPrefix(text, "first-timeout"):
 		_ = typed("first_token_timeout", true)
 		return nil
 	case strings.HasPrefix(text, "fallback"):
 		_ = send("Planets ")
 		_ = send("orbit.")
-		return usage(false, r.Limits.FallbackProvider, r.Limits.FallbackModel)
+		return usage(false, true, r.Limits.FallbackProvider, r.Limits.FallbackModel)
 	case strings.HasPrefix(text, "no-usage"):
 		_ = send("Planets ")
 		return send("orbit.")
@@ -83,10 +84,10 @@ func (e *stopEngine) Chat(r *enginev1.ChatRequest, stream enginev1.EngineService
 		time.Sleep(20 * time.Millisecond)
 		_ = send("Planets ")
 		_ = send("orbit.")
-		return usage(false, r.Limits.Provider, r.Limits.Model)
+		return usage(false, false, r.Limits.Provider, r.Limits.Model)
 	}
 	_ = send("Planets ")
-	return usage(false, r.Limits.Provider, r.Limits.Model)
+	return usage(false, false, r.Limits.Provider, r.Limits.Model)
 }
 
 func TestStopAndRecoverPartiallyStreamedRepliesIntegration(t *testing.T) {

@@ -29,8 +29,8 @@ type Config struct {
 	LessonTestMaxVariantsPerTopic int
 	LessonTestMaxVariantsPerTest  int
 	LessonTestSessionTTL          time.Duration
-	// LLMProvider is the engine's text-task provider (LLM_PROVIDER, same variable and default as the
-	// engine). Quotes name the route the engine serves for it; an unknown value fails startup.
+	// LLMProvider is the engine's text-task provider (LLM_PROVIDER, same variable, parsing and default as
+	// the engine): "zai" or "openrouter". Quotes name the route the engine serves; other values fail startup.
 	LLMProvider string
 }
 
@@ -81,7 +81,9 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("ANALYTICS_OPT_OUT is invalid")
 		}
 	}
-	switch cfg.LLMProvider = defaultValue(getenv("LLM_PROVIDER"), "zai"); cfg.LLMProvider {
+	// Parsed like the engine (engine_core::LlmConfig): trimmed and lower-cased; unset or blank is zai, since
+	// Railway may pass an empty reference variable.
+	switch cfg.LLMProvider = defaultValue(strings.ToLower(strings.TrimSpace(getenv("LLM_PROVIDER"))), "zai"); cfg.LLMProvider {
 	case "zai", "openrouter":
 	default:
 		return Config{}, fmt.Errorf("LLM_PROVIDER must be zai or openrouter")
