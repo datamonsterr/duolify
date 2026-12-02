@@ -20,8 +20,23 @@ fn report() -> Value {
         "dataset": "datamonsterr/duolify-golden", "dataset_revision": REV, "dataset_source": "repo",
         "dataset_verified": true, "dataset_sha256": SHA, "provider": "live", "status": "passed",
         "passed": true, "critical_failure": false, "budget_exceeded": false, "fingerprint": "fp",
-        "dataset_cases": 16, "task_reports": tasks
+        "dataset_cases": 16, "task_reports": tasks,
+        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"]},
+        "results": [
+            {"id": "a", "served_models": ["glm-5.3-flash"], "provenance": [served("glm-5.3-flash")]},
+            // A case answered without a provider call (a deterministic rejection) has none.
+            {"id": "b", "served_models": [], "provenance": []}
+        ]
     })
+}
+
+fn served(model: &str) -> Value {
+    json!({"provider": "zai", "model": model})
+}
+
+/// The default route (ADR 0030): Z.ai `glm-5.3-flash`.
+fn zai() -> LlmRoute {
+    LlmRoute::configured(&crate::LlmConfig::from_lookup(|_| None).unwrap()).unwrap()
 }
 
 #[test]
@@ -43,7 +58,95 @@ fn a_sampled_run_cannot_promote_anything() {
 }
 
 fn gate(v: &Value) -> Gate {
-    Gate::from_report(&v.to_string(), "fp")
+    Gate::from_report_on(&v.to_string(), "fp", &zai())
+}
+
+fn rejection(v: &Value) -> String {
+    match gate(v).check("course_preview") {
+        Err(Denial::EvidenceRejected(why)) => why,
+        other => panic!("expected a rejection, got {other:?}"),
+    }
+}
+
+#[test]
+fn the_default_route_is_zai_glm_flash_only() {
+    assert_eq!(
+        zai(),
+        LlmRoute {
+            provider: "zai".into(),
+            models: vec!["glm-5.3-flash".into()]
+        }
+    );
+    // OpenRouter without LLM_MODEL keeps the models.toml primaries, never a fallback-only model.
+    let or = LlmRoute::configured(&crate::LlmConfig::openrouter()).unwrap();
+    assert_eq!(or.provider, "openrouter");
+    assert!(or.models.contains(&"tencent/hy4-flash".to_string()));
+    assert!(!or.models.iter().any(|m| m.contains("glm")), "{or:?}");
+}
+
+#[test]
+fn matching_per_attempt_provenance_is_accepted() {
+    assert_eq!(gate(&report()).check("course_preview"), Ok(()));
+}
+
+#[test]
+fn an_attempt_served_by_another_model_or_provider_is_rejected() {
+    let mut r = report();
+    r["results"][0]["provenance"] = json!([served("glm-5.3-flash"), served("glm-4.5-air")]);
+    let why = rejection(&r);
+    assert!(
+        why.contains("glm-4.5-air") && why.contains("case a"),
+        "{why}"
+    );
+    let mut r = report();
+    r["results"][0]["provenance"][0]["provider"] = json!("openrouter");
+    assert!(rejection(&r).contains("openrouter"));
+}
+
+#[test]
+fn missing_per_attempt_provenance_is_rejected() {
+    // Legacy evidence: no provenance field at all.
+    let mut r = report();
+    r["results"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("provenance");
+    assert!(rejection(&r).contains("provenance"));
+    // Fewer provenance rows than served attempts.
+    let mut r = report();
+    r["results"][0]["provenance"] = json!([]);
+    assert!(rejection(&r).contains("provenance"));
+    // An attempt without a provider.
+    let mut r = report();
+    r["results"][0]["provenance"][0]["provider"] = json!("");
+    assert!(rejection(&r).contains("provenance"));
+}
+
+#[test]
+fn a_report_pinned_to_another_route_or_none_is_rejected() {
+    let mut r = report();
+    r.as_object_mut().unwrap().remove("llm_route");
+    assert!(rejection(&r).contains("pinned"));
+    let mut r = report();
+    r["llm_route"]["models"] = json!(["glm-5.3-flash", "glm-4.5-air"]);
+    assert!(rejection(&r).contains("pinned"));
+    // Evidence recorded on Z.ai does not open features on an OpenRouter engine.
+    let or = LlmRoute::configured(&crate::LlmConfig::openrouter()).unwrap();
+    assert!(matches!(
+        Gate::from_report_on(&report().to_string(), "fp", &or).check("course_preview"),
+        Err(Denial::EvidenceRejected(why)) if why.contains("pinned")
+    ));
+}
+
+#[test]
+fn a_report_with_zero_llm_cases_is_rejected() {
+    let mut r = report();
+    r["results"] = json!([]);
+    assert!(rejection(&r).contains("zero LLM cases"));
+    // Cases that made no provider call at all are no LLM evidence either.
+    let mut r = report();
+    r["results"] = json!([{"id": "b", "served_models": [], "provenance": []}]);
+    assert!(rejection(&r).contains("zero LLM attempts"));
 }
 
 #[test]
@@ -78,7 +181,7 @@ fn a_failed_task_is_not_promoted() {
 fn missing_or_unparsable_evidence_fails_closed() {
     for raw in ["", "{}", "not json", "{\"status\":\"missing_secrets\"}"] {
         assert_eq!(
-            Gate::from_report(raw, "fp").check("steer_screen"),
+            Gate::from_report_on(raw, "fp", &zai()).check("steer_screen"),
             Err(Denial::EvidenceMissing),
             "{raw}"
         );
@@ -87,7 +190,7 @@ fn missing_or_unparsable_evidence_fails_closed() {
 
 #[test]
 fn stale_evidence_fails_closed() {
-    let g = Gate::from_report(&report().to_string(), "other-build");
+    let g = Gate::from_report_on(&report().to_string(), "other-build", &zai());
     assert_eq!(g.check("steer_screen"), Err(Denial::EvidenceStale));
     assert_eq!(Denial::EvidenceStale.code(), "promotion_evidence_stale");
 }

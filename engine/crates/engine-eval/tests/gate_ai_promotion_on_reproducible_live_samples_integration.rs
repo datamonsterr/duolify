@@ -126,6 +126,7 @@ fn artifact_report_contracts_record_case_revision_provider_usage_budget_threshol
         preview_output_limit: None,
         retried_cases: 0,
         exempt_skipped: Default::default(),
+        llm_route: None,
         task_reports,
         results: vec![],
     };
@@ -227,6 +228,7 @@ fn feature_promotion_verification_disallows_missing_secrets_and_fixture_passes()
         preview_output_limit: None,
         retried_cases: 0,
         exempt_skipped: Default::default(),
+        llm_route: None,
         task_reports: task_reports.clone(),
         results: vec![],
     };
@@ -257,6 +259,7 @@ fn feature_promotion_verification_disallows_missing_secrets_and_fixture_passes()
         preview_output_limit: None,
         retried_cases: 0,
         exempt_skipped: Default::default(),
+        llm_route: None,
         task_reports: task_reports.clone(),
         results: vec![],
     };
@@ -305,8 +308,9 @@ fn feature_promotion_verification_disallows_missing_secrets_and_fixture_passes()
         preview_output_limit: None,
         retried_cases: 0,
         exempt_skipped: Default::default(),
+        llm_route: Some(zai_route()),
         task_reports,
-        results: vec![],
+        results: vec![zai_case()],
     };
     assert!(
         is_promotable(&valid_live_report, "course_brief_chat"),
@@ -576,8 +580,9 @@ fn test_promotion_gate_enforces_all_canonical_tasks_and_minimum_coverage() {
         preview_output_limit: None,
         retried_cases: 0,
         exempt_skipped: Default::default(),
+        llm_route: Some(zai_route()),
         task_reports: task_reports.clone(),
-        results: vec![],
+        results: vec![zai_case()],
     };
 
     // 1. Fully valid -> Ok
@@ -618,4 +623,27 @@ fn test_promotion_gate_enforces_all_canonical_tasks_and_minimum_coverage() {
     let mut budget_exc_report = valid_report.clone();
     budget_exc_report.budget_exceeded = true;
     assert!(check_promotion_gate(&budget_exc_report).is_err());
+}
+
+/// The default configured route (ADR 0030): Z.ai `glm-5.3-flash`.
+fn zai_route() -> engine_core::promotion::LlmRoute {
+    engine_core::promotion::LlmRoute::configured(
+        &engine_core::LlmConfig::from_lookup(|_| None).unwrap(),
+    )
+    .unwrap()
+}
+
+/// One evaluated case whose single attempt the default route served.
+fn zai_case() -> engine_eval::CaseResult {
+    engine_eval::CaseResult {
+        id: "served".into(),
+        task: "course_brief_chat".into(),
+        passed: true,
+        served_models: vec!["glm-5.3-flash".into()],
+        provenance: Some(vec![engine_core::promotion::Provenance {
+            provider: "zai".into(),
+            model: "glm-5.3-flash".into(),
+        }]),
+        ..Default::default()
+    }
 }

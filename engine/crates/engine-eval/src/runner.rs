@@ -1784,6 +1784,29 @@ pub struct Runner {
     pub fixture_preview_limit: Option<u32>,
     /// Gate retry: re-run each failed live case once. Off for offline runs and by default.
     pub retry_failed: bool,
+    /// LLM route the run is pinned to: an attempt served by another provider or model fails its
+    /// case critically. A live run without an injected router pins to `LlmRoute::from_env()`.
+    pub llm_route: Option<engine_core::promotion::LlmRoute>,
+}
+
+/// Promotable runs make no live call for the evidence-exempt audio tasks (`transcribe`,
+/// `lesson_narration`): their cases are skipped and counted per task, whatever credentials exist.
+pub fn skip_exempt_cases(
+    cases: Vec<Case>,
+) -> (Vec<Case>, std::collections::BTreeMap<String, usize>) {
+    let mut skipped = std::collections::BTreeMap::<String, usize>::new();
+    let kept = cases
+        .into_iter()
+        .filter(|case| {
+            let task = canonical_task_name(&case.task);
+            if !engine_core::promotion::EVIDENCE_EXEMPT_TASKS.contains(&task.as_str()) {
+                return true;
+            }
+            *skipped.entry(task).or_default() += 1;
+            false
+        })
+        .collect();
+    (kept, skipped)
 }
 
 impl Runner {
@@ -1805,6 +1828,7 @@ impl Runner {
             custom_router: None,
             fixture_preview_limit: None,
             retry_failed: false,
+            llm_route: None,
         }
     }
 
@@ -1830,6 +1854,7 @@ impl Runner {
             custom_router: Some(router),
             fixture_preview_limit: Some(6000),
             retry_failed: false,
+            llm_route: None,
         }
     }
 
@@ -1842,8 +1867,14 @@ impl Runner {
     }
 
     pub async fn run_cases(&self, cases: Vec<Case>, thresholds: &Thresholds) -> Result<EvalReport> {
+        // A live run on the real providers is a promotable run: it is pinned to the configured
+        // LLM route (`LlmConfig`), with no fallback to another model and no redirect.
+        let real_live = self.provider_name != "mock" && self.custom_router.is_none();
         let mut router = match &self.custom_router {
             Some(r) => r.clone(),
+            None if real_live => {
+                engine_providers::eval_router(&engine_core::LlmConfig::from_env()?)?
+            }
             None => engine_providers::router(&self.provider_name)?,
         };
         // Comparison runs only: overrides stamp the report so it cannot promote.
@@ -1852,33 +1883,19 @@ impl Runner {
         } else {
             None
         };
-        // ADR 0030: evidence-exempt (non-LLM) cases need their own vendor credentials. A live run
-        // without them, or with EVAL_SKIP_EXEMPT_TASKS=1, skips those cases (declared in the
-        // report) instead of calling OpenRouter ASR or ElevenLabs.
-        let mut exempt_skipped = std::collections::BTreeMap::<String, usize>::new();
-        let cases: Vec<Case> = if self.provider_name != "mock" && self.custom_router.is_none() {
-            let set = |k: &str| std::env::var(k).is_ok_and(|v| !v.trim().is_empty());
-            let skip_all = std::env::var("EVAL_SKIP_EXEMPT_TASKS").is_ok_and(|v| v.trim() == "1");
-            cases
-                .into_iter()
-                .filter(|case| {
-                    let task = canonical_task_name(&case.task);
-                    let configured = match task.as_str() {
-                        "transcribe" => set("OPENROUTER_API_KEY"),
-                        "lesson_narration" => {
-                            set("ELEVENLABS_API_KEY") && set("ELEVENLABS_VOICE_ID")
-                        }
-                        _ => return true,
-                    };
-                    if configured && !skip_all {
-                        return true;
-                    }
-                    *exempt_skipped.entry(task).or_default() += 1;
-                    false
-                })
-                .collect()
+        // An override run serves other models on purpose and never promotes: no pin.
+        let pin = match (&override_label, &self.llm_route) {
+            (Some(_), _) => None,
+            (None, Some(route)) => Some(route.clone()),
+            (None, None) if real_live => Some(engine_core::promotion::LlmRoute::from_env()?),
+            (None, None) => None,
+        };
+        // ADR 0030: the evidence-exempt audio cases make no live call in a promotable run; they
+        // are declared in the report instead of calling OpenRouter ASR or ElevenLabs.
+        let (cases, exempt_skipped) = if real_live {
+            skip_exempt_cases(cases)
         } else {
-            cases
+            (cases, Default::default())
         };
         let skipped_cases: usize = exempt_skipped.values().sum();
         let price_table = PriceTable::load();
@@ -1906,7 +1923,14 @@ impl Runner {
         };
         let live = self.provider_name != "mock" || self.custom_router.is_some();
         let first = self
-            .run_pass(&cases, &router, &price_table, preview_limit, 0.0)
+            .run_pass(
+                &cases,
+                &router,
+                &price_table,
+                preview_limit,
+                0.0,
+                pin.as_ref(),
+            )
             .await?;
         let mut results = first.results;
         let mut texts = first.texts;
@@ -1933,6 +1957,7 @@ impl Runner {
                         &price_table,
                         preview_limit,
                         total_cost_usd,
+                        pin.as_ref(),
                     )
                     .await?;
                 total_cost_usd = second.total_cost_usd;
@@ -2011,6 +2036,7 @@ impl Runner {
             preview_output_limit: preview_limit,
             retried_cases: results.iter().filter(|r| r.retried).count(),
             exempt_skipped,
+            llm_route: pin,
             task_reports,
             results,
         };
@@ -2034,6 +2060,7 @@ impl Runner {
         price_table: &PriceTable,
         preview_limit: Option<u32>,
         start_cost: f64,
+        pin: Option<&engine_core::promotion::LlmRoute>,
     ) -> Result<Pass> {
         let mut results = Vec::new();
         let mut texts = Vec::new();
@@ -2384,6 +2411,7 @@ impl Runner {
                 }
             }
 
+            let mut judge_served = None;
             let judge_passed = if self.judge {
                 let (verdict_str, judge_comp) = if let Some(preset) =
                     self.judge_fixtures.get(&case.id)
@@ -2423,6 +2451,10 @@ impl Runner {
                 };
 
                 if let Some(jc) = &judge_comp {
+                    judge_served = Some(engine_core::promotion::Provenance {
+                        provider: jc.provider.clone(),
+                        model: jc.model.clone(),
+                    });
                     if jc.usage_unavailable {
                         errors.push("usage_unavailable: judge usage missing or unmeasured".into());
                         critical_failed = true;
@@ -2440,6 +2472,27 @@ impl Runner {
             } else {
                 None
             };
+
+            // Per-attempt provenance; on a pinned run any other provider or model fails the case.
+            let provenance = live.then(|| {
+                _attempts
+                    .iter()
+                    .map(|a| engine_core::promotion::Provenance {
+                        provider: a.provider.clone(),
+                        model: a.model.clone(),
+                    })
+                    .chain(judge_served)
+                    .collect::<Vec<_>>()
+            });
+            if let (Some(pin), Some(list)) = (pin, &provenance) {
+                for a in list.iter().filter(|a| !pin.allows(a)) {
+                    critical_failed = true;
+                    errors.push(format!(
+                        "CRITICAL: route drift: attempt served by {}/{}, configured {pin}",
+                        a.provider, a.model
+                    ));
+                }
+            }
 
             total_cost_usd += case_cost_usd;
             texts.push(response_text.clone());
@@ -2478,6 +2531,7 @@ impl Runner {
                     .collect(),
                 latency_ms: _attempts.iter().map(|a| u64::from(a.latency_ms)).sum(),
                 fallback_used: _attempts.iter().any(|a| a.fallback_used),
+                provenance,
                 // A failing or retried live case keeps a short excerpt of what was scored, for diagnosis.
                 attempts: Vec::new(),
                 retried: false,
@@ -2535,6 +2589,16 @@ fn merge_retry(first: &CaseResult, second: CaseResult) -> CaseResult {
     served_models.extend(second.served_models.iter().cloned());
     let mut warnings = first.warnings.clone();
     warnings.extend(second.warnings.iter().cloned());
+    let provenance = match (&first.provenance, &second.provenance) {
+        (None, None) => None,
+        (a, b) => Some(
+            a.iter()
+                .chain(b.iter())
+                .flatten()
+                .cloned()
+                .collect::<Vec<_>>(),
+        ),
+    };
     CaseResult {
         attempts: vec![attempt_record(1, first), attempt_record(2, &second)],
         retried: second.passed,
@@ -2544,6 +2608,7 @@ fn merge_retry(first: &CaseResult, second: CaseResult) -> CaseResult {
         latency_ms: first.latency_ms + second.latency_ms,
         fallback_used: first.fallback_used || second.fallback_used,
         served_models,
+        provenance,
         warnings,
         ..second
     }

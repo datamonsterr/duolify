@@ -46,7 +46,14 @@ fn live_report(fingerprint: &str) -> Value {
         "fingerprint": fingerprint, "dataset_cases": 1, "prompt_revision": "test", "provider": "live",
         "budget_usd": 0.5, "total_cost_usd": 0.002, "budget_exceeded": false, "status": "passed",
         "live_promoted": true, "passed": true, "critical_failure": false,
-        "task_reports": tasks, "results": []
+        "task_reports": tasks,
+        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"]},
+        "results": [{
+            "id": "a", "task": "course_preview", "passed": true, "critical_failed": false,
+            "deterministic_passed": true, "judge_passed": null, "errors": [],
+            "served_models": ["glm-5.3-flash"],
+            "provenance": [{"provider": "zai", "model": "glm-5.3-flash"}]
+        }]
     })
 }
 
@@ -58,9 +65,40 @@ fn promote(report: &Value, dir: &Path) -> (std::process::Output, PathBuf) {
         .arg("promote")
         .arg(&input)
         .arg(&out)
+        .env_remove("LLM_PROVIDER")
+        .env_remove("LLM_MODEL")
         .output()
         .unwrap();
     (output, out)
+}
+
+#[test]
+fn promote_rejects_drift_missing_provenance_and_zero_case_reports() {
+    let fp = engine_core::promotion::fingerprint();
+    let mut drift = live_report(&fp);
+    drift["results"][0]["provenance"][0]["model"] = json!("glm-4.5-air");
+    let mut missing = live_report(&fp);
+    missing["results"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("provenance");
+    let mut unpinned = live_report(&fp);
+    unpinned.as_object_mut().unwrap().remove("llm_route");
+    let mut empty = live_report(&fp);
+    empty["results"] = json!([]);
+    for (name, report, why) in [
+        ("drift", drift, "glm-4.5-air"),
+        ("missing", missing, "provenance"),
+        ("unpinned", unpinned, "pinned"),
+        ("empty", empty, "zero LLM cases"),
+    ] {
+        let dir = temp(name);
+        let (output, out) = promote(&report, &dir);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{name} promoted");
+        assert!(stderr.contains(why), "{name}: {stderr}");
+        assert!(!out.exists(), "{name} wrote evidence");
+    }
 }
 
 #[test]
@@ -224,7 +262,14 @@ fn launch_evidence_rejects_stale_and_partial_evidence_with_the_refresh_commands(
     assert!(err.contains("mise run engine:promote"), "{err}");
     // Partial: valid for this build, but launch tasks without live cases stay closed.
     let fp = engine_core::promotion::fingerprint();
-    let partial = Gate::from_report(&live_report(&fp).to_string(), &fp);
+    let partial = Gate::from_report_on(
+        &live_report(&fp).to_string(),
+        &fp,
+        &engine_core::promotion::LlmRoute::configured(
+            &engine_core::LlmConfig::from_lookup(|_| None).unwrap(),
+        )
+        .unwrap(),
+    );
     let err = engine_eval::launch_evidence(&partial).unwrap_err();
     assert!(
         err.contains("lesson_narration") && err.contains("outline_replan"),

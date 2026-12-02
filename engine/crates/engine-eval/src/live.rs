@@ -452,7 +452,17 @@ pub async fn evaluate(
                 .attempts
                 .iter()
                 .enumerate()
-                .map(|(i, a)| attempt(a.completion.as_ref(), &a.model, i, a.fallback, a.latency_ms))
+                .map(|(i, a)| {
+                    let provider = member(router, a.fallback);
+                    attempt(
+                        a.completion.as_ref(),
+                        provider,
+                        &a.model,
+                        i,
+                        a.fallback,
+                        a.latency_ms,
+                    )
+                })
                 .collect();
             let completion = outcome
                 .attempts
@@ -502,7 +512,7 @@ pub async fn evaluate(
             let attempts = seen
                 .iter()
                 .enumerate()
-                .map(|(i, c)| attempt(Some(c), &c.model, i, false, 0))
+                .map(|(i, c)| attempt(Some(c), member(router, false), &c.model, i, false, 0))
                 .collect();
             let text = match result {
                 Ok(r) => serde_json::to_value(r)?,
@@ -547,6 +557,7 @@ pub async fn evaluate(
                 .unwrap_or(route.model);
             let attempts = vec![attempt(
                 usage.as_ref(),
+                member(router, route.fallback_used),
                 &model,
                 0,
                 route.fallback_used,
@@ -1017,15 +1028,25 @@ async fn narration(input: &Value) -> Result<Live> {
     })
 }
 
+/// Name of the router member an attempt called: it labels an undelivered attempt's provenance.
+fn member(router: &ProviderRouter, fallback: bool) -> &'static str {
+    if fallback {
+        router.fallback.name()
+    } else {
+        router.primary.name()
+    }
+}
+
 fn attempt(
     c: Option<&Completion>,
+    provider: &str,
     model: &str,
     index: usize,
     fallback: bool,
     latency: u32,
 ) -> Attempt {
     Attempt {
-        provider: c.map(|c| c.provider.clone()).unwrap_or_default(),
+        provider: c.map_or_else(|| provider.to_string(), |c| c.provider.clone()),
         model: model.into(),
         input_tokens: c.map_or(0, |c| c.input_tokens),
         output_tokens: c.map_or(0, |c| c.output_tokens),

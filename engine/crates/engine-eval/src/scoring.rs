@@ -96,6 +96,10 @@ pub struct CaseResult {
     /// True when a fallback attempt ran.
     #[serde(default)]
     pub fallback_used: bool,
+    /// Provider and served model of every provider attempt, judge included (live runs only).
+    /// Promotion rejects a case without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provenance: Option<Vec<engine_core::promotion::Provenance>>,
     /// Excerpt of the scored output of a failing live case (empty otherwise).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub output: String,
@@ -183,6 +187,10 @@ pub struct EvalReport {
     /// (non-LLM) provider credentials, per task. They count toward the full set.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub exempt_skipped: BTreeMap<String, usize>,
+    /// The configured LLM route (`LlmConfig`) a live run was pinned to; every attempt must be
+    /// served by it. `None` for mock, skipped and model-override runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub llm_route: Option<engine_core::promotion::LlmRoute>,
     pub task_reports: BTreeMap<String, TaskReport>,
     pub results: Vec<CaseResult>,
 }
@@ -222,13 +230,41 @@ impl Default for EvalReport {
             preview_output_limit: None,
             retried_cases: 0,
             exempt_skipped: Default::default(),
+            llm_route: None,
             task_reports: BTreeMap::new(),
             results: Vec::new(),
         }
     }
 }
 
+/// `duolify-eval gate`: a report recorded without credentials or config disables live promotion
+/// without failing (repo policy: missing secrets never fail CI), unless the configured LLM key is
+/// present, when the run had to evaluate LLM cases. Any other report must pass the promotion
+/// gate. `Ok(false)` means disabled, `Ok(true)` passed.
+pub fn check_live_gate(report: &EvalReport, llm_key_present: bool) -> anyhow::Result<bool> {
+    let status = report.status.to_ascii_lowercase();
+    if status.contains("missing") && (status.contains("secret") || status.contains("config")) {
+        if llm_key_present {
+            anyhow::bail!(
+                "live gate failed: the LLM key is set but the report evaluated zero LLM cases (status {})",
+                report.status
+            );
+        }
+        return Ok(false);
+    }
+    check_promotion_gate(report)?;
+    Ok(true)
+}
+
+/// The promotion gate for the LLM route this process is configured with (`LlmConfig::from_env`).
 pub fn check_promotion_gate(report: &EvalReport) -> anyhow::Result<()> {
+    check_promotion_gate_on(report, &engine_core::promotion::LlmRoute::from_env()?)
+}
+
+pub fn check_promotion_gate_on(
+    report: &EvalReport,
+    route: &engine_core::promotion::LlmRoute,
+) -> anyhow::Result<()> {
     if !report.dataset_verified {
         anyhow::bail!("promotion gate failed: dataset is unverified against a repo-pinned digest");
     }
@@ -317,7 +353,19 @@ pub fn check_promotion_gate(report: &EvalReport) -> anyhow::Result<()> {
         }
     }
 
-    Ok(())
+    engine_core::promotion::verify_provenance(
+        route,
+        report.llm_route.as_ref(),
+        report
+            .results
+            .iter()
+            .map(|r| engine_core::promotion::CaseProvenance {
+                id: &r.id,
+                provenance: r.provenance.as_deref(),
+                served: r.served_models.len(),
+            }),
+    )
+    .map_err(|why| anyhow::anyhow!("promotion gate failed: {why}"))
 }
 
 pub fn is_promotable(report: &EvalReport, task: &str) -> bool {
@@ -570,6 +618,8 @@ mod tests {
             dataset_verified: true,
             dataset_revision: "0123456789abcdef0123456789abcdef01234567".into(),
             dataset_cases: 20,
+            llm_route: Some(zai()),
+            results: pinned_report().results,
             ..Default::default()
         };
         for task in crate::tasks::CANONICAL_TASKS {
@@ -603,6 +653,114 @@ mod tests {
         assert!(err.contains("evidence-exempt"), "{err}");
     }
 
+    fn zai() -> engine_core::promotion::LlmRoute {
+        engine_core::promotion::LlmRoute::configured(
+            &engine_core::LlmConfig::from_lookup(|_| None).unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn served(model: &str) -> engine_core::promotion::Provenance {
+        engine_core::promotion::Provenance {
+            provider: "zai".into(),
+            model: model.into(),
+        }
+    }
+
+    /// A full, passing live report pinned to Z.ai with one case served by `glm-5.3-flash`.
+    fn pinned_report() -> EvalReport {
+        let mut report = EvalReport {
+            passed: true,
+            provider: "live".into(),
+            dataset_source: "repo".into(),
+            dataset_verified: true,
+            dataset_revision: "0123456789abcdef0123456789abcdef01234567".into(),
+            dataset_cases: 6,
+            llm_route: Some(zai()),
+            results: vec![CaseResult {
+                id: "a".into(),
+                served_models: vec!["glm-5.3-flash".into()],
+                provenance: Some(vec![served("glm-5.3-flash")]),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        for task in crate::tasks::CANONICAL_TASKS {
+            report.task_reports.insert(
+                task.into(),
+                TaskReport {
+                    task: task.into(),
+                    model: "glm-5.3-flash".into(),
+                    score: 1.0,
+                    threshold: 1.0,
+                    passed: true,
+                    critical_failure: false,
+                    total_cases: 1,
+                    passed_cases: 1,
+                    deterministic_score: 1.0,
+                    judge_score: None,
+                },
+            );
+        }
+        report
+    }
+
+    #[test]
+    fn promotion_accepts_matching_per_attempt_provenance() {
+        assert!(check_promotion_gate_on(&pinned_report(), &zai()).is_ok());
+    }
+
+    #[test]
+    fn promotion_rejects_an_attempt_served_by_another_model_or_provider() {
+        let mut r = pinned_report();
+        r.results[0].provenance = Some(vec![served("glm-5.3-flash"), served("glm-4.5-air")]);
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("glm-4.5-air"), "{err}");
+        let mut r = pinned_report();
+        r.results[0].provenance.as_mut().unwrap()[0].provider = "openrouter".into();
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("openrouter"), "{err}");
+    }
+
+    #[test]
+    fn promotion_rejects_missing_provenance_or_route_pin() {
+        let mut r = pinned_report();
+        r.results[0].provenance = None;
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("provenance"), "{err}");
+        let mut r = pinned_report();
+        r.llm_route = None;
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("pinned"), "{err}");
+    }
+
+    #[test]
+    fn promotion_rejects_a_report_with_zero_llm_cases() {
+        let mut r = pinned_report();
+        r.results.clear();
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("zero LLM cases"), "{err}");
+    }
+
+    #[test]
+    fn the_live_gate_fails_a_credentialed_run_that_evaluated_nothing() {
+        let skipped = EvalReport {
+            provider: "none".into(),
+            status: "missing_secrets".into(),
+            ..Default::default()
+        };
+        // Repo policy: missing secrets never fail CI.
+        assert!(!check_live_gate(&skipped, false).unwrap());
+        // With the LLM key present a report without LLM cases is a failure, never a skip.
+        let err = check_live_gate(&skipped, true).unwrap_err().to_string();
+        assert!(err.contains("zero LLM cases"), "{err}");
+        let config = EvalReport {
+            status: "missing_config".into(),
+            ..skipped
+        };
+        assert!(check_live_gate(&config, true).is_err());
+    }
+
     #[test]
     fn promotion_refuses_missing_or_false_dataset_verification() {
         let mut report = EvalReport {
@@ -611,6 +769,8 @@ mod tests {
             dataset_source: "mirror".into(),
             dataset_revision: "0123456789abcdef0123456789abcdef01234567".into(),
             dataset_cases: 1,
+            llm_route: Some(zai()),
+            results: pinned_report().results,
             ..Default::default()
         };
         for task in crate::tasks::CANONICAL_TASKS {

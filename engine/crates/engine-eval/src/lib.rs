@@ -16,16 +16,16 @@ pub use report::{generate_json_report, generate_markdown_report};
 pub use runner::{
     FetchedDataset, Runner, budget_from_args, compute_sha256, fetch_dataset,
     fetch_dataset_with_mirror, is_pinned_commit, mode_from_args, sample_limit_from_args,
-    select_cases, verify_pinned_file,
+    select_cases, skip_exempt_cases, verify_pinned_file,
 };
 pub use scoring::{
     Case, CaseResult, Check, EvalReport, TaskReport, Thresholds, aggregate_task_reports,
-    check_promotion_gate, is_promotable,
+    check_live_gate, check_promotion_gate, check_promotion_gate_on, is_promotable,
 };
 pub use tasks::{CANONICAL_TASKS, TaskRegistry, canonical_task_name, model_route_for_task};
 
 /// How to refresh `evals/promotion/live-report.json` (evals/README.md, "Refreshing promotion evidence").
-pub const REFRESH_EVIDENCE: &str = "refresh it on this commit: mise run engine:eval-golden (needs ZAI_API_KEY, the LLM_PROVIDER key; OPENROUTER_API_KEY and ELEVENLABS_API_KEY/ELEVENLABS_VOICE_ID only to evaluate the evidence-exempt transcribe and lesson_narration cases), then mise run engine:promote ../evals/reports/latest.json, then mise run engine:evidence -- --require-launch, and commit evals/promotion/live-report.json";
+pub const REFRESH_EVIDENCE: &str = "refresh it on this commit: mise run engine:eval-golden (needs only the LLM_PROVIDER key, ZAI_API_KEY by default, and the pricing server at EVAL_PRICING_URL; the run is pinned to LLM_PROVIDER/LLM_MODEL and skips the evidence-exempt transcribe and lesson_narration cases), then mise run engine:promote ../evals/reports/latest.json, then mise run engine:evidence -- --require-launch, and commit evals/promotion/live-report.json";
 
 /// Verdict on committed promotion evidence for a build: `Ok` when it is valid and promotes every
 /// launch task, otherwise `Err` naming the reason, the closed tasks and the refresh commands.

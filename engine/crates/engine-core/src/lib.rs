@@ -153,6 +153,14 @@ impl Models {
     pub fn embedded() -> Result<Self> {
         Ok(toml::from_str(include_str!("../../../config/models.toml"))?)
     }
+    /// Eval pinning: every text task retries its own primary model, never another one.
+    pub fn without_model_fallbacks(mut self) -> Self {
+        for model in self.tasks.values_mut().filter(|m| m.endpoint.is_none()) {
+            model.fallback_model = model.model.clone();
+            model.fallback_models = vec![model.model.clone()];
+        }
+        self
+    }
     /// Applies the LLM text provider selection (ADR 0030). With `LLM_MODEL` set, every text task
     /// (every task without an audio `endpoint`) runs that one model, and its second slot retries
     /// the same model; the per-task primaries and fallbacks are ignored. Without it the

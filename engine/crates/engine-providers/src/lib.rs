@@ -63,6 +63,16 @@ impl HttpProvider {
             audio,
         }
     }
+    /// Pinned eval routes (`eval_router`): a redirect to another endpoint fails the attempt.
+    fn without_redirects(mut self) -> Self {
+        self.client = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                attempt.error("redirect refused: eval runs are pinned to the configured LLM route")
+            }))
+            .build()
+            .expect("static client config");
+        self
+    }
     /// Single-model routes for a fallback chain; `None` when the route is already one model.
     fn chain(&self, route: &Route) -> Option<Vec<Route>> {
         if self.anthropic || route.fallbacks.is_empty() {
@@ -691,7 +701,12 @@ pub fn router_with(
         }
         "live" => {
             let key = |k: &str| std::env::var(k).ok();
-            let built = router_live(cfg, key(cfg.provider.key_var()), key("OPENROUTER_API_KEY"))?;
+            let built = router_live(
+                cfg,
+                key(cfg.provider.key_var()),
+                key("OPENROUTER_API_KEY"),
+                false,
+            )?;
             if cfg.provider == engine_core::LlmProviderKind::OpenRouter {
                 install_decisions(built.1.expect("openrouter key checked"));
             }
@@ -701,31 +716,60 @@ pub fn router_with(
     }
 }
 
+/// Live router for a promotable eval run: the configured provider and model only (`LlmConfig`).
+/// Every text task retries its own model instead of falling back to another, a Z.ai route has
+/// no OpenRouter audio key, and redirects fail the attempt. The OpenRouter Decisions router and
+/// fast guard stay part of an OpenRouter route (ADR 0025).
+pub fn eval_router(cfg: &engine_core::LlmConfig) -> Result<engine_core::ProviderRouter> {
+    let router = eval_router_with(cfg, std::env::var(cfg.provider.key_var()).ok())?;
+    if cfg.provider == engine_core::LlmProviderKind::OpenRouter
+        && let Ok(key) = std::env::var(cfg.provider.key_var())
+    {
+        install_decisions(key);
+    }
+    Ok(router)
+}
+
+fn eval_router_with(
+    cfg: &engine_core::LlmConfig,
+    key: Option<String>,
+) -> Result<engine_core::ProviderRouter> {
+    Ok(router_live(cfg, key, None, true)?.0)
+}
+
 /// Live router from explicit keys: `key` is the selected provider's key, `openrouter` the
-/// OpenRouter key (transcription on a Z.ai engine; optional there). Returns the router and, for
-/// the OpenRouter provider, its key.
+/// OpenRouter key (transcription on a Z.ai engine; optional there). `pinned` builds the eval
+/// route (`eval_router`). Returns the router and, for the OpenRouter provider, its key.
 fn router_live(
     cfg: &engine_core::LlmConfig,
     key: Option<String>,
     openrouter: Option<String>,
+    pinned: bool,
 ) -> Result<(engine_core::ProviderRouter, Option<String>)> {
     use std::sync::Arc;
     let nonempty = |v: Option<String>| v.filter(|v| !v.trim().is_empty());
     let var = cfg.provider.key_var();
     let key = nonempty(key).with_context(|| format!("{var} missing or empty"))?;
     let url = cfg.chat_url();
-    let (provider, decisions): (Arc<dyn engine_core::LlmProvider>, _) = match cfg.provider {
+    let (provider, decisions) = match cfg.provider {
         engine_core::LlmProviderKind::Zai => {
             let audio = nonempty(openrouter).map(|k| (k, OPENROUTER_CHAT_URL.to_string()));
-            (Arc::new(HttpProvider::zai(key, url, audio)), None)
+            (HttpProvider::zai(key, url, audio), None)
         }
-        engine_core::LlmProviderKind::OpenRouter => (
-            Arc::new(HttpProvider::openrouter(key.clone(), url)),
-            Some(key),
-        ),
+        engine_core::LlmProviderKind::OpenRouter => {
+            (HttpProvider::openrouter(key.clone(), url), Some(key))
+        }
     };
+    let provider: Arc<dyn engine_core::LlmProvider> = Arc::new(if pinned {
+        provider.without_redirects()
+    } else {
+        provider
+    });
     let mut router = engine_core::ProviderRouter::new(provider.clone(), provider)?;
     router.models = router.models.with_llm(cfg);
+    if pinned {
+        router.models = router.models.without_model_fallbacks();
+    }
     Ok((router, decisions))
 }
 
@@ -864,18 +908,102 @@ mod zai_tests {
         assert_eq!(or.models.tasks["lesson"].model, "tencent/hy4-flash");
     }
 
+    fn text_tasks(r: &engine_core::ProviderRouter) -> Vec<&engine_core::Model> {
+        r.models
+            .tasks
+            .values()
+            .filter(|m| m.endpoint.is_none())
+            .collect()
+    }
+
+    #[test]
+    fn eval_router_pins_every_text_task_to_the_configured_model() {
+        let cfg = LlmConfig::from_lookup(|_| None).unwrap();
+        let r = eval_router_with(&cfg, Some("z".into())).unwrap();
+        assert_eq!((r.primary.name(), r.fallback.name()), ("zai", "zai"));
+        for m in text_tasks(&r) {
+            assert_eq!(m.model, "glm-5.3-flash");
+            assert_eq!(m.fallback_model, "glm-5.3-flash");
+            assert_eq!(m.fallback_models, vec!["glm-5.3-flash".to_string()]);
+        }
+        // OpenRouter on models.toml: each task retries its own primary, never a fallback model.
+        let r = eval_router_with(&LlmConfig::openrouter(), Some("o".into())).unwrap();
+        assert_eq!(r.primary.name(), "openrouter");
+        for m in text_tasks(&r) {
+            assert_eq!(m.fallback_model, m.model);
+            assert_eq!(m.fallback_models, vec![m.model.clone()]);
+        }
+        let err = eval_router_with(&cfg, None).err().unwrap();
+        assert!(err.to_string().contains("ZAI_API_KEY"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn eval_router_never_calls_openrouter_audio_on_zai() {
+        let cfg = LlmConfig::from_lookup(|_| None).unwrap();
+        let r = eval_router_with(&cfg, Some("z".into())).unwrap();
+        let route = r.models.tasks["transcribe"].attempt_route(false);
+        let err = r
+            .primary
+            .transcribe(&route, &route.model, &[1, 2], "wav", None)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("OPENROUTER_API_KEY"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn eval_router_refuses_redirects_the_app_router_follows() {
+        use wiremock::{Mock, MockServer, ResponseTemplate, matchers};
+        let server = MockServer::start().await;
+        Mock::given(matchers::path("/v4/chat/completions"))
+            .respond_with(ResponseTemplate::new(307).insert_header(
+                "location",
+                format!("{}/other/chat/completions", server.uri()),
+            ))
+            .mount(&server)
+            .await;
+        Mock::given(matchers::path("/other/chat/completions"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "model": "other-model",
+                "choices": [{"message": {"content": "hi"}}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1}
+            })))
+            .mount(&server)
+            .await;
+        let base = format!("{}/v4", server.uri());
+        let cfg = LlmConfig::from_lookup(|k| (k == "LLM_BASE_URL").then(|| base.clone())).unwrap();
+        let route = Route {
+            model: "glm-5.3-flash".into(),
+            ..Route::default()
+        };
+        let (app, _) = router_live(&cfg, Some("z".into()), None, false).unwrap();
+        let served = app.primary.complete_route(&route, "x", 10).await.unwrap();
+        assert_eq!(served.model, "other-model");
+        let pinned = eval_router_with(&cfg, Some("z".into())).unwrap();
+        let err = pinned
+            .primary
+            .complete_route(&route, "x", 10)
+            .await
+            .unwrap_err();
+        assert!(format!("{err:#}").contains("redirect"), "{err:#}");
+    }
+
     #[test]
     fn live_router_requires_the_selected_provider_key() {
         // `router_live` takes keys explicitly so the test never reads the real environment.
         let cfg = LlmConfig::from_lookup(|_| None).unwrap();
-        let err = router_live(&cfg, None, None).err().unwrap();
+        let err = router_live(&cfg, None, None, false).err().unwrap();
         assert!(err.to_string().contains("ZAI_API_KEY"), "{err}");
         // A Z.ai key does not serve the OpenRouter text route.
-        let err = router_live(&LlmConfig::openrouter(), Some(" ".into()), Some("z".into()))
-            .err()
-            .unwrap();
+        let err = router_live(
+            &LlmConfig::openrouter(),
+            Some(" ".into()),
+            Some("z".into()),
+            false,
+        )
+        .err()
+        .unwrap();
         assert!(err.to_string().contains("OPENROUTER_API_KEY"), "{err}");
-        let (live, decisions) = router_live(&cfg, Some("z".into()), None).unwrap();
+        let (live, decisions) = router_live(&cfg, Some("z".into()), None, false).unwrap();
         assert!(decisions.is_none());
         assert_eq!(live.primary.name(), "zai");
         assert_eq!(live.models.tasks["chat"].model, "glm-5.3-flash");

@@ -22,6 +22,9 @@ pub fn generate_markdown_report(report: &EvalReport) -> String {
         if report.budget_exceeded { "YES" } else { "NO" }
     ));
     md.push_str(&format!("- **Provider**: {}\n", report.provider));
+    if let Some(route) = &report.llm_route {
+        md.push_str(&format!("- **Pinned LLM Route**: {route}\n"));
+    }
     if let Some(b) = report.budget_usd {
         md.push_str(&format!("- **Budget (USD)**: ${:.2}\n", b));
     }
@@ -75,7 +78,7 @@ pub fn generate_markdown_report(report: &EvalReport) -> String {
     if report.results.iter().any(|r| !r.served_models.is_empty()) {
         md.push_str("\n## Cases\n\n");
         md.push_str(
-            "| Case | Task | Passed | Served model | Fallback | Latency (ms) | Cost (USD) |\n",
+            "| Case | Task | Passed | Served by (provider/model) | Fallback | Latency (ms) | Cost (USD) |\n",
         );
         md.push_str("|---|---|---|---|---|---|---|\n");
         for r in &report.results {
@@ -84,7 +87,14 @@ pub fn generate_markdown_report(report: &EvalReport) -> String {
                 r.id,
                 r.task,
                 if r.passed { "PASS" } else { "FAIL" },
-                r.served_models.join(" -> "),
+                match &r.provenance {
+                    Some(p) => p
+                        .iter()
+                        .map(|a| format!("{}/{}", a.provider, a.model))
+                        .collect::<Vec<_>>()
+                        .join(" -> "),
+                    None => r.served_models.join(" -> "),
+                },
                 if r.fallback_used { "YES" } else { "NO" },
                 r.latency_ms,
                 r.cost_usd,
@@ -155,6 +165,7 @@ mod tests {
             preview_output_limit: None,
             retried_cases: 0,
             exempt_skipped: Default::default(),
+            llm_route: None,
             task_reports,
             results: vec![CaseResult {
                 id: "case-1".into(),

@@ -386,7 +386,13 @@ fn promotion_gate_cli_subcommand_verifies_report() {
             "tutor_chat": { "task": "tutor_chat", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 },
             "note_enrich": { "task": "note_enrich", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 }
         },
-        "results": []
+        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"]},
+        "results": [{
+            "id": "a", "task": "course_preview", "passed": true, "critical_failed": false,
+            "deterministic_passed": true, "judge_passed": null, "errors": [],
+            "served_models": ["glm-5.3-flash"],
+            "provenance": [{"provider": "zai", "model": "glm-5.3-flash"}]
+        }]
     });
 
     let valid_path = temp_dir.join("valid_report.json");
@@ -417,6 +423,8 @@ fn promotion_gate_cli_subcommand_verifies_report() {
     let output_sec = Command::new(bin)
         .arg("gate")
         .arg(&secrets_path)
+        .env_remove("ZAI_API_KEY")
+        .env_remove("LLM_PROVIDER")
         .output()
         .expect("failed to execute duolify-eval gate");
     assert!(
@@ -439,6 +447,8 @@ fn promotion_gate_cli_subcommand_verifies_report() {
     let output_cfg = Command::new(bin)
         .arg("gate")
         .arg(&config_path)
+        .env_remove("ZAI_API_KEY")
+        .env_remove("LLM_PROVIDER")
         .output()
         .expect("failed to execute duolify-eval gate");
     assert!(
@@ -453,11 +463,26 @@ fn promotion_gate_cli_subcommand_verifies_report() {
         "stdout must contain explicit live gate disabled notice: {cfg_stdout}"
     );
 
+    // Outcome 2b: with the LLM key present, a report that evaluated no LLM case fails the gate.
+    for path in [&secrets_path, &config_path] {
+        let output = Command::new(bin)
+            .arg("gate")
+            .arg(path)
+            .env("ZAI_API_KEY", "test-key")
+            .env_remove("LLM_PROVIDER")
+            .output()
+            .unwrap();
+        assert!(!output.status.success(), "{path:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("zero LLM cases"), "{stderr}");
+    }
+
     // Outcome 3: Status live exits non-zero unless every required task is present and passing with min coverage
     // 3a. Valid report exits 0
     let output_valid = Command::new(bin)
         .arg("gate")
         .arg(&valid_path)
+        .env_remove("LLM_PROVIDER")
         .output()
         .expect("failed to execute duolify-eval gate");
     assert!(

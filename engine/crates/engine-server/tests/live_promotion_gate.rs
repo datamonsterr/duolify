@@ -53,7 +53,11 @@ fn report(fingerprint: &str, failing: &[&str]) -> String {
         "dataset": "datamonsterr/duolify-golden", "dataset_revision": REV, "dataset_source": "repo",
         "dataset_verified": true, "dataset_sha256": SHA, "provider": "live", "status": "passed",
         "passed": failing.is_empty(), "critical_failure": !failing.is_empty(), "budget_exceeded": false,
-        "fingerprint": fingerprint, "dataset_cases": 1, "task_reports": tasks
+        "fingerprint": fingerprint, "dataset_cases": 1, "task_reports": tasks,
+        // Pinned to the default LLM route (ADR 0030), with per-attempt provenance.
+        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"]},
+        "results": [{"id": "a", "served_models": ["glm-5.3-flash"],
+                     "provenance": [{"provider": "zai", "model": "glm-5.3-flash"}]}]
     })
     .to_string()
 }

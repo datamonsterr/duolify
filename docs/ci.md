@@ -159,23 +159,28 @@ be supplied by the operator (codes: the test inbox in [infra/e2e-mailbox.md](inf
 | --- | --- |
 | `RAILWAY_TOKEN` | Repository secret for full-tier plans; dev environment secret for deploys. Scope to development. |
 | `ANTHROPIC_API_KEY` | Unused by the engine since ADR 0015. |
-| `ZAI_API_KEY` | Live sample eval LLM provider (Z.ai `glm-5.3-flash`, ADR 0030). |
-| `OPENROUTER_API_KEY` | Live `transcribe` cases (OpenRouter ASR), and the LLM provider when `LLM_PROVIDER=openrouter`. Optional: without it the evidence-exempt transcribe cases are skipped. |
-| `HF_TOKEN` | Live golden-set access (read on `datamonsterr/duolify-golden`). Not set: ready PRs record `missing_secrets`. |
+| `ZAI_API_KEY` | The only secret the live eval needs (Z.ai `glm-5.3-flash`, ADR 0030). Not set: ready PRs record `missing_secrets`. |
+| `OPENROUTER_API_KEY` | The LLM provider when `LLM_PROVIDER=openrouter`; not used by the Z.ai live eval (transcribe cases are never called live in an eval). |
+| `HF_TOKEN` | Golden-set access on Hugging Face (`datamonsterr/duolify-golden`) for dataset reviews and `HF_GOLDEN_REVISION` runs. The CI live eval reads the pinned local copy and does not need it. |
 | `POSTHOG_API_KEY` | Optional dev deployment analytics; no analytics key is passed to PR tests. |
 
 Missing secrets never fail CI. `mise run ci:require-secrets` (REQUIRED_SECRETS
 lists the names) writes `enabled=false`, a `::notice::` and a job-summary line, and
 the steps that need the secret are skipped. The live eval job (`engine-eval-live`, full tier,
 engine changes) is the exception: it always runs `mise run engine:eval-live`, which without
-`ZAI_API_KEY` (the `LLM_PROVIDER` key) and `HF_TOKEN` writes an explicit `missing_secrets` report (uploaded as the
+`ZAI_API_KEY` (the `LLM_PROVIDER` key) writes an explicit `missing_secrets` report (uploaded as the
 90-day `eval-live-reports` artifact), prints a notice and exits 0, so `ci-ok` stays green and no
-live pass is fabricated. With both secrets it runs every case of the pinned revision
-(`EVAL_SAMPLE_LIMIT=20`, `EVAL_BUDGET_USD=0.50`, about $0.002 per run), gates the report and
-uploads `promotion-candidate.json` when it passes. Optional repository variables override
-`HF_GOLDEN_REVISION`, `HF_GOLDEN_DATASET`, `EVAL_SAMPLE_LIMIT` and `EVAL_BUDGET_USD`. The job
-also prints `mise run engine:evidence`: whether a deployed engine built from the commit has
-valid promotion evidence (see `evals/README.md`, "Live promotion in a deployed engine").
+live pass is fabricated. `engine:eval-live` is `engine:eval-golden` in ready mode: every case of
+the pinned local golden copy (`evals/datasets/duolify-golden/golden.jsonl`, verified against
+`evals/pinned-datasets.toml`, `dataset_source: repo`), so `HF_TOKEN` is not needed. With
+`ZAI_API_KEY` the job starts the pricing server (`api:pricing-e2e-server`, as
+`promotion-evidence.yml` does), runs the eval pinned to the configured LLM route
+(`EVAL_BUDGET_USD=0.50`, overridable by repository variable), gates the report and uploads
+`promotion-candidate.json` when it passes. With `ZAI_API_KEY` present, `engine:gate` fails a report
+that evaluated zero LLM cases (a `missing_secrets` or `missing_config` report included), so a
+skipped run can never pass as a live one. The job also prints `mise run engine:evidence`: whether
+a deployed engine built from the commit has valid promotion evidence (see `evals/README.md`,
+"Live promotion in a deployed engine").
 Other skipped steps:
 Railway plan, `deploy-dev` (`RAILWAY_TOKEN`) and the scheduled restore drill (the
 `BACKUP_*` owner credentials). Offline mock evals still run. GHCR uses the built-in
@@ -244,13 +249,20 @@ Flip back to OpenRouter by environment only, on both the API and the engine:
 `LLM_PROVIDER=openrouter`, `OPENROUTER_API_KEY` set, `LLM_MODEL` and `LLM_BASE_URL` unset. That
 restores the `models.toml` routing (Hy4 primary, GLM fallback) and the OpenRouter Decisions skill
 router and fast guard. The approved pricing version quotes both routes. Then refresh the
-promotion evidence on that provider (`evals/README.md`), because the committed evidence covers
-the provider it ran on.
+promotion evidence on that provider (`evals/README.md`): the evidence records the LLM route it was
+pinned to and the provider and served model of every attempt, and the promotion check
+(`engine:promote`, `engine:evidence`, the deployed engine's gate) rejects evidence from another
+route, so live AI features stay closed until the refresh.
+
+Eval and promotion runs are pinned to the configured route (`LlmConfig`): every text task retries
+its own model instead of falling back to another, a Z.ai run carries no OpenRouter key, redirects
+fail the attempt, and an attempt served by any other provider or model fails its case critically
+(`route drift`). With OpenRouter and no `LLM_MODEL` the route is the `models.toml` primaries; the
+Decisions skill router and fast guard stay part of that route. The app keeps its normal routing.
 
 `transcribe` (OpenRouter ASR) and `lesson_narration` (ElevenLabs) are not LLM text tasks and
-do not change: they keep `OPENROUTER_API_KEY` and the ElevenLabs variables. They are
-evidence-exempt (`promotion::EVIDENCE_EXEMPT_TASKS`): a live eval without their credentials, or
-with `EVAL_SKIP_EXEMPT_TASKS=1`, skips their cases and the gate keeps them open on the LLM
-evidence alone. **Refresh their evidence once OpenRouter and ElevenLabs credits return:** run
-`engine:eval-golden` with `OPENROUTER_API_KEY`, `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID`
-set, so the report evaluates them again instead of listing them in `exempt_skipped`.
+do not change in the app: they keep `OPENROUTER_API_KEY` and the ElevenLabs variables. They are
+evidence-exempt (`promotion::EVIDENCE_EXEMPT_TASKS`): every live eval skips their cases
+unconditionally, whatever credentials are set, and lists them in `exempt_skipped`; the gate keeps
+them open on the LLM evidence alone. Evaluating them live again needs a code change that gives
+them their own pinned route once OpenRouter and ElevenLabs credits return.

@@ -8,8 +8,12 @@
 //! the prompt/validator/provider sources). Any change to those makes the evidence stale and the
 //! feature fails closed until a new live run is recorded. No environment variable can enable a
 //! feature: evidence is embedded at build time.
-use serde::Deserialize;
-use std::collections::{BTreeMap, HashMap};
+//!
+//! The run must also be pinned to the configured LLM route (`LlmConfig`: `LLM_PROVIDER`,
+//! `LLM_MODEL`) and record the provider and served model of every attempt; one attempt served by
+//! another provider or model, or one without provenance, rejects the evidence.
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// The committed evidence, embedded at build time. `{}`-like placeholders mean "no evidence".
 pub const EVIDENCE: &str = include_str!("../../../../../evals/promotion/live-report.json");
@@ -49,12 +53,120 @@ pub const LAUNCH_TASKS: [&str; 17] = [
 ];
 
 /// Launch tasks that are not LLM text tasks (ADR 0030): `transcribe` (OpenRouter ASR) and
-/// `lesson_narration` (ElevenLabs TTS) did not change when the text tasks moved to Z.ai. A live
-/// run may skip their cases when it has no OpenRouter or ElevenLabs credentials, declaring them
-/// in `exempt_skipped`; they then stay open on the run's LLM evidence alone, as they ran on the
-/// last evidence that evaluated them. A run that evaluates one still needs it to pass. Refresh
-/// their evidence once OpenRouter and ElevenLabs credits return (docs/ci.md).
+/// `lesson_narration` (ElevenLabs TTS) did not change when the text tasks moved to Z.ai. Every
+/// live eval skips their cases, whatever credentials are set (no ASR or TTS call in an eval run),
+/// declaring them in `exempt_skipped`; they then stay open on the run's LLM evidence alone, as
+/// they ran on the last evidence that evaluated them. A report that evaluates one still needs it
+/// to pass.
 pub const EVIDENCE_EXEMPT_TASKS: [&str; 2] = ["lesson_narration", "transcribe"];
+
+/// Provider and served model of one provider attempt, recorded per case by a live eval run.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Provenance {
+    pub provider: String,
+    pub model: String,
+}
+
+/// The LLM route a promotable run is pinned to: the configured provider and the text models it
+/// may call (`LLM_MODEL`, default `glm-5.3-flash` on Z.ai, is one model; OpenRouter without it
+/// keeps the `models.toml` primaries and never a fallback-only model).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LlmRoute {
+    pub provider: String,
+    pub models: Vec<String>,
+}
+
+impl LlmRoute {
+    pub fn configured(cfg: &crate::LlmConfig) -> anyhow::Result<Self> {
+        let models: BTreeSet<String> = crate::Models::embedded()?
+            .with_llm(cfg)
+            .tasks
+            .into_values()
+            .filter(|m| m.endpoint.is_none())
+            .map(|m| m.model)
+            .collect();
+        Ok(Self {
+            provider: cfg.provider.name().into(),
+            models: models.into_iter().collect(),
+        })
+    }
+
+    /// The route of this process's `LlmConfig::from_env()`.
+    pub fn from_env() -> anyhow::Result<Self> {
+        Self::configured(&crate::LlmConfig::from_env()?)
+    }
+
+    pub fn allows(&self, a: &Provenance) -> bool {
+        a.provider == self.provider && self.models.contains(&a.model)
+    }
+}
+
+impl std::fmt::Display for LlmRoute {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}/{}", self.provider, self.models.join("|"))
+    }
+}
+
+/// One evaluated case as the provenance rule reads it.
+pub struct CaseProvenance<'a> {
+    pub id: &'a str,
+    /// `None` when the report predates per-attempt provenance.
+    pub provenance: Option<&'a [Provenance]>,
+    /// Attempts the case reports as served (`served_models`).
+    pub served: usize,
+}
+
+/// Every LLM attempt of a promotable run was served by `route`: the run was pinned to it, every
+/// case records the provider and served model of each attempt, and it evaluated LLM cases.
+pub fn verify_provenance<'a>(
+    route: &LlmRoute,
+    pinned: Option<&LlmRoute>,
+    cases: impl IntoIterator<Item = CaseProvenance<'a>>,
+) -> Result<(), String> {
+    match pinned {
+        None => return Err("report was not pinned to an LLM route".into()),
+        Some(p) if p != route => {
+            return Err(format!(
+                "report was pinned to {p}, not the configured LLM route {route}"
+            ));
+        }
+        Some(_) => {}
+    }
+    let (mut cases_seen, mut attempts) = (0, 0);
+    for case in cases {
+        cases_seen += 1;
+        let id = case.id;
+        let list = case
+            .provenance
+            .ok_or_else(|| format!("case {id} has no per-attempt provenance"))?;
+        if list.len() < case.served {
+            return Err(format!(
+                "case {id} records provenance for {} of {} attempts",
+                list.len(),
+                case.served
+            ));
+        }
+        for a in list {
+            if a.provider.is_empty() || a.model.is_empty() {
+                return Err(format!("case {id} has an attempt without provenance"));
+            }
+            if !route.allows(a) {
+                return Err(format!(
+                    "case {id} attempt served by {}/{}, not the configured LLM route {route}",
+                    a.provider, a.model
+                ));
+            }
+        }
+        attempts += list.len();
+    }
+    if cases_seen == 0 {
+        return Err("report evaluated zero LLM cases".into());
+    }
+    if attempts == 0 {
+        return Err("report records zero LLM attempts".into());
+    }
+    Ok(())
+}
 
 /// Inputs that decide what a live run evaluated. Any byte change makes recorded evidence stale.
 /// `fingerprint_sources_cover_every_ai_module` keeps this list complete.
@@ -374,6 +486,20 @@ struct Report {
     #[serde(default)]
     exempt_skipped: BTreeMap<String, usize>,
     task_reports: BTreeMap<String, TaskReport>,
+    /// The LLM route the run was pinned to.
+    #[serde(default)]
+    llm_route: Option<LlmRoute>,
+    #[serde(default)]
+    results: Vec<CaseRow>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CaseRow {
+    id: String,
+    #[serde(default)]
+    served_models: Vec<String>,
+    #[serde(default)]
+    provenance: Option<Vec<Provenance>>,
 }
 
 /// Evidence state for one build. `Gate::check(task)` is the only way to enable a live feature.
@@ -392,15 +518,28 @@ pub struct Summary {
 }
 
 impl Gate {
-    /// Gate over the evidence embedded in this build.
+    /// Gate over the evidence embedded in this build, for the configured LLM route.
     pub fn embedded() -> Self {
         Self::from_report(EVIDENCE, &fingerprint())
     }
 
-    /// Gate over a report and the fingerprint of the running build.
+    /// Gate over a report and the fingerprint of the running build, for the LLM route this
+    /// process is configured with (`LlmConfig::from_env`).
     pub fn from_report(report: &str, current_fingerprint: &str) -> Self {
+        match LlmRoute::from_env() {
+            Ok(route) => Self::from_report_on(report, current_fingerprint, &route),
+            Err(e) => Self {
+                run: Err(Denial::EvidenceRejected(format!(
+                    "LLM route configuration is invalid: {e}"
+                ))),
+            },
+        }
+    }
+
+    /// Gate over a report for an explicit configured LLM route.
+    pub fn from_report_on(report: &str, current_fingerprint: &str, route: &LlmRoute) -> Self {
         Self {
-            run: evaluate(report, current_fingerprint, PINS),
+            run: evaluate(report, current_fingerprint, PINS, route),
         }
     }
 
@@ -451,7 +590,12 @@ impl Default for Gate {
     }
 }
 
-fn evaluate(raw: &str, current_fingerprint: &str, pins: &str) -> Result<Summary, Denial> {
+fn evaluate(
+    raw: &str,
+    current_fingerprint: &str,
+    pins: &str,
+    route: &LlmRoute,
+) -> Result<Summary, Denial> {
     let report: Report = serde_json::from_str(raw).map_err(|_| Denial::EvidenceMissing)?;
     let reject = |why: &str| Err(Denial::EvidenceRejected(why.to_string()));
     if report.provider != "live" {
@@ -506,6 +650,16 @@ fn evaluate(raw: &str, current_fingerprint: &str, pins: &str) -> Result<Summary,
     if report.dataset_cases == 0 || evaluated < report.dataset_cases {
         return reject("report is a sample, not every case of the pinned revision");
     }
+    verify_provenance(
+        route,
+        report.llm_route.as_ref(),
+        report.results.iter().map(|c| CaseProvenance {
+            id: &c.id,
+            provenance: c.provenance.as_deref(),
+            served: c.served_models.len(),
+        }),
+    )
+    .map_err(Denial::EvidenceRejected)?;
     if report.fingerprint != current_fingerprint {
         return Err(Denial::EvidenceStale);
     }
