@@ -12,6 +12,8 @@ on:
         required: false
       OPENROUTER_API_KEY:
         required: false
+      ZAI_API_KEY:
+        required: false
       HF_TOKEN:
         required: false
       ELEVENLABS_API_KEY:
@@ -790,11 +792,9 @@ jobs:
           JOB_STATUS: ${{ job.status }}
         run: mise run ci:summary
 
-  # E10-06 ready gate: a pinned, task-stratified, budget-bounded live sample when OPENROUTER_API_KEY,
-  # HF_TOKEN, ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID exist. Without them the eval CLI records an
-  # explicit missing_secrets report (90-day artifact) and exits 0, so no live pass is fabricated (the
-  # engine-eval evidence check still fails a ready PR whose committed evidence is stale). Cost: about
-  # $0.003 OpenRouter and about 70 ElevenLabs characters per full 32-case run; EVAL_BUDGET_USD halts at $0.50.
+  # E10-06 ready gate: a pinned, task-stratified, budget-bounded live sample needs ZAI_API_KEY and HF_TOKEN.
+  # The eval records missing_secrets when either is absent. OpenRouter and ElevenLabs credentials are
+  # optional for the evidence-exempt transcription and narration cases.
   engine-eval-live:
     needs: changes
     if: inputs.tier == 'full' && needs.changes.outputs.engine == 'true'
@@ -809,8 +809,9 @@ jobs:
         id: credentials
         run: mise run ci:require-secrets -- 'live eval (status missing_secrets, live promotion disabled)'
         env:
-          REQUIRED_SECRETS: OPENROUTER_API_KEY HF_TOKEN ELEVENLABS_API_KEY ELEVENLABS_VOICE_ID
+          REQUIRED_SECRETS: ZAI_API_KEY HF_TOKEN
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
@@ -823,7 +824,9 @@ jobs:
         run: mise run engine:eval-live
         timeout-minutes: 15
         env:
+          LLM_PROVIDER: zai
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}

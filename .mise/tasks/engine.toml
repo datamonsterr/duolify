@@ -30,7 +30,7 @@ dir = "engine"
 run = "cargo fmt --all"
 
 ["engine:eval-golden"]
-description = "Live eval of the pinned golden revision (local bytes verified against evals/pinned-datasets.toml) on the production route, all cases, no judge; needs OPENROUTER_API_KEY"
+description = "Live eval of the pinned local golden revision on the production route, no judge; defaults to Z.ai and needs ZAI_API_KEY"
 dir = "engine"
 run = "cargo run -p engine-eval --bin duolify-eval -- --provider live --data ../evals/datasets/duolify-golden/golden.jsonl --dataset datamonsterr/duolify-golden --revision d902ce8cfacc2abf8d585930e2a15d471515b07a --limit 0"
 

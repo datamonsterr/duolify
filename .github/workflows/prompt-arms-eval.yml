@@ -24,6 +24,8 @@ jobs:
   arms:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      LLM_PROVIDER: zai
     steps:
       - uses: actions/checkout@v7
         with:
@@ -32,6 +34,14 @@ jobs:
       - name: mise run ci:require-secrets
         id: credentials
         run: mise run ci:require-secrets -- 'prompt arms live eval'
+        env:
+          REQUIRED_SECRETS: ZAI_API_KEY
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+      - name: Check OpenRouter guard credentials
+        id: guard-credentials
+        if: steps.credentials.outputs.enabled == 'true'
+        run: mise run ci:require-secrets -- 'OpenRouter guard comparisons'
         env:
           REQUIRED_SECRETS: OPENROUTER_API_KEY
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -64,6 +74,8 @@ jobs:
         timeout-minutes: 45
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          RUN_OPENROUTER_GUARDS: ${{ steps.guard-credentials.outputs.enabled }}
           EVAL_PRICING_URL: http://127.0.0.1:4721/v1/pricing
           BUDGET_USD: ${{ inputs.budget_usd }}
           RUNS: ${{ inputs.runs }}
@@ -83,12 +95,14 @@ jobs:
               echo "arm=$arm run=$run exit=$?" | tee -a ../evals/reports/exit-codes.txt
             done
           done
-          for gm in liquid/d1.2 microsoft/microsoft-decision-1.1; do
-            tag=$(echo "$gm" | tr '/.' '__')
-            PROMPT_ARM=routed INPUT_GUARD_ENABLED=true GUARD_CLASSIFIER=fast EVAL_GUARD_MODEL=$gm \
-              eval_run "../evals/reports/guard-$tag"
-            echo "guard=$gm exit=$?" | tee -a ../evals/reports/exit-codes.txt
-          done
+          if [ "$RUN_OPENROUTER_GUARDS" = true ]; then
+            for gm in liquid/d1.2 microsoft/microsoft-decision-1.1; do
+              tag=$(echo "$gm" | tr '/.' '__')
+              LLM_PROVIDER=openrouter PROMPT_ARM=routed INPUT_GUARD_ENABLED=true GUARD_CLASSIFIER=fast \
+                EVAL_GUARD_MODEL=$gm eval_run "../evals/reports/guard-$tag"
+              echo "guard=$gm exit=$?" | tee -a ../evals/reports/exit-codes.txt
+            done
+          fi
           exit 0
       - name: Compare arms
         if: always() && steps.credentials.outputs.enabled == 'true'
