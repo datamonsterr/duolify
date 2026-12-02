@@ -1,33 +1,59 @@
 .teach-back {
   inline-size: 100%;
-}
-
-.teach-back section {
-  margin-block-start: var(--space-3);
   padding: var(--space-4);
-  border: 1px solid var(--line);
+  border: 2px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
   overflow-wrap: anywhere;
   text-align: start;
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.teach-back-optional {
+  font-size: var(--font-size-caption);
+  color: var(--muted);
+}
+
+.teach-back section {
+  inline-size: 100%;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--line);
 }
 
 .teach-back form,
 .teach-back-summary {
+  inline-size: 100%;
   display: grid;
   gap: var(--space-3);
+}
+
+.teach-back-prompt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.teach-back-prompt .cv2-preview {
+  flex: none;
 }
 
 .teach-back textarea {
   inline-size: 100%;
   padding: var(--space-3);
-  border: 1px solid var(--line);
+  border: 2px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
   color: inherit;
   font: inherit;
   resize: vertical;
+}
+
+.teach-back textarea:focus-visible {
+  outline: var(--size-focus-width) solid var(--focus);
+  outline-offset: var(--size-focus-offset);
 }
 
 .teach-back :is(p, h3, ul) {

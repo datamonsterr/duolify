@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { AppLink } from "../../lib/navigation";
 import { AuthError, session } from "../accounts/session";
+import type { LessonCastSnapshot } from "../characters/types";
+import { TutorAvatar } from "../chat/TutorAvatar";
 import { useUiPreferences } from "../design/localization/Preferences";
 import "./teach-back.css";
 
@@ -56,9 +58,11 @@ function KeyPoints({
 export function TeachBack({
   courseId,
   lessonId,
+  cast,
 }: {
   courseId: string;
   lessonId: string;
+  cast?: LessonCastSnapshot;
 }) {
   const { t } = useUiPreferences();
   const id = useId();
@@ -71,6 +75,11 @@ export function TeachBack({
   const [sendFailed, setSendFailed] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const summary = practice?.summary;
+  const guide = cast?.speakers.guide ?? Object.values(cast?.speakers ?? {})[0];
+  const guideDocument =
+    cast && cast.cast_source !== "default" && guide && !guide.suppressed
+      ? guide.document
+      : undefined;
 
   useEffect(() => {
     if (open && summary) panel.current?.focus();
@@ -121,10 +130,12 @@ export function TeachBack({
 
   return (
     <div className="teach-back">
+      <p className="teach-back-optional">{t("teach_back.optional_note")}</p>
       <button
         type="button"
         id={id}
         className="btn sec"
+        data-action-level="secondary"
         aria-expanded={open}
         aria-controls={`${id}-practice`}
         onClick={toggle}
@@ -155,7 +166,10 @@ export function TeachBack({
         )}
         {open && practice && !summary && (
           <form onSubmit={(event) => void submit(event)}>
-            <p role="status">{practice.followUp ?? t("teach_back.prompt")}</p>
+            <div className="teach-back-prompt">
+              <TutorAvatar document={guideDocument} size={32} />
+              <p role="status">{practice.followUp ?? t("teach_back.prompt")}</p>
+            </div>
             <label htmlFor={`${id}-explanation`}>
               {t("teach_back.explanation")}
             </label>

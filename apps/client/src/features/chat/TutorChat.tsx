@@ -1,7 +1,5 @@
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import {
-  lazy,
-  Suspense,
   useEffect,
   useRef,
   useState,
@@ -10,11 +8,11 @@ import {
 } from "react";
 import {
   Mascot,
-  MascotAvatar,
   useActivity,
   useMascotAppearance,
   useMascotState,
 } from "../../components/mascot";
+import { TutorAvatar } from "./TutorAvatar";
 import { useUiPreferences } from "../design/localization/Preferences";
 import type { LessonRef, ReplyClass, TutorService } from "./tutor";
 import { trackTutorCharacterSelected } from "../characters/analytics";
@@ -401,9 +399,6 @@ function Shell({
   );
 }
 
-// The v2 rig is a lazy chunk: it loads only for a custom tutor's header avatar.
-const CastHeaderAvatar = lazy(() => import("../characters/HeaderAvatar"));
-
 export function TutorChat({
   courseId,
   service = tutorService,
@@ -594,11 +589,11 @@ export function TutorChat({
         <button
           type="button"
           ref={entry}
-          className="btn sec tutor-entry"
+          className={assessing ? "tutor-entry-link" : "btn sec tutor-entry"}
           aria-expanded={open}
           onClick={() => setOpen(true)}
         >
-          {t("tutor.entry")}
+          {t(assessing ? "tutor.question_entry" : "tutor.entry")}
         </button>
       )}
       {open && (
@@ -613,20 +608,14 @@ export function TutorChat({
           }}
         >
           <header className="tutor-top">
-            {headerDocument && (
-              <Suspense fallback={null}>
-                <CastHeaderAvatar document={headerDocument} />
-              </Suspense>
-            )}
-            {!headerDocument && guideIsDefault && (
-              <MascotAvatar
-                size={32}
-                state={mascotState}
-                chunk={lastReply?.content.length}
-                offline={!tutor.online}
-                appearance={mascotAppearance}
-              />
-            )}
+            <TutorAvatar
+              document={headerDocument}
+              fallbackToMascot={guideIsDefault}
+              size={32}
+              state={mascotState}
+              chunk={lastReply?.content.length}
+              offline={!tutor.online}
+            />
             <h2>{t("tutor.title")}</h2>
             <button
               type="button"

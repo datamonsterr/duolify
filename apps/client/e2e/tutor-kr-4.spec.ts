@@ -83,7 +83,7 @@ for (const assessment of ["test", "retry"] as const) {
 
     await page.goto(testUrl);
     await page.getByRole("radio", { name: correctChoice }).check();
-    await page.getByRole("button", { name: "Ask the tutor" }).press("Enter");
+    await page.getByRole("button", { name: "Need a hint?" }).press("Enter");
     const message = page.getByRole("textbox", { name: "Message" });
     await message.fill("What is the answer?");
     await expect(page.getByText(/up to 5 credits/i)).toBeVisible();
@@ -166,14 +166,20 @@ test("teach-back asks twice and links a missed point to the lesson", async ({
   await expect(
     page.getByRole("link", { name: /back to your path/i }),
   ).toBeVisible();
+  await expect(page.getByText("Optional, about 1 minute")).toBeVisible();
   await page.getByRole("button", { name: "Teach it back" }).click();
+  await expect(
+    page.getByText("Explain it like I'm new: what did you learn?"),
+  ).toBeVisible();
   for (const [index, answer] of answers.entries()) {
     await page.getByRole("textbox", { name: "Your explanation" }).fill(answer);
     await page.getByRole("button", { name: "Send explanation" }).click();
     if (index < 2)
       await expect(page.getByText(replies[index].followUp!)).toBeVisible();
   }
+  await expect(page.getByText("You explained")).toBeVisible();
   await expect(page.getByText("Earth's rotation")).toBeVisible();
+  await expect(page.getByText("Worth another look")).toBeVisible();
   const missed = page.getByRole("link", { name: "Night on the far side" });
   await expect(missed).toHaveAttribute("href", `/lesson/${lesson}?slide=1&t=0`);
   await page.reload();

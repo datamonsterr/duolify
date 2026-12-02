@@ -611,7 +611,11 @@ export function LessonTest({
         </h2>
         <CompletionXP lessonId={effectiveLessonId} review={passed} />
         {courseId && (
-          <TeachBack courseId={courseId} lessonId={effectiveLessonId} />
+          <TeachBack
+            courseId={courseId}
+            lessonId={effectiveLessonId}
+            cast={cast}
+          />
         )}
 
         {nextStatus === "insufficient_credits" && (
@@ -738,26 +742,10 @@ export function LessonTest({
         <div style={{ width: "100%", marginTop: "12px" }}>
           <AppLink
             href={`/course/${effectiveCourseId}`}
-            className="btn sec"
+            className="btn"
+            data-action-level="primary"
             aria-label="Back to your path — Back to learn path"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: "100%",
-              minHeight: "50px",
-              padding: "0 16px",
-              border: "2px solid #D3D3D3",
-              borderRadius: "16px",
-              background: "#fff",
-              boxShadow: "0 4px 0 #D3D3D3",
-              color: "#1667AB",
-              fontWeight: 900,
-              fontSize: "15px",
-              letterSpacing: ".8px",
-              textTransform: "uppercase",
-              textDecoration: "none",
-            }}
+            style={{ width: "100%" }}
           >
             Back to your path
           </AppLink>
@@ -999,12 +987,26 @@ export function LessonTest({
             style={{
               fontSize: "22px",
               fontWeight: 900,
-              marginBottom: "20px",
+              marginBottom:
+                courseId && !feedback && !pendingOffline ? "4px" : "20px",
               color: "var(--text)",
             }}
           >
             {currentQuestion.prompt}
           </h2>
+          {courseId && !feedback && !pendingOffline && (
+            <div data-assessment-tutor>
+              <TutorChat
+                key={currentQuestion.question_id}
+                courseId={courseId}
+                lesson={{
+                  lesson_id: effectiveLessonId,
+                  slide_index: 0,
+                  question_id: currentQuestion.question_id,
+                }}
+              />
+            </div>
+          )}
 
           <fieldset
             style={{
@@ -1111,19 +1113,6 @@ export function LessonTest({
               );
             })}
           </fieldset>
-          {courseId && !feedback && !pendingOffline && (
-            <div data-assessment-tutor>
-              <TutorChat
-                key={currentQuestion.question_id}
-                courseId={courseId}
-                lesson={{
-                  lesson_id: effectiveLessonId,
-                  slide_index: 0,
-                  question_id: currentQuestion.question_id,
-                }}
-              />
-            </div>
-          )}
         </main>
       )}
 
