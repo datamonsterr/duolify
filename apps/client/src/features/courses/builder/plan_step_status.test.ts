@@ -15,6 +15,7 @@ const steps: PlanStep[] = [
   { id: "build", state: "next" },
 ];
 const states = (list: PlanStep[]) => list.map((s) => s.state);
+const unapproved = { stale: false, approved: false, built: false };
 
 it("keeps server states for a fresh, uncreated plan", () => {
   expect(
@@ -23,8 +24,27 @@ it("keeps server states for a fresh, uncreated plan", () => {
 });
 it("created course completes create and starts the preview", () => {
   expect(
-    states(planStepStatus(steps, { created: true, stale: false })),
+    states(planStepStatus(steps, { ...unapproved, created: true })),
   ).toEqual(["done", "done", "now", "next", "next"]);
+});
+it("approval completes preview and review and starts building", () => {
+  expect(
+    states(
+      planStepStatus(steps, { ...unapproved, created: true, approved: true }),
+    ),
+  ).toEqual(["done", "done", "done", "done", "now"]);
+});
+it("building every lesson completes every plan step", () => {
+  expect(
+    states(
+      planStepStatus(steps, {
+        ...unapproved,
+        created: true,
+        approved: true,
+        built: true,
+      }),
+    ),
+  ).toEqual(["done", "done", "done", "done", "done"]);
 });
 it("stale plan puts the outline back at now and re-queues the rest", () => {
   expect(

@@ -21,6 +21,7 @@ const blockNext = vi.hoisted(() => ({ on: false }));
 const server = vi.hoisted(() => ({
   head: null as BuilderSession | null,
   calls: [] as Call[],
+  approve: false,
 }));
 const deck = (id: string, n: number, word: string) => ({
   version_id: id,
@@ -55,6 +56,15 @@ vi.mock("../../accounts/session", () => ({
       headers?: Record<string, string>,
     ) => {
       server.calls.push({ path, method, body, headers });
+      if (path === "/v1/courses/course-1")
+        return { units: [{ lessons: [{ id: "first-lesson" }] }] };
+      if (path === "/v1/pricing")
+        return { actions: { outline: { credits: 7 } } };
+      if (path.endsWith("/approve") && server.approve && server.head) {
+        server.head.state = "building";
+        server.head.approved_at = "2026-12-03T00:00:00Z";
+        server.head.revision += 1;
+      }
       if (path.endsWith("/revisions") && blockNext.on)
         throw Object.assign(new Error("blocked"), {
           status: 422,
@@ -164,6 +174,7 @@ beforeEach(() => {
   localStorage.clear();
   server.calls = [];
   blockNext.on = false;
+  server.approve = false;
   server.head = readyV2();
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -274,6 +285,39 @@ it("sends chips and composer text together, based on the head version", async ()
 
 it("the approve route is on by default", () => {
   expect(APPROVE_ROUTED).toBe(true);
+});
+
+it("removes the credit badge on approval and offers the first lesson after the build", async () => {
+  server.approve = true;
+  mount(true);
+  const header = within(
+    (await screen.findByRole("heading", { name: "New course" })).closest(
+      "header",
+    )!,
+  );
+  expect(await header.findByText(/Approve.*7 credits/)).toBeVisible();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Approve · build the rest" }),
+  );
+  await waitFor(() => expect(header.queryByText(/credits|free/i)).toBeNull());
+  expect(screen.getByText("4 of 5 done")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Start lesson 1" })).toBeNull();
+
+  const head = server.head!;
+  head.state = "built";
+  head.revision += 1;
+  fireEvent(window, new Event("online"));
+  const start = await screen.findByRole("link", { name: "Start lesson 1" });
+  expect(start).toHaveClass("duo-button", "primary");
+  expect(start).toHaveAttribute(
+    "href",
+    "/lesson/first-lesson?returnTo=%2Fcourse%2Fcourse-1",
+  );
+  expect(screen.getByText("5 of 5 done")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Checkpoints 10/10" }),
+  ).toBeVisible();
+  expect(header.queryByText(/credits|free/i)).toBeNull();
 });
 
 it("approve stays disabled until the route exists, then names the selected version", async () => {

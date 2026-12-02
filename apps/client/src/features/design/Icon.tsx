@@ -8,6 +8,10 @@ const paths = {
   friends:
     "M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21c0-8 12-8 12 0 M17 4a4 4 0 0 1 0 8 M17 15c4 0 5 3 5 6",
   flag: "M5 21V3h13l-3 5 3 5H5",
+  eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  panel:
+    "M15 4v16 M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z",
+  list: "M9 6h11 M9 12h11 M9 18h11 M4 6h.01 M4 12h.01 M4 18h.01",
   note: "M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5",
   bookmark: "M6 3h12v18l-6-4-6 4z",
   gem: "M7 4h10l4 5-9 11L3 9z M3 9h18 M10 4 8 9l4 11 4-11-2-5",
@@ -20,6 +24,7 @@ const paths = {
   goal: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 12h.01",
   lock: "M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4",
   chevron: "m9 6 6 6-6 6",
+  chevronDown: "m6 9 6 6 6-6",
   close: "M6 6l12 12 M18 6 6 18",
   back: "m15 6-6 6 6 6",
   check: "m5 12 5 5 9-10",
@@ -41,6 +46,8 @@ const paths = {
   fullscreen: "M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5",
   captions: "M3 6h18v12H3z M8 10h2 M14 10h2 M7 14h4 M13 14h4",
   stop: "M6 6h12v12H6z",
+  retry: "M4 4v6h6 M5.5 15A8 8 0 1 0 7 7.5L4 10",
+  spinner: "M12 3a9 9 0 1 1-9 9",
   select: "M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4",
   theme: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 3v18 M12 3a9 9 0 0 1 0 18z",
   ask: "M4 5h16v11H9l-5 4z M9 10h.01 M12 10h.01 M15 10h.01",
@@ -80,6 +87,9 @@ export const iconOnlyAllowlist: readonly IconName[] = [
   "theme",
   "globe",
   "keyboard",
+  "flag",
+  "eye",
+  "panel",
 ];
 
 export function Icon({

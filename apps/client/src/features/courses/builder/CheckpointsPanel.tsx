@@ -1,5 +1,5 @@
 import "./checkpoints.css";
-import { BuilderIcon } from "./BuilderSidebar";
+import { Icon } from "../../design/Icon";
 import type { Checkpoints, ReopenTarget } from "./checkpoints";
 import { builderCopy as c } from "./messages";
 
@@ -48,7 +48,9 @@ export function CheckpointsPanel({
             {group.rows.map((row) => (
               <li key={row.id} className={`cp-row ${row.state}`}>
                 <span className="cp-dot" aria-hidden="true">
-                  {row.state === "done" && <BuilderIcon name="check" />}
+                  {row.state === "done" && (
+                    <Icon name="check" className="builder-icon" />
+                  )}
                 </span>
                 <span className="cp-label">{row.label}</span>
                 <span className="cp-value" data-empty={row.value === c.notYet}>

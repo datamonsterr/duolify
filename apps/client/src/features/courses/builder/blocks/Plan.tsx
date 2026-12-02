@@ -49,7 +49,7 @@ export function Plan(props: Props<"plan">) {
         aria-controls={id}
         onClick={() => setExpanded(!expanded)}
       >
-        <Icon name="right" small />
+        <Icon name="chevron" small />
         {c.why}
       </button>
       <p id={id} hidden={!expanded} dir="auto">

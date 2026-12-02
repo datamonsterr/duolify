@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { BlockRenderer, type BlockOptions } from "./blocks/BlockRenderer";
 import { BuilderTurn } from "./BuilderLayout";
-import { BuilderIcon } from "./BuilderSidebar";
+import { MascotAvatar } from "../../../components/mascot";
 import {
   focusIds,
   focusSummary,
@@ -36,7 +36,7 @@ export const AssistantTurn = ({
   c?: BuilderCopy;
 }) => (
   <BuilderTurn
-    avatar={<BuilderIcon name="spark" />}
+    avatar={<MascotAvatar size={32} />}
     author={c.author}
     step={step}
     bubble={bubble}

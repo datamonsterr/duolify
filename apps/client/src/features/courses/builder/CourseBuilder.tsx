@@ -8,7 +8,11 @@ import {
 } from "react";
 import { session as auth } from "../../accounts/session";
 import { takeTopic } from "../../onboarding/handoff";
-import { navigateTo } from "../../../lib/navigation";
+import { AppLink, navigateTo } from "../../../lib/navigation";
+import type { Course } from "../../../lib/api";
+import { Icon } from "../../design/Icon";
+import { ActionFooter } from "../../design/sheet/ActionFooter";
+import type { Pricing } from "../../pricing/types";
 import {
   createBuilderSession,
   type BuilderSession,
@@ -17,7 +21,6 @@ import {
 import { useBuilderSession } from "./useBuilderSession";
 import type { BuilderAction } from "./protocol";
 import type { ActionValue } from "./blocks/BlockRenderer";
-import { BuilderIcon } from "./BuilderSidebar";
 import {
   BuilderComposer,
   BuilderLayout,
@@ -82,6 +85,7 @@ const labels = {
   openPreview: c.openPreview,
   sheet: c.sheet,
   openSheet: c.openSheet,
+  complete: c.courseReady,
 };
 
 export function CourseBuilder({
@@ -112,6 +116,57 @@ export function CourseBuilder({
   const [createFailed, setCreateFailed] = useState(false);
   const topicSaved = useRef(false);
   const head: BuilderSession | null = builder.session;
+  const built = head?.state === "built";
+  const approved =
+    built ||
+    !!head?.approved_at ||
+    head?.state === "building" ||
+    head?.state === "build_failed";
+  const canPriceApproval = approveRouted && head?.state === "preview_ready";
+  const [approvalPrice, setApprovalPrice] = useState<number | null>(null);
+  const builtCourseId = built ? head.course_id : null;
+  const [lesson, setLesson] = useState<{
+    courseId: string;
+    id: string | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!canPriceApproval) return;
+    let current = true;
+    void request<Pick<Pricing, "actions">>("/v1/pricing", "GET").then(
+      (pricing) => {
+        if (current)
+          setApprovalPrice(pricing?.actions?.outline?.credits ?? null);
+      },
+      () => {
+        if (current) setApprovalPrice(null);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [canPriceApproval]);
+  useEffect(() => {
+    if (!builtCourseId) return;
+    let current = true;
+    void request<Pick<Course, "units">>(
+      `/v1/courses/${encodeURIComponent(builtCourseId)}`,
+      "GET",
+    ).then(
+      (course) => {
+        if (current)
+          setLesson({
+            courseId: builtCourseId,
+            id: course?.units?.[0]?.lessons?.[0]?.id ?? null,
+          });
+      },
+      () => {
+        if (current) setLesson({ courseId: builtCourseId, id: null });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [builtCourseId]);
   const answers: Answers = { ...head?.answers, ...builder.pendingAnswers };
   const revisions = head?.checkpoint_revisions ?? {};
   const outline = usePlanOutline(request, sessionId, head?.plan_id ?? null);
@@ -382,7 +437,7 @@ export function CourseBuilder({
   const steps: BuilderStep[] = phases.map((name, i) => ({
     id: String(i),
     label: name,
-    state: i < at ? "done" : i === at ? "now" : "todo",
+    state: built || i < at ? "done" : i === at ? "now" : "todo",
   }));
   const lastTurn = head.turns[head.turns.length - 1];
   const planTurn =
@@ -414,8 +469,8 @@ export function CourseBuilder({
           stale,
           created,
           summary: `${pc.lessonsCount(planBlock.payload.lesson_count)} · ${pc.unitsCount(planBlock.payload.unit_count)}`,
-          reviewed: versions.length > 1,
-          built: head.state === "built",
+          reviewed: approved || versions.length > 1,
+          built,
         }
       : undefined,
   );
@@ -434,13 +489,26 @@ export function CourseBuilder({
     onAction,
     disabled: builder.error !== null && !head,
   };
+  const coursePath =
+    builtCourseId && `/course/${encodeURIComponent(builtCourseId)}`;
+  const firstLesson = lesson?.courseId === builtCourseId ? lesson : null;
+  const lessonPath =
+    firstLesson?.id && coursePath
+      ? `/lesson/${encodeURIComponent(firstLesson.id)}?${new URLSearchParams({ returnTo: coursePath })}`
+      : null;
+  const estimate = canPriceApproval ? approvalPrice : null;
+  const credits = approved
+    ? undefined
+    : estimate === null
+      ? { label: c.previewFree }
+      : { label: c.approvePrice(estimate), estimate: true };
   return (
     <BuilderLayout
       viewerId={owner}
       title={c.title}
       onClose={onClose}
       steps={steps}
-      credits={c.free}
+      credits={credits}
       labels={labels}
       checkpointCount={`${checkpoints.done}/${checkpoints.total}`}
       previewCount={
@@ -469,31 +537,48 @@ export function CourseBuilder({
         </>
       }
       composer={
-        <form onSubmit={submit}>
-          <BuilderComposer
-            answering={`${c.answering} · ${phases[at]}`}
-            textarea={
-              <textarea
-                aria-label={c.messageLabel}
-                rows={2}
-                placeholder={c.placeholder}
-                value={text}
-                maxLength={500}
-                onChange={(event) => setText(event.target.value)}
-              />
-            }
-            send={
-              <button
-                type="submit"
-                className="builder-send"
-                aria-label={c.send}
-                disabled={!text.trim()}
-              >
-                <BuilderIcon name="send" />
-              </button>
-            }
-          />
-        </form>
+        built ? (
+          coursePath && (
+            <ActionFooter>
+              {firstLesson ? (
+                <AppLink
+                  className="duo-button primary"
+                  href={lessonPath ?? coursePath}
+                >
+                  {lessonPath ? c.startLesson : c.openCourse}
+                </AppLink>
+              ) : (
+                <p role="status">{c.loadingLesson}</p>
+              )}
+            </ActionFooter>
+          )
+        ) : (
+          <form onSubmit={submit}>
+            <BuilderComposer
+              answering={`${c.answering} · ${phases[at]}`}
+              textarea={
+                <textarea
+                  aria-label={c.messageLabel}
+                  rows={2}
+                  placeholder={c.placeholder}
+                  value={text}
+                  maxLength={500}
+                  onChange={(event) => setText(event.target.value)}
+                />
+              }
+              send={
+                <button
+                  type="submit"
+                  className="builder-send"
+                  aria-label={c.send}
+                  disabled={!text.trim()}
+                >
+                  <Icon name="send" className="builder-icon" />
+                </button>
+              }
+            />
+          </form>
+        )
       }
     >
       {hasText(answers.topic) ? (
@@ -541,6 +626,8 @@ export function CourseBuilder({
               block={planBlock}
               stale={stale}
               created={created}
+              approved={approved}
+              built={built}
               busy={busy}
               failed={createFailed}
               onAction={(action) => void onAction(action)}
@@ -556,7 +643,7 @@ export function CourseBuilder({
       )}
       {created && lastTurn && lastTurn !== planTurn && (
         <AssistantTurn
-          step={c.stepPreview}
+          step={built ? c.courseReady : c.stepPreview}
           bubble={
             head.state === "preview_ready" && readyNumber
               ? rc.ready(readyNumber)

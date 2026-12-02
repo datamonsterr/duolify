@@ -174,7 +174,7 @@ export function deriveCheckpoints(
             ? { ...pending("reviewed"), value: copy.free, done: true }
             : pending("reviewed"),
           plan?.built
-            ? { ...pending("remaining"), value: copy.free, done: true }
+            ? { ...pending("remaining"), value: copy.saved, done: true }
             : pending("remaining"), // Todo until the approved build finishes.
         ],
       },

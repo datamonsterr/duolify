@@ -3,6 +3,7 @@ import {
   BuilderLayout,
   BuilderTurn,
 } from "../features/courses/builder/BuilderLayout";
+import { VersionSwitcher } from "../features/courses/builder/VersionSwitcher";
 
 // Isolated layout acceptance surface; feature owners supply real content and copy.
 export function BuilderFixture({
@@ -22,7 +23,7 @@ export function BuilderFixture({
         { id: "plan", label: "Plan & create", state: "todo" },
         { id: "refine", label: "Preview & refine", state: "todo" },
       ]}
-      credits={`${balance} credits`}
+      credits={{ label: `${balance} credits`, estimate: true }}
       checkpointCount="2/10"
       previewCount="Draft"
       labels={{
@@ -37,9 +38,22 @@ export function BuilderFixture({
         openPreview: "Open preview",
         sheet: "Checkpoints and preview",
         openSheet: "Open checkpoints and preview",
+        complete: "Course ready",
       }}
       checkpoints={<button>Revisit topic</button>}
-      preview={<button>Play preview</button>}
+      preview={
+        <>
+          <VersionSwitcher
+            versions={[
+              { version_id: "one", version_number: 1 },
+              { version_id: "two", version_number: 2 },
+            ]}
+            selectedId="one"
+            onSelect={() => {}}
+          />
+          <button>Play preview</button>
+        </>
+      }
       composer={
         <BuilderComposer
           answering="Answering · Details"

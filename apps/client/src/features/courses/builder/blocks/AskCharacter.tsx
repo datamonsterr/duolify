@@ -44,7 +44,7 @@ export function AskCharacter(props: Props<"ask.character">) {
             onClick={createAction}
           >
             <span className="bb-face bb-info">
-              <Icon name="plus" />
+              <Icon name="add" />
             </span>
             <b>{c.create}</b>
             <span>{c.free}</span>

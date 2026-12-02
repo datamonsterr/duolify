@@ -35,7 +35,7 @@ export function AskScale(props: Props<"ask.scale">) {
             disabled={disabled || Number(p.value) >= p.max!}
             onClick={() => submit(Math.min(p.max!, Number(p.value) + p.step!))}
           >
-            <Icon name="plus" />
+            <Icon name="add" />
           </button>
           {estimate}
         </div>

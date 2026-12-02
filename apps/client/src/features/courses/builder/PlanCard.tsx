@@ -18,6 +18,8 @@ export function PlanCard({
   block,
   stale,
   created,
+  approved = false,
+  built = false,
   busy = false,
   failed = false,
   onAction,
@@ -25,6 +27,8 @@ export function PlanCard({
   block: PlanBlock;
   stale: boolean;
   created: boolean;
+  approved?: boolean;
+  built?: boolean;
   busy?: boolean;
   failed?: boolean;
   onAction: (action: BuilderAction) => void;
@@ -33,7 +37,7 @@ export function PlanCard({
   const c = blockCopy;
   const [expanded, setExpanded] = useState(false);
   const whyId = useId();
-  const steps = planStepStatus(p.steps, { created, stale });
+  const steps = planStepStatus(p.steps, { created, stale, approved, built });
   const doneCount = steps.filter((s) => s.state === "done").length;
   const bullets = whyBullets(p.rationale);
   const action = (kind: BuilderAction["kind"]) =>
@@ -83,7 +87,7 @@ export function PlanCard({
           aria-controls={whyId}
           onClick={() => setExpanded(!expanded)}
         >
-          <Icon name="right" small />
+          <Icon name="chevron" small />
           {c.why}
         </button>
         <ul id={whyId} className="plan-card-why" hidden={!expanded} dir="auto">

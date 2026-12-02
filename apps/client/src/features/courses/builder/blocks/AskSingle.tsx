@@ -41,7 +41,7 @@ export function AskSingle(props: Props<"ask.single">) {
             disabled={disabled}
             onClick={() => setOther(true)}
           >
-            <Icon name="plus" small />
+            <Icon name="add" small />
             {c.other}
           </button>
         )}

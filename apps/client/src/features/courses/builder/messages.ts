@@ -2,6 +2,14 @@
 export const builderCopy = {
   title: "New course",
   free: "Free",
+  previewFree: "Preview free",
+  approvePrice: (credits: number) =>
+    `Approve: ${credits} ${credits === 1 ? "credit" : "credits"}`,
+  courseReady: "Course ready",
+  startLesson: "Start lesson 1",
+  openCourse: "Open course",
+  loadingLesson: "Preparing lesson link…",
+  saved: "Saved",
   you: "You",
   author: "Duolify",
   stepGuided: "Step 1 · Guided questions",
