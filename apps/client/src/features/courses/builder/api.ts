@@ -113,8 +113,8 @@ export async function createBuilderSession(
   );
 }
 
-/** Server snapshots always win. Pending offline answers retain their original
- * revision and key; conflicts never merge or retry against a newer revision. */
+/** Offline replays retain their original revision and key. A fresh Details edit
+ * can retry against the server head while it is still the latest for its field. */
 export function createBuilderSessionStore({
   owner,
   sessionId,
@@ -129,6 +129,7 @@ export function createBuilderSessionStore({
   let cached = read(key);
   if (cached?.session.session_id !== sessionId) cached = null;
   let queue: Promise<unknown> = Promise.resolve();
+  const detailEdits = new Map<string, { value: unknown }>();
   const remember = (session: BuilderSession, pending?: Pending) => {
     cached = { schema_version: 1, session, ...(pending ? { pending } : {}) };
     write(key, cached);
@@ -167,7 +168,9 @@ export function createBuilderSessionStore({
           "Idempotency-Key": pending.key,
         },
       );
-      return remember(saved);
+      // An idempotent retry can return its original response after a newer GET.
+      const head = cached?.session;
+      return remember(head && head.revision > saved.revision ? head : saved);
     } catch (error) {
       if (statusOf(error) === 409) {
         const head = record(error) ? error.details : undefined;
@@ -188,6 +191,15 @@ export function createBuilderSessionStore({
     const next = queue.then(work, work);
     queue = next;
     return next;
+  }
+  async function writeAnswers(answers: Record<string, unknown>) {
+    if (!cached) throw new Error("Builder session unavailable");
+    remember(cached.session, {
+      answers: structuredClone(answers),
+      revision: cached.session.revision,
+      key: crypto.randomUUID(),
+    });
+    return (await flush())!;
   }
   function transition(method: "POST" | "PUT", name: string, body: unknown) {
     return serialize(async () => {
@@ -217,19 +229,38 @@ export function createBuilderSessionStore({
   return {
     load: () => serialize(load),
     current: () => (cached ? structuredClone(cached.session) : null),
-    pendingAnswers: () =>
-      cached?.pending ? structuredClone(cached.pending.answers) : null,
-    async save(answers: Record<string, unknown>) {
+    pendingAnswers: () => ({
+      ...structuredClone(cached?.pending?.answers),
+      ...Object.fromEntries(
+        Array.from(detailEdits, ([field, edit]) => [field, edit.value]),
+      ),
+    }),
+    save(answers: Record<string, unknown>, detail?: string) {
+      const edit =
+        detail === undefined ? undefined : { value: answers[detail] };
+      if (detail !== undefined && edit) detailEdits.set(detail, edit);
+      const isLatest = () =>
+        detail === undefined || detailEdits.get(detail) === edit;
       return serialize(async () => {
         if (!cached) await load();
         if (!cached) throw new Error("Builder session unavailable");
-        if (cached.pending && !cached.pending.conflicted) await flush();
-        remember(cached.session, {
-          answers: structuredClone(answers),
-          revision: cached.session.revision,
-          key: crypto.randomUUID(),
-        });
-        return (await flush())!;
+        if (!isLatest()) return cached.session;
+        if (cached.pending && !cached.pending.conflicted) {
+          try {
+            await flush();
+          } catch (error) {
+            if (detail === undefined || statusOf(error) !== 409) throw error;
+          }
+        }
+        if (!isLatest()) return cached?.session ?? null;
+        try {
+          return await writeAnswers(answers);
+        } catch (error) {
+          if (detail === undefined || statusOf(error) !== 409) throw error;
+          return isLatest() ? writeAnswers(answers) : (cached?.session ?? null);
+        }
+      }).finally(() => {
+        if (detail !== undefined && isLatest()) detailEdits.delete(detail);
       });
     },
     flush: () => serialize(flush),
