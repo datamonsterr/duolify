@@ -386,12 +386,12 @@ fn promotion_gate_cli_subcommand_verifies_report() {
             "tutor_chat": { "task": "tutor_chat", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 },
             "note_enrich": { "task": "note_enrich", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 }
         },
-        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"]},
+        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"], "base_url": "https://api.z.ai/api/paas/v4"},
         "results": [{
             "id": "a", "task": "course_preview", "passed": true, "critical_failed": false,
             "deterministic_passed": true, "judge_passed": null, "errors": [],
-            "served_models": ["glm-5.3-flash"],
-            "provenance": [{"provider": "zai", "model": "glm-5.3-flash"}]
+            "served_models": ["glm-5.3-flash"], "attempt_count": 1,
+            "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": "https://api.z.ai/api/paas/v4"}]
         }]
     });
 

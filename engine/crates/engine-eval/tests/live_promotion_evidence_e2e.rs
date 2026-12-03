@@ -27,6 +27,8 @@ fn golden_path() -> PathBuf {
         .join("../../../evals/datasets/duolify-golden/golden.jsonl")
 }
 
+const ZAI_URL: &str = "https://api.z.ai/api/paas/v4";
+
 fn live_report(fingerprint: &str) -> Value {
     let mut tasks = serde_json::Map::new();
     for t in engine_eval::CANONICAL_TASKS
@@ -47,28 +49,40 @@ fn live_report(fingerprint: &str) -> Value {
         "budget_usd": 0.5, "total_cost_usd": 0.002, "budget_exceeded": false, "status": "passed",
         "live_promoted": true, "passed": true, "critical_failure": false,
         "task_reports": tasks,
-        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"]},
+        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"], "base_url": ZAI_URL},
         "results": [{
             "id": "a", "task": "course_preview", "passed": true, "critical_failed": false,
             "deterministic_passed": true, "judge_passed": null, "errors": [],
-            "served_models": ["glm-5.3-flash"],
-            "provenance": [{"provider": "zai", "model": "glm-5.3-flash"}]
+            "served_models": ["glm-5.3-flash"], "attempt_count": 1,
+            "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": ZAI_URL}]
         }]
     })
 }
 
 fn promote(report: &Value, dir: &Path) -> (std::process::Output, PathBuf) {
+    promote_with(report, dir, None)
+}
+
+/// `duolify-eval promote` on the default route, or with `LLM_BASE_URL` set to `base_url`.
+fn promote_with(
+    report: &Value,
+    dir: &Path,
+    base_url: Option<&str>,
+) -> (std::process::Output, PathBuf) {
     let input = dir.join("report.json");
     let out = dir.join("evidence.json");
     std::fs::write(&input, report.to_string()).unwrap();
-    let output = Command::new(common::eval_bin())
-        .arg("promote")
+    let mut cmd = Command::new(common::eval_bin());
+    cmd.arg("promote")
         .arg(&input)
         .arg(&out)
         .env_remove("LLM_PROVIDER")
         .env_remove("LLM_MODEL")
-        .output()
-        .unwrap();
+        .env_remove("LLM_BASE_URL");
+    if let Some(url) = base_url {
+        cmd.env("LLM_BASE_URL", url);
+    }
+    let output = cmd.output().unwrap();
     (output, out)
 }
 
@@ -86,7 +100,16 @@ fn promote_rejects_drift_missing_provenance_and_zero_case_reports() {
     unpinned.as_object_mut().unwrap().remove("llm_route");
     let mut empty = live_report(&fp);
     empty["results"] = json!([]);
+    let mut endpoint = live_report(&fp);
+    endpoint["llm_route"]["base_url"] = json!("https://proxy.example/v4");
+    let mut attempt_endpoint = live_report(&fp);
+    attempt_endpoint["results"][0]["provenance"][0]["base_url"] = json!("https://proxy.example/v4");
+    let mut count = live_report(&fp);
+    count["results"][0]["attempt_count"] = json!(2);
     for (name, report, why) in [
+        ("endpoint", endpoint, "pinned"),
+        ("attempt-endpoint", attempt_endpoint, "proxy.example"),
+        ("count", count, "1 of 2 attempts"),
         ("drift", drift, "glm-4.5-air"),
         ("missing", missing, "provenance"),
         ("unpinned", unpinned, "pinned"),
@@ -99,6 +122,18 @@ fn promote_rejects_drift_missing_provenance_and_zero_case_reports() {
         assert!(stderr.contains(why), "{name}: {stderr}");
         assert!(!out.exists(), "{name} wrote evidence");
     }
+}
+
+#[test]
+fn promote_rejects_evidence_recorded_on_another_endpoint_than_configured() {
+    let dir = temp("other-endpoint");
+    let fp = engine_core::promotion::fingerprint();
+    let (output, out) = promote_with(&live_report(&fp), &dir, Some("https://proxy.example/v4"));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "promoted on another endpoint");
+    assert!(stderr.contains("pinned"), "{stderr}");
+    assert!(!out.exists());
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

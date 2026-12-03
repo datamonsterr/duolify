@@ -10,8 +10,9 @@
 //! feature: evidence is embedded at build time.
 //!
 //! The run must also be pinned to the configured LLM route (`LlmConfig`: `LLM_PROVIDER`,
-//! `LLM_MODEL`) and record the provider and served model of every attempt; one attempt served by
-//! another provider or model, or one without provenance, rejects the evidence.
+//! `LLM_BASE_URL`, `LLM_MODEL`) and record the provider, endpoint and served model of every
+//! attempt, as many as the case reports; one attempt served by another provider, endpoint or
+//! model, one without provenance, or a count that disagrees rejects the evidence.
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -60,11 +61,15 @@ pub const LAUNCH_TASKS: [&str; 17] = [
 /// to pass.
 pub const EVIDENCE_EXEMPT_TASKS: [&str; 2] = ["lesson_narration", "transcribe"];
 
-/// Provider and served model of one provider attempt, recorded per case by a live eval run.
+/// Provider, endpoint and served model of one provider attempt, recorded per case by a live
+/// eval run.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Provenance {
     pub provider: String,
     pub model: String,
+    /// API root the attempt called (`LlmConfig::base_url`); empty when unknown.
+    #[serde(default)]
+    pub base_url: String,
 }
 
 /// The LLM route a promotable run is pinned to: the configured provider and the text models it
@@ -74,6 +79,9 @@ pub struct Provenance {
 pub struct LlmRoute {
     pub provider: String,
     pub models: Vec<String>,
+    /// API root (`LLM_BASE_URL`); empty in reports that predate it, which never match.
+    #[serde(default)]
+    pub base_url: String,
 }
 
 impl LlmRoute {
@@ -88,6 +96,7 @@ impl LlmRoute {
         Ok(Self {
             provider: cfg.provider.name().into(),
             models: models.into_iter().collect(),
+            base_url: cfg.base_url.clone(),
         })
     }
 
@@ -97,13 +106,19 @@ impl LlmRoute {
     }
 
     pub fn allows(&self, a: &Provenance) -> bool {
-        a.provider == self.provider && self.models.contains(&a.model)
+        a.provider == self.provider && a.base_url == self.base_url && self.models.contains(&a.model)
     }
 }
 
 impl std::fmt::Display for LlmRoute {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}/{}", self.provider, self.models.join("|"))
+        write!(
+            f,
+            "{}/{} at {}",
+            self.provider,
+            self.models.join("|"),
+            self.base_url
+        )
     }
 }
 
@@ -114,6 +129,8 @@ pub struct CaseProvenance<'a> {
     pub provenance: Option<&'a [Provenance]>,
     /// Attempts the case reports as served (`served_models`).
     pub served: usize,
+    /// Provider attempts the case reports (`attempt_count`); provenance must record each one.
+    pub attempt_count: usize,
 }
 
 /// Every LLM attempt of a promotable run was served by `route`: the run was pinned to it, every
@@ -139,21 +156,22 @@ pub fn verify_provenance<'a>(
         let list = case
             .provenance
             .ok_or_else(|| format!("case {id} has no per-attempt provenance"))?;
-        if list.len() < case.served {
+        if list.len() != case.attempt_count || case.served > case.attempt_count {
             return Err(format!(
-                "case {id} records provenance for {} of {} attempts",
+                "case {id} records provenance for {} of {} attempts ({} served)",
                 list.len(),
+                case.attempt_count,
                 case.served
             ));
         }
         for a in list {
-            if a.provider.is_empty() || a.model.is_empty() {
+            if a.provider.is_empty() || a.model.is_empty() || a.base_url.is_empty() {
                 return Err(format!("case {id} has an attempt without provenance"));
             }
             if !route.allows(a) {
                 return Err(format!(
-                    "case {id} attempt served by {}/{}, not the configured LLM route {route}",
-                    a.provider, a.model
+                    "case {id} attempt served by {}/{} at {}, not the configured LLM route {route}",
+                    a.provider, a.model, a.base_url
                 ));
             }
         }
@@ -499,6 +517,8 @@ struct CaseRow {
     #[serde(default)]
     served_models: Vec<String>,
     #[serde(default)]
+    attempt_count: usize,
+    #[serde(default)]
     provenance: Option<Vec<Provenance>>,
 }
 
@@ -657,6 +677,7 @@ fn evaluate(
             id: &c.id,
             provenance: c.provenance.as_deref(),
             served: c.served_models.len(),
+            attempt_count: c.attempt_count,
         }),
     )
     .map_err(Denial::EvidenceRejected)?;

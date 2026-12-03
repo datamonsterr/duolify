@@ -2411,7 +2411,16 @@ impl Runner {
                 }
             }
 
-            let mut judge_served = None;
+            // Endpoint of the router member an attempt called (empty for fixtures).
+            let endpoint = |fallback: bool| {
+                if fallback {
+                    router.fallback.base_url()
+                } else {
+                    router.primary.base_url()
+                }
+            };
+            // Every judge provider attempt, delivered or not.
+            let mut judge_served = Vec::new();
             let judge_passed = if self.judge {
                 let (verdict_str, judge_comp) = if let Some(preset) =
                     self.judge_fixtures.get(&case.id)
@@ -2445,16 +2454,21 @@ impl Runner {
                         |_| true,
                     )
                     .await?;
+                    judge_served = outcome
+                        .attempts
+                        .iter()
+                        .map(|a| engine_core::promotion::Provenance {
+                            provider: a.provider.clone(),
+                            model: a.model.clone(),
+                            base_url: endpoint(a.fallback_used),
+                        })
+                        .collect();
                     let comp = outcome.completion.context("judge produced no completion")?;
                     let text = comp.text.clone();
                     (text, Some(comp))
                 };
 
                 if let Some(jc) = &judge_comp {
-                    judge_served = Some(engine_core::promotion::Provenance {
-                        provider: jc.provider.clone(),
-                        model: jc.model.clone(),
-                    });
                     if jc.usage_unavailable {
                         errors.push("usage_unavailable: judge usage missing or unmeasured".into());
                         critical_failed = true;
@@ -2473,13 +2487,15 @@ impl Runner {
                 None
             };
 
-            // Per-attempt provenance; on a pinned run any other provider or model fails the case.
+            // Per-attempt provenance; on a pinned run any other provider, endpoint or model fails
+            // the case.
             let provenance = live.then(|| {
                 _attempts
                     .iter()
                     .map(|a| engine_core::promotion::Provenance {
                         provider: a.provider.clone(),
                         model: a.model.clone(),
+                        base_url: endpoint(a.fallback_used),
                     })
                     .chain(judge_served)
                     .collect::<Vec<_>>()
@@ -2524,6 +2540,7 @@ impl Runner {
                 cost_usd: case_cost_usd,
                 input_tokens,
                 output_tokens,
+                attempt_count: provenance.as_ref().map_or(0, Vec::len),
                 served_models: _attempts
                     .iter()
                     .filter(|a| !a.model.is_empty())
@@ -2606,6 +2623,7 @@ fn merge_retry(first: &CaseResult, second: CaseResult) -> CaseResult {
         input_tokens: first.input_tokens + second.input_tokens,
         output_tokens: first.output_tokens + second.output_tokens,
         latency_ms: first.latency_ms + second.latency_ms,
+        attempt_count: first.attempt_count + second.attempt_count,
         fallback_used: first.fallback_used || second.fallback_used,
         served_models,
         provenance,
@@ -2878,6 +2896,83 @@ mod tests {
             vec!["tencent/hy4-flash", "z-ai/glm-5.3-flash"]
         );
         assert!(r.fallback_used);
+    }
+
+    /// A recorded provider that reports the API root it serves, like the live HTTP provider.
+    struct AtEndpoint(RecordedCredits);
+    #[async_trait::async_trait]
+    impl engine_core::LlmProvider for AtEndpoint {
+        fn name(&self) -> &'static str {
+            "zai"
+        }
+        fn base_url(&self) -> String {
+            "https://api.z.ai/api/paas/v4".into()
+        }
+        async fn complete(&self, model: &str, input: &str) -> Result<engine_core::Completion> {
+            self.0.complete(model, input).await
+        }
+        async fn stream(&self, model: &str, input: &str) -> Result<engine_core::CompletionStream> {
+            self.0.stream(model, input).await
+        }
+    }
+
+    #[tokio::test]
+    async fn live_provenance_records_the_endpoint_and_count_of_every_attempt() {
+        let recorded = [
+            ("glm-5.3-flash", "not json"),
+            ("glm-5.3-flash", r#"{"allowed":true,"reason_code":""}"#),
+        ]
+        .iter()
+        .map(|(model, text)| {
+            serde_json::from_value(serde_json::json!({
+                "text": text, "provider": "zai", "model": model,
+                "input_tokens": 100, "output_tokens": 10
+            }))
+            .ok()
+        })
+        .collect();
+        let provider = Arc::new(AtEndpoint(RecordedCredits(Mutex::new(recorded))));
+        let router = engine_core::ProviderRouter::new(provider.clone(), provider).unwrap();
+        let runner = Runner::with_router(router, "live", false);
+        let case = live_case(
+            "steer_screen",
+            serde_json::json!({"text":"More examples in Go","expected_blocked":false}),
+            &[(
+                "path_equals",
+                r#"{"path":"blocked_as_expected","expected":true}"#,
+            )],
+        );
+        let report = runner
+            .run_cases(vec![case], &Thresholds::default())
+            .await
+            .unwrap();
+        let r = &report.results[0];
+        assert_eq!(r.attempt_count, 2, "{r:?}");
+        let provenance = r.provenance.as_ref().unwrap();
+        assert_eq!(provenance.len(), r.attempt_count);
+        for a in provenance {
+            assert_eq!(
+                (a.provider.as_str(), a.model.as_str(), a.base_url.as_str()),
+                ("zai", "glm-5.3-flash", "https://api.z.ai/api/paas/v4")
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_retried_case_sums_attempt_counts() {
+        let first = CaseResult {
+            attempt_count: 1,
+            provenance: Some(vec![Default::default()]),
+            ..Default::default()
+        };
+        let second = CaseResult {
+            attempt_count: 2,
+            provenance: Some(vec![Default::default(), Default::default()]),
+            ..Default::default()
+        };
+        let merged = merge_retry(&first, second);
+        assert_eq!(merged.attempt_count, 3);
+        assert_eq!(merged.provenance.unwrap().len(), 3);
     }
 
     #[tokio::test]

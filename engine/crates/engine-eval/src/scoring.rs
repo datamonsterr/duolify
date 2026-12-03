@@ -87,6 +87,10 @@ pub struct CaseResult {
     pub input_tokens: u32,
     #[serde(default)]
     pub output_tokens: u32,
+    /// Provider attempts of the case, judge included (live runs only): the length of
+    /// `provenance`, which promotion checks.
+    #[serde(default)]
+    pub attempt_count: usize,
     /// Models that served each provider attempt, in order (live runs only).
     #[serde(default)]
     pub served_models: Vec<String>,
@@ -363,6 +367,7 @@ pub fn check_promotion_gate_on(
                 id: &r.id,
                 provenance: r.provenance.as_deref(),
                 served: r.served_models.len(),
+                attempt_count: r.attempt_count,
             }),
     )
     .map_err(|why| anyhow::anyhow!("promotion gate failed: {why}"))
@@ -664,6 +669,7 @@ mod tests {
         engine_core::promotion::Provenance {
             provider: "zai".into(),
             model: model.into(),
+            base_url: zai().base_url,
         }
     }
 
@@ -680,6 +686,7 @@ mod tests {
             results: vec![CaseResult {
                 id: "a".into(),
                 served_models: vec!["glm-5.3-flash".into()],
+                attempt_count: 1,
                 provenance: Some(vec![served("glm-5.3-flash")]),
                 ..Default::default()
             }],
@@ -713,6 +720,7 @@ mod tests {
     #[test]
     fn promotion_rejects_an_attempt_served_by_another_model_or_provider() {
         let mut r = pinned_report();
+        r.results[0].attempt_count = 2;
         r.results[0].provenance = Some(vec![served("glm-5.3-flash"), served("glm-4.5-air")]);
         let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
         assert!(err.contains("glm-4.5-air"), "{err}");
@@ -732,6 +740,48 @@ mod tests {
         r.llm_route = None;
         let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
         assert!(err.contains("pinned"), "{err}");
+    }
+
+    #[test]
+    fn promotion_rejects_evidence_from_another_endpoint() {
+        // The report was pinned to another base URL than the configured one.
+        let mut r = pinned_report();
+        r.llm_route.as_mut().unwrap().base_url = "https://proxy.example/v4".into();
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("pinned"), "{err}");
+        // One attempt served by another endpoint.
+        let mut r = pinned_report();
+        r.results[0].provenance.as_mut().unwrap()[0].base_url = "https://proxy.example/v4".into();
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("proxy.example"), "{err}");
+        // An attempt that does not record its endpoint.
+        let mut r = pinned_report();
+        r.results[0].provenance.as_mut().unwrap()[0]
+            .base_url
+            .clear();
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("without provenance"), "{err}");
+    }
+
+    #[test]
+    fn promotion_rejects_attempt_counts_that_disagree_with_provenance() {
+        let mut r = pinned_report();
+        r.results[0].attempt_count = 2;
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("1 of 2 attempts"), "{err}");
+        let mut r = pinned_report();
+        r.results[0].attempt_count = 0;
+        assert!(check_promotion_gate_on(&r, &zai()).is_err());
+        // A consistent two-attempt case passes.
+        let mut r = pinned_report();
+        r.results[0].attempt_count = 2;
+        r.results[0].served_models.push("glm-5.3-flash".into());
+        r.results[0]
+            .provenance
+            .as_mut()
+            .unwrap()
+            .push(served("glm-5.3-flash"));
+        assert!(check_promotion_gate_on(&r, &zai()).is_ok());
     }
 
     #[test]

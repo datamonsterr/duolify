@@ -212,6 +212,10 @@ impl LlmProvider for HttpProvider {
             "openrouter"
         }
     }
+    fn base_url(&self) -> String {
+        let url = self.url.as_str();
+        url.strip_suffix("/chat/completions").unwrap_or(url).into()
+    }
     async fn complete(&self, model: &str, input: &str) -> Result<Completion> {
         self.complete_bounded(model, input, 4096).await
     }
@@ -935,6 +939,34 @@ mod zai_tests {
         }
         let err = eval_router_with(&cfg, None).err().unwrap();
         assert!(err.to_string().contains("ZAI_API_KEY"), "{err}");
+    }
+
+    #[test]
+    fn eval_router_members_report_the_configured_endpoint() {
+        let cfg = LlmConfig::from_lookup(|k| {
+            (k == "LLM_BASE_URL").then(|| "https://proxy.example/v4/".into())
+        })
+        .unwrap();
+        let r = eval_router_with(&cfg, Some("z".into())).unwrap();
+        assert_eq!(r.primary.base_url(), "https://proxy.example/v4");
+        assert_eq!(r.fallback.base_url(), cfg.base_url);
+        let r = eval_router_with(&LlmConfig::openrouter(), Some("o".into())).unwrap();
+        assert_eq!(r.primary.base_url(), "https://openrouter.ai/api/v1");
+    }
+
+    /// `duolify-eval --judge` runs the judge on the eval router's `chat` task: on the default
+    /// route that is Z.ai `glm-5.3-flash`, never OpenRouter.
+    #[test]
+    fn the_eval_judge_stays_on_zai_by_default() {
+        let cfg = LlmConfig::from_lookup(|_| None).unwrap();
+        let r = eval_router_with(&cfg, Some("z".into())).unwrap();
+        let judge = r.models.tasks["chat"].primary_route();
+        assert_eq!(
+            (r.primary.name(), r.fallback.name(), judge.model.as_str()),
+            ("zai", "zai", "glm-5.3-flash")
+        );
+        assert!(judge.fallbacks.iter().all(|m| m == "glm-5.3-flash"));
+        assert_eq!(r.primary.base_url(), "https://api.z.ai/api/paas/v4");
     }
 
     #[tokio::test]

@@ -21,17 +21,19 @@ fn report() -> Value {
         "dataset_verified": true, "dataset_sha256": SHA, "provider": "live", "status": "passed",
         "passed": true, "critical_failure": false, "budget_exceeded": false, "fingerprint": "fp",
         "dataset_cases": 16, "task_reports": tasks,
-        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"]},
+        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"], "base_url": ZAI_URL},
         "results": [
-            {"id": "a", "served_models": ["glm-5.3-flash"], "provenance": [served("glm-5.3-flash")]},
+            {"id": "a", "served_models": ["glm-5.3-flash"], "attempt_count": 1, "provenance": [served("glm-5.3-flash")]},
             // A case answered without a provider call (a deterministic rejection) has none.
-            {"id": "b", "served_models": [], "provenance": []}
+            {"id": "b", "served_models": [], "attempt_count": 0, "provenance": []}
         ]
     })
 }
 
+const ZAI_URL: &str = "https://api.z.ai/api/paas/v4";
+
 fn served(model: &str) -> Value {
-    json!({"provider": "zai", "model": model})
+    json!({"provider": "zai", "model": model, "base_url": ZAI_URL})
 }
 
 /// The default route (ADR 0030): Z.ai `glm-5.3-flash`.
@@ -74,7 +76,8 @@ fn the_default_route_is_zai_glm_flash_only() {
         zai(),
         LlmRoute {
             provider: "zai".into(),
-            models: vec!["glm-5.3-flash".into()]
+            models: vec!["glm-5.3-flash".into()],
+            base_url: ZAI_URL.into(),
         }
     );
     // OpenRouter without LLM_MODEL keeps the models.toml primaries, never a fallback-only model.
@@ -92,6 +95,7 @@ fn matching_per_attempt_provenance_is_accepted() {
 #[test]
 fn an_attempt_served_by_another_model_or_provider_is_rejected() {
     let mut r = report();
+    r["results"][0]["attempt_count"] = json!(2);
     r["results"][0]["provenance"] = json!([served("glm-5.3-flash"), served("glm-4.5-air")]);
     let why = rejection(&r);
     assert!(
@@ -139,13 +143,92 @@ fn a_report_pinned_to_another_route_or_none_is_rejected() {
 }
 
 #[test]
+fn a_report_from_another_endpoint_is_rejected() {
+    // Same provider and model, another base URL: the route pin no longer matches.
+    let mut r = report();
+    r["llm_route"]["base_url"] = json!("https://proxy.example/v4");
+    assert!(rejection(&r).contains("pinned"));
+    // Legacy pin without an endpoint.
+    let mut r = report();
+    r["llm_route"].as_object_mut().unwrap().remove("base_url");
+    assert!(rejection(&r).contains("pinned"));
+    // One attempt served by another endpoint.
+    let mut r = report();
+    r["results"][0]["provenance"][0]["base_url"] = json!("https://proxy.example/v4");
+    let why = rejection(&r);
+    assert!(
+        why.contains("proxy.example") && why.contains("case a"),
+        "{why}"
+    );
+    // An attempt without an endpoint has no provenance.
+    let mut r = report();
+    r["results"][0]["provenance"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("base_url");
+    assert!(rejection(&r).contains("without provenance"));
+    // An engine configured with another base URL rejects Z.ai default-endpoint evidence.
+    let proxy = LlmRoute::configured(
+        &crate::LlmConfig::from_lookup(|k| {
+            (k == "LLM_BASE_URL").then(|| "https://proxy.example/v4".into())
+        })
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(matches!(
+        Gate::from_report_on(&report().to_string(), "fp", &proxy).check("course_preview"),
+        Err(Denial::EvidenceRejected(why)) if why.contains("pinned")
+    ));
+}
+
+#[test]
+fn attempt_counts_that_disagree_with_provenance_are_rejected() {
+    // More attempts than recorded provenance.
+    let mut r = report();
+    r["results"][0]["attempt_count"] = json!(2);
+    let why = rejection(&r);
+    assert!(
+        why.contains("case a") && why.contains("2 attempts"),
+        "{why}"
+    );
+    // More provenance than attempts.
+    let mut r = report();
+    r["results"][0]["provenance"] = json!([served("glm-5.3-flash"), served("glm-5.3-flash")]);
+    assert!(rejection(&r).contains("case a"));
+    // A case that made no call cannot carry provenance or served models.
+    let mut r = report();
+    r["results"][1]["provenance"] = json!([served("glm-5.3-flash")]);
+    assert!(rejection(&r).contains("case b"));
+    // Legacy rows without an attempt count.
+    let mut r = report();
+    r["results"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("attempt_count");
+    assert!(rejection(&r).contains("case a"));
+    // More served models than attempts.
+    let mut r = report();
+    r["results"][0]["served_models"] = json!(["glm-5.3-flash", "glm-5.3-flash"]);
+    assert!(rejection(&r).contains("case a"));
+}
+
+#[test]
+fn a_consistent_multi_attempt_report_is_accepted() {
+    let mut r = report();
+    r["results"][0]["attempt_count"] = json!(2);
+    r["results"][0]["served_models"] = json!(["glm-5.3-flash", "glm-5.3-flash"]);
+    r["results"][0]["provenance"] = json!([served("glm-5.3-flash"), served("glm-5.3-flash")]);
+    assert_eq!(gate(&r).check("course_preview"), Ok(()));
+}
+
+#[test]
 fn a_report_with_zero_llm_cases_is_rejected() {
     let mut r = report();
     r["results"] = json!([]);
     assert!(rejection(&r).contains("zero LLM cases"));
     // Cases that made no provider call at all are no LLM evidence either.
     let mut r = report();
-    r["results"] = json!([{"id": "b", "served_models": [], "provenance": []}]);
+    r["results"] = json!([{"id": "b", "served_models": [], "attempt_count": 0, "provenance": []}]);
     assert!(rejection(&r).contains("zero LLM attempts"));
 }
 

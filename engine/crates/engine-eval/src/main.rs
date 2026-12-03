@@ -91,6 +91,12 @@ async fn main() -> Result<()> {
         bail!("unknown provider: '{provider}'");
     }
     let judge = args.iter().any(|a| a == "--judge");
+    if provider == "live" {
+        engine_eval::overrides::refuse_openrouter_comparisons(
+            &engine_core::LlmConfig::from_env()?,
+            |k| std::env::var(k).ok(),
+        )?;
+    }
 
     let custom_data = args
         .windows(2)

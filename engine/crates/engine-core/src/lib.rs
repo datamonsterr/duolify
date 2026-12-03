@@ -291,6 +291,11 @@ pub type CompletionStream = Pin<Box<dyn Stream<Item = Result<StreamEvent>> + Sen
 #[async_trait]
 pub trait LlmProvider: Send + Sync {
     fn name(&self) -> &'static str;
+    /// API root this provider calls (`LlmConfig::base_url`), recorded as attempt provenance;
+    /// empty for fixtures.
+    fn base_url(&self) -> String {
+        String::new()
+    }
     /// True for deterministic fixture backends, whatever route name they serve under. Features
     /// without live evidence (E10-06) run only when both router members are fixtures.
     fn is_fixture(&self) -> bool {

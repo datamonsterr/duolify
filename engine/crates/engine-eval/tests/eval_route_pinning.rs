@@ -1,5 +1,5 @@
 //! Promotable eval runs are pinned to the configured LLM route (`LlmConfig`): every attempt
-//! records its provider and served model, an attempt served by anything else fails the run, and
+//! records its provider, endpoint and served model, an attempt served by anything else fails the run, and
 //! the evidence-exempt audio tasks never make a live call.
 use async_trait::async_trait;
 use engine_core::promotion::{LlmRoute, Provenance};
@@ -7,16 +7,20 @@ use engine_core::{Completion, LlmConfig, LlmProvider, ProviderRouter, Route};
 use engine_eval::{Case, EvalReport, Runner, Thresholds, skip_exempt_cases};
 use std::sync::Arc;
 
-/// Answers every call as `provider`, served by `model` (or the requested model).
+/// Answers every call as `provider` at `endpoint`, served by `model` (or the requested model).
 struct Serving {
     provider: &'static str,
     model: Option<&'static str>,
+    endpoint: &'static str,
 }
 
 #[async_trait]
 impl LlmProvider for Serving {
     fn name(&self) -> &'static str {
         self.provider
+    }
+    fn base_url(&self) -> String {
+        self.endpoint.into()
     }
     async fn complete(&self, _: &str, _: &str) -> anyhow::Result<Completion> {
         unreachable!()
@@ -50,8 +54,22 @@ fn case(id: &str, task: &str) -> Case {
     }
 }
 
+const ZAI_URL: &str = "https://api.z.ai/api/paas/v4";
+
 async fn run(provider: &'static str, model: Option<&'static str>) -> EvalReport {
-    let serving = Arc::new(Serving { provider, model });
+    run_at(provider, model, ZAI_URL).await
+}
+
+async fn run_at(
+    provider: &'static str,
+    model: Option<&'static str>,
+    endpoint: &'static str,
+) -> EvalReport {
+    let serving = Arc::new(Serving {
+        provider,
+        model,
+        endpoint,
+    });
     let mut router = ProviderRouter::new(serving.clone(), serving).unwrap();
     router.models = router.models.with_llm(&zai());
     let mut runner = Runner::with_router(router, "live", false);
@@ -80,9 +98,11 @@ async fn a_run_on_the_configured_route_records_per_attempt_provenance() {
         report.results[0].provenance,
         Some(vec![Provenance {
             provider: "zai".into(),
-            model: "glm-5.3-flash".into()
+            model: "glm-5.3-flash".into(),
+            base_url: ZAI_URL.into(),
         }])
     );
+    assert_eq!(report.results[0].attempt_count, 1);
     assert!(!drift(&report), "{:?}", report.results[0].errors);
     assert!(!report.critical_failure);
 }
@@ -92,6 +112,13 @@ async fn an_attempt_served_by_another_model_fails_the_run() {
     let report = run("zai", Some("glm-4.5-air")).await;
     assert!(drift(&report), "{:?}", report.results[0].errors);
     assert!(report.results[0].critical_failed);
+    assert!(report.critical_failure && !report.passed);
+}
+
+#[tokio::test]
+async fn an_attempt_served_by_another_endpoint_fails_the_run() {
+    let report = run_at("zai", None, "https://proxy.example/v4").await;
+    assert!(drift(&report), "{:?}", report.results[0].errors);
     assert!(report.critical_failure && !report.passed);
 }
 

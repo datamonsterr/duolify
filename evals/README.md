@@ -67,11 +67,12 @@ equals the running build's: a SHA-256 over `engine/config/models.toml`, `evals/t
 and every engine-core and engine-providers source that shapes a model call (listed in
 `promotion::SOURCES`; a test keeps the list complete). Changing a route, a threshold, a prompt,
 a validator or the provider client therefore makes the evidence stale. The report must also be
-pinned to the configured LLM route (`llm_route`: the `LLM_PROVIDER` provider and its text models,
-`LLM_MODEL`, default Z.ai `glm-5.3-flash`), evaluate at least one LLM case, and record the
-`provenance` (provider and served model) of every attempt of every case, judge included; one
-attempt served by another provider or model, or a case without provenance, rejects the evidence
-(`promotion_evidence_rejected`). The same rule runs in `engine:promote`, `engine:gate`,
+pinned to the configured LLM route (`llm_route`: the `LLM_PROVIDER` provider, its endpoint
+`LLM_BASE_URL` and its text models, `LLM_MODEL`, default Z.ai `glm-5.3-flash`), evaluate at least
+one LLM case, and record the `provenance` (provider, `base_url` and served model) of every attempt
+of every case, judge included, exactly `attempt_count` per case; one attempt served by another
+provider, endpoint or model, a case without provenance, or a count that disagrees rejects the
+evidence (`promotion_evidence_rejected`). The same rule runs in `engine:promote`, `engine:gate`,
 `engine:evidence` and the deployed engine, each against its own `LlmConfig`. A refused call returns
 gRPC `UNAVAILABLE` with message and `google.rpc.ErrorInfo` reason `promotion_evidence_missing`,
 `promotion_evidence_rejected`, `promotion_evidence_stale` or `promotion_task_not_passed`
@@ -266,7 +267,7 @@ An earlier attempt whose provider usage is unknown (timeout, error) is priced at
 
 ## Comparison runs without a branch per model
 
-`EVAL_MODEL_OVERRIDE="task=vendor/model@effort>fallback-a>fallback-b,..."` replaces the primary (and optionally the fallback chain; `>none` clears it) of the named `engine/config/models.toml` tasks for one live run. Without `@effort` no `reasoning` field is sent, so name the effort of the model you compare against. `EVAL_GUARD_MODEL=<decision model>` swaps the fast guard model (`GUARD_CLASSIFIER=fast` runs). Either one stamps the report `status = "model_override"` and appends `+override[...]` to `prompt_revision`, so it can never satisfy the promotion gate. Compare two such reports with `mise run engine:compare` (pairs by case id: pass rate, cost, latency p50 and p95). Example, `lesson_slides` primary candidates (route name `lesson`):
+`EVAL_MODEL_OVERRIDE="task=vendor/model@effort>fallback-a>fallback-b,..."` replaces the primary (and optionally the fallback chain; `>none` clears it) of the named `engine/config/models.toml` tasks for one live run. Without `@effort` no `reasoning` field is sent, so name the effort of the model you compare against. `EVAL_GUARD_MODEL=<decision model>` swaps the fast guard model (`GUARD_CLASSIFIER=fast` runs); both reach the OpenRouter Decisions API, so a live run refuses them at startup unless `LLM_PROVIDER=openrouter`. Either one stamps the report `status = "model_override"` and appends `+override[...]` to `prompt_revision`, so it can never satisfy the promotion gate. Compare two such reports with `mise run engine:compare` (pairs by case id: pass rate, cost, latency p50 and p95). Example, `lesson_slides` primary candidates (route name `lesson`):
 
 ```sh
 cd engine; D=../evals/datasets/duolify-golden

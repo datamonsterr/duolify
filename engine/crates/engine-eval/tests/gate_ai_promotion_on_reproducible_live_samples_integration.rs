@@ -640,9 +640,11 @@ fn zai_case() -> engine_eval::CaseResult {
         task: "course_brief_chat".into(),
         passed: true,
         served_models: vec!["glm-5.3-flash".into()],
+        attempt_count: 1,
         provenance: Some(vec![engine_core::promotion::Provenance {
             provider: "zai".into(),
             model: "glm-5.3-flash".into(),
+            base_url: zai_route().base_url,
         }]),
         ..Default::default()
     }

@@ -55,9 +55,9 @@ fn report(fingerprint: &str, failing: &[&str]) -> String {
         "passed": failing.is_empty(), "critical_failure": !failing.is_empty(), "budget_exceeded": false,
         "fingerprint": fingerprint, "dataset_cases": 1, "task_reports": tasks,
         // Pinned to the default LLM route (ADR 0030), with per-attempt provenance.
-        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"]},
-        "results": [{"id": "a", "served_models": ["glm-5.3-flash"],
-                     "provenance": [{"provider": "zai", "model": "glm-5.3-flash"}]}]
+        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"], "base_url": "https://api.z.ai/api/paas/v4"},
+        "results": [{"id": "a", "served_models": ["glm-5.3-flash"], "attempt_count": 1,
+                     "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": "https://api.z.ai/api/paas/v4"}]}]
     })
     .to_string()
 }
