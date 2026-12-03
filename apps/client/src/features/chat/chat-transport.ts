@@ -389,8 +389,8 @@ export function createEdgeTutorService(
 
     return new Promise<SendDone>((resolve, reject) => {
       let ws: WebSocket | null = null;
+      // Once any frame of this turn arrived, the edge owns it: recover by key, never resend.
       let opened = false;
-      let deltasDelivered = 0;
       const reqId = crypto.randomUUID();
       const dedup = new FrameDeduplicator();
 
@@ -469,9 +469,7 @@ export function createEdgeTutorService(
             handlers.onTutor?.(msg.data as unknown as TutorPersona);
           } else if (msg.event === "delta") {
             const payload = msg.data as { text: string };
-            const text = String(payload?.text ?? "");
-            deltasDelivered += text.length;
-            handlers.onDelta(text);
+            handlers.onDelta(String(payload?.text ?? ""));
           } else if (msg.event === "done") {
             cleanup();
             signal?.removeEventListener("abort", onAbort);
@@ -513,7 +511,7 @@ export function createEdgeTutorService(
       };
 
       ws.onerror = () => {
-        if (deltasDelivered > 0) {
+        if (opened) {
           cleanup();
           signal?.removeEventListener("abort", onAbort);
           reject(new TutorStreamError("stream_closed", true));
@@ -530,7 +528,7 @@ export function createEdgeTutorService(
           reject(new TutorStreamError("stream_closed", true));
           return;
         }
-        if (deltasDelivered > 0) {
+        if (opened) {
           reject(new TutorStreamError("stream_closed", true));
           return;
         }
@@ -580,25 +578,32 @@ export function createEdgeTutorService(
     let done: SendDone | undefined;
     const dedup = new FrameDeduplicator();
 
-    for await (const { event, data } of parseSse(response.body)) {
-      const payload = (data ?? {}) as Record<string, unknown>;
-      if (typeof payload.seq === "number" && !dedup.accept(payload.seq)) {
-        continue;
+    try {
+      for await (const { event, data } of parseSse(response.body)) {
+        const payload = (data ?? {}) as Record<string, unknown>;
+        if (typeof payload.seq === "number" && !dedup.accept(payload.seq)) {
+          continue;
+        }
+        if (event === "thread") handlers.onThread(String(payload.thread_id));
+        else if (event === "tutor")
+          handlers.onTutor?.(payload as unknown as TutorPersona);
+        else if (event === "delta")
+          handlers.onDelta(String(payload.text ?? ""));
+        else if (event === "done") done = payload as unknown as SendDone;
+        else if (event === "error")
+          throw new TutorStreamError(
+            String(payload.code ?? "error"),
+            payload.interrupted === true,
+            typeof payload.message_id === "string"
+              ? payload.message_id
+              : undefined,
+            payload.retryable === true,
+          );
       }
-      if (event === "thread") handlers.onThread(String(payload.thread_id));
-      else if (event === "tutor")
-        handlers.onTutor?.(payload as unknown as TutorPersona);
-      else if (event === "delta") handlers.onDelta(String(payload.text ?? ""));
-      else if (event === "done") done = payload as unknown as SendDone;
-      else if (event === "error")
-        throw new TutorStreamError(
-          String(payload.code ?? "error"),
-          payload.interrupted === true,
-          typeof payload.message_id === "string"
-            ? payload.message_id
-            : undefined,
-          payload.retryable === true,
-        );
+    } catch (err) {
+      if (err instanceof TutorStreamError || signal?.aborted) throw err;
+      // The turn opened on the edge: a dropped stream is recovered by key, not resent.
+      throw new TutorStreamError("stream_closed", true);
     }
 
     if (!done) throw new TutorStreamError("stream_closed", true);

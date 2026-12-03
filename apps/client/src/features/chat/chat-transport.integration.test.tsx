@@ -8,6 +8,7 @@ import {
   resetEdgeGrants,
 } from "./chat-transport";
 import { briefApi, emptyBrief } from "../courses/brief";
+import { TutorStreamError, type TutorService } from "./tutor";
 import * as analytics from "../../lib/analytics";
 
 describe("CF-06 client chat transport integration", () => {
@@ -245,6 +246,169 @@ describe("CF-06 client chat transport integration", () => {
       to_transport: "sse",
       reason_code: "upgrade_failed",
     });
+  });
+
+  it("recovers an edge SSE reply interrupted mid-stream instead of resending it", async () => {
+    (window as unknown as Record<string, unknown>).__CHAT_EDGE_ENABLED__ = true;
+    (window as unknown as Record<string, unknown>).__EDGE_CHAT_URL__ =
+      "http://127.0.0.1:4192";
+    let sseSends = 0;
+    server.use(
+      http.post("*/v1/courses/:id/tutor/edge-channel", () =>
+        HttpResponse.json({
+          token: "fake.jwt.token",
+          expires_at: Math.floor(Date.now() / 1000) + 300,
+        }),
+      ),
+      http.post(
+        "http://127.0.0.1:4192/v1/edge/chat/fallback",
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    );
+    const realFetch = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url =
+        input instanceof Request ? input.url : new URL(String(input)).href;
+      if (!url.endsWith("/v1/edge/chat/messages"))
+        return realFetch(input, init);
+      sseSends++;
+      const encoder = new TextEncoder();
+      let pull = 0;
+      // Two frames arrive, then the network drops mid-reply.
+      const stream = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          pull++;
+          if (pull === 1)
+            controller.enqueue(
+              encoder.encode('event: thread\ndata: {"thread_id":"t-sse"}\n\n'),
+            );
+          else if (pull === 2)
+            controller.enqueue(
+              encoder.encode('event: delta\ndata: {"text":"Half a rep"}\n\n'),
+            );
+          else controller.error(new TypeError("network error"));
+        },
+      });
+      return Promise.resolve(
+        new Response(stream, {
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+      );
+    });
+    class FailingWs {
+      onopen: (() => void) | null = null;
+      onerror: ((ev: Event) => void) | null = null;
+      onclose: ((ev: { wasClean?: boolean }) => void) | null = null;
+      readyState = 3;
+      constructor() {
+        setTimeout(() => this.onerror?.(new Event("error")), 0);
+      }
+      close() {}
+    }
+    vi.stubGlobal("WebSocket", FailingWs);
+    const legacySend = vi.fn();
+    const service = createEdgeTutorService({}, {
+      send: legacySend,
+    } as unknown as TutorService);
+    const handlers = { onOpen: vi.fn(), onThread: vi.fn(), onDelta: vi.fn() };
+
+    const failure = await service
+      .send(
+        courseId,
+        {
+          quote_id: "q1",
+          idempotency_key: "key-partial",
+          class: "short",
+          message: "Hello",
+        },
+        handlers,
+      )
+      .catch((error: unknown) => error);
+
+    // An interrupted stream makes the chat recover the same turn by its key.
+    expect(failure).toBeInstanceOf(TutorStreamError);
+    expect((failure as TutorStreamError).interrupted).toBe(true);
+    expect(sseSends).toBe(1);
+    expect(legacySend).not.toHaveBeenCalled();
+    expect(handlers.onOpen).toHaveBeenCalledOnce();
+    expect(handlers.onThread).toHaveBeenCalledOnce();
+    expect(handlers.onDelta).toHaveBeenCalledOnce();
+    expect(handlers.onDelta).toHaveBeenCalledWith("Half a rep");
+  });
+
+  it("recovers a WebSocket turn that drops after it opened instead of resending it", async () => {
+    (window as unknown as Record<string, unknown>).__CHAT_EDGE_ENABLED__ = true;
+    (window as unknown as Record<string, unknown>).__EDGE_CHAT_URL__ =
+      "http://127.0.0.1:4192";
+    let sseSends = 0;
+    server.use(
+      http.post("*/v1/courses/:id/tutor/edge-channel", () =>
+        HttpResponse.json({
+          token: "fake.jwt.token",
+          expires_at: Math.floor(Date.now() / 1000) + 300,
+        }),
+      ),
+      http.post(
+        "http://127.0.0.1:4192/v1/edge/chat/fallback",
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+      http.post("http://127.0.0.1:4192/v1/edge/chat/messages", () => {
+        sseSends++;
+        return HttpResponse.json({ error: "unexpected" }, { status: 500 });
+      }),
+    );
+    class DroppingWs {
+      onopen: (() => void) | null = null;
+      onmessage: ((ev: { data: string }) => void) | null = null;
+      onerror: ((ev: Event) => void) | null = null;
+      onclose: ((ev: { wasClean?: boolean }) => void) | null = null;
+      readyState = 1;
+      constructor() {
+        setTimeout(() => this.onopen?.(), 0);
+      }
+      send(data: string) {
+        const { id } = JSON.parse(data) as { id: string };
+        setTimeout(() => {
+          this.onmessage?.({
+            data: JSON.stringify({
+              id,
+              event: "thread",
+              data: { thread_id: "t-ws" },
+              seq: 1,
+            }),
+          });
+          this.readyState = 3;
+          this.onclose?.({ wasClean: false });
+        }, 0);
+      }
+      close() {}
+    }
+    vi.stubGlobal("WebSocket", DroppingWs);
+    const legacySend = vi.fn();
+    const service = createEdgeTutorService({}, {
+      send: legacySend,
+    } as unknown as TutorService);
+    const handlers = { onOpen: vi.fn(), onThread: vi.fn(), onDelta: vi.fn() };
+
+    const failure = await service
+      .send(
+        courseId,
+        {
+          quote_id: "q1",
+          idempotency_key: "key-ws-drop",
+          class: "short",
+          message: "Hello",
+        },
+        handlers,
+      )
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(TutorStreamError);
+    expect((failure as TutorStreamError).interrupted).toBe(true);
+    expect(sseSends).toBe(0);
+    expect(legacySend).not.toHaveBeenCalled();
+    expect(handlers.onOpen).toHaveBeenCalledOnce();
+    expect(handlers.onThread).toHaveBeenCalledOnce();
   });
 
   it("falls back to legacy Go/engine path when edge channel grant fails (emits client wrapper)", async () => {
