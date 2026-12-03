@@ -8,6 +8,7 @@ import {
 } from "./links";
 import { EnrollPanel } from "./EnrollPanel";
 import { Brand } from "../design/brand/Brand";
+import { VisitorPreferences } from "../landing/VisitorPreferences";
 import { useUiPreferences } from "../design/localization/Preferences";
 import { session } from "../accounts/session";
 import {
@@ -26,7 +27,11 @@ const appScheme = import.meta.env.VITE_APP_SCHEME || "duolify";
 
 /** Anonymous course link preview. Safe sample slides only; no sign-in needed. */
 export function PublicPreviewPage({ token }: { token: string }) {
-  return <PublicPreview key={token} token={token} />;
+  return (
+    <VisitorPreferences>
+      <PublicPreview key={token} token={token} />
+    </VisitorPreferences>
+  );
 }
 
 function PublicPreview({ token }: { token: string }) {

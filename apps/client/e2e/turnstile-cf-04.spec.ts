@@ -31,6 +31,7 @@ async function fixture(
           const id = crypto.randomUUID();
           const widget = document.createElement('div');
           widget.className = 'turnstile-test-widget';
+          widget.dataset.language = options.language;
           widget.style.cssText = 'display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #7a7a7a;border-radius:8px;max-width:100%;width:300px;min-height:65px;background:white;color:#2b2b2b';
           if (options.appearance === 'interaction-only') widget.style.display = 'none';
           else widget.innerHTML = '<span aria-hidden="true" style="color:#1f7a0d">' + (options.action === 'share_preview' ? '…' : '✓') + '</span><span>' + (options.action === 'share_preview' ? 'Verifying' : 'Verification complete') + '</span><span style="margin-inline-start:auto;font-size:12px">Cloudflare</span>';
@@ -258,6 +259,14 @@ test("a rejected share stays hidden and retry sends a fresh header", async ({
   const { requests, pass } = await fixture(page, request, "fail");
   const token = await seedPreview(request);
   await page.goto(`/c/${token}`);
+  await expect(
+    page.getByRole("heading", { name: "Opening a shared course" }),
+  ).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(page.locator(".turnstile-test-widget")).toHaveAttribute(
+    "data-language",
+    "en",
+  );
   const preview = page.getByRole("heading", {
     name: "Astronomy for curious beginners",
   });
@@ -280,6 +289,37 @@ test("a rejected share stays hidden and retry sends a fresh header", async ({
     expect.stringMatching(/^share_preview:/),
   ]);
   expect(requests[1]?.proof).not.toBe(requests[0]?.proof);
+});
+
+test.describe("an Arabic visitor", () => {
+  test.use({ locale: "ar-EG" });
+
+  test("sees the share check, its failure and retry in Arabic, right to left", async ({
+    page,
+    request,
+  }) => {
+    await fixture(page, request, "fail");
+    const token = await seedPreview(request);
+    await page.goto(`/c/${token}`);
+    await expect(
+      page.getByRole("heading", { name: "فتح دورة مشتركة" }),
+    ).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+    await expect(page.locator(".turnstile-test-widget")).toHaveAttribute(
+      "data-language",
+      "ar",
+    );
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("test-turnstile-complete")),
+    );
+    await expect(
+      page.getByRole("button", { name: "إعادة فحص الأمان" }),
+    ).toBeFocused();
+    await expect(page.getByRole("alert")).toContainText(
+      "تعذّر اجتياز فحص الأمان",
+    );
+  });
 });
 
 test("a failed Siteverify secret blocks delivery and keyboard retry uses fresh proof", async ({
