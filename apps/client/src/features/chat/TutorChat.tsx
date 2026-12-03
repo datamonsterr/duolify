@@ -1,7 +1,5 @@
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import {
-  lazy,
-  Suspense,
   useEffect,
   useRef,
   useState,
@@ -10,11 +8,11 @@ import {
 } from "react";
 import {
   Mascot,
-  MascotAvatar,
   useActivity,
   useMascotAppearance,
   useMascotState,
 } from "../../components/mascot";
+import { TutorAvatar } from "./TutorAvatar";
 import { useUiPreferences } from "../design/localization/Preferences";
 import type { LessonRef, ReplyClass, TutorService } from "./tutor";
 import { trackTutorCharacterSelected } from "../characters/analytics";
@@ -401,9 +399,6 @@ function Shell({
   );
 }
 
-// The v2 rig is a lazy chunk: it loads only for a custom tutor's header avatar.
-const CastHeaderAvatar = lazy(() => import("../characters/HeaderAvatar"));
-
 export function TutorChat({
   courseId,
   service = tutorService,
@@ -425,6 +420,7 @@ export function TutorChat({
   onReadTranscript?: () => void;
 }) {
   const { t, number } = useUiPreferences();
+  const assessing = Boolean(lesson?.question_id);
   const [launched, setOpen] = useState(false);
   const open = embedded || launched;
   const recover = (
@@ -593,11 +589,11 @@ export function TutorChat({
         <button
           type="button"
           ref={entry}
-          className="btn sec tutor-entry"
+          className={assessing ? "tutor-entry-link" : "btn sec tutor-entry"}
           aria-expanded={open}
           onClick={() => setOpen(true)}
         >
-          {t("tutor.entry")}
+          {t(assessing ? "tutor.question_entry" : "tutor.entry")}
         </button>
       )}
       {open && (
@@ -612,20 +608,14 @@ export function TutorChat({
           }}
         >
           <header className="tutor-top">
-            {headerDocument && (
-              <Suspense fallback={null}>
-                <CastHeaderAvatar document={headerDocument} />
-              </Suspense>
-            )}
-            {!headerDocument && guideIsDefault && (
-              <MascotAvatar
-                size={32}
-                state={mascotState}
-                chunk={lastReply?.content.length}
-                offline={!tutor.online}
-                appearance={mascotAppearance}
-              />
-            )}
+            <TutorAvatar
+              document={headerDocument}
+              fallbackToMascot={guideIsDefault}
+              size={32}
+              state={mascotState}
+              chunk={lastReply?.content.length}
+              offline={!tutor.online}
+            />
             <h2>{t("tutor.title")}</h2>
             <button
               type="button"
@@ -664,7 +654,13 @@ export function TutorChat({
             <div className="tutor-ctx">
               <b>{t("tutor.context_title")}</b>
               <span>
-                {t(lesson ? "tutor.lesson_context" : "tutor.context_body")}
+                {t(
+                  assessing
+                    ? "tutor.question_context"
+                    : lesson
+                      ? "tutor.lesson_context"
+                      : "tutor.context_body",
+                )}
               </span>
               <span>{t("tutor.context_not")}</span>
             </div>
@@ -706,9 +702,16 @@ export function TutorChat({
                       appearance={mascotAppearance}
                     />
                   )}
-                  <b>{t("tutor.empty_title")}</b>
+                  <b>
+                    {t(
+                      assessing ? "tutor.question_title" : "tutor.empty_title",
+                    )}
+                  </b>
                   <div className="tutor-starters">
-                    {starters.map((id) => (
+                    {(assessing
+                      ? (["tutor.question_starter"] as const)
+                      : starters
+                    ).map((id) => (
                       <button
                         type="button"
                         key={id}

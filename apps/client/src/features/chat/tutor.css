@@ -1,6 +1,25 @@
 .tutor-entry {
   margin-block: var(--space-3);
 }
+.tutor-entry-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--size-target);
+  min-inline-size: var(--size-target);
+  padding: var(--space-2) 0;
+  margin-block-end: var(--space-3);
+  border: none;
+  background: transparent;
+  color: var(--info);
+  font: inherit;
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-strong);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+.tutor-entry-link:hover {
+  color: var(--primary);
+}
 .tutor-panel {
   position: fixed;
   inset-block: 0;
