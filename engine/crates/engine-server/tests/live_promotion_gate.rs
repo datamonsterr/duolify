@@ -35,9 +35,12 @@ fn golden(task: &str) -> Vec<Value> {
         .collect()
 }
 
-/// A passing live report in the shape engine-eval writes, for the given build fingerprint.
+/// A live report in the shape engine-eval writes, for the given build fingerprint: two cases per
+/// task, the second critically failed for each `failing` task.
 fn report(fingerprint: &str, failing: &[&str]) -> String {
+    let url = "https://api.z.ai/api/paas/v4";
     let mut tasks = serde_json::Map::new();
+    let mut results = Vec::new();
     for t in engine_core::promotion::CANONICAL_TASKS
         .iter()
         .chain(SCREENS.iter())
@@ -48,16 +51,24 @@ fn report(fingerprint: &str, failing: &[&str]) -> String {
             json!({"task": t, "passed": passed, "critical_failure": !passed, "total_cases": 2,
                    "passed_cases": if passed {2} else {1}, "score": if passed {1.0} else {0.5}, "threshold": 1.0}),
         );
+        for i in 0..2 {
+            let ok = passed || i == 0;
+            results.push(json!({
+                "id": format!("{t}-{i}"), "task": t, "passed": ok, "critical_failed": !ok,
+                "attempts": [{"attempt": 1, "outcome": if ok {"passed"} else {"critical_failed"}}],
+                "served_models": ["glm-5.3-flash"], "attempt_count": 1,
+                "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": url}]
+            }));
+        }
     }
     json!({
         "dataset": "datamonsterr/duolify-golden", "dataset_revision": REV, "dataset_source": "repo",
         "dataset_verified": true, "dataset_sha256": SHA, "provider": "live", "status": "passed",
         "passed": failing.is_empty(), "critical_failure": !failing.is_empty(), "budget_exceeded": false,
-        "fingerprint": fingerprint, "dataset_cases": 1, "task_reports": tasks,
+        "fingerprint": fingerprint, "dataset_cases": results.len(), "task_reports": tasks,
         // Pinned to the default LLM route (ADR 0030), with per-attempt provenance.
-        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"], "base_url": "https://api.z.ai/api/paas/v4"},
-        "results": [{"id": "a", "served_models": ["glm-5.3-flash"], "attempt_count": 1,
-                     "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": "https://api.z.ai/api/paas/v4"}]}]
+        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"], "base_url": url},
+        "results": results
     })
     .to_string()
 }

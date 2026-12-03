@@ -5,28 +5,50 @@ const REV: &str = "b7979d57f81401aaabb21aba2cb82c64cddafd96";
 const SHA: &str = "eecd8e63076797b780a1a5bb10ed83cc64ba249e788b8f149383dae4834cfb71";
 
 fn task(passed: bool) -> Value {
-    json!({"passed": passed, "critical_failure": false, "total_cases": 2, "score": if passed {1.0} else {0.5}, "threshold": 1.0})
+    json!({"passed": passed, "critical_failure": false, "total_cases": 1,
+        "passed_cases": usize::from(passed), "score": if passed {1.0} else {0.0}, "threshold": 1.0})
 }
 
+/// One passing case of `task` served once by `glm-5.3-flash`.
+fn case(id: &str, task: &str) -> Value {
+    json!({"id": id, "task": task, "passed": true, "critical_failed": false,
+        "attempts": [{"attempt": 1, "outcome": "passed"}],
+        "served_models": ["glm-5.3-flash"], "attempt_count": 1, "provenance": [served("glm-5.3-flash")]})
+}
+
+const TASKS: [&str; 8] = [
+    "course_preview",
+    "course_outline",
+    "lesson_slides",
+    "lesson_test",
+    "tutor_chat",
+    "note_enrich",
+    "steer_screen",
+    "screen_review",
+];
+
+/// A passing, internally consistent report: one case per task (results[i] is TASKS[i]).
 fn report() -> Value {
     let mut tasks = serde_json::Map::new();
-    for t in CANONICAL_TASKS
-        .iter()
-        .chain(["steer_screen", "screen_review"].iter())
-    {
-        tasks.insert((*t).into(), task(true));
+    for t in TASKS {
+        tasks.insert(t.into(), task(true));
     }
+    let mut results: Vec<Value> = TASKS
+        .iter()
+        .enumerate()
+        .map(|(i, t)| case(&((b'a' + i as u8) as char).to_string(), t))
+        .collect();
+    // A case answered without a provider call (a deterministic rejection) has no provenance.
+    results[1]["served_models"] = json!([]);
+    results[1]["attempt_count"] = json!(0);
+    results[1]["provenance"] = json!([]);
     json!({
         "dataset": "datamonsterr/duolify-golden", "dataset_revision": REV, "dataset_source": "repo",
         "dataset_verified": true, "dataset_sha256": SHA, "provider": "live", "status": "passed",
         "passed": true, "critical_failure": false, "budget_exceeded": false, "fingerprint": "fp",
-        "dataset_cases": 16, "task_reports": tasks,
+        "dataset_cases": TASKS.len(), "task_reports": tasks,
         "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"], "base_url": ZAI_URL},
-        "results": [
-            {"id": "a", "served_models": ["glm-5.3-flash"], "attempt_count": 1, "provenance": [served("glm-5.3-flash")]},
-            // A case answered without a provider call (a deterministic rejection) has none.
-            {"id": "b", "served_models": [], "attempt_count": 0, "provenance": []}
-        ]
+        "results": results
     })
 }
 
@@ -199,6 +221,9 @@ fn attempt_counts_that_disagree_with_provenance_are_rejected() {
     let mut r = report();
     r["results"][1]["provenance"] = json!([served("glm-5.3-flash")]);
     assert!(rejection(&r).contains("case b"));
+    let mut r = report();
+    r["results"][1]["served_models"] = json!(["glm-5.3-flash"]);
+    assert!(rejection(&r).contains("case b"));
     // Legacy rows without an attempt count.
     let mut r = report();
     r["results"][0]
@@ -228,7 +253,7 @@ fn a_report_with_zero_llm_cases_is_rejected() {
     assert!(rejection(&r).contains("zero LLM cases"));
     // Cases that made no provider call at all are no LLM evidence either.
     let mut r = report();
-    r["results"] = json!([{"id": "b", "served_models": [], "attempt_count": 0, "provenance": []}]);
+    r["results"] = json!([r["results"][1].clone()]);
     assert!(rejection(&r).contains("zero LLM attempts"));
 }
 
@@ -241,23 +266,20 @@ fn passing_live_evidence_promotes_only_evaluated_tasks() {
 }
 
 #[test]
-fn a_failed_task_is_not_promoted() {
+fn a_failed_task_never_promotes() {
+    // A failing case fails its task and the run: nothing promotes.
     let mut r = report();
+    r["results"][6]["passed"] = json!(false);
+    r["results"][6]["attempts"][0]["outcome"] = json!("failed");
     r["task_reports"]["steer_screen"] = task(false);
-    assert_eq!(gate(&r).check("steer_screen"), Err(Denial::TaskNotPromoted));
-    let mut r = report();
-    r["task_reports"]["screen_review"]["critical_failure"] = json!(true);
-    assert_eq!(
-        gate(&r).check("screen_review"),
-        Err(Denial::TaskNotPromoted)
-    );
-    let mut r = report();
-    r["task_reports"]["screen_review"]["total_cases"] = json!(0);
-    r["dataset_cases"] = json!(14);
-    assert_eq!(
-        gate(&r).check("screen_review"),
-        Err(Denial::TaskNotPromoted)
-    );
+    r["passed"] = json!(false);
+    assert!(matches!(
+        gate(&r).check("steer_screen"),
+        Err(Denial::EvidenceRejected(why)) if why.contains("did not pass")
+    ));
+    // Claiming the run passed anyway is inconsistent.
+    r["passed"] = json!(true);
+    assert!(rejection(&r).contains("failing task"));
 }
 
 #[test]
@@ -313,6 +335,195 @@ fn run_level_rule_rejects_non_promotable_reports() {
     assert_eq!(
         gate(&r).check("steer_screen").unwrap_err().code(),
         "promotion_evidence_rejected"
+    );
+}
+
+#[test]
+fn a_consistent_report_is_accepted_with_a_retried_case() {
+    let mut r = report();
+    r["retried_cases"] = json!(1);
+    r["results"][0]["retried"] = json!(true);
+    r["results"][0]["attempts"] = json!([
+        {"attempt": 1, "outcome": "critical_failed"},
+        {"attempt": 2, "outcome": "passed"}
+    ]);
+    r["results"][0]["attempt_count"] = json!(2);
+    r["results"][0]["served_models"] = json!(["glm-5.3-flash", "glm-5.3-flash"]);
+    r["results"][0]["provenance"] = json!([served("glm-5.3-flash"), served("glm-5.3-flash")]);
+    let g = gate(&r);
+    assert_eq!(g.check("course_preview"), Ok(()));
+    assert_eq!(g.summary().unwrap().passed_tasks, {
+        let mut t: Vec<String> = TASKS.iter().map(|t| t.to_string()).collect();
+        t.sort();
+        t
+    });
+}
+
+#[test]
+fn a_case_whose_pass_fail_disagrees_with_its_final_attempt_is_rejected() {
+    // Passed, but its final attempt failed.
+    let mut r = report();
+    r["results"][0]["attempts"][0]["outcome"] = json!("failed");
+    let why = rejection(&r);
+    assert!(
+        why.contains("case a") && why.contains("final attempt failed"),
+        "{why}"
+    );
+    // Passed, but its final (retry) attempt critically failed.
+    let mut r = report();
+    r["results"][0]["attempts"] = json!([
+        {"attempt": 1, "outcome": "failed"},
+        {"attempt": 2, "outcome": "critical_failed"}
+    ]);
+    assert!(rejection(&r).contains("final attempt critical_failed"));
+    // Vice versa: failed, but its final attempt passed.
+    let mut r = report();
+    r["results"][0]["passed"] = json!(false);
+    let why = rejection(&r);
+    assert!(
+        why.contains("case a") && why.contains("recorded as failed"),
+        "{why}"
+    );
+    // No attempt outcome at all (legacy rows), or an unknown one.
+    let mut r = report();
+    r["results"][0].as_object_mut().unwrap().remove("attempts");
+    assert!(rejection(&r).contains("no attempt outcome"));
+    let mut r = report();
+    r["results"][0]["attempts"][0]["outcome"] = json!("ok");
+    assert!(rejection(&r).contains("unknown attempt outcome"));
+    // A retry after a passing attempt, and a retried flag the outcomes do not support.
+    let mut r = report();
+    r["results"][0]["attempts"] = json!([
+        {"attempt": 1, "outcome": "passed"},
+        {"attempt": 2, "outcome": "passed"}
+    ]);
+    assert!(rejection(&r).contains("after a passing attempt"));
+    let mut r = report();
+    r["results"][0]["retried"] = json!(true);
+    r["retried_cases"] = json!(1);
+    assert!(rejection(&r).contains("retried=true"));
+}
+
+#[test]
+fn an_attempt_served_off_the_configured_route_is_rejected() {
+    for (field, value) in [
+        ("provider", "openrouter"),
+        ("model", "glm-4.5-air"),
+        ("base_url", "https://proxy.example/v4"),
+    ] {
+        let mut r = report();
+        r["results"][0]["provenance"][0][field] = json!(value);
+        let why = rejection(&r);
+        assert!(
+            why.contains("case a") && why.contains(value),
+            "{field}: {why}"
+        );
+    }
+    // A served-model record no attempt served.
+    let mut r = report();
+    r["results"][0]["served_models"] = json!(["glm-4.5-air"]);
+    let why = rejection(&r);
+    assert!(why.contains("served model glm-4.5-air"), "{why}");
+}
+
+#[test]
+fn an_aggregate_case_count_that_differs_from_the_case_records_is_rejected() {
+    // One more case result than the report counts.
+    let mut r = report();
+    let extra = case("z", "tutor_chat");
+    r["results"].as_array_mut().unwrap().push(extra);
+    r["task_reports"]["tutor_chat"]["total_cases"] = json!(2);
+    r["task_reports"]["tutor_chat"]["passed_cases"] = json!(2);
+    assert!(rejection(&r).contains("records hold 9 case results"));
+    // Exempt skips count, but only as many as recorded.
+    let mut r = report();
+    r["dataset_cases"] = json!(10);
+    r["exempt_skipped"] = json!({"transcribe": 1});
+    assert!(rejection(&r).contains("sample"));
+    r["exempt_skipped"] = json!({"transcribe": 3});
+    let why = rejection(&r);
+    assert!(why.contains("8 case results and 3 exempt skips"), "{why}");
+    // A task total that differs from its case records.
+    let mut r = report();
+    r["task_reports"]["tutor_chat"]["total_cases"] = json!(2);
+    let why = rejection(&r);
+    assert!(
+        why.contains("task tutor_chat reports 2 cases but 1 case records"),
+        "{why}"
+    );
+}
+
+#[test]
+fn an_aggregate_pass_count_that_differs_from_the_passed_case_records_is_rejected() {
+    let mut r = report();
+    r["task_reports"]["tutor_chat"]["passed_cases"] = json!(0);
+    let why = rejection(&r);
+    assert!(
+        why.contains("task tutor_chat reports 0 passed cases but 1"),
+        "{why}"
+    );
+    // A critical failure the case records do not show, at task or run level.
+    let mut r = report();
+    r["task_reports"]["tutor_chat"]["critical_failure"] = json!(true);
+    assert!(rejection(&r).contains("critical_failure=true"));
+    let mut r = report();
+    r["results"][4]["critical_failed"] = json!(true);
+    r["results"][4]["passed"] = json!(false);
+    r["results"][4]["attempts"][0]["outcome"] = json!("critical_failed");
+    let why = rejection(&r);
+    assert!(why.contains("tutor_chat"), "{why}");
+    // Retried-case count.
+    let mut r = report();
+    r["retried_cases"] = json!(1);
+    assert!(rejection(&r).contains("1 retried cases but 0"));
+}
+
+#[test]
+fn per_task_coverage_that_differs_from_the_case_records_is_rejected() {
+    // A task listed as passed with a failing case.
+    let mut r = report();
+    r["results"][4]["passed"] = json!(false);
+    r["results"][4]["attempts"][0]["outcome"] = json!("failed");
+    r["task_reports"]["tutor_chat"]["passed_cases"] = json!(0);
+    let why = rejection(&r);
+    assert!(
+        why.contains("task tutor_chat is reported passed but 0 of 1"),
+        "{why}"
+    );
+    // A task listed as passed with a missing case.
+    let mut r = report();
+    r["results"].as_array_mut().unwrap().remove(4);
+    r["dataset_cases"] = json!(7);
+    let why = rejection(&r);
+    assert!(
+        why.contains("task tutor_chat reports 1 cases but 0"),
+        "{why}"
+    );
+    // Case records of a task with no task report: the reported coverage falls short.
+    let mut r = report();
+    r["results"]
+        .as_array_mut()
+        .unwrap()
+        .push(case("z", "character_create"));
+    r["dataset_cases"] = json!(9);
+    assert!(rejection(&r).contains("sample"));
+    r["dataset_cases"] = json!(8);
+    assert!(rejection(&r).contains("9 case results"));
+    // A task whose every case passed, reported failed: missing from the passed tasks.
+    let mut r = report();
+    r["task_reports"]["screen_review"]["passed"] = json!(false);
+    let why = rejection(&r);
+    assert!(
+        why.contains("task screen_review is reported failed but 1 of 1"),
+        "{why}"
+    );
+    // Reported passed, but its score keeps it out of the promoted tasks.
+    let mut r = report();
+    r["task_reports"]["screen_review"]["score"] = json!(0.5);
+    let why = rejection(&r);
+    assert!(
+        why.contains("passed tasks") && why.contains("screen_review"),
+        "{why}"
     );
 }
 
@@ -466,9 +677,9 @@ fn exempt_tasks_are_the_non_llm_text_launch_tasks() {
 }
 
 fn skipped_report() -> Value {
-    // 16 evaluated cases plus 3 skipped narration and 2 skipped transcription cases.
+    // 8 evaluated cases plus 3 skipped narration and 2 skipped transcription cases.
     let mut r = report();
-    r["dataset_cases"] = json!(21);
+    r["dataset_cases"] = json!(13);
     r["exempt_skipped"] = json!({"lesson_narration": 3, "transcribe": 2});
     r
 }
@@ -492,30 +703,36 @@ fn exemption_needs_a_declared_skip_and_never_covers_a_failure() {
         gate(&report()).check("transcribe"),
         Err(Denial::TaskNotPromoted)
     );
-    // Evaluated and failed: closed even though the task is exempt.
-    let mut r = report();
-    r["task_reports"]["transcribe"] = task(false);
-    r["dataset_cases"] = json!(18);
-    assert_eq!(gate(&r).check("transcribe"), Err(Denial::TaskNotPromoted));
     // Evaluated and passed: open as before.
     let mut r = report();
+    let mut t = case("t", "transcribe");
+    t["served_models"] = json!([]);
+    t["attempt_count"] = json!(0);
+    t["provenance"] = json!([]);
+    r["results"].as_array_mut().unwrap().push(t);
     r["task_reports"]["transcribe"] = task(true);
-    r["dataset_cases"] = json!(18);
+    r["dataset_cases"] = json!(9);
     assert_eq!(gate(&r).check("transcribe"), Ok(()));
+    // Evaluated and failed: the run failed, so nothing opens even though the task is exempt.
+    r["results"][8]["passed"] = json!(false);
+    r["results"][8]["attempts"][0]["outcome"] = json!("failed");
+    r["task_reports"]["transcribe"] = task(false);
+    r["passed"] = json!(false);
+    assert!(gate(&r).check("transcribe").is_err());
 }
 
 #[test]
 fn only_exempt_tasks_may_be_skipped() {
     let mut r = skipped_report();
     r["exempt_skipped"]["steer_screen"] = json!(1);
-    r["dataset_cases"] = json!(22);
+    r["dataset_cases"] = json!(14);
     assert!(matches!(
         gate(&r).check("course_preview"),
         Err(Denial::EvidenceRejected(why)) if why.contains("exempt")
     ));
     // Skips count toward the full set, but cannot hide missing cases.
     let mut r = skipped_report();
-    r["dataset_cases"] = json!(22);
+    r["dataset_cases"] = json!(14);
     assert!(matches!(
         gate(&r).check("course_preview"),
         Err(Denial::EvidenceRejected(why)) if why.contains("sample")

@@ -19,8 +19,9 @@ pub use runner::{
     select_cases, skip_exempt_cases, verify_pinned_file,
 };
 pub use scoring::{
-    Case, CaseResult, Check, EvalReport, TaskReport, Thresholds, aggregate_task_reports,
-    check_live_gate, check_promotion_gate, check_promotion_gate_on, is_promotable,
+    AttemptRecord, Case, CaseResult, Check, EvalReport, TaskReport, Thresholds,
+    aggregate_task_reports, check_live_gate, check_promotion_gate, check_promotion_gate_on,
+    is_promotable, verify_consistency,
 };
 pub use tasks::{CANONICAL_TASKS, TaskRegistry, canonical_task_name, model_route_for_task};
 

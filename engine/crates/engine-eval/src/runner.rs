@@ -2528,7 +2528,7 @@ impl Runner {
                 && !case_budget_exceeded
                 && !critical_failed;
 
-            results.push(CaseResult {
+            let mut result = CaseResult {
                 id: case.id.clone(),
                 task: canonical,
                 passed,
@@ -2549,15 +2549,18 @@ impl Runner {
                 latency_ms: _attempts.iter().map(|a| u64::from(a.latency_ms)).sum(),
                 fallback_used: _attempts.iter().any(|a| a.fallback_used),
                 provenance,
-                // A failing or retried live case keeps a short excerpt of what was scored, for diagnosis.
                 attempts: Vec::new(),
                 retried: false,
+                // A failing or retried live case keeps a short excerpt of what was scored, for diagnosis.
                 output: if live && (!passed || _attempts.len() > 1 || case.task == "transcribe") {
                     response_text.chars().take(1200).collect()
                 } else {
                     String::new()
                 },
-            });
+            };
+            // The outcome of this gate attempt; promotion checks the case against it.
+            result.attempts = vec![attempt_record(1, &result)];
+            results.push(result);
 
             if budget_exceeded {
                 break;

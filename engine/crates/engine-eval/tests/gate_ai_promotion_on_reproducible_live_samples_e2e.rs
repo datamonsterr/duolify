@@ -378,7 +378,7 @@ fn promotion_gate_cli_subcommand_verifies_report() {
         "passed": true,
         "critical_failure": false,
         "budget_exceeded": false,
-        "dataset_cases": 1, "task_reports": {
+        "dataset_cases": 6, "task_reports": {
             "course_preview": { "task": "course_preview", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 },
             "course_outline": { "task": "course_outline", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 },
             "lesson_slides": { "task": "lesson_slides", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 },
@@ -387,13 +387,19 @@ fn promotion_gate_cli_subcommand_verifies_report() {
             "note_enrich": { "task": "note_enrich", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 }
         },
         "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"], "base_url": "https://api.z.ai/api/paas/v4"},
-        "results": [{
-            "id": "a", "task": "course_preview", "passed": true, "critical_failed": false,
+        "results": []
+    });
+    let mut valid_report = valid_report;
+    // One passing case per canonical task, each served once on the configured route.
+    for (i, task) in engine_eval::CANONICAL_TASKS.iter().enumerate() {
+        valid_report["results"].as_array_mut().unwrap().push(serde_json::json!({
+            "id": format!("case-{i}"), "task": task, "passed": true, "critical_failed": false,
             "deterministic_passed": true, "judge_passed": null, "errors": [],
+            "attempts": [{"attempt": 1, "outcome": "passed", "cost_usd": 0.0}],
             "served_models": ["glm-5.3-flash"], "attempt_count": 1,
             "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": "https://api.z.ai/api/paas/v4"}]
-        }]
-    });
+        }));
+    }
 
     let valid_path = temp_dir.join("valid_report.json");
     std::fs::write(&valid_path, serde_json::to_string(&valid_report).unwrap()).unwrap();
@@ -575,6 +581,48 @@ fn promotion_gate_cli_subcommand_verifies_report() {
         !output_failing.status.success(),
         "gate check must exit non-zero when task failed"
     );
+
+    // 3e. Reports whose aggregates, case results and attempts disagree exit non-zero.
+    let mut mismatches: Vec<(&str, serde_json::Value)> = Vec::new();
+    let mut r = valid_report.clone();
+    r["results"][0]["attempts"][0]["outcome"] = "failed".into();
+    mismatches.push(("final attempt failed", r));
+    let mut r = valid_report.clone();
+    r["results"][0]["passed"] = false.into();
+    mismatches.push(("recorded as failed", r));
+    for (field, value) in [
+        ("provider", "openrouter"),
+        ("model", "glm-4.5-air"),
+        ("base_url", "https://proxy.example/v4"),
+    ] {
+        let mut r = valid_report.clone();
+        r["results"][0]["provenance"][0][field] = value.into();
+        mismatches.push((value, r));
+    }
+    let mut r = valid_report.clone();
+    r["results"].as_array_mut().unwrap().pop();
+    mismatches.push(("report counts 6 cases", r));
+    let mut r = valid_report.clone();
+    r["task_reports"]["tutor_chat"]["passed_cases"] = 0.into();
+    mismatches.push(("0 passed cases but 1", r));
+    let mut r = valid_report.clone();
+    r["results"][4]["passed"] = false.into();
+    r["results"][4]["attempts"][0]["outcome"] = "failed".into();
+    r["task_reports"]["tutor_chat"]["passed_cases"] = 0.into();
+    mismatches.push(("tutor_chat is reported passed but 0 of 1", r));
+    for (needle, report) in mismatches {
+        let path = temp_dir.join("mismatch_report.json");
+        std::fs::write(&path, serde_json::to_string(&report).unwrap()).unwrap();
+        let output = Command::new(bin)
+            .arg("gate")
+            .arg(&path)
+            .env_remove("LLM_PROVIDER")
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{needle}: gate passed");
+        assert!(stderr.contains(needle), "{needle}: {stderr}");
+    }
 
     let _ = std::fs::remove_dir_all(temp_dir);
 }

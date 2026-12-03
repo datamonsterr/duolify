@@ -304,13 +304,13 @@ fn feature_promotion_verification_disallows_missing_secrets_and_fixture_passes()
         live_promoted: true,
         passed: true,
         critical_failure: false,
-        dataset_cases: 1,
+        dataset_cases: zai_cases(&task_reports).len(),
         preview_output_limit: None,
         retried_cases: 0,
         exempt_skipped: Default::default(),
         llm_route: Some(zai_route()),
+        results: zai_cases(&task_reports),
         task_reports,
-        results: vec![zai_case()],
     };
     assert!(
         is_promotable(&valid_live_report, "course_brief_chat"),
@@ -576,13 +576,13 @@ fn test_promotion_gate_enforces_all_canonical_tasks_and_minimum_coverage() {
         live_promoted: true,
         passed: true,
         critical_failure: false,
-        dataset_cases: 1,
+        dataset_cases: zai_cases(&task_reports).len(),
         preview_output_limit: None,
         retried_cases: 0,
         exempt_skipped: Default::default(),
         llm_route: Some(zai_route()),
         task_reports: task_reports.clone(),
-        results: vec![zai_case()],
+        results: zai_cases(&task_reports),
     };
 
     // 1. Fully valid -> Ok
@@ -591,6 +591,10 @@ fn test_promotion_gate_enforces_all_canonical_tasks_and_minimum_coverage() {
     // 2. Missing a canonical task -> Err
     let mut missing_task_report = valid_report.clone();
     missing_task_report.task_reports.remove("tutor_chat");
+    missing_task_report
+        .results
+        .retain(|c| c.task != "tutor_chat");
+    missing_task_report.dataset_cases = missing_task_report.results.len();
     let res = check_promotion_gate(&missing_task_report);
     assert!(res.is_err(), "missing canonical task must fail gate");
     assert!(
@@ -606,6 +610,10 @@ fn test_promotion_gate_enforces_all_canonical_tasks_and_minimum_coverage() {
         .get_mut("course_preview")
         .unwrap()
         .total_cases = 0;
+    zero_cov_report
+        .results
+        .retain(|c| c.task != "course_preview");
+    zero_cov_report.dataset_cases = zero_cov_report.results.len();
     let res = check_promotion_gate(&zero_cov_report);
     assert!(res.is_err(), "zero coverage must fail gate");
     assert!(
@@ -633,19 +641,29 @@ fn zai_route() -> engine_core::promotion::LlmRoute {
     .unwrap()
 }
 
-/// One evaluated case whose single attempt the default route served.
-fn zai_case() -> engine_eval::CaseResult {
-    engine_eval::CaseResult {
-        id: "served".into(),
-        task: "course_brief_chat".into(),
-        passed: true,
-        served_models: vec!["glm-5.3-flash".into()],
-        attempt_count: 1,
-        provenance: Some(vec![engine_core::promotion::Provenance {
-            provider: "zai".into(),
-            model: "glm-5.3-flash".into(),
-            base_url: zai_route().base_url,
-        }]),
-        ..Default::default()
-    }
+/// One passing case per case each task report counts, each served once by the default route.
+fn zai_cases(tasks: &BTreeMap<String, TaskReport>) -> Vec<engine_eval::CaseResult> {
+    tasks
+        .iter()
+        .flat_map(|(task, t)| (0..t.total_cases).map(move |i| (task, i)))
+        .map(|(task, i)| engine_eval::CaseResult {
+            id: format!("{task}-{i}"),
+            task: task.clone(),
+            passed: true,
+            deterministic_passed: true,
+            attempts: vec![engine_eval::AttemptRecord {
+                attempt: 1,
+                outcome: "passed".into(),
+                ..Default::default()
+            }],
+            served_models: vec!["glm-5.3-flash".into()],
+            attempt_count: 1,
+            provenance: Some(vec![engine_core::promotion::Provenance {
+                provider: "zai".into(),
+                model: "glm-5.3-flash".into(),
+                base_url: zai_route().base_url,
+            }]),
+            ..Default::default()
+        })
+        .collect()
 }
