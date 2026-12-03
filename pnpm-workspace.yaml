@@ -1,5 +1,6 @@
 packages:
   - apps/*
+  - edge
 # Both postinstalls only print banners/funding notices; nothing the client needs.
 allowBuilds:
   browser-tabs-lock: false
