@@ -81,6 +81,9 @@ test -n "$apk"
 adb install -r "$apk"
 adb reverse tcp:18471 tcp:18471
 adb logcat -c
+# Stream logcat to disk so the log survives if the emulator dies mid-flow.
+mkdir -p mobile-screens/diagnostics
+nohup adb logcat -v threadtime > mobile-screens/diagnostics/logcat-live.txt 2>&1 &
 mise run client:mobile-test -- maestro/launch.yaml
 export MOBILE_EMAIL="mobile-${GITHUB_RUN_ID:-local}@example.test"
 maestro test --test-output-dir mobile-screens -e "EMAIL=$MOBILE_EMAIL" maestro/android-request-code.yaml
@@ -95,6 +98,33 @@ if grep -Ei 'CONSOLE.*(Content Security Policy|Refused to (execute|load|connect|
   echo "WebView reported a CSP or JavaScript error" >&2
   exit 1
 fi
+'''
+
+["client:android-diagnostics-start"]
+description = "Sample host memory and the biggest processes every 5s while the Android job runs"
+dir = "{{config_root}}/apps/client"
+run = '''
+set -eu
+mkdir -p mobile-screens/diagnostics
+nohup sh -c 'while true; do date -u +%FT%TZ; free -m; ps -eo pid,rss,vsz,comm --sort=-rss | head -n 12; echo; sleep 5; done' > mobile-screens/diagnostics/host-mem.txt 2>&1 &
+'''
+
+["client:android-diagnostics-collect"]
+description = "Save kernel OOM messages, emulator crash dumps and AVD config after the Android device test"
+dir = "{{config_root}}/apps/client"
+run = '''
+set -u
+out=mobile-screens/diagnostics
+mkdir -p "$out"
+sudo dmesg -T > "$out/host-dmesg.txt" 2>&1 || true
+free -m > "$out/host-free.txt" 2>&1 || true
+docker stats --no-stream > "$out/docker-stats.txt" 2>&1 || true
+ps -eo pid,rss,vsz,etime,args --sort=-rss | head -n 40 > "$out/host-ps.txt" 2>&1 || true
+cp -r /tmp/android-runner "$out/emulator-crash" 2>/dev/null || true
+cp "$HOME"/.android/avd/*.avd/config.ini "$out/avd-config.ini" 2>/dev/null || true
+cp "$HOME"/.android/avd/*.avd/*.log "$out/" 2>/dev/null || true
+adb devices -l > "$out/adb-devices.txt" 2>&1 || true
+grep -iE 'out of memory|oom|killed process' "$out/host-dmesg.txt" || echo "no host OOM in dmesg"
 '''
 
 ["client:ios-device-test"]
