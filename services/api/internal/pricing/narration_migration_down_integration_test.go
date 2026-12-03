@@ -3,11 +3,13 @@
 package pricing_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/datamonsterr/duolify/services/api/migrations"
+	"github.com/pressly/goose/v3"
 )
 
 const (
@@ -65,26 +67,46 @@ func TestNarrationProviderMigrationsDownAreReversibleUntilUsed(t *testing.T) {
 }
 
 // A write in flight when Down starts must be seen by its guard: Down waits for it, then refuses.
-func TestNarrationProviderMigrationsDownWaitForInFlightWriters(t *testing.T) {
+func TestPricingMigrationDownsWaitForInFlightWriters(t *testing.T) {
+	audit := func(version string) string {
+		return "INSERT INTO pricing_audit(actor_id,action,version,change_class,reason,request_id) VALUES (repeat('a',64),'version_created','" +
+			version + "','non_adverse','in-flight reference','pricing-down-race')"
+	}
+	versionKept := func(version string) string {
+		return "SELECT EXISTS (SELECT 1 FROM pricing_versions WHERE version='" + version + "') AND EXISTS (SELECT 1 FROM pricing_quote_policies WHERE version='" + version + "')"
+	}
+	downTo := func(target int64) func(context.Context, *goose.Provider) error {
+		return func(ctx context.Context, p *goose.Provider) error { _, err := p.DownTo(ctx, target); return err }
+	}
 	cases := []struct {
-		name   string
-		target int64
-		write  []string
+		name  string
+		setup int64 // roll back to this version before the writer starts (0: none)
+		down  func(context.Context, *goose.Provider) error
+		write []string
+		kept  string
 	}{
-		{"budget ledger", narrationBudgetMigration - 1, []string{
+		{"budget ledger", 0, downTo(narrationBudgetMigration - 1), []string{
 			"INSERT INTO openrouter_narration_budget_ledger(occurred_at, usd_nanos) VALUES (now(), 1000)",
-		}},
-		{"cost audit reference", narrationBudgetMigration, []string{
+		}, "SELECT EXISTS (SELECT 1 FROM openrouter_narration_budget_ledger)"},
+		{"cost audit reference", 0, downTo(narrationBudgetMigration), []string{
 			"LOCK TABLE pricing_quote_policies IN ROW EXCLUSIVE MODE",
-			"INSERT INTO pricing_audit(actor_id,action,version,change_class,reason,request_id) VALUES (repeat('a',64),'version_created','" +
-				narrationCostVersion + "','non_adverse','in-flight reference','narration-down-race')",
-		}},
+			audit(narrationCostVersion),
+		}, versionKept(narrationCostVersion)},
+		{"zai audit reference", zaiMigrationVersion, func(ctx context.Context, p *goose.Provider) error {
+			_, err := p.ApplyVersion(ctx, zaiMigrationVersion, false)
+			return err
+		}, []string{audit(zaiVersion)}, versionKept(zaiVersion)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
-			db, url := migratedZaiDB(t, "narration_race_"+strings.ReplaceAll(tc.name, " ", "_"))
+			db, url := migratedZaiDB(t, "pricing_race_"+strings.ReplaceAll(tc.name, " ", "_"))
 			provider := zaiGoose(t, url)
+			if tc.setup != 0 {
+				if _, err := provider.DownTo(ctx, tc.setup); err != nil {
+					t.Fatal(err)
+				}
+			}
 			writer, err := db.Pool.Begin(ctx)
 			if err != nil {
 				t.Fatal(err)
@@ -96,7 +118,7 @@ func TestNarrationProviderMigrationsDownWaitForInFlightWriters(t *testing.T) {
 				}
 			}
 			down := make(chan error, 1)
-			go func() { _, err := provider.DownTo(ctx, tc.target); down <- err }()
+			go func() { down <- tc.down(ctx, provider) }()
 			// Commit only once Down is blocked on a lock the writer holds.
 			deadline := time.Now().Add(30 * time.Second)
 			for {
@@ -119,11 +141,7 @@ func TestNarrationProviderMigrationsDownWaitForInFlightWriters(t *testing.T) {
 				t.Fatalf("Down must refuse once the in-flight write commits, got %v", err)
 			}
 			var kept bool
-			check := "SELECT EXISTS (SELECT 1 FROM openrouter_narration_budget_ledger)"
-			if tc.target == narrationBudgetMigration {
-				check = "SELECT EXISTS (SELECT 1 FROM pricing_versions WHERE version='" + narrationCostVersion + "') AND EXISTS (SELECT 1 FROM pricing_quote_policies WHERE version='" + narrationCostVersion + "')"
-			}
-			if err := db.Pool.QueryRow(ctx, check).Scan(&kept); err != nil || !kept {
+			if err := db.Pool.QueryRow(ctx, tc.kept).Scan(&kept); err != nil || !kept {
 				t.Fatalf("refused Down lost guarded data: %v", err)
 			}
 		})
