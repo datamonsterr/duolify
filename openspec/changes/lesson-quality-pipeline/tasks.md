@@ -2,12 +2,12 @@ Each group is one ticket and one PR. TDD order inside each: e2e, integration, un
 
 ## 1. Teaching core and lesson context (engine only; ticket LQ-1)
 
-- [ ] 1.1 Unit tests: the lesson prompt contains the teaching contract and the length targets; context JSON has only the allowed keys; no `limits` or deadline text; history capped at 5.
-- [ ] 1.2 Rewrite `LESSON_SHAPE` with the teaching contract (design D4, about 120 tokens) and slide and question targets taken from a `lesson_length` argument (default `medium`). Same text in `routed_lesson_prompt` core.
-- [ ] 1.3 Replace `format!("{context:?}")` in `engine-server` `generate_lesson` with a compact JSON builder (D11).
-- [ ] 1.4 Narration bound 3.3 words per second; the prompt says at least 300 ms per word (D12). Update fixtures that break.
-- [ ] 1.5 Static quality checks (visible words per Slide, wpm 110 to 200, narration-to-screen overlap at most 0.6): return warning codes; record them on `$ai_generation` `quality_warnings`; never trigger a repair.
-- [ ] 1.6 `mise run engine:lint`, `engine:test`, `engine:eval` (offline) pass; update the promotion fingerprint.
+- [x] 1.1 Unit tests: the lesson prompt contains the teaching contract and the length targets; context JSON has only the allowed keys; no `limits` or deadline text; history capped at 5.
+- [x] 1.2 Rewrite `LESSON_SHAPE` with the teaching contract (design D4, about 120 tokens) and slide and question targets taken from a `lesson_length` argument (default `medium`). Same text in `routed_lesson_prompt` core.
+- [x] 1.3 Replace `format!("{context:?}")` in `engine-server` `generate_lesson` with a compact JSON builder (D11).
+- [x] 1.4 Narration bound 3.3 words per second; the prompt says at least 330 ms per word (D12). Update fixtures that break.
+- [x] 1.5 Static quality checks (visible words per Slide, wpm 110 to 200, narration-to-screen overlap at most 0.6): return warning codes; record them on `$ai_generation` `quality_warnings`; never trigger a repair.
+- [x] 1.6 `mise run engine:lint`, `engine:test`, `engine:eval` (offline) pass; update the promotion fingerprint.
 
 ## 2. Course plan (proto, api, engine; ticket LQ-2)
 
@@ -15,7 +15,7 @@ Each group is one ticket and one PR. TDD order inside each: e2e, integration, un
 - [x] 2.2 Integration: a plan that changes the structure, points forward or is missing is rejected with bounded fallback; Credits released on terminal failure; plans immutable.
 - [x] 2.3 Proto: `LessonPlan` on `LessonRef`; `clarifications` on `GenerateCourseOutlineRequest`; `buf lint`, `buf breaking`.
 - [x] 2.4 Engine: planner prompt (`outline::creation_prompt` successor) and validator; strict JSON schema in `structured.rs`; fixture provider output.
-- [x] 2.5 Engine: `course_plan` route in `models.toml` (stays `tencent/hy4-flash` low until 6.3), prices for candidates in `prices.toml`, alias so quotes keep matching.
+- [x] 2.5 Engine: `course_plan` route in `models.toml` (stays `tencent/hy4-flash` low on the OpenRouter route until 6.3; with `LLM_PROVIDER=zai` every text task runs on `glm-5.3-flash`, ADR 0030), prices for candidates in `prices.toml`, alias so quotes keep matching.
 - [x] 2.6 API: goose migration `lesson_plans` jsonb on Lesson stubs (rename after the newest migration on main before merge); store on create; send on `GenerateLesson`.
 - [x] 2.7 Data inventory, backup and export entries.
 
