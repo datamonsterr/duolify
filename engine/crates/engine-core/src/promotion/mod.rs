@@ -927,6 +927,27 @@ impl Default for Gate {
     }
 }
 
+/// Checks a report's dataset digest against the repository pin (`evals/pinned-datasets.toml`).
+/// `duolify-eval gate` and `duolify-eval promote` (through `Gate`) both apply this check.
+pub fn verify_dataset_pin(dataset: &str, revision: &str, sha256: &str) -> Result<(), String> {
+    check_dataset_pin(PINS, dataset, revision, sha256)
+}
+
+fn check_dataset_pin(
+    pins: &str,
+    dataset: &str,
+    revision: &str,
+    sha256: &str,
+) -> Result<(), String> {
+    let pins: HashMap<String, HashMap<String, String>> =
+        toml::from_str(pins).map_err(|_| "pins unreadable".to_string())?;
+    match pins.get(dataset).and_then(|revs| revs.get(revision)) {
+        Some(digest) if digest.eq_ignore_ascii_case(sha256) => Ok(()),
+        Some(_) => Err("dataset digest differs from the repository pin".into()),
+        None => Err("dataset revision is not pinned in the repository".into()),
+    }
+}
+
 fn evaluate(
     raw: &str,
     current_fingerprint: &str,
@@ -960,16 +981,13 @@ fn evaluate(
     if !is_hex(&report.dataset_revision, 40) {
         return reject("dataset revision is not a 40-character commit");
     }
-    let pins: HashMap<String, HashMap<String, String>> =
-        toml::from_str(pins).map_err(|_| Denial::EvidenceRejected("pins unreadable".into()))?;
-    let pinned = pins
-        .get(&report.dataset)
-        .and_then(|revs| revs.get(&report.dataset_revision));
-    match pinned {
-        Some(digest) if digest.eq_ignore_ascii_case(&report.dataset_sha256) => {}
-        Some(_) => return reject("dataset digest differs from the repository pin"),
-        None => return reject("dataset revision is not pinned in the repository"),
-    }
+    check_dataset_pin(
+        pins,
+        &report.dataset,
+        &report.dataset_revision,
+        &report.dataset_sha256,
+    )
+    .map_err(Denial::EvidenceRejected)?;
     // A sample can skip every must-block row of a screen; only the whole pinned set promotes.
     if let Some(task) = report
         .exempt_skipped

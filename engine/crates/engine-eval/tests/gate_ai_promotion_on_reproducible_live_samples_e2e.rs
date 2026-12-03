@@ -465,6 +465,28 @@ fn promotion_gate_cli_subcommand_verifies_report() {
     let valid_stdout = String::from_utf8_lossy(&output_valid.stdout);
     assert!(valid_stdout.contains("promotion gate: PASSED"));
 
+    // 3b. A report whose dataset digest differs from the repository pin fails the gate, as it
+    // fails promote.
+    let mut mismatched = valid_report.clone();
+    mismatched["dataset_sha256"] = "0".repeat(64).into();
+    let mismatched_path = temp_dir.join("digest_mismatch.json");
+    std::fs::write(&mismatched_path, serde_json::to_vec(&mismatched).unwrap()).unwrap();
+    let output = Command::new(bin)
+        .arg("gate")
+        .arg(&mismatched_path)
+        .env_remove("LLM_PROVIDER")
+        .output()
+        .expect("failed to execute duolify-eval gate");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !output.status.success(),
+        "digest mismatch must fail the gate"
+    );
+    assert!(
+        stderr.contains("dataset digest differs from the repository pin"),
+        "{stderr}"
+    );
+
     for verified in [None, Some(false)] {
         let mut unverified = valid_report.clone();
         unverified
@@ -644,10 +666,12 @@ fn promotion_gate_cli_subcommand_verifies_report() {
 fn pinned_valid_report() -> serde_json::Value {
     const DATASET: &str = "datamonsterr/duolify-golden";
     const REV: &str = "d902ce8cfacc2abf8d585930e2a15d471515b07a";
+    const SHA: &str = "202ac078afc07c9adf1f74eb289c458215088acb005a12538c6051abb7e79ed5";
     let cases = engine_core::promotion::pinned_cases(DATASET, REV).unwrap();
     let mut report = serde_json::json!({
         "timestamp_millis": 1000, "dataset": DATASET, "dataset_revision": REV,
-        "dataset_source": "hf", "dataset_verified": true, "prompt_revision": "head",
+        "dataset_source": "hf", "dataset_verified": true, "dataset_sha256": SHA,
+        "prompt_revision": "head",
         "provider": "live", "status": "passed", "live_promoted": true, "passed": true,
         "critical_failure": false, "budget_exceeded": false, "dataset_cases": cases.len(),
         "task_reports": {}, "exempt_skipped": {}, "exempt_cases": [],

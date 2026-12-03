@@ -43,6 +43,12 @@ async fn main() -> Result<()> {
         let key_var = engine_core::LlmConfig::from_env()?.provider.key_var();
         let key_present = std::env::var(key_var).is_ok_and(|k| !k.trim().is_empty());
         if engine_eval::check_live_gate(&report, key_present)? {
+            engine_core::promotion::verify_dataset_pin(
+                &report.dataset,
+                &report.dataset_revision,
+                &report.dataset_sha256,
+            )
+            .map_err(|why| anyhow::anyhow!("promotion gate failed: {why}"))?;
             println!("promotion gate: PASSED ({})", resolved.display());
         } else {
             let reason = &report.status;
