@@ -47,7 +47,7 @@ An epic controller is a Claude session that owns one epic (`E<n>`) end to end. I
 
 ## Host resources
 
-Parallel epics share one disk and a small `/tmp` tmpfs. Rust agents use `CARGO_TARGET_DIR=/home/dat/.cache/<epic>-target` and `RUSTC_WRAPPER=` (empty); nothing large goes in `/tmp`. Delete your target dirs and extra Go caches when the epic finishes. On "no space left on device", stop and tell the parent rather than retrying. If you see "no field `deadline_unix_ms`" (stale generated proto), run `cargo clean -p engine-proto`.
+Parallel epics share one disk and a small `/tmp` tmpfs. Rust agents use `CARGO_TARGET_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/<epic>-target"` and `RUSTC_WRAPPER=` (empty); nothing large goes in `/tmp`. For local QA checks, wrap commands with `mise run qa:run -- <command>` so `TMPDIR`/`GOTMPDIR` inherit disk temp space, Playwright/pnpm/Go reuse shared managed caches instead of per-PR `/tmp` downloads or `/tmp/.pnpm-store`, and disposable scratch cleans up on exit. Delete your target dirs and extra Go caches when the epic finishes. On "no space left on device", stop and tell the parent rather than retrying. If you see "no field `deadline_unix_ms`" (stale generated proto), run `cargo clean -p engine-proto`.
 
 ## Never
 

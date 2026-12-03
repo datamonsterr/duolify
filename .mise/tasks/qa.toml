@@ -1,0 +1,14 @@
+# Local QA hygiene wrapper: inherits disk TMPDIR, reuses managed caches, and
+# cleans disposable scratch created by the command on exit.
+
+["qa:run"]
+description = "Run a local QA command with disk TMPDIR, shared Playwright/pnpm/Go caches, and disposable scratch cleanup"
+run = "bash scripts/qa/run.sh"
+
+["qa:test"]
+description = "Run unit tests for the local QA hygiene wrapper"
+run = "bash scripts/qa/run.test.sh"
+
+["qa:lint"]
+description = "Shellcheck local QA scripts"
+run = "shellcheck scripts/qa/*.sh"
