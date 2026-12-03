@@ -1946,7 +1946,7 @@ impl EngineService for Service {
         let parts: RpcStream<Part> = if req.guarded_questions.is_empty() {
             let plan = chat::plan(&ctx);
             let sent_len = plan.user.len() + plan.system.as_ref().map_or(0, String::len);
-            let (stream, route) = engine_core::eval::stream_bounded_system(
+            let (stream, mut route) = engine_core::eval::stream_bounded_system(
                 &self.router,
                 "chat",
                 plan.system,
@@ -1961,7 +1961,13 @@ impl EngineService for Service {
                 input_tokens: l.input_tokens,
                 output_tokens: l.output_tokens,
             });
-            Box::pin(chat::stream::reconcile(stream, route, sent_len, bounds).map(Ok))
+            let failed = route.failed.take().map(|attempt| Part::GuardedUsage {
+                attempt,
+                estimated: false,
+                terminal: false,
+            });
+            let parts = chat::stream::reconcile(stream, route, sent_len, bounds);
+            Box::pin(futures::stream::iter(failed).chain(parts).map(Ok))
         } else {
             let limits = limits.ok_or_else(|| Status::invalid_argument("missing chat quote"))?;
             let questions: Vec<_> = req
@@ -2275,6 +2281,14 @@ impl EngineService for Service {
         )
         .await
         .map_err(|_| Status::invalid_argument("invalid brief turn or bounds"))?;
+        if outcome.rate_limited {
+            tracing::warn!(
+                code = "rate_limited",
+                attempts = outcome.attempts.len(),
+                "course brief provider failed"
+            );
+            return Err(Status::resource_exhausted("rate_limited"));
+        }
         let attempts = outcome
             .attempts
             .into_iter()

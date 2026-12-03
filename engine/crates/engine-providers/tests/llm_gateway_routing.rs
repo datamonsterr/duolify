@@ -401,3 +401,104 @@ async fn a_stream_error_before_or_after_a_delta_is_one_request_and_never_replaye
         assert_eq!(direct.received_requests().await.unwrap().len(), 1);
     }
 }
+
+#[tokio::test]
+async fn the_direct_leg_never_follows_a_redirect_behind_a_gateway() {
+    for kind in KINDS {
+        let gateway = MockServer::start().await;
+        let direct = MockServer::start().await;
+        let elsewhere = MockServer::start().await;
+        Mock::given(path(direct_chat(kind)))
+            .respond_with(
+                ResponseTemplate::new(307).insert_header("location", elsewhere.uri().as_str()),
+            )
+            .expect(1)
+            .mount(&direct)
+            .await;
+        let error = gateway_provider(kind, &direct, &gateway)
+            .complete_route(&direct_route(kind), "private note", 200)
+            .await
+            .unwrap_err();
+        assert_eq!(GatewayError::of(&error), Some(&GatewayError::Status(307)));
+        assert!(elsewhere.received_requests().await.unwrap().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_route_with_model_fallbacks_is_one_request_behind_a_gateway() {
+    for kind in KINDS {
+        let gateway = MockServer::start().await;
+        let direct = MockServer::start().await;
+        let cfg = match kind {
+            LlmProviderKind::Zai => LlmConfig::from_lookup(|_| None).unwrap(),
+            LlmProviderKind::OpenRouter => LlmConfig::openrouter(),
+        };
+        let route = engine_core::Models::embedded()
+            .unwrap()
+            .with_llm(&cfg)
+            .tasks["setup_chat"]
+            .primary_route();
+        assert!(!route.fallbacks.is_empty());
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(400))
+            .mount(&gateway)
+            .await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(400))
+            .mount(&direct)
+            .await;
+        let error = gateway_provider(kind, &direct, &gateway)
+            .complete_route(&route, "q", 200)
+            .await
+            .unwrap_err();
+        assert_eq!(GatewayError::of(&error), Some(&GatewayError::Status(400)));
+        assert_eq!(gateway.received_requests().await.unwrap().len(), 1);
+        // Without a gateway the provider keeps main's sequential model chain.
+        assert!(
+            direct_provider(kind, &direct)
+                .complete_route(&route, "q", 200)
+                .await
+                .is_err()
+        );
+        assert_eq!(
+            direct.received_requests().await.unwrap().len(),
+            1 + route.fallbacks.len()
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_undecodable_stream_line_is_a_sanitized_transport_failure() {
+    for kind in KINDS {
+        let gateway = MockServer::start().await;
+        let direct = MockServer::start().await;
+        let garbage =
+            ResponseTemplate::new(200).set_body_raw("data: {not json\n\n", "text/event-stream");
+        Mock::given(method("POST"))
+            .respond_with(garbage.clone())
+            .mount(&gateway)
+            .await;
+        Mock::given(method("POST"))
+            .respond_with(garbage)
+            .mount(&direct)
+            .await;
+        let provider = gateway_provider(kind, &direct, &gateway);
+        for (route, expected) in [
+            (
+                task_route(kind),
+                GatewayError::Unavailable(GatewayReason::TransportError),
+            ),
+            (direct_route(kind), GatewayError::Transport),
+        ] {
+            let first = provider
+                .stream_route(&route, "q")
+                .await
+                .unwrap()
+                .next()
+                .await
+                .unwrap()
+                .unwrap_err();
+            assert_eq!(GatewayError::of(&first), Some(&expected));
+        }
+    }
+}

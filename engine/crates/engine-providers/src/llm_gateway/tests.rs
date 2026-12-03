@@ -22,6 +22,26 @@ fn unset_gateway_is_direct() {
 }
 
 #[test]
+fn a_token_is_only_decoded_when_the_url_enables_the_gateway() {
+    use std::{ffi::OsString, os::unix::ffi::OsStringExt};
+    let not_utf8 = || Some(OsString::from_vec(vec![0xff, 0xfe]));
+    for url in [None, Some(OsString::new())] {
+        assert!(
+            GatewayConfig::from_vars(ZAI, url, not_utf8())
+                .unwrap()
+                .is_none()
+        );
+    }
+    let url = Some(OsString::from(
+        "https://gateway.ai.cloudflare.com/v1/a/g/custom-zai",
+    ));
+    let error = GatewayConfig::from_vars(ZAI, url, not_utf8())
+        .err()
+        .unwrap();
+    assert!(error.to_string().contains("LLM_GATEWAY_TOKEN"));
+}
+
+#[test]
 fn joins_the_chat_endpoint_under_each_provider_gateway_root() {
     let cases = [
         (

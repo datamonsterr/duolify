@@ -527,6 +527,9 @@ pub struct StreamRoute {
     pub model: String,
     pub fallback_used: bool,
     pub transport: Option<crate::LlmTransport>,
+    /// A gateway attempt that failed before any delta: possibly billed, its usage unknown, and
+    /// settled ahead of the reply it fell back from.
+    pub failed: Option<crate::credits::Attempt>,
 }
 
 /// Stream with first-token timeout, idle timeout, and no post-delta fallback.
@@ -582,6 +585,7 @@ pub async fn stream_bounded_system(
     first_token_timeout: Duration,
     idle_timeout: Duration,
 ) -> Result<(CompletionStream, StreamRoute)> {
+    let mut worst_case_nanos = 0;
     if let Some(l) = limits {
         validate_limits(l)?;
         if input.len() + system.as_ref().map_or(0, String::len) > l.input_tokens as usize {
@@ -598,6 +602,7 @@ pub async fn stream_bounded_system(
         if worst > l.max_cost_nanos {
             bail!("worst-case cost exceeds USD cap");
         }
+        worst_case_nanos = worst;
         if l.deadline_unix_ms != 0 {
             let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
             if u128::from(l.deadline_unix_ms) <= now {
@@ -624,29 +629,32 @@ pub async fn stream_bounded_system(
     };
 
     let primary_transport = crate::LlmTransport::for_attempt(router.primary.as_ref(), None);
-    let primary_res = router
-        .primary
-        .stream_route(&route(false, false), input)
-        .await;
-
     let primary_route = StreamRoute {
         provider: router.primary.name().into(),
         model: model.model.clone(),
         fallback_used: false,
         transport: primary_transport,
+        failed: None,
     };
+    // Opening the stream and its first event share one budget, so a provider or gateway that
+    // stalls before its response headers cannot bypass the first-token timer.
     // `Err(None)`: the first token timed out or the stream ended before any delta.
-    let primary = match primary_res {
-        Ok(primary_stream) => {
-            let mut primary_stream = crate::with_transport(primary_stream, primary_transport);
-            match tokio::time::timeout(effective_first_to, primary_stream.next()).await {
-                Ok(Some(Ok(event))) => Ok((primary_stream, event)),
-                Ok(Some(Err(error))) => Err(Some(error)),
-                _ => Err(None),
-            }
+    let started = std::time::Instant::now();
+    let primary = tokio::time::timeout(effective_first_to, async {
+        let stream = router
+            .primary
+            .stream_route(&route(false, false), input)
+            .await
+            .map_err(Some)?;
+        let mut stream = crate::with_transport(stream, primary_transport);
+        match stream.next().await {
+            Some(Ok(event)) => Ok((stream, event)),
+            Some(Err(error)) => Err(Some(error)),
+            None => Err(None),
         }
-        Err(error) => Err(Some(error)),
-    };
+    })
+    .await
+    .unwrap_or(Err(None));
     let (underlying, first_event, route) = match primary {
         Ok((primary_stream, event)) => (primary_stream, Some(Ok(event)), primary_route),
         Err(error) => {
@@ -658,24 +666,52 @@ pub async fn stream_bounded_system(
             {
                 return Err(crate::GatewayError::RateLimited.into());
             }
-            let after = (primary_transport == Some(crate::LlmTransport::Gateway))
-                .then(|| {
-                    error.as_ref().map_or(
-                        Some(crate::GatewayReason::Timeout),
-                        crate::GatewayError::reason,
-                    )
-                })
-                .flatten();
+            // The gateway attempt is one quoted attempt: settle it, and fall back only when the
+            // quote has a second one.
+            let failed = (primary_transport == Some(crate::LlmTransport::Gateway)).then(|| {
+                crate::credits::Attempt {
+                    provider: primary_route.provider.clone(),
+                    model: primary_route.model.clone(),
+                    latency_ms: u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX),
+                    attempt: 1,
+                    usage_unavailable: true,
+                    worst_case_nanos,
+                    error_code: Some(
+                        error
+                            .as_ref()
+                            .map_or("timeout", |e| sanitize_error_code(&e.to_string()))
+                            .into(),
+                    ),
+                    transport: primary_transport,
+                    ..Default::default()
+                }
+            });
+            if failed.is_some() && limits.is_some_and(|l| l.max_attempts < 2) {
+                return Err(
+                    error.unwrap_or_else(|| anyhow::Error::new(StreamFailure::FirstTokenTimeout))
+                );
+            }
+            let after = failed.as_ref().and_then(|_| {
+                error.as_ref().map_or(
+                    Some(crate::GatewayReason::Timeout),
+                    crate::GatewayError::reason,
+                )
+            });
             let transport = crate::LlmTransport::for_attempt(router.fallback.as_ref(), after);
-            let fallback_stream = router
-                .fallback
-                .stream_route(&route(true, after.is_some()), input)
-                .await?;
+            let fallback_stream = tokio::time::timeout(
+                first_token_timeout,
+                router
+                    .fallback
+                    .stream_route(&route(true, after.is_some()), input),
+            )
+            .await
+            .map_err(|_| StreamFailure::FirstTokenTimeout)??;
             let fallback_route = StreamRoute {
                 provider: router.fallback.name().into(),
                 model: model.fallback_model.clone(),
                 fallback_used: true,
                 transport,
+                failed,
             };
             (
                 crate::with_transport(fallback_stream, transport),

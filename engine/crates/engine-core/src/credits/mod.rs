@@ -54,7 +54,7 @@ pub fn check_usage(l: &Limits, input: u32, output: u32, write: u32, read: u32) -
     }
     Ok(cost)
 }
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Attempt {
     pub provider: String,
     pub model: String,

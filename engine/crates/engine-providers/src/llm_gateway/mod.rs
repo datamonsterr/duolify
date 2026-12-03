@@ -12,6 +12,7 @@ use anyhow::{Context, Result, ensure};
 use engine_core::{GatewayError, GatewayReason, LlmProviderKind};
 use reqwest::{Client, RequestBuilder, Response, StatusCode, Url, header::HeaderValue};
 use serde_json::Value;
+use std::ffi::OsString;
 
 #[cfg(test)]
 mod tests;
@@ -27,14 +28,49 @@ impl GatewayConfig {
     /// `LLM_GATEWAY_URL` and `LLM_GATEWAY_TOKEN` for the configured provider; `None` (direct,
     /// exactly as without a gateway) when the URL is unset.
     pub fn from_env(provider: LlmProviderKind) -> Result<Option<Self>> {
-        let read = |name| match std::env::var(name) {
-            Ok(value) => Ok(Some(value)),
-            Err(std::env::VarError::NotPresent) => Ok(None),
-            Err(std::env::VarError::NotUnicode(_)) => anyhow::bail!("invalid UTF-8 in {name}"),
-        };
-        let url = read("LLM_GATEWAY_URL")?;
-        let token = read("LLM_GATEWAY_TOKEN")?;
+        Self::from_vars(
+            provider,
+            std::env::var_os("LLM_GATEWAY_URL"),
+            std::env::var_os("LLM_GATEWAY_TOKEN"),
+        )
+    }
+
+    /// The token is decoded only when the URL enables the gateway; otherwise it is ignored.
+    fn from_vars(
+        provider: LlmProviderKind,
+        url: Option<OsString>,
+        token: Option<OsString>,
+    ) -> Result<Option<Self>> {
+        let url = url
+            .map(|url| {
+                url.into_string()
+                    .ok()
+                    .context("invalid UTF-8 in LLM_GATEWAY_URL")
+            })
+            .transpose()?;
+        if url.as_deref().is_none_or(|url| url.trim().is_empty()) {
+            return Ok(Self::disabled(token.is_some_and(|token| !token.is_empty())));
+        }
+        let token = token
+            .map(|token| {
+                token
+                    .into_string()
+                    .ok()
+                    .context("invalid LLM_GATEWAY_TOKEN")
+            })
+            .transpose()?;
         Self::parse(provider, url.as_deref(), token.as_deref())
+    }
+
+    /// No gateway; a leftover token is ignored with a warning, so rollback is unsetting the URL.
+    fn disabled(token_set: bool) -> Option<Self> {
+        if token_set {
+            tracing::warn!(
+                event = "llm_gateway_disabled",
+                "LLM_GATEWAY_TOKEN is set without LLM_GATEWAY_URL; calling LLM_BASE_URL directly"
+            );
+        }
+        None
     }
 
     /// The environment path: only an HTTPS `gateway.ai.cloudflare.com` root whose provider
@@ -48,13 +84,9 @@ impl GatewayConfig {
     ) -> Result<Option<Self>> {
         let url = url.map(str::trim).unwrap_or_default();
         if url.is_empty() {
-            if token.is_some_and(|token| !token.trim().is_empty()) {
-                tracing::warn!(
-                    event = "llm_gateway_disabled",
-                    "LLM_GATEWAY_TOKEN is set without LLM_GATEWAY_URL; calling LLM_BASE_URL directly"
-                );
-            }
-            return Ok(None);
+            return Ok(Self::disabled(
+                token.is_some_and(|token| !token.trim().is_empty()),
+            ));
         }
         let base = base_url(url)?;
         ensure!(
@@ -150,6 +182,10 @@ impl Gateway {
             .retry(reqwest::retry::never())
             .build()?;
         Ok(Self { config, client })
+    }
+
+    pub(crate) fn client(&self) -> &Client {
+        &self.client
     }
 
     /// The gateway leg of one chat request, before the provider's own credentials are added.

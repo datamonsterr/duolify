@@ -77,6 +77,7 @@ async fn serve(
             "tutor_chat",
             "note_enrich",
             "transcribe",
+            "course_brief_chat",
         ])),
     });
     let task = tokio::spawn(async move {
@@ -206,8 +207,11 @@ async fn openrouter_gateway_502_recovers_directly_before_the_first_delta() {
     let (mut client, task) = serve(&OPENROUTER, &direct, Some(&gateway)).await;
     let events = chat_events(&mut client).await;
     assert!(
-        matches!(events.as_slice(), [Event::Delta(text), Event::Usage(usage)]
-        if text == delta && usage.provider == "openrouter"
+        matches!(events.as_slice(), [Event::Attempt(failed), Event::Delta(text), Event::Usage(usage)]
+        if failed.attempt == 1 && failed.usage_unavailable && !failed.delivered
+            && failed.model == "tencent/hy4-flash" && failed.error_code == "provider_outage"
+            && route_of(failed) == Some((transport::Route::Gateway, transport::Reason::None))
+            && text == delta && usage.provider == "openrouter"
             && usage.model == "z-ai/glm-5.3-flash"
             && usage.llm_transport.as_ref().is_some_and(|t| t.gateway_fallback
                 && t.route() == transport::Route::Direct
@@ -461,5 +465,38 @@ async fn transcription_stays_direct_with_zdr_when_the_gateway_is_configured() {
     assert_eq!(body["provider"], case["provider"]);
     assert_eq!(body["input_audio"], case["input_audio"]);
     assert!(gateway.received_requests().await.unwrap().is_empty());
+    task.abort();
+}
+
+#[tokio::test]
+async fn a_course_brief_gateway_rate_limit_is_resource_exhausted() {
+    let gateway = MockServer::start().await;
+    let direct = MockServer::start().await;
+    Mock::given(path(format!("{ZAI_GATEWAY}{CHAT}")))
+        .respond_with(ResponseTemplate::new(429))
+        .mount(&gateway)
+        .await;
+    let (mut client, task) = serve(&ZAI, &direct, Some(&gateway)).await;
+    let status = client
+        .course_brief_chat(pb::CourseBriefChatRequest {
+            brief: Some(pb::CourseBrief::default()),
+            current_step: "topic".into(),
+            answer: "Astronomy".into(),
+            limits: Some(pb::CourseBriefLimits {
+                input_tokens: 2000,
+                output_tokens: 1000,
+                attempt_timeout_ms: 3000,
+                max_attempts: 3,
+                max_cost_nanos: 2_100_000,
+                input_nanos_per_token: 100,
+                output_nanos_per_token: 500,
+            }),
+            ..Default::default()
+        })
+        .await
+        .expect_err("a rate limit ends the call");
+    assert_eq!(status.code(), tonic::Code::ResourceExhausted);
+    assert_eq!(gateway.received_requests().await.unwrap().len(), 1);
+    assert!(direct.received_requests().await.unwrap().is_empty());
     task.abort();
 }

@@ -279,6 +279,9 @@ async fn course_brief_attempts_follow_the_same_gateway_rules() {
     let (sent, outcome) = run(Gatewayed::new(vec![Step::Fail(GatewayError::RateLimited)])).await;
     assert_eq!(sent, [false]);
     assert!(outcome.result.is_none());
+    // Terminal and typed, with its attempt kept.
+    assert!(outcome.rate_limited);
+    assert_eq!(outcome.attempts.len(), 1);
     let (sent, outcome) = run(Gatewayed::new(vec![
         Step::Fail(UNAVAILABLE),
         Step::Answer("{\"is_vague\":false}"),
@@ -286,4 +289,57 @@ async fn course_brief_attempts_follow_the_same_gateway_rules() {
     .await;
     assert_eq!(sent, [false, true]);
     assert!(outcome.result.is_some());
+}
+
+#[tokio::test]
+async fn a_gateway_stalled_before_headers_hits_the_first_token_timer_and_is_settled() {
+    let provider = Gatewayed::new(vec![Step::Hang, Step::Answer("hi")]);
+    let limits = limits(2, 5000);
+    let (stream, route) = stream_bounded_routed(
+        &router(&provider),
+        "chat",
+        "q",
+        Some(&limits),
+        Duration::from_millis(300),
+        Duration::from_secs(2),
+    )
+    .await
+    .unwrap();
+    assert_eq!(provider.sent(), [false, true]);
+    assert_eq!(
+        route.transport,
+        Some(LlmTransport::Direct(GatewayReason::Timeout))
+    );
+    // The stalled gateway request is a possibly billed attempt the API settles ahead of the reply.
+    let failed = route.failed.expect("failed gateway attempt");
+    assert_eq!(
+        (failed.attempt, failed.usage_unavailable, failed.delivered),
+        (1, true, false)
+    );
+    assert_eq!(failed.error_code.as_deref(), Some("timeout"));
+    assert_eq!(failed.transport, Some(LlmTransport::Gateway));
+    assert!(failed.worst_case_nanos > 0);
+    let events: Vec<_> = stream.collect().await;
+    assert!(matches!(&events[0], Ok(StreamEvent::Delta(t)) if t == "hi"));
+}
+
+#[tokio::test]
+async fn a_one_attempt_stream_quote_never_falls_back_after_a_gateway_failure() {
+    let provider = Gatewayed::new(vec![Step::Fail(UNAVAILABLE)]);
+    let error = stream_bounded_routed(
+        &router(&provider),
+        "chat",
+        "q",
+        Some(&limits(1, 5000)),
+        Duration::from_secs(2),
+        Duration::from_secs(2),
+    )
+    .await
+    .err()
+    .unwrap();
+    assert_eq!(
+        GatewayError::reason(&error),
+        Some(GatewayReason::Unavailable)
+    );
+    assert_eq!(provider.sent(), [false]);
 }

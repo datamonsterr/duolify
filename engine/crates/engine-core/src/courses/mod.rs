@@ -122,6 +122,8 @@ pub struct Attempt {
 pub struct Outcome {
     pub result: Option<TurnResult>,
     pub attempts: Vec<Attempt>,
+    /// The last attempt was rate limited (HTTP 429): terminal, surfaced as `ResourceExhausted`.
+    pub rate_limited: bool,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -144,6 +146,7 @@ pub async fn process(
         return Ok(Outcome {
             result: Some(apply(brief, step, answer, true, follow_up, false)?),
             attempts: vec![],
+            rate_limited: false,
         });
     }
     if limits.max_attempts == 0
@@ -243,7 +246,11 @@ pub async fn process(
             latency_ms: u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX),
         });
         if rate_limited {
-            break;
+            return Ok(Outcome {
+                result: None,
+                attempts,
+                rate_limited: true,
+            });
         }
         if let Some(classification) = classification {
             return Ok(Outcome {
@@ -256,12 +263,14 @@ pub async fn process(
                     classification.is_vague,
                 )?),
                 attempts,
+                rate_limited: false,
             });
         }
     }
     Ok(Outcome {
         result: None,
         attempts,
+        rate_limited: false,
     })
 }
 #[cfg(test)]

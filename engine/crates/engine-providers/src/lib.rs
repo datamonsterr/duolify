@@ -82,7 +82,11 @@ impl HttpProvider {
             if self.anthropic {
                 bail!("the direct Anthropic route has no AI Gateway");
             }
-            self.gateway = Some(Gateway::new(config)?);
+            let gateway = Gateway::new(config)?;
+            // Both legs: no redirect can resend a private body elsewhere, and no client retry
+            // can add an upstream request the caller did not count.
+            self.client = gateway.client().clone();
+            self.gateway = Some(gateway);
         }
         Ok(self)
     }
@@ -96,9 +100,10 @@ impl HttpProvider {
             .expect("static client config");
         self
     }
-    /// Single-model routes for a fallback chain; `None` when the route is already one model.
+    /// Single-model routes for a fallback chain; `None` when the route is already one model, or
+    /// behind an AI Gateway, where one call is one upstream request and the caller owns retries.
     fn chain(&self, route: &Route) -> Option<Vec<Route>> {
-        if self.anthropic || route.fallbacks.is_empty() {
+        if self.anthropic || self.gateway.is_some() || route.fallbacks.is_empty() {
             return None;
         }
         Some(
@@ -277,15 +282,6 @@ impl Leg {
     }
 }
 
-/// A gateway-side failure or rate limit ends a provider chain: the bounded caller decides what
-/// the next upstream request is.
-fn ends_chain(error: &anyhow::Error) -> bool {
-    matches!(
-        GatewayError::of(error),
-        Some(GatewayError::Unavailable(_) | GatewayError::RateLimited)
-    )
-}
-
 /// OpenRouter answers audio on its own path under the same API root as chat completions.
 fn audio_url(chat_url: &str, endpoint: &str) -> String {
     let root = chat_url.find("/api/").map_or(chat_url, |i| &chat_url[..i]);
@@ -353,7 +349,6 @@ impl LlmProvider for HttpProvider {
             for sub in chain {
                 match self.complete_route(&sub, input, max_output).await {
                     Ok(done) => return Ok(done),
-                    Err(e) if ends_chain(&e) => return Err(e),
                     Err(e) => last = Some(e),
                 }
             }
@@ -463,7 +458,6 @@ impl LlmProvider for HttpProvider {
             for sub in chain {
                 match self.stream_route(&sub, input).await {
                     Ok(done) => return Ok(done),
-                    Err(e) if ends_chain(&e) => return Err(e),
                     Err(e) => last = Some(e),
                 }
             }
@@ -614,7 +608,7 @@ fn response_stream(
                             Ok(s) => s,
                             Err(e) => {
                                 return Some((
-                                    Err(e.into()),
+                                    Err(decode_error(leg, e)),
                                     (bytes, buffer, true, input, output, write, read, emitted),
                                 ));
                             }
@@ -629,7 +623,7 @@ fn response_stream(
                                 Ok(v) => v,
                                 Err(e) => {
                                     return Some((
-                                        Err(e.into()),
+                                        Err(decode_error(leg, e)),
                                         (bytes, buffer, true, input, output, write, read, emitted),
                                     ));
                                 }
@@ -765,6 +759,15 @@ fn response_stream(
         },
     );
     Box::pin(output)
+}
+/// An undecodable SSE line. Behind a gateway it is a sanitized transport failure, gateway-side
+/// on the gateway leg so the caller may send its next attempt direct.
+fn decode_error(leg: Leg, error: impl Into<anyhow::Error>) -> anyhow::Error {
+    match leg {
+        Leg::Plain => error.into(),
+        Leg::Gateway => GatewayError::Unavailable(GatewayReason::TransportError).into(),
+        Leg::Direct => GatewayError::Transport.into(),
+    }
 }
 /// Reasoning tokens bill as output. OpenAI-style `completion_tokens` already includes them;
 /// if a provider reports more reasoning than completion tokens they must be reported separately.

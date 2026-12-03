@@ -525,7 +525,7 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, owner, course str
 			case *enginev1.ChatEvent_Usage:
 				reported = e.Usage
 			case *enginev1.ChatEvent_Attempt:
-				if len(req.GetGuardedQuestions()) > 0 && int64(len(rejected)) < q.Bounds["max_attempts"] {
+				if int64(len(rejected)) < q.Bounds["max_attempts"] {
 					rejected = append(rejected, e.Attempt)
 				}
 			case *enginev1.ChatEvent_AnswerGuardHit:

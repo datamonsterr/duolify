@@ -80,6 +80,31 @@ func TestGuardedUsageKeepsProviderSpendWithoutChargingForTemplate(t *testing.T) 
 	}
 }
 
+// A gateway attempt that failed before any delta is settled at its worst case ahead of the reply.
+func TestSettlementIncludesAGatewayAttemptThatFailedBeforeTheReply(t *testing.T) {
+	q := testQuote()
+	reported := &enginev1.Usage{Provider: "anthropic", Model: "haiku", InputTokens: 120, OutputTokens: 30, FallbackUsed: true}
+	delivered := settlementUsage(q, 4000, "Hello", reported)
+	baseline, err := credits.CalculateSettlement(q, delivered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed := &enginev1.Usage{Provider: "anthropic", Model: "haiku", Attempt: 1, Component: "content", UsageUnavailable: true, ErrorCode: "timeout",
+		LlmTransport: &enginev1.LlmTransport{Route: enginev1.LlmTransport_ROUTE_GATEWAY, GatewayReason: enginev1.LlmTransport_REASON_NONE}}
+	settled := tutorUsage(q, 4000, "Hello", reported, []*enginev1.Usage{failed})
+	if len(settled) != 2 || !settled[0].GetUsageUnavailable() || settled[0].GetLlmTransport() != failed.GetLlmTransport() || settled[1].Attempt != 2 || !settled[1].Delivered {
+		t.Fatalf("settled attempts %+v", settled)
+	}
+	got, err := credits.CalculateSettlement(q, settled)
+	if err != nil || got.CostNanos <= baseline.CostNanos || got.ContentSpent != baseline.ContentSpent {
+		t.Fatalf("settlement %+v %v, baseline %+v", got, err, baseline)
+	}
+	// Without a gateway failure the settlement is main's single delivered attempt.
+	if plain := tutorUsage(q, 4000, "Hello", nil, nil); len(plain) != 1 || plain[0].Attempt != 1 {
+		t.Fatalf("plain settlement %+v", plain)
+	}
+}
+
 func TestSSEFramingEscapesNewlinesInData(t *testing.T) {
 	rec := httptest.NewRecorder()
 	writeEvent(rec, "delta", map[string]any{"text": "line1\nline2"})
