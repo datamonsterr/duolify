@@ -13,12 +13,13 @@
     {"id": "p6", "name": "Account"},
     {"id": "p7", "name": "Sharing & marketplace"},
     {"id": "p8", "name": "Course steering"},
-    {"id": "p9", "name": "Desktop & moderator"}
+    {"id": "p9", "name": "Desktop & moderator"},
+    {"id": "p10", "name": "E22 UI redesign"}
   ],
   "boards": {
     "Main.dc.html": {"x": 0, "y": 0, "w": 1600, "h": 3000, "title": "Overview · screen & state inventory", "page": "p0"},
     "Foundations.dc.html": {"x": 1720, "y": 0, "w": 1600, "h": 1500, "title": "Foundations · color, type, icons", "page": "p0"},
-    "Components.dc.html": {"x": 3440, "y": 0, "w": 1600, "h": 3200, "title": "Common components & states", "page": "p0"},
+    "Components.dc.html": {"x": 3440, "y": 0, "w": 1600, "h": 6100, "title": "Common components & states", "page": "p0"},
     "Flows.dc.html": {"x": 5160, "y": 0, "w": 1600, "h": 2000, "title": "User flows · all use cases", "page": "p0"},
     "S01-Welcome.dc.html": {"x": 0, "y": 0, "w": 2696, "h": 2080, "title": "S01–S02 Welcome & chat onboarding", "page": "p1"},
     "S03-Courses.dc.html": {"x": 0, "y": 2280, "w": 1776, "h": 2080, "title": "S03 Course catalog", "page": "p1"},
@@ -40,7 +41,20 @@
     "E16-Steer.dc.html": {"x": 0, "y": 0, "w": 2636, "h": 2080, "title": "E16 Course steering", "page": "p8"},
     "D1-Learn.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 960, "title": "Responsive page · learn shell", "page": "p9", "expand": "fill"},
     "D2-Player.dc.html": {"x": 1560, "y": 0, "w": 1440, "h": 960, "title": "Responsive page · lesson player", "page": "p9", "expand": "fill"},
-    "D3-Moderator.dc.html": {"x": 3120, "y": 0, "w": 1440, "h": 960, "title": "Responsive page · moderator console", "page": "p9", "expand": "fill"}
+    "D3-Moderator.dc.html": {"x": 3120, "y": 0, "w": 1440, "h": 960, "title": "Responsive page · moderator console", "page": "p9", "expand": "fill"},
+    "E22-BeforeAfter.dc.html": {"x": 0, "y": 0, "w": 2120, "h": 16030, "title": "E22 · before and after, every view", "page": "p10"},
+    "E22-UI01-Shell.dc.html": {"x": 2360, "y": 0, "w": 2700, "h": 2457, "title": "E22 UI-1 · shell, navigation, support rail", "page": "p10"},
+    "E22-UI02-Foundations.dc.html": {"x": 5700, "y": 0, "w": 2000, "h": 3477, "title": "E22 UI-2 · foundations: buttons, tabs, icons, toast", "page": "p10"},
+    "E22-UI03-Path.dc.html": {"x": 2360, "y": 3717, "w": 2700, "h": 2383, "title": "E22 UI-3 · learn path and course overflow", "page": "p10"},
+    "E22-UI04-Steer.dc.html": {"x": 5700, "y": 3717, "w": 2000, "h": 2269, "title": "E22 UI-4 · steer course dialog and sheet", "page": "p10"},
+    "E22-UI05-Player.dc.html": {"x": 2360, "y": 6340, "w": 2700, "h": 2364, "title": "E22 UI-5 · lesson player, focused shell", "page": "p10"},
+    "E22-UI06-Sheets.dc.html": {"x": 5700, "y": 6340, "w": 2200, "h": 3284, "title": "E22 UI-6 · Ask tutor and Quick note", "page": "p10"},
+    "E22-UI07-Test-Finish.dc.html": {"x": 2360, "y": 9864, "w": 3100, "h": 2269, "title": "E22 UI-7 · lesson test and finish", "page": "p10"},
+    "E22-UI08-Courses-Create.dc.html": {"x": 5700, "y": 9864, "w": 3100, "h": 3320, "title": "E22 UI-8 · courses, create, marketplace", "page": "p10"},
+    "E22-UI09-Wallet.dc.html": {"x": 2360, "y": 13424, "w": 2000, "h": 2524, "title": "E22 UI-9 · credits wallet", "page": "p10"},
+    "E22-UI10-Social.dc.html": {"x": 5700, "y": 13424, "w": 3100, "h": 3303, "title": "E22 UI-10 · streak, leagues, friends, profile, share", "page": "p10"},
+    "E22-UI11-Dark-Settings.dc.html": {"x": 2360, "y": 16967, "w": 3100, "h": 3435, "title": "E22 UI-11 · dark mode and settings", "page": "p10"},
+    "E22-UI12-Motion.dc.html": {"x": 5700, "y": 16967, "w": 2000, "h": 2252, "title": "E22 UI-12 · motion", "page": "p10"}
   },
   "order": [
     "Main.dc.html", "Foundations.dc.html", "Components.dc.html", "Flows.dc.html",
@@ -52,7 +66,8 @@
     "S23-Settings.dc.html",
     "E15-Share.dc.html", "E15-Market.dc.html",
     "E16-Steer.dc.html",
-    "D1-Learn.dc.html", "D2-Player.dc.html", "D3-Moderator.dc.html"
+    "D1-Learn.dc.html", "D2-Player.dc.html", "D3-Moderator.dc.html",
+    "E22-BeforeAfter.dc.html", "E22-UI01-Shell.dc.html", "E22-UI02-Foundations.dc.html", "E22-UI03-Path.dc.html", "E22-UI04-Steer.dc.html", "E22-UI05-Player.dc.html", "E22-UI06-Sheets.dc.html", "E22-UI07-Test-Finish.dc.html", "E22-UI08-Courses-Create.dc.html", "E22-UI09-Wallet.dc.html", "E22-UI10-Social.dc.html", "E22-UI11-Dark-Settings.dc.html", "E22-UI12-Motion.dc.html"
   ],
   "notes": {},
   "designSystems": []

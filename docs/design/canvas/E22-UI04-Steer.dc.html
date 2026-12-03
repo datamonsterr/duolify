@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>E22 UI-4 Steer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Nunito',ui-rounded,system-ui,sans-serif;color:#2B2B2B}
+*{box-sizing:border-box}
+.L{--canvas:#f7f9f4;--surface:#ffffff;--raised:#ddf1ff;--text:#2b2b2b;--muted:#555555;--primary:#1f7a0d;--primary-hover:#1a6b0a;--primary-edge:#145208;--on-primary:#ffffff;--accent:#ffc233;--accent-edge:#d99a00;--on-accent:#4a2e00;--success:#1e6e0c;--success-bg:#e3f8d3;--danger:#b3261e;--danger-bg:#fdecec;--warning:#704400;--warning-bg:#fff1d1;--line:#7a7a7a;--focus:#1677c9;--secondary:#1677c9;--secondary-edge:#0f5a99;--on-secondary:#ffffff;--info:#0d5592;--info-bg:#ddf1ff;--credit:#5b2bb5;--credit-bg:#f0e7ff;--credit-icon:#7b3fe4;--streak:#a44e00;--streak-bg:#fff1d1;--streak-icon:#ff8a00;--lime:#58c322;--lime-edge:#46a01a;--border-decorative:#e3e3e3}
+.D{--canvas:#131f24;--surface:#1c2b31;--raised:#26383f;--text:#f1f7f2;--muted:#b8c7c9;--primary:#6cd43a;--primary-hover:#86e05a;--primary-edge:#3e8f1b;--on-primary:#0e2606;--accent:#ffc233;--accent-edge:#d99a00;--on-accent:#4a2e00;--success:#9be07a;--success-bg:#1a3a12;--danger:#ff9b95;--danger-bg:#4a1e1e;--warning:#f5cf8a;--warning-bg:#3e2f12;--line:#7f9499;--focus:#7cc4ff;--secondary:#4da6f0;--secondary-edge:#2b78bc;--on-secondary:#0a1f33;--info:#9fd3ff;--info-bg:#173247;--credit:#d2beff;--credit-bg:#2e2347;--credit-icon:#b08cff;--streak:#ffb56b;--streak-bg:#3e2f12;--streak-icon:#ff9e3d;--lime:#6cd43a;--lime-edge:#3e8f1b;--border-decorative:#2e4148;color-scheme:dark}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sm{width:18px;height:18px}.xs{width:16px;height:16px}
+.board{background:#F3F5EF;padding:48px;display:flex;flex-direction:column;gap:28px}
+.bh{display:flex;flex-direction:column;gap:6px;max-width:1600px}
+.ey{font-size:14px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:#1E6E0C}
+.bh h1{margin:0;font-size:40px;font-weight:900;color:#2B2B2B}
+.bh p{margin:0;font-size:17px;color:#4F4F4F;line-height:1.45}
+.dkst{font-size:14px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:#555}
+.rowf{display:flex;gap:40px;align-items:flex-start;flex-wrap:nowrap}
+.st{display:flex;flex-direction:column;gap:12px;flex:none}
+.lb{display:flex;flex-direction:column;gap:2px;min-height:64px;max-width:390px}
+.lb b{font-size:17px;font-weight:900;color:#2B2B2B}.lb span{font-size:14px;color:#555;line-height:1.35}
+.notes{background:#fff;border:2px solid #E3E3E3;border-radius:24px;padding:20px 24px;font-size:15px;line-height:1.5;color:#2B2B2B;max-width:1600px}
+.notes b{font-weight:900}.notes ul{margin:6px 0 0;padding-left:20px}
+/* frames */
+.fr{position:relative;overflow:hidden;background:var(--canvas);color:var(--text);border:2px solid #DADADA;font-size:16px;line-height:1.5;font-weight:600}
+.dsk{width:1440px;height:900px;border-radius:16px;display:flex}
+.ph{width:390px;height:844px;border-radius:36px;display:flex;flex-direction:column}
+.fr h1{margin:0;font-size:40px;line-height:46px;font-weight:900;letter-spacing:-.8px;color:var(--text)}
+.ph h1{font-size:28px;line-height:32px}
+.fr h2{margin:0;font-size:20px;line-height:23px;font-weight:900;color:var(--text)}
+.fr h3{margin:0;font-size:16px;line-height:1.3;font-weight:900;color:var(--text)}
+.fr p{margin:0}
+.mut{color:var(--muted)}.cap{font-size:14px;line-height:21px}.sml{font-size:12px;line-height:18px;font-weight:800}
+.eb{font-size:12px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase}
+.num{font-variant-numeric:tabular-nums}
+.grow{flex:1;min-width:0}.row{display:flex;align-items:center;gap:12px}.col{display:flex;flex-direction:column}
+.g4{gap:4px}.g8{gap:8px}.g12{gap:12px}.g16{gap:16px}.g24{gap:24px}.g32{gap:32px}
+/* shell */
+.side{width:224px;flex:none;padding:24px 16px;border-right:2px solid var(--border-decorative);display:flex;flex-direction:column;gap:4px;background:var(--canvas)}
+.logo{display:flex;align-items:center;gap:10px;padding:0 12px 20px;font-weight:900;font-size:24px;color:var(--primary);letter-spacing:-.5px}
+.lm{position:relative;width:30px;height:28px;flex:none}.lm i{position:absolute;width:20px;height:20px;border-radius:6px}
+.lm i:first-child{left:0;top:7px;background:var(--lime)}.lm i:last-child{left:10px;top:0;background:var(--secondary)}
+.nav{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border-radius:16px;border:2px solid transparent;font-weight:900;font-size:14px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.nav .i{color:var(--muted)}
+.nav.on{background:var(--raised);border-color:var(--secondary);color:var(--info)}.nav.on .i{color:var(--info)}
+.sep{height:2px;background:var(--border-decorative);margin:8px 12px}
+.main{flex:1;min-width:0;padding:32px 40px;display:flex;flex-direction:column;gap:24px;overflow:hidden}
+.rail{width:280px;flex:none;padding:24px;border-left:2px solid var(--border-decorative);display:flex;flex-direction:column;gap:16px}
+.stats{display:flex;align-items:center;gap:16px}
+.stat{display:inline-flex;align-items:center;gap:4px;font-weight:900;font-size:16px;font-variant-numeric:tabular-nums}
+.stat.fl{color:var(--streak)}.stat.fl .i{color:var(--streak-icon);fill:var(--streak-icon);stroke:var(--streak-icon)}
+.stat.gm{color:var(--credit)}.stat.gm .i{color:var(--credit-icon)}
+.stat.xp{color:var(--on-accent)}
+.D .stat.xp{color:var(--accent)}
+.phh{display:flex;align-items:center;gap:10px;padding:16px 16px 12px;border-bottom:2px solid var(--border-decorative)}
+.cs{display:flex;align-items:center;gap:8px;font-weight:900;font-size:15px}
+.tile0{width:36px;height:36px;border-radius:10px;background:var(--secondary);display:flex;align-items:center;justify-content:center;color:var(--on-secondary)}
+.phm{flex:1;min-height:0;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:16px}
+.tabs{display:flex;justify-content:space-around;padding:8px 8px 20px;border-top:2px solid var(--border-decorative);background:var(--canvas)}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;width:68px;padding:6px 0;border-radius:14px;font-size:12px;font-weight:800;color:var(--muted);border:2px solid transparent}
+.tab.on{background:var(--raised);border-color:var(--secondary);color:var(--info)}
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border:none;border-radius:16px;background:var(--primary);color:var(--on-primary);box-shadow:0 4px 0 var(--primary-edge);font-family:inherit;font-weight:900;font-size:14px;letter-spacing:.8px;text-transform:uppercase;white-space:nowrap}
+.btn.w{width:100%}.btn.s{min-height:40px;padding:0 14px;font-size:13px}
+.btn.sec{background:var(--surface);color:var(--secondary);border:2px solid var(--border-decorative);box-shadow:0 4px 0 var(--border-decorative)}
+.D .btn.sec{color:var(--info)}
+.btn.blue{background:var(--secondary);color:var(--on-secondary);box-shadow:0 4px 0 var(--secondary-edge)}
+.btn.vio{background:var(--credit);color:var(--surface);box-shadow:0 4px 0 var(--credit-icon)}
+.D .btn.vio{color:var(--canvas)}
+.btn.q{background:none;box-shadow:none;color:var(--secondary);padding:0 8px;border:none}
+.D .btn.q{color:var(--info)}
+.btn.off{background:var(--surface);color:var(--muted);box-shadow:none;border:2px dashed var(--line)}
+.ib{width:44px;height:44px;border-radius:14px;border:2px solid var(--border-decorative);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;color:var(--text);box-shadow:0 3px 0 var(--border-decorative);flex:none}
+.ib.on{background:var(--raised);border-color:var(--secondary);color:var(--info)}
+.lnk{color:var(--secondary);font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.D .lnk{color:var(--info)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;font-weight:800;font-size:13px;background:var(--raised);color:var(--info);white-space:nowrap}
+.chip.ok{background:var(--success-bg);color:var(--success)}.chip.bad{background:var(--danger-bg);color:var(--danger)}
+.chip.warn{background:var(--warning-bg);color:var(--warning)}.chip.vio{background:var(--credit-bg);color:var(--credit)}
+.chip.str{background:var(--streak-bg);color:var(--streak)}.chip.n{background:var(--surface);color:var(--text);border:2px solid var(--border-decorative)}
+.card{background:var(--surface);border:2px solid var(--border-decorative);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.ph .card{padding:16px;border-radius:20px}
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:16px;background:var(--surface);border:2px solid var(--border-decorative)}
+.seg span{padding:8px 14px;border-radius:12px;font-weight:900;font-size:14px;color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.seg span.on{background:var(--raised);color:var(--info);box-shadow:inset 0 0 0 2px var(--secondary)}
+.field{display:flex;flex-direction:column;gap:6px}.field label{font-weight:900;font-size:14px}
+.inp{min-height:48px;border:2px solid var(--line);border-radius:16px;background:var(--surface);padding:0 14px;display:flex;align-items:center;gap:10px;color:var(--muted);font-weight:600}
+.sel{justify-content:space-between;color:var(--text)}
+.bar{height:12px;border-radius:999px;background:var(--raised);overflow:hidden}.bar i{display:block;height:100%;border-radius:999px;background:var(--lime)}
+.bar.gold i{background:var(--accent)}.bar.vio i{background:var(--credit-icon)}
+.ban{border-radius:20px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+.ban b{display:block;font-weight:900;font-size:16px}.ban p{font-size:14px;line-height:1.45}
+.ban.ok{background:var(--success-bg);color:var(--success)}.ban.bad{background:var(--danger-bg);color:var(--danger)}
+.ban.info{background:var(--info-bg);color:var(--info)}.ban.warn{background:var(--warning-bg);color:var(--warning)}
+.ban.vio{background:var(--credit-bg);color:var(--credit)}
+.rowi{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 4px;border-bottom:2px solid var(--border-decorative);font-weight:800}
+.rowi:last-child{border-bottom:none}
+.av{width:40px;height:40px;border-radius:50%;background:var(--raised);color:var(--info);display:flex;align-items:center;justify-content:center;font-weight:900;flex:none}
+.mascot{display:block;flex:none}
+.bub{background:var(--surface);border:2px solid var(--border-decorative);border-radius:18px;padding:10px 14px;font-weight:700;max-width:80%}
+.bub.me{background:var(--raised);border-color:var(--raised);align-self:flex-end}
+.toast{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;background:var(--text);color:var(--canvas);font-weight:800;font-size:14px}
+.toast .lnk{color:var(--canvas)}
+.scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--text) 45%,transparent)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:24px 24px 0 0;padding:16px;display:flex;flex-direction:column;gap:12px}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--border-decorative);align-self:center}
+.dlg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:600px;background:var(--surface);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:16px;border:2px solid var(--border-decorative)}
+.pop{position:absolute;background:var(--surface);border:2px solid var(--border-decorative);border-radius:20px;box-shadow:0 6px 0 var(--border-decorative);padding:8px;display:flex;flex-direction:column;min-width:280px}
+.pop .it{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:12px;font-weight:800}
+.pop .it.hv{background:var(--raised);color:var(--info)}
+.pop .it small{margin-left:auto;font-size:12px;color:var(--muted);font-weight:700}
+/* path */
+.unit{background:var(--primary);color:var(--on-primary);border-radius:24px;box-shadow:0 5px 0 var(--primary-edge);padding:18px 22px;display:flex;align-items:center;gap:12px}
+.unit .eb{opacity:1;color:var(--on-primary)}.unit h2{color:var(--on-primary);font-size:22px}
+.uchip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:12px;border:2px solid var(--on-primary);color:var(--on-primary);font-weight:900;font-size:12px;letter-spacing:.8px;text-transform:uppercase}
+.node{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.node .i{width:30px;height:30px;stroke-width:3}
+.node.done{background:var(--accent);color:var(--on-accent);box-shadow:0 7px 0 var(--accent-edge)}
+.node.cur{background:var(--primary);color:var(--on-primary);box-shadow:0 7px 0 var(--primary-edge),0 0 0 6px var(--canvas),0 0 0 10px var(--lime)}
+.node.cur .i{fill:currentColor}
+.node.lock{background:var(--border-decorative);color:var(--muted);box-shadow:0 7px 0 var(--line)}
+.node.cred{background:var(--surface);color:var(--credit-icon);border:3px solid var(--credit-icon);box-shadow:0 7px 0 var(--credit-bg)}
+.start{background:var(--surface);border:2px solid var(--border-decorative);border-radius:12px;padding:4px 10px;font-weight:900;font-size:12px;color:var(--primary);text-transform:uppercase;letter-spacing:.8px}
+.pn{display:flex;align-items:center;gap:16px}
+.pn b{display:block;font-weight:900;font-size:16px}.pn .col>span{font-size:13px;color:var(--muted);font-weight:700}
+.pn .start{color:var(--primary);align-self:flex-start}
+/* N3 stat tile */
+.tile{flex:1;border-radius:18px;border:2px solid var(--c);overflow:hidden;background:var(--surface);text-align:center;min-width:0}
+.tile .th{background:var(--c);color:var(--tc);font-size:12px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;padding:4px 8px}
+.tile .tv{padding:10px 8px;font-size:22px;font-weight:900;color:var(--vc);font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;gap:6px}
+.t-xp{--c:var(--accent);--tc:var(--on-accent);--vc:var(--text)}
+.t-st{--c:var(--streak);--tc:var(--surface);--vc:var(--streak)}
+.D .t-st{--tc:var(--canvas)}
+.t-tp{--c:var(--primary);--tc:var(--on-primary);--vc:var(--primary)}
+.t-cr{--c:var(--credit);--tc:var(--surface);--vc:var(--credit)}
+.D .t-cr{--tc:var(--canvas)}
+/* player */
+.slide{border-radius:24px;background:#0E2A3A;position:relative;overflow:hidden}
+.cap-card{background:var(--surface);border:2px solid var(--border-decorative);border-radius:16px;padding:12px 16px;font-weight:800}
+.play{width:52px;height:52px;border-radius:50%;background:var(--primary);color:var(--on-primary);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 var(--primary-edge);flex:none}
+.play .i{fill:currentColor}
+.scrub{flex:1;height:8px;border-radius:999px;background:var(--raised);position:relative}
+.col>.scrub{flex:none;width:100%}
+.scrub i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--secondary)}
+.scrub b{position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:var(--surface);border:3px solid var(--secondary);transform:translate(-50%,-50%)}
+.act{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:800;color:var(--text);width:64px}
+.act .ib{width:44px;height:44px}
+.foot{display:flex;gap:12px;padding:12px 16px 20px;border-top:2px solid var(--border-decorative);background:var(--canvas)}
+.choice{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;border-radius:16px;border:2px solid var(--border-decorative);border-bottom-width:5px;background:var(--surface);font-weight:800}
+.choice .k{width:28px;height:28px;border-radius:8px;border:2px solid var(--border-decorative);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;color:var(--muted)}
+.choice.sel{border-color:var(--secondary);background:var(--raised);color:var(--info)}
+.choice.bad{border-color:var(--danger);background:var(--danger-bg);color:var(--danger)}
+.choice.ok{border-color:var(--success);background:var(--success-bg);color:var(--success)}
+.med{width:96px;height:96px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--primary);color:var(--on-primary);box-shadow:0 7px 0 var(--primary-edge)}
+.med .i{width:48px;height:48px;stroke-width:3}
+table.t{border-collapse:collapse;width:100%;font-size:15px}
+table.t th{text-align:left;font-size:12px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);padding:8px 8px;border-bottom:2px solid var(--border-decorative)}
+table.t td{padding:12px 8px;border-bottom:2px solid var(--border-decorative);font-weight:700}
+table.t td.r,table.t th.r{text-align:right;font-variant-numeric:tabular-nums}
+.disc{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;color:var(--secondary)}
+.D .disc{color:var(--info)}
+.anno{position:absolute;background:#FFF1D1;color:#704400;border:2px solid #704400;border-radius:10px;padding:2px 8px;font-size:12px;font-weight:900;font-family:'Nunito',system-ui,sans-serif;z-index:5}
+</style>
+</helmet>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="fl" viewBox="0 0 24 24"><path d="M12 2c1.5 3.5 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2.5 1.2-4 2.5-5 .2 2 1 3 2.2 3.3C11.5 7.8 11 5 12 2z"></path></symbol>
+<symbol id="gm" viewBox="0 0 24 24"><path d="M7 4h10l4 5-9 11L3 9z"></path><path d="M3 9h18M10 4 8 9l4 11 4-11-2-5"></path></symbol>
+<symbol id="xp" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"></path></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"></path></symbol>
+<symbol id="crs" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5z"></path><path d="M2 12.5l10 5 10-5M2 17l10 5 10-5"></path></symbol>
+<symbol id="frn" viewBox="0 0 24 24"><circle cx="8" cy="9" r="3.2"></circle><circle cx="16.5" cy="9" r="3.2"></circle><path d="M2 20c.5-3 3-5 6-5s5.5 2 6 5M15 15.2c.5-.1 1-.2 1.5-.2 3 0 5.5 2 6 5"></path></symbol>
+<symbol id="nt" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"></path><path d="M14 3v5h5M9 13h7M9 17h5"></path></symbol>
+<symbol id="bk" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"></path></symbol>
+<symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"></circle><circle cx="12" cy="12" r="1.3"></circle><circle cx="19" cy="12" r="1.3"></circle></symbol>
+<symbol id="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></symbol>
+<symbol id="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"></path></symbol>
+<symbol id="rp" viewBox="0 0 24 24"><path d="M4 4v6h6"></path><path d="M5.5 15A8 8 0 1 0 7 7.5L4 10"></path></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"></path></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"></path></symbol>
+<symbol id="snow" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 4l3 2 3-2M9 20l3-2 3 2"></path></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-6 4z"></path></symbol>
+<symbol id="cc" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10.5 10.2a2.2 2.2 0 1 0 0 3.6M17 10.2a2.2 2.2 0 1 0 0 3.6"></path></symbol>
+<symbol id="vol" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"></path></symbol>
+<symbol id="off" viewBox="0 0 24 24"><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.2-2.3M14.8 10.3A10 10 0 0 1 19 12.6M2 8.8a15 15 0 0 1 4-2.3M12 20h.01"></path></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 3 2 20.5h20z"></path><path d="M12 10v4.5M12 17.5h.01"></path></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4 6.5 20.3l1-6.2L3 9.7l6.2-.9z"></path></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"></rect></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3.5-6.5z"></path><path d="M11.5 13.5 20 4"></path></symbol>
+<symbol id="spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9"></path></symbol>
+<symbol id="tr" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h10M4 18h13"></path></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></symbol>
+<symbol id="srch" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="M20.5 20.5 16 16"></path></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3.5 3.5 3.5 14.5 0 18M12 3c-3.5 3.5-3.5 14.5 0 18"></path></symbol>
+<symbol id="flg" viewBox="0 0 24 24"><path d="M5 21V3M5 4h12l-2.5 4L17 12H5"></path></symbol>
+<symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c.5-4 4-6 8-6s7.5 2 8 6"></path></symbol>
+<symbol id="sl" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx="15" cy="7" r="2"></circle><circle cx="9" cy="17" r="2"></circle></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5h.01"></path></symbol>
+<symbol id="ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"></path></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"></path></symbol>
+<symbol id="leaf" viewBox="0 0 24 24"><path d="M5 19C5 10 10 5 20 4c0 10-5 15-14 15z"></path><path d="M5 19 13 11"></path></symbol>
+<symbol id="q-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"></path></symbol>
+<symbol id="q-crs" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5z"></path><path d="M2 12.5l10 5 10-5M2 17l10 5 10-5"></path></symbol>
+<symbol id="q-glb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3.5 3.5 3.5 14.5 0 18M12 3c-3.5 3.5-3.5 14.5 0 18"></path></symbol>
+<symbol id="q-frn" viewBox="0 0 24 24"><circle cx="8" cy="9" r="3.2"></circle><circle cx="16.5" cy="9" r="3.2"></circle><path d="M2 20c.5-3 3-5 6-5s5.5 2 6 5M15 15.2c.5-.1 1-.2 1.5-.2 3 0 5.5 2 6 5"></path></symbol>
+<symbol id="q-flg" viewBox="0 0 24 24"><path d="M5 21V3M5 4h12l-2.5 4L17 12H5"></path></symbol>
+<symbol id="q-nt" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"></path><path d="M14 3v5h5M9 13h7M9 17h5"></path></symbol>
+<symbol id="q-bk" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"></path></symbol>
+<symbol id="q-gm" viewBox="0 0 24 24"><path d="M7 4h10l4 5-9 11L3 9z"></path><path d="M3 9h18M10 4 8 9l4 11 4-11-2-5"></path></symbol>
+<symbol id="q-usr" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c.5-4 4-6 8-6s7.5 2 8 6"></path></symbol>
+<symbol id="q-gr" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></symbol>
+<symbol id="q-fl" viewBox="0 0 24 24"><path d="M12 2c1.5 3.5 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2.5 1.2-4 2.5-5 .2 2 1 3 2.2 3.3C11.5 7.8 11 5 12 2z"></path></symbol>
+<symbol id="q-xp" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"></path></symbol>
+<symbol id="q-snw" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 4l3 2 3-2M9 20l3-2 3 2"></path></symbol>
+<symbol id="q-ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></symbol>
+<symbol id="q-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"></path></symbol>
+<symbol id="q-bck" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></symbol>
+<symbol id="q-chv" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"></path></symbol>
+<symbol id="q-ply" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></symbol>
+<symbol id="q-pse" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"></path></symbol>
+<symbol id="q-rp" viewBox="0 0 24 24"><path d="M4 4v6h6"></path><path d="M5.5 15A8 8 0 1 0 7 7.5L4 10"></path></symbol>
+<symbol id="q-lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></symbol>
+<symbol id="q-cht" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-6 4z"></path></symbol>
+<symbol id="q-snd" viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3.5-6.5z"></path><path d="M11.5 13.5 20 4"></path></symbol>
+<symbol id="q-stp" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"></rect></symbol>
+<symbol id="q-spn" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9"></path></symbol>
+<symbol id="q-alr" viewBox="0 0 24 24"><path d="M12 3 2 20.5h20z"></path><path d="M12 10v4.5M12 17.5h.01"></path></symbol>
+<symbol id="q-off" viewBox="0 0 24 24"><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.2-2.3M14.8 10.3A10 10 0 0 1 19 12.6M2 8.8a15 15 0 0 1 4-2.3M12 20h.01"></path></symbol>
+<symbol id="q-pls" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+<symbol id="q-src" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="M20.5 20.5 16 16"></path></symbol>
+<symbol id="q-str" viewBox="0 0 24 24"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4 6.5 20.3l1-6.2L3 9.7l6.2-.9z"></path></symbol>
+<symbol id="q-sl" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx="15" cy="7" r="2"></circle><circle cx="9" cy="17" r="2"></circle></symbol>
+<symbol id="q-tr" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h10M4 18h13"></path></symbol>
+<symbol id="q-cc" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10.5 10.2a2.2 2.2 0 1 0 0 3.6M17 10.2a2.2 2.2 0 1 0 0 3.6"></path></symbol>
+<symbol id="q-vol" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"></path></symbol>
+<symbol id="q-clk" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></symbol>
+<symbol id="q-edt" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5l-4-4L4 16z"></path></symbol>
+<symbol id="q-trs" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4h5v3M6 7l1 14h10l1-14"></path></symbol>
+<symbol id="q-lnk" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"></path><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"></path></symbol>
+<symbol id="q-cpy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></symbol>
+<symbol id="q-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"></path></symbol>
+<symbol id="q-mor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"></circle><circle cx="12" cy="12" r="1.3"></circle><circle cx="19" cy="12" r="1.3"></circle></symbol>
+<symbol id="q-bel" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></symbol>
+<symbol id="q-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></symbol>
+<symbol id="q-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"></path></symbol>
+<symbol id="q-spk" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"></path></symbol>
+<symbol id="q-fork" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"></path></symbol>
+<symbol id="q-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"></path><path d="M9 4v14M15 6v14"></path></symbol>
+<symbol id="q-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"></path><path d="M8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v4M8 21h8M9 17h6v4H9z"></path></symbol>
+<symbol id="q-tgt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1"></circle></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"></path><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"></path></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5l-4-4L4 16z"></path></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4h5v3M6 7l1 14h10l1-14"></path></symbol>
+<symbol id="fork" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"></circle><circle cx="18" cy="5" r="2"></circle><circle cx="12" cy="19" r="2"></circle><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"></path></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"></path><path d="M9 4v14M15 6v14"></path></symbol>
+<symbol id="share" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v8h14v-8"></path></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"></path></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"></path></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"></path></symbol>
+<symbol id="drag" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.4"></circle><circle cx="15" cy="6" r="1.4"></circle><circle cx="9" cy="12" r="1.4"></circle><circle cx="15" cy="12" r="1.4"></circle><circle cx="9" cy="18" r="1.4"></circle><circle cx="15" cy="18" r="1.4"></circle></symbol>
+<symbol id="undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"></path><path d="M4 9h11a5 5 0 0 1 0 10h-3"></path></symbol>
+<symbol id="trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"></path><path d="M8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v4M8 21h8M9 17h6v4H9z"></path></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M17 9l5 6M22 9l-5 6"></path></symbol>
+<symbol id="bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"></path></symbol>
+<symbol id="tgt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1"></circle></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></symbol>
+<symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"></path></symbol>
+<symbol id="dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></symbol>
+<symbol id="rail" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M15 4v16"></path></symbol>
+<symbol id="dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></symbol>
+<symbol id="cast" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"></circle><circle cx="17" cy="9" r="2.5"></circle><path d="M2 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M14 15.5c1-.7 2-1 3-1 2.5 0 4.5 1.7 5 4.5"></path></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"></path></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></symbol>
+<symbol id="sys" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18"></path><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"></path></symbol>
+</defs></svg>
+<div class="board" style="width: 2000px; min-height: 2100px;">
+<div class="bh"><span class="ey">E22 · UI-4 · Steer</span><h1>Steer in a sheet, no overlap</h1><p>Fixes the panel that rendered under the course buttons. Uses C12 Sheet, C6-style radio choices, C2 inputs and C5 banner.</p></div>
+<span class="dkst">Desktop · 1440 · dialog ≤ 600px over the path</span><div class="rowf"><div class="st"><div class="lb"><b>Steer (E16)</b><span>Opens from the Steer chip on the unit banner. Nothing overlaps: the dialog sits above a scrim; focus is trapped and returns to the chip.</span></div><div class="fr dsk L" data-frame="ui04-steer-desktop"><nav class="side" aria-label="Main"><div class="logo"><span class="lm" aria-hidden="true"><i></i><i></i></span>duolify</div><div class="nav on" aria-current=page><svg class="i" aria-hidden="true"><use href="#home"></use></svg>Learn</div><div class="nav"><svg class="i" aria-hidden="true"><use href="#crs"></use></svg>Courses</div><div class="nav"><svg class="i" aria-hidden="true"><use href="#globe"></use></svg>Marketplace</div><div class="nav"><svg class="i" aria-hidden="true"><use href="#frn"></use></svg>Friends</div><div class="nav"><svg class="i" aria-hidden="true"><use href="#flg"></use></svg>Leagues</div><div class="nav"><svg class="i" aria-hidden="true"><use href="#nt"></use></svg>Quick notes</div><div class="nav"><svg class="i" aria-hidden="true"><use href="#bk"></use></svg>Bookmarks</div><div class="sep"></div><div class="nav"><svg class="i" aria-hidden="true"><use href="#gm"></use></svg>Credits</div><div class="nav"><svg class="i" aria-hidden="true"><use href="#user"></use></svg>Profile</div><div class="nav"><svg class="i" aria-hidden="true"><use href="#gear"></use></svg>Settings</div></nav><main class="main"><div class="row g16"><div class="cs" style="font-size:20px"><svg class="i" aria-hidden="true"><use href="#star"></use></svg><span>Astronomy basics</span><svg class="i sm" aria-hidden="true"><use href="#chev"></use></svg></div><span class="grow"></span><span class="btn blue"><svg class="i sm" aria-hidden="true"><use href="#chat"></use></svg>Ask tutor</span><span class="ib" aria-label="More course actions"><svg class="i" aria-hidden="true"><use href="#dots"></use></svg></span></div><div class="unit"><div class="col grow"><span class="eb">Unit 1 · 2 of 4 complete</span><h2>Finding your bearings</h2></div><div class="row g8"><span class="uchip"><svg class="i xs" aria-hidden="true"><use href="#sl"></use></svg>Steer</span><span class="uchip"><svg class="i xs" aria-hidden="true"><use href="#tr"></use></svg>Outline</span></div></div><div class="col g24" style="width:560px;align-self:center;padding:8px 0 0 40px"><div class="pn" style="margin-left:40px"><span class="node done" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#ck"></use></svg></span><div class="col"><b>A map of the night</b><span>Completed · Review</span></div></div><div class="pn" style="margin-left:0px"><span class="node done" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#ck"></use></svg></span><div class="col"><b>Why the sky changes</b><span>Completed · Review</span></div></div><div class="pn" style="margin-left:80px"><span class="node cur" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#play"></use></svg></span><div class="col"><b>Following a star</b><span>Ready · about 6 min</span></div><span class="start">Start</span></div><div class="pn" style="margin-left:120px"><span class="node lock" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#lk"></use></svg></span><div class="col"><b>Reading the seasons</b><span>Pass lesson 3's test first</span></div></div><div class="pn" style="margin-left:40px"><span class="node lock" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#trophy"></use></svg></span><div class="col"><b>Unit 1 checkpoint</b><span>After lesson 4</span></div></div></div></main><aside class="rail" aria-label="Progress">
+<div class="stats"><span class="stat fl"><svg class="i sm" aria-hidden="true"><use href="#fl"></use></svg>7<span class="mut sml" style="margin-left:2px">day streak</span></span><span class="grow"></span><span class="stat gm"><svg class="i sm" aria-hidden="true"><use href="#gm"></use></svg>226</span></div>
+<div class="card" style="padding:16px;gap:8px"><div class="row"><h3 class="grow">Daily goal</h3><span class="sml mut num">10 / 20 XP</span></div><div class="bar gold"><i style="width:50%"></i></div></div>
+<div class="card" style="padding:16px;gap:6px"><h3>Streak freezes</h3><span class="cap mut">1 of 2 · applied automatically</span></div>
+<div class="card" style="padding:16px;gap:8px"><div class="row"><h3 class="grow">Credits</h3><span class="stat gm" style="font-size:14px"><svg class="i xs" aria-hidden="true"><use href="#gm"></use></svg>226</span></div><div class="bar vio"><i style="width:60%"></i></div><span class="cap mut">Daily free 28 / 46 · resets 00:00</span></div>
+<div class="card" style="padding:16px;gap:6px"><h3>Dawn league · rank 3</h3><span class="cap mut">15 XP · top 2 move up</span></div>
+
+</aside><div class="scrim"></div><div class="dlg" role="dialog" aria-label="Steer your course"><div class="row"><h2 class="grow">Steer your course</h2><span class="ib" aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="#x"></use></svg></span></div><p class="cap mut">Tell the course what to change. Lessons you finished stay as they are.</p><div class="field"><label>Apply to</label><div class="row g8"><div class="choice sel grow"><span class="k"><svg class="i xs" aria-hidden="true"><use href="#ck"></use></svg></span>Next lesson</div><div class="choice grow"><span class="k"></span>Rest of course</div></div></div><div class="field"><label>Your instruction</label><div class="inp" style="min-height:96px;align-items:flex-start;padding-top:12px;color:var(--text)">More about how sailors used stars to navigate</div><span class="sml mut num" style="align-self:flex-end">46 / 500</span></div><div class="ban info"><svg class="i sm" aria-hidden="true"><use href="#info"></use></svg><div><b>This is a shared course copy</b><p>Steering makes your own version. People you shared with keep the original.</p></div></div><div class="row g8"><span class="chip vio"><svg class="i xs" aria-hidden="true"><use href="#gm"></use></svg>Up to 40 credits</span><span class="disc"><svg class="i xs" aria-hidden="true"><use href="#chev"></use></svg>Pricing details</span></div><div class="row g12" style="justify-content:flex-end"><span class="btn sec">Cancel</span><span class="btn">Preview change</span></div></div></div></div></div><span class="dkst">Phone · 390 · full-height sheet</span><div class="rowf"><div class="st"><div class="lb"><b>Steer sheet</b><span>Scope radio, 500-character counter, fork warning, estimate with the Pricing details disclosure, one primary.</span></div><div class="fr ph L" data-frame="ui04-steer-phone" aria-label=""><header class="phh"><div class="cs grow"><span class="tile0"><svg class="i sm" aria-hidden="true"><use href="#star"></use></svg></span>Astronomy basics<svg class="i xs" aria-hidden="true"><use href="#chev"></use></svg></div><span class="stat fl"><svg class="i sm" aria-hidden="true"><use href="#fl"></use></svg>7</span><span class="stat gm"><svg class="i sm" aria-hidden="true"><use href="#gm"></use></svg>226</span></header><div class="phm"><div class="row g8"><span class="grow"></span><span class="btn blue s"><svg class="i xs" aria-hidden="true"><use href="#chat"></use></svg>Ask tutor</span><span class="ib" aria-label="More course actions"><svg class="i" aria-hidden="true"><use href="#dots"></use></svg></span></div><div class="unit"><div class="col grow"><span class="eb">Unit 1 · 2 of 4 complete</span><h2>Finding your bearings</h2></div><div class="row g8"><span class="uchip"><svg class="i xs" aria-hidden="true"><use href="#tr"></use></svg>Outline</span></div></div><div class="col g24" style="padding:8px 0 0 18px"><div class="pn" style="margin-left:18px"><span class="node done" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#ck"></use></svg></span><div class="col g4"><b>A map of the night</b><span>Completed · Review</span></div></div><div class="pn" style="margin-left:0px"><span class="node done" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#ck"></use></svg></span><div class="col g4"><b>Why the sky changes</b><span>Completed · Review</span></div></div><div class="pn" style="margin-left:36px"><span class="node cur" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#play"></use></svg></span><div class="col g4"><span class="start">Start</span><b>Following a star</b><span>Ready · about 6 min</span></div></div><div class="pn" style="margin-left:54px"><span class="node lock" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#lk"></use></svg></span><div class="col g4"><b>Reading the seasons</b><span>Pass lesson 3's test first</span></div></div><div class="pn" style="margin-left:18px"><span class="node lock" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#trophy"></use></svg></span><div class="col g4"><b>Unit 1 checkpoint</b><span>After lesson 4</span></div></div></div></div><nav class="tabs" aria-label="Main"><div class="tab on"><svg class="i sm" aria-hidden="true"><use href="#home"></use></svg>Learn</div><div class="tab"><svg class="i sm" aria-hidden="true"><use href="#crs"></use></svg>Courses</div><div class="tab"><svg class="i sm" aria-hidden="true"><use href="#frn"></use></svg>Friends</div><div class="tab"><svg class="i sm" aria-hidden="true"><use href="#nt"></use></svg>Notes</div><div class="tab"><svg class="i sm" aria-hidden="true"><use href="#more"></use></svg>More</div></nav><div class="scrim"></div><div class="sheet" style="top:72px"><div class="row"><h2 class="grow">Steer your course</h2><span class="ib" aria-label="Close"><svg class="i sm" aria-hidden="true"><use href="#x"></use></svg></span></div><p class="cap mut">Tell the course what to change. Lessons you finished stay as they are.</p><div class="field"><label>Apply to</label><div class="row g8"><div class="choice sel grow"><span class="k"><svg class="i xs" aria-hidden="true"><use href="#ck"></use></svg></span>Next lesson</div><div class="choice grow"><span class="k"></span>Rest of course</div></div></div><div class="field"><label>Your instruction</label><div class="inp" style="min-height:96px;align-items:flex-start;padding-top:12px;color:var(--text)">More about how sailors used stars to navigate</div><span class="sml mut num" style="align-self:flex-end">46 / 500</span></div><div class="ban info"><svg class="i sm" aria-hidden="true"><use href="#info"></use></svg><div><b>This is a shared course copy</b><p>Steering makes your own version. People you shared with keep the original.</p></div></div><div class="row g8"><span class="chip vio"><svg class="i xs" aria-hidden="true"><use href="#gm"></use></svg>Up to 40 credits</span><span class="disc"><svg class="i xs" aria-hidden="true"><use href="#chev"></use></svg>Pricing details</span></div><span class="grow"></span><span class="btn w">Preview change</span></div></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2000,"height":2100}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
