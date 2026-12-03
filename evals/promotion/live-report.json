@@ -1,15 +1,15 @@
 {
-  "timestamp_millis": 1796268339296,
+  "timestamp_millis": 1796269808979,
   "dataset": "datamonsterr/duolify-golden",
   "dataset_revision": "d902ce8cfacc2abf8d585930e2a15d471515b07a",
   "dataset_source": "repo",
   "dataset_verified": true,
   "dataset_sha256": "202ac078afc07c9adf1f74eb289c458215088acb005a12538c6051abb7e79ed5",
-  "fingerprint": "dbec022a8be8a2cae4aae68929ba3778ce18966d0b1bc5d6272819a4e25cb76a",
+  "fingerprint": "7625853431319385b0279f730cf8363086363399a4d613cda9c63c3318a07526",
   "prompt_revision": "git-head",
   "provider": "live",
   "budget_usd": 0.5,
-  "total_cost_usd": 0.012279349999999998,
+  "total_cost_usd": 0.010872700000000003,
   "budget_exceeded": false,
   "status": "passed",
   "live_promoted": true,
@@ -17,7 +17,7 @@
   "critical_failure": false,
   "dataset_cases": 90,
   "preview_output_limit": 6000,
-  "retried_cases": 1,
+  "retried_cases": 0,
   "exempt_skipped": {
     "lesson_narration": 3,
     "transcribe": 49
@@ -220,6 +220,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00002925,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.00002925,
       "input_tokens": 165,
@@ -228,7 +236,7 @@
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 1430,
+      "latency_ms": 1189,
       "fallback_used": false,
       "provenance": [
         {
@@ -246,15 +254,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0002908,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.0002913,
+      "cost_usd": 0.0002908,
       "input_tokens": 692,
-      "output_tokens": 375,
+      "output_tokens": 374,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 8634,
+      "latency_ms": 7238,
       "fallback_used": false,
       "provenance": [
         {
@@ -272,15 +288,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0002717,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.0002657,
+      "cost_usd": 0.0002717,
       "input_tokens": 708,
-      "output_tokens": 319,
+      "output_tokens": 331,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 6996,
+      "latency_ms": 8154,
       "fallback_used": false,
       "provenance": [
         {
@@ -298,6 +322,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.0,
       "input_tokens": 0,
@@ -316,6 +348,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0000523,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.0000523,
       "input_tokens": 312,
@@ -324,7 +364,7 @@
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 694,
+      "latency_ms": 831,
       "fallback_used": false,
       "provenance": [
         {
@@ -342,6 +382,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00005315,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.00005315,
       "input_tokens": 311,
@@ -350,7 +398,7 @@
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 1081,
+      "latency_ms": 936,
       "fallback_used": false,
       "provenance": [
         {
@@ -368,6 +416,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00007185,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.00007185,
       "input_tokens": 439,
@@ -376,7 +432,7 @@
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 1292,
+      "latency_ms": 1289,
       "fallback_used": false,
       "provenance": [
         {
@@ -394,15 +450,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0000763,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.0000778,
+      "cost_usd": 0.0000763,
       "input_tokens": 442,
-      "output_tokens": 23,
+      "output_tokens": 20,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 1067,
+      "latency_ms": 1425,
       "fallback_used": false,
       "provenance": [
         {
@@ -420,15 +484,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0007693,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.0007448,
+      "cost_usd": 0.0007693,
       "input_tokens": 862,
-      "output_tokens": 1231,
+      "output_tokens": 1280,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 19705,
+      "latency_ms": 21176,
       "fallback_used": false,
       "provenance": [
         {
@@ -446,30 +518,31 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0010463,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00177445,
-      "input_tokens": 1161,
-      "output_tokens": 1532,
-      "attempt_count": 2,
+      "cost_usd": 0.0010463,
+      "input_tokens": 862,
+      "output_tokens": 1834,
+      "attempt_count": 1,
       "served_models": [
-        "glm-5.3-flash",
         "glm-5.3-flash"
       ],
-      "latency_ms": 49329,
-      "fallback_used": true,
+      "latency_ms": 28806,
+      "fallback_used": false,
       "provenance": [
         {
           "provider": "zai",
           "model": "glm-5.3-flash",
           "base_url": "https://api.z.ai/api/paas/v4"
-        },
-        {
-          "provider": "zai",
-          "model": "glm-5.3-flash",
-          "base_url": "https://api.z.ai/api/paas/v4"
         }
-      ],
-      "output": "{\"arm\":\"monolithic\",\"attempt_count\":2,\"delivered\":true,\"fallback_used\":true,\"has_code_block\":false,\"has_math_symbols\":false,\"has_ordered_list\":false,\"has_svg\":false,\"has_table\":false,\"region_count\":7,\"region_descriptions\":[\"Title band showing the words The Exposure Triangle.\",\"Body list naming aperture, shutter speed and ISO, and the phrase trade off with another.\",\"Caption band saying One goal, three controls: balance them.\",\"Title band with the words Trading Off Aperture and Shutter Speed.\",\"Left panel explaining that opening the aperture lets in more light but depth of field gets shallower.\",\"Right panel explaining that speeding up the shutter freezes motion so you must raise ISO or open the aperture.\",\"Caption band with the example f/2.8 at 1/500s matches f/8 at 1/60s.\"],\"region_faithfulness\":1.0,\"region_roles\":[\"title\",\"explanation\",\"caption\",\"title\",\"explanation\",\"explanation\",\"example\"],\"regions_valid\":true,\"rejected\":[\"dynamic network or obfuscation is not allowed, found \\\"&amp;\\\" (slide html must not contain HTML entities such as &amp;, &nbsp; or &#160; (type the character itself, a plain space for spacing), backslashes, the words fetch, WebSocket, EventSource, XMLHttpRequ"
+      ]
     },
     {
       "id": "live-lesson-regions-code-python-comprehension",
@@ -479,15 +552,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00078805,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00081705,
+      "cost_usd": 0.00078805,
       "input_tokens": 867,
-      "output_tokens": 1374,
+      "output_tokens": 1316,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 21210,
+      "latency_ms": 18842,
       "fallback_used": false,
       "provenance": [
         {
@@ -508,45 +589,22 @@
       "attempts": [
         {
           "attempt": 1,
-          "outcome": "critical_failed",
-          "cost_usd": 0.0016895,
-          "errors": [
-            "CRITICAL: path_equals check failed",
-            "CRITICAL: path_equals check failed",
-            "CRITICAL: path_at_least check failed",
-            "CRITICAL: regex check failed"
-          ]
-        },
-        {
-          "attempt": 2,
           "outcome": "passed",
-          "cost_usd": 0.00105285,
+          "cost_usd": 0.00100785,
           "errors": []
         }
       ],
-      "retried": true,
-      "cost_usd": 0.00274235,
+      "retried": false,
+      "cost_usd": 0.00100785,
       "input_tokens": 869,
-      "output_tokens": 1845,
-      "attempt_count": 3,
+      "output_tokens": 1755,
+      "attempt_count": 1,
       "served_models": [
-        "glm-5.3-flash",
-        "glm-5.3-flash",
         "glm-5.3-flash"
       ],
-      "latency_ms": 67094,
-      "fallback_used": true,
+      "latency_ms": 27444,
+      "fallback_used": false,
       "provenance": [
-        {
-          "provider": "zai",
-          "model": "glm-5.3-flash",
-          "base_url": "https://api.z.ai/api/paas/v4"
-        },
-        {
-          "provider": "zai",
-          "model": "glm-5.3-flash",
-          "base_url": "https://api.z.ai/api/paas/v4"
-        },
         {
           "provider": "zai",
           "model": "glm-5.3-flash",
@@ -562,23 +620,38 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0013724,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00081705,
-      "input_tokens": 907,
-      "output_tokens": 1362,
-      "attempt_count": 1,
+      "cost_usd": 0.0013724,
+      "input_tokens": 1189,
+      "output_tokens": 954,
+      "attempt_count": 2,
       "served_models": [
+        "glm-5.3-flash",
         "glm-5.3-flash"
       ],
-      "latency_ms": 20350,
-      "fallback_used": false,
+      "latency_ms": 35752,
+      "fallback_used": true,
       "provenance": [
         {
           "provider": "zai",
           "model": "glm-5.3-flash",
           "base_url": "https://api.z.ai/api/paas/v4"
+        },
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
         }
-      ]
+      ],
+      "output": "{\"arm\":\"monolithic\",\"attempt_count\":2,\"delivered\":true,\"fallback_used\":true,\"has_code_block\":false,\"has_math_symbols\":false,\"has_ordered_list\":false,\"has_svg\":false,\"has_table\":false,\"region_count\":6,\"region_descriptions\":[\"Title band reading Go Arrays\",\"Body text explaining that the size of an array is part of its type, with example var a [3]int\",\"Caption band reading Fixed size, value type\",\"Title band reading Slices Are Views\",\"Diagram text explaining a slice as a struct with pointer, length and capacity over a backing array\",\"Caption band reading Slice header: pointer, len, cap\"],\"region_faithfulness\":1.0,\"region_roles\":[\"title\",\"explanation\",\"caption\",\"title\",\"diagram\",\"caption\"],\"regions_valid\":true,\"rejected\":[\"variant q1v1 of q1: variant correct answer must be semantically equal to source answer; the source choices are [\\\"Size is part of the type\\\", \\\"Size can change at runtime\\\", \\\"Size is always 10\\\", \\\"Arrays are pointers\\\"] with correct choice \\\"Size can change at runtime\\\" (reuse the source question's exact correct choice text in each variant) | {\\\"slides\\\":[{\\\"duration_ms\\\":6000,\\\"html\\\":\\\"<div id=\\\\\\\"root\\\\\\\"><h1 data-slot=\\\\\\\"top\\\\\\\">Go Arrays</h1><p data-slot=\\\\\\\"b"
     },
     {
       "id": "live-lesson-regions-question-fractions",
@@ -588,23 +661,38 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0010841000000000002,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00070795,
-      "input_tokens": 863,
-      "output_tokens": 1157,
-      "attempt_count": 1,
+      "cost_usd": 0.0010841000000000002,
+      "input_tokens": 1111,
+      "output_tokens": 751,
+      "attempt_count": 2,
       "served_models": [
+        "glm-5.3-flash",
         "glm-5.3-flash"
       ],
-      "latency_ms": 17109,
-      "fallback_used": false,
+      "latency_ms": 23693,
+      "fallback_used": true,
       "provenance": [
         {
           "provider": "zai",
           "model": "glm-5.3-flash",
           "base_url": "https://api.z.ai/api/paas/v4"
+        },
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
         }
-      ]
+      ],
+      "output": "{\"arm\":\"monolithic\",\"attempt_count\":2,\"delivered\":true,\"fallback_used\":true,\"has_code_block\":false,\"has_math_symbols\":false,\"has_ordered_list\":false,\"has_svg\":false,\"has_table\":false,\"region_count\":6,\"region_descriptions\":[\"Title reading \\\"Equivalent Fractions\\\".\",\"Explanation with the key words \\\"same amount\\\" and the example \\\"1/2 = 2/4 = 3/6\\\".\",\"Caption saying \\\"Same amount, different numbers\\\".\",\"Title reading \\\"Check Yourself\\\".\",\"Question \\\"Which fraction is equivalent to 1/2?\\\" with choices \\\"2/3\\\", \\\"4/8\\\" and \\\"1/3\\\".\",\"Hint saying to multiply top and bottom by 4 to get \\\"4/8\\\".\"],\"region_faithfulness\":1.0,\"region_roles\":[\"title\",\"explanation\",\"caption\",\"title\",\"question\",\"explanation\"],\"regions_valid\":true,\"rejected\":[\"variant q-1-v1 of q-1: variant correct answer must be semantically equal to source answer; the source choices are [\\\"2/3\\\", \\\"4/8\\\", \\\"1/3\\\"] with correct choice \\\"4/8\\\" (reuse the source question's exact correct choice text in each variant) | {\\\"slides\\\":[{\\\"duration_ms\\\":15200,\\\"html\\\":\\\"<div id=\\\\\\\"root\\\\\\\"><h1 data-slot=\\\\\\\"top\\\\\\\">Equivalent Fractions</h1><div data-slot=\\\\\\\"body\\\\\\\"><p>Equivalent fractions name the\"],\"router_source\":\"\",\"skills\":[],\"sl"
     },
     {
       "id": "live-lesson-spanish-ser-estar-a2",
@@ -614,15 +702,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0007627,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.0006582,
+      "cost_usd": 0.0007627,
       "input_tokens": 858,
-      "output_tokens": 1059,
+      "output_tokens": 1268,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 16270,
+      "latency_ms": 19669,
       "fallback_used": false,
       "provenance": [
         {
@@ -640,6 +736,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00014165,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.00014165,
       "input_tokens": 201,
@@ -648,7 +752,7 @@
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 5012,
+      "latency_ms": 4380,
       "fallback_used": false,
       "provenance": [
         {
@@ -666,15 +770,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00006295,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00005995,
+      "cost_usd": 0.00006295,
       "input_tokens": 163,
-      "output_tokens": 71,
+      "output_tokens": 77,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 2195,
+      "latency_ms": 2183,
       "fallback_used": false,
       "provenance": [
         {
@@ -692,6 +804,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00006945,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.00006945,
       "input_tokens": 313,
@@ -700,7 +820,7 @@
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 1501,
+      "latency_ms": 1390,
       "fallback_used": false,
       "provenance": [
         {
@@ -718,6 +838,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.0,
       "input_tokens": 0,
@@ -736,15 +864,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00006635,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00007185,
+      "cost_usd": 0.00006635,
       "input_tokens": 319,
-      "output_tokens": 48,
+      "output_tokens": 37,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 2460,
+      "latency_ms": 1655,
       "fallback_used": false,
       "provenance": [
         {
@@ -762,6 +898,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0001347,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.0001347,
       "input_tokens": 308,
@@ -770,7 +914,7 @@
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 3024,
+      "latency_ms": 3020,
       "fallback_used": false,
       "provenance": [
         {
@@ -788,15 +932,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00031025,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00028875,
+      "cost_usd": 0.00031025,
       "input_tokens": 225,
-      "output_tokens": 510,
+      "output_tokens": 553,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 8953,
+      "latency_ms": 10917,
       "fallback_used": false,
       "provenance": [
         {
@@ -814,15 +966,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00019675,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00016075,
+      "cost_usd": 0.00019675,
       "input_tokens": 415,
-      "output_tokens": 197,
+      "output_tokens": 269,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 4745,
+      "latency_ms": 4192,
       "fallback_used": false,
       "provenance": [
         {
@@ -840,15 +1000,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00017285,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00020985,
+      "cost_usd": 0.00017285,
       "input_tokens": 429,
-      "output_tokens": 291,
+      "output_tokens": 217,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 4196,
+      "latency_ms": 4425,
       "fallback_used": false,
       "provenance": [
         {
@@ -866,6 +1034,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.0,
       "input_tokens": 0,
@@ -884,6 +1060,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0000633,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.0000633,
       "input_tokens": 382,
@@ -892,7 +1076,7 @@
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 1006,
+      "latency_ms": 1285,
       "fallback_used": false,
       "provenance": [
         {
@@ -910,15 +1094,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0000755,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.000068,
+      "cost_usd": 0.0000755,
       "input_tokens": 390,
-      "output_tokens": 19,
+      "output_tokens": 34,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 1074,
+      "latency_ms": 1968,
       "fallback_used": false,
       "provenance": [
         {
@@ -936,10 +1128,18 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0003008,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.0002948,
+      "cost_usd": 0.0003008,
       "input_tokens": 26,
-      "output_tokens": 141,
+      "output_tokens": 188,
       "attempt_count": 2,
       "served_models": [
         "glm-5.3-flash",
@@ -969,15 +1169,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0000595,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.000055,
+      "cost_usd": 0.0000595,
       "input_tokens": 330,
-      "output_tokens": 11,
+      "output_tokens": 20,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 1445,
+      "latency_ms": 1452,
       "fallback_used": false,
       "provenance": [
         {
@@ -995,6 +1203,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00005745,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.00005745,
       "input_tokens": 333,
@@ -1003,7 +1219,7 @@
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 1012,
+      "latency_ms": 732,
       "fallback_used": false,
       "provenance": [
         {
@@ -1021,6 +1237,14 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00005585,
+          "errors": []
+        }
+      ],
       "retried": false,
       "cost_usd": 0.00005585,
       "input_tokens": 329,
@@ -1029,7 +1253,7 @@
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 905,
+      "latency_ms": 983,
       "fallback_used": false,
       "provenance": [
         {
@@ -1047,15 +1271,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00049375,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00051225,
+      "cost_usd": 0.00049375,
       "input_tokens": 3065,
-      "output_tokens": 105,
+      "output_tokens": 68,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 2935,
+      "latency_ms": 7090,
       "fallback_used": false,
       "provenance": [
         {
@@ -1073,15 +1305,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0001509,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.0001394,
+      "cost_usd": 0.0001509,
       "input_tokens": 636,
-      "output_tokens": 88,
+      "output_tokens": 111,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 2598,
+      "latency_ms": 3429,
       "fallback_used": false,
       "provenance": [
         {
@@ -1099,15 +1339,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00015085,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00017035,
+      "cost_usd": 0.00015085,
       "input_tokens": 639,
-      "output_tokens": 149,
+      "output_tokens": 110,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 4359,
+      "latency_ms": 13268,
       "fallback_used": false,
       "provenance": [
         {
@@ -1125,15 +1373,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00015705,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00015655,
+      "cost_usd": 0.00015705,
       "input_tokens": 667,
-      "output_tokens": 113,
+      "output_tokens": 114,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 3083,
+      "latency_ms": 3080,
       "fallback_used": false,
       "provenance": [
         {
@@ -1151,15 +1407,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0001333,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.0001298,
+      "cost_usd": 0.0001333,
       "input_tokens": 622,
-      "output_tokens": 73,
+      "output_tokens": 80,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 3133,
+      "latency_ms": 3055,
       "fallback_used": false,
       "provenance": [
         {
@@ -1177,15 +1441,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00014175,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.00013575,
+      "cost_usd": 0.00014175,
       "input_tokens": 595,
-      "output_tokens": 93,
+      "output_tokens": 105,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 2232,
+      "latency_ms": 3461,
       "fallback_used": false,
       "provenance": [
         {
@@ -1203,15 +1475,23 @@
       "deterministic_passed": true,
       "judge_passed": null,
       "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0002017,
+          "errors": []
+        }
+      ],
       "retried": false,
-      "cost_usd": 0.0002007,
+      "cost_usd": 0.0002017,
       "input_tokens": 528,
-      "output_tokens": 243,
+      "output_tokens": 245,
       "attempt_count": 1,
       "served_models": [
         "glm-5.3-flash"
       ],
-      "latency_ms": 6050,
+      "latency_ms": 5231,
       "fallback_used": false,
       "provenance": [
         {
