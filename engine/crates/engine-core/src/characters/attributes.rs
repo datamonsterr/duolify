@@ -228,6 +228,26 @@ fn format(fields: &Catalog) -> Value {
             "properties":{"field":{"type":"string","enum":fields},"value":{"type":"string"}}}}}}}})
 }
 
+/// The policy, every catalog field, and each kind's species, so the model never has to guess
+/// whether a species belongs to `animal` or `fantasy`.
+fn system_prompt(catalog: &Catalog) -> String {
+    let mut system = POLICY.to_owned();
+    for (field, ids) in catalog {
+        let ids = ids.iter().map(String::as_str).collect::<Vec<_>>();
+        system.push_str(&format!("{field}: {}\n", ids.join(", ")));
+    }
+    for (kind, species) in SPECIES.as_object().into_iter().flatten() {
+        let ids = species
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(id, _)| id.as_str());
+        let ids = ids.collect::<Vec<_>>().join(", ");
+        system.push_str(&format!("body.species when body.kind={kind}: {ids}\n"));
+    }
+    system
+}
+
 pub async fn map_attributes(
     router: &ProviderRouter,
     prompt: &str,
@@ -237,18 +257,7 @@ pub async fn map_attributes(
     let input =
         json!({"task":"character_create","draft_schema_version":2,"request":prompt}).to_string();
     let catalog = catalog();
-    let mut system = POLICY.to_owned();
-    for (field, ids) in &catalog {
-        system.push_str(field);
-        system.push_str(": ");
-        system.push_str(
-            &ids.iter()
-                .map(String::as_str)
-                .collect::<Vec<_>>()
-                .join(", "),
-        );
-        system.push('\n');
-    }
+    let system = system_prompt(&catalog);
     let best = Mutex::new(Attributes::default());
     let outcome = run_bounded_formatted(
         router, "character_create", &[&input], &bounded,
@@ -271,4 +280,24 @@ pub async fn map_attributes(
         best.into_inner().expect("attribute validation")
     };
     Ok((outcome, proposal))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_prompt_names_each_species_kind() {
+        let system = system_prompt(&catalog());
+        let line = |kind: &str| {
+            system
+                .lines()
+                .find(|l| l.starts_with(&format!("body.species when body.kind={kind}: ")))
+                .unwrap_or_else(|| panic!("no species line for {kind}"))
+                .to_owned()
+        };
+        assert!(line("fantasy").contains("dragon"));
+        assert!(!line("animal").contains("dragon"));
+        assert!(line("animal").contains("fox"));
+    }
 }
