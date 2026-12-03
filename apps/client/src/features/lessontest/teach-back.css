@@ -63,3 +63,12 @@
 .teach-back ul {
   padding-inline-start: var(--space-5);
 }
+
+.teach-back li a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--size-touch, 44px);
+  color: var(--info);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
