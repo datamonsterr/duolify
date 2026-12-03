@@ -377,6 +377,13 @@ fn plan_objectives_follow_the_course_language() {
         ("EN-GB", "Understand X", false),
         ("", "Understand X", false),
         ("en-US", "Explain X", true),
+        // Observable verbs GLM writes for language and skills courses (live golden, 2026-12-03).
+        ("en", "Ask where a place is using ¿Dónde está?", true),
+        ("en", "Order a meal politely in Spanish", true),
+        ("en", "Read a short menu", true),
+        ("en", "Respond to simple directions", true),
+        ("en", "Learn about menus", false),
+        ("en", "Know the words for food", false),
     ] {
         let mut entry = test_lesson_plan("l1");
         entry["plan"]["objective"] = serde_json::json!(objective);
