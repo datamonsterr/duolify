@@ -24,6 +24,20 @@
   gap: var(--space-4);
   min-width: 0;
 }
+.character-card-edit {
+  justify-self: start;
+}
+.character-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.character-list .character-card-edit,
+.character-card-actions .duo-button {
+  padding-inline: var(--space-2);
+  text-transform: none;
+  letter-spacing: normal;
+}
 .character-editor fieldset {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -53,6 +67,12 @@
 .characters-page textarea {
   resize: vertical;
   min-height: 88px;
+}
+.characters-page textarea[readonly],
+.cv2-side textarea[readonly] {
+  background: var(--raised);
+  resize: none;
+  cursor: default;
 }
 .character-preview {
   display: grid;
@@ -162,6 +182,10 @@
 }
 .cv2-head > h1 {
   grid-area: title;
+  font-size: 1.25rem;
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .cv2-head > .cv2-stage {
   grid-area: stage;
@@ -171,10 +195,9 @@
 }
 .cv2-save {
   grid-area: save;
-}
-.cv2-head > h1 {
-  font-size: 1.25rem;
-  margin: 0;
+  flex-shrink: 0;
+  padding-inline: var(--space-3);
+  white-space: nowrap;
 }
 .cv2-stage {
   display: flex;

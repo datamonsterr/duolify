@@ -1,5 +1,9 @@
 import { test, expect } from "./accounts-fixture";
 import { apiBase } from "./servers";
+import {
+  captureCharacterReview,
+  characterReviewViews,
+} from "./characters-review";
 
 test.describe("E17-01 Play a default-cast Motion HTML tracer", () => {
   test("plays the authorized two-speaker fixture, switches 5 expressions, rejects markup, and recovers missing rig with zero spend", async ({
@@ -15,6 +19,12 @@ test.describe("E17-01 Play a default-cast Motion HTML tracer", () => {
     }
 
     // 2. Navigate to the authorized default-cast tracer lesson
+    const reviewView = characterReviewViews[0];
+    await page.setViewportSize({
+      width: reviewView.width,
+      height: reviewView.height,
+    });
+    await page.emulateMedia({ colorScheme: reviewView.color });
     await page.goto("/lesson/tracer-default-cast");
 
     // Expect player shell to be visible
@@ -50,6 +60,11 @@ test.describe("E17-01 Play a default-cast Motion HTML tracer", () => {
       "thinking",
       "celebrate",
     ] as const;
+    for (const name of expressions) {
+      await expect(slideIframe.getByRole("button", { name })).toBeVisible();
+    }
+    await slideIframe.locator(".expression-nav").scrollIntoViewIfNeeded();
+    await captureCharacterReview(page, "expression-chips", reviewView);
     for (const exp of expressions) {
       // Trigger expression change (via bridge / buttons / checkpoint)
       await slideIframe

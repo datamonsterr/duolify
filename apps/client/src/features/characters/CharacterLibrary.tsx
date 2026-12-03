@@ -1,14 +1,22 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import { Button } from "../design/Button";
+import { Feedback } from "../design/chat/Feedback";
 import { useCharacterT } from "./useCharacterT";
+import {
+  characterErrorMessageKey,
+  draftFailureMessageKey,
+  type CharactersV2Id,
+} from "./messages";
 import { characterLibrary, type CharacterRecord } from "./library";
 import type { CharacterSpec, Accessory, Expression } from "./types";
 import { compileRigSvg } from "./rig";
 import { validateCharacterSpec } from "./schema";
 import "./characters.css";
 import { CreateCharacter } from "./CreateCharacter";
+import { forgetCharacterJob } from "./creation";
 import { CharacterCreator } from "./CharacterCreator";
+import { CastAvatar } from "./CastAvatar";
 import { CharacterPreview as CharacterPreviewV2 } from "./CharacterPreview";
 import type { CharacterSpecV2 } from "./types-v2";
 import { AppLink } from "../../lib/navigation";
@@ -20,9 +28,7 @@ const GuidedCharacterCreate = lazy(() =>
   })),
 );
 
-function failure(error: unknown) {
-  return error instanceof Error ? error.message : "Connect and retry.";
-}
+const failure = characterErrorMessageKey;
 
 export function CharacterPreview({
   spec,
@@ -62,15 +68,20 @@ export function CharacterLibrary() {
   const [regenerating, setRegenerating] = useState<
     CharacterRecord | undefined
   >();
+  const [retryPrompt, setRetryPrompt] = useState<string>();
   const [selected, setSelected] = useState<CharacterRecord | null>(null);
-  const [creator, setCreator] = useState<{ record?: CharacterRecord } | null>(
-    null,
-  );
+  const [creator, setCreator] = useState<{
+    record?: CharacterRecord;
+    draft?: CharacterSpecV2;
+    draftFailureKey?: CharactersV2Id;
+    draftPrompt?: string;
+    promptJob?: string;
+  } | null>(null);
   const t = useCharacterT();
   const [chat, setChat] = useState(false);
   const [draft, setDraft] = useState<CharacterSpec | null>(null);
   const [deleting, setDeleting] = useState<CharacterRecord | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<CharactersV2Id | null>(null);
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
   const [reload, setReload] = useState(0);
@@ -82,7 +93,7 @@ export function CharacterLibrary() {
       .then((value) => {
         if (active) {
           setRecords(value);
-          setError("");
+          setError(null);
         }
       })
       .catch((err) => {
@@ -95,19 +106,17 @@ export function CharacterLibrary() {
   function close() {
     setSelected(null);
     setDraft(null);
-    setError("");
+    setError(null);
     setTimeout(() => title.current?.focus(), 0);
   }
   async function save() {
     if (!draft || !selected || pending) return;
     if (!validateCharacterSpec(draft).valid) {
-      setError(
-        "invalid_spec: Check field lengths, unique traits/accessories and palette contrast.",
-      );
+      setError("characters.library.invalid_spec");
       return;
     }
     setPending(true);
-    setError("");
+    setError(null);
     try {
       const updated = await characterLibrary.edit(selected, draft);
       setRecords((current) =>
@@ -148,13 +157,35 @@ export function CharacterLibrary() {
         <CharacterCreator
           key={creator.record?.id ?? "new"}
           record={creator.record}
-          onClose={() => setCreator(null)}
+          draft={creator.draft}
+          draftFailure={
+            creator.draftFailureKey && (
+              <>
+                <p>{t(creator.draftFailureKey)}</p>
+                {creator.record && (
+                  <p>{t("characters.draft_failed.previous_unchanged")}</p>
+                )}
+              </>
+            )
+          }
+          draftPrompt={creator.draftPrompt}
+          onClose={() => {
+            if (creator.promptJob) forgetCharacterJob(creator.promptJob);
+            if (creator.draftFailureKey) {
+              setRegenerating(creator.record);
+              setRetryPrompt(creator.draftPrompt);
+            }
+            setCreator(null);
+            setError(null);
+          }}
           onSaved={(record) => {
             setRecords((current) => [
               ...(current ?? []).filter((r) => r.id !== record.id),
               record,
             ]);
-            if (!creator.record) setCreator(null);
+            if (creator.promptJob) forgetCharacterJob(creator.promptJob);
+            if (!creator.record || creator.promptJob) setCreator(null);
+            setError(null);
           }}
         />
       )}
@@ -191,23 +222,58 @@ export function CharacterLibrary() {
         <CreateCharacter
           key={regenerating?.id ?? "new"}
           record={regenerating}
+          initialPrompt={retryPrompt}
+          onDraft={(job, prompt) => {
+            const target = job.target ?? regenerating;
+            const existing = target?.document;
+            const draft = job.draft;
+            setCreator({
+              record: target,
+              draft:
+                existing && draft
+                  ? {
+                      ...draft,
+                      info: existing.info,
+                      identity: existing.identity,
+                      personality: existing.personality,
+                      voice_key: existing.voice_key,
+                    }
+                  : draft,
+              draftPrompt: prompt,
+              promptJob: job.id,
+              draftFailureKey:
+                job.state === "failed"
+                  ? draftFailureMessageKey(job.reason_code)
+                  : undefined,
+            });
+            setRetryPrompt(undefined);
+            setRegenerating(undefined);
+          }}
           onCreated={(record) => {
             setRecords((current) => [
               ...(current ?? []).filter((r) => r.id !== record.id),
               record,
             ]);
+            setRetryPrompt(undefined);
             setRegenerating(undefined);
           }}
         />
       )}
       {notice && <p role="status">{notice}</p>}
-      {error && (
-        <div role="alert">
-          <p>{error}</p>
-          <Button variant="secondary" onClick={() => setReload((n) => n + 1)}>
-            Retry connection
-          </Button>
-          {error === "version_conflict" && selected && (
+      {error && !deleting && (
+        <Feedback
+          tone="danger"
+          blocking
+          title={t("characters.request_failed.title")}
+          action={
+            error === "characters.request_failed.connection"
+              ? t("characters.request_failed.retry_connection")
+              : undefined
+          }
+          onAction={() => setReload((n) => n + 1)}
+        >
+          <p>{t(error)}</p>
+          {error === "characters.draft_failed.version_conflict" && selected && (
             <Button
               variant="secondary"
               onClick={() => {
@@ -217,14 +283,14 @@ export function CharacterLibrary() {
                 if (latest) {
                   setSelected(latest);
                   setDraft(structuredClone(latest.spec));
-                  setError("");
+                  setError(null);
                 }
               }}
             >
-              Load latest version
+              {t("characters.library.load_latest")}
             </Button>
           )}
-        </div>
+        </Feedback>
       )}
       {records === null && !error && <p role="status">Loading characters…</p>}
       {!selected && !creator && records && (
@@ -235,41 +301,58 @@ export function CharacterLibrary() {
               <h2>{record.spec.info.name}</h2>
               <p>{record.spec.info.bio}</p>
               <small>Version {record.version} · Private</small>
-              <CharacterPreview spec={record.spec} document={record.document} />
+              <CastAvatar
+                spec={record.spec}
+                document={record.document}
+                size={96}
+              />
               <Button
+                className="character-card-edit"
+                aria-label={`${t("characters.library.edit")} ${record.spec.info.name}`}
                 onClick={() => {
                   setSelected(record);
                   setDraft(structuredClone(record.spec));
                   setNotice("");
-                  setError("");
+                  setError(null);
                 }}
               >
-                Edit {record.spec.info.name}
+                {t("characters.library.edit")}
               </Button>
-              {record.document && !record.read_only && (
+              <div className="character-card-actions">
+                {record.document && !record.read_only && (
+                  <Button
+                    variant="secondary"
+                    aria-label={`${t("characters.v2.customize")} ${record.spec.info.name}`}
+                    onClick={() => {
+                      setCreator({ record });
+                      window.scrollTo({ top: 0, behavior: "instant" });
+                    }}
+                  >
+                    {t("characters.v2.customize")}
+                  </Button>
+                )}
                 <Button
                   variant="secondary"
-                  aria-label={`${t("characters.v2.customize")} ${record.spec.info.name}`}
+                  aria-label={`${t("characters.library.regenerate")} ${record.spec.info.name}`}
                   onClick={() => {
-                    setCreator({ record });
+                    setRetryPrompt(undefined);
+                    setRegenerating(record);
                     window.scrollTo({ top: 0, behavior: "instant" });
                   }}
                 >
-                  {t("characters.v2.customize")}
+                  {t("characters.library.regenerate")}
                 </Button>
-              )}
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setRegenerating(record);
-                  window.scrollTo({ top: 0, behavior: "instant" });
-                }}
-              >
-                Regenerate {record.spec.info.name}
-              </Button>
-              <Button variant="quiet" onClick={() => setDeleting(record)}>
-                Delete {record.spec.info.name}
-              </Button>
+                <Button
+                  variant="quiet"
+                  aria-label={`${t("characters.library.delete")} ${record.spec.info.name}`}
+                  onClick={() => {
+                    setError(null);
+                    setDeleting(record);
+                  }}
+                >
+                  {t("characters.library.delete")}
+                </Button>
+              </div>
             </article>
           ))}
         </div>
@@ -468,7 +551,10 @@ export function CharacterLibrary() {
             aria-modal="true"
             aria-label="Delete character"
             onKeyDown={(e) => {
-              if (e.key === "Escape" && !pending) setDeleting(null);
+              if (e.key === "Escape" && !pending) {
+                setDeleting(null);
+                setError(null);
+              }
               if (e.key === "Tab") {
                 const buttons =
                   e.currentTarget.querySelectorAll<HTMLButtonElement>("button");
@@ -487,7 +573,15 @@ export function CharacterLibrary() {
             }}
           >
             <h2>Delete {deleting.spec.info.name}?</h2>
-            {error && <p role="alert">{error}</p>}
+            {error && (
+              <Feedback
+                tone="danger"
+                blocking
+                title={t("characters.request_failed.title")}
+              >
+                <p>{t(error)}</p>
+              </Feedback>
+            )}
             <p>
               Future choices use a safe default. Previous lessons retain their
               saved version.
@@ -498,6 +592,7 @@ export function CharacterLibrary() {
                 variant="secondary"
                 onClick={() => {
                   setDeleting(null);
+                  setError(null);
                   title.current?.focus();
                 }}
               >

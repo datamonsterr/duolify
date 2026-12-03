@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { CharacterCreator } from "./CharacterCreator";
 import { characterLibrary } from "./library";
+import { UiPreferencesProvider } from "../design/localization/Preferences";
 
 vi.mock("./library", () => ({
   characterLibrary: { createV2: vi.fn(), editV2: vi.fn() },
@@ -76,5 +77,84 @@ describe("CharacterCreator", () => {
     const sent = vi.mocked(characterLibrary.createV2).mock.calls[0]![0];
     expect(sent.info.name).toBe("Mira");
     expect(sent.schema_version).toBe(2);
+  });
+
+  it("shows a save failure such as limit_exceeded as localized danger Feedback, not the raw code", async () => {
+    vi.mocked(characterLibrary.createV2).mockRejectedValue(
+      new Error("limit_exceeded"),
+    );
+    render(<CharacterCreator onSaved={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(tab("About"));
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Mira" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Character request failed");
+    expect(alert.textContent).not.toContain("limit_exceeded");
+  });
+
+  it("renders draftFailure with a short title, reason body, and Try again action", () => {
+    const onClose = vi.fn();
+    render(
+      <CharacterCreator
+        draftFailure={
+          <>
+            Some choices couldn&apos;t be matched. No character credits were
+            spent. <span>Your previous character is unchanged.</span>
+          </>
+        }
+        onSaved={vi.fn()}
+        onClose={onClose}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveClass("guided-feedback", "danger");
+    expect(alert.querySelector('[data-icon="danger"]')).not.toBeNull();
+    const heading = alert.querySelector("strong");
+    expect(heading).toHaveTextContent("Draft not created");
+    expect(heading).not.toHaveTextContent("Some choices couldn't be matched");
+    expect(alert).toHaveTextContent(
+      "Some choices couldn't be matched. No character credits were spent.",
+    );
+    expect(alert).toHaveTextContent("Your previous character is unchanged.");
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("renders translated Feedback title, body, and retry action in Arabic", () => {
+    const onClose = vi.fn();
+    render(
+      <UiPreferencesProvider initialPreferences={{ locale: "ar" }}>
+        <CharacterCreator
+          draftFailure="تعذّر إعداد مسودة شخصيتك."
+          onSaved={vi.fn()}
+          onClose={onClose}
+        />
+      </UiPreferencesProvider>,
+    );
+    const alert = screen.getByRole("alert");
+    const heading = alert.querySelector("strong");
+    const headingText = heading?.querySelector("span")?.textContent ?? "";
+    expect(headingText).toBe("لم تُنشأ المسودة");
+    expect(heading).not.toHaveTextContent("تعذّر إعداد مسودة شخصيتك.");
+    expect(alert).toHaveTextContent("تعذّر إعداد مسودة شخصيتك.");
+    const retry = within(alert).getByRole("button", { name: "حاول مرة أخرى" });
+    fireEvent.click(retry);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("renders draftPrompt as a read-only textarea with observable attributes", () => {
+    render(
+      <CharacterCreator
+        draftPrompt="A tall robot gardener"
+        onSaved={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    const prompt = screen.getByLabelText("Character description");
+    expect(prompt).toHaveValue("A tall robot gardener");
+    expect(prompt).toHaveAttribute("readonly");
+    expect(prompt).toHaveAttribute("dir", "auto");
   });
 });

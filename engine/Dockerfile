@@ -26,8 +26,12 @@ COPY --from=planner /app/engine/recipe.json recipe.json
 COPY proto/ /app/proto/
 RUN --mount=type=cache,target=/usr/local/cargo/registry cargo chef cook --release --recipe-path recipe.json
 COPY engine/ .
-# engine-core include_str!s the character schema and example courses owned by services/api.
-COPY services/api/internal/characters/schema/v1.json services/api/internal/characters/schema/original.fixture.json /app/services/api/internal/characters/schema/
+# engine-core include_str!s the Character schemas, catalog and example courses owned by services/api.
+COPY services/api/internal/characters/schema/v1.json \
+     services/api/internal/characters/schema/v2.json \
+     services/api/internal/characters/schema/species.v2.json \
+     services/api/internal/characters/schema/original.fixture.json \
+     /app/services/api/internal/characters/schema/
 COPY services/api/internal/examples/content/javascript-essentials-v1.json services/api/internal/examples/content/product-management-foundations-v1.json /app/services/api/internal/examples/content/
 # engine-core include_str!s the E10-06 promotion evidence and the files its fingerprint covers.
 COPY evals/promotion/live-report.json /app/evals/promotion/

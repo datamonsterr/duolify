@@ -247,7 +247,12 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
 ) -> Result<Outcome> {
     validate_limits(l)?;
     anyhow::ensure!(!inputs.is_empty(), "input required");
-    let prefix = shape.system.as_ref().map_or(0, String::len);
+    // The trusted system prefix can contain a static catalog. Count its token
+    // estimate against the quote and keep the byte bound for request data.
+    let prefix = shape
+        .system
+        .as_deref()
+        .map_or(0, crate::skills::estimate_tokens) as usize;
     if inputs
         .iter()
         .any(|i| i.len() + prefix > l.input_tokens as usize)
@@ -316,7 +321,7 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
         });
         // The repair turn only rides along while the whole request stays inside the envelope.
         route_cfg.repair = repair.take().filter(|r| {
-            input.len() + r.previous.len() + r.message.len() <= l.input_tokens as usize
+            prefix + input.len() + r.previous.len() + r.message.len() <= l.input_tokens as usize
         });
 
         if spent

@@ -96,7 +96,16 @@ test("E17-02 approved active pricing enables creation and excludes daily-free cr
     page.getByText(/Pricing version: usd-character-create-2026-11-16/),
   ).toBeVisible();
   await page.getByRole("button", { name: "Confirm character credits" }).click();
-  await expect(page.getByRole("alert")).toContainText("insufficient_credits");
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(
+    "You don't have enough credits for this character request.",
+  );
+  await expect(alert).not.toContainText("insufficient_credits");
+  const creditsLink = alert.getByRole("link", { name: "Review Credits" });
+  await expect(creditsLink).toHaveAttribute("href", "/credits");
+  const creditsBox = await creditsLink.boundingBox();
+  expect(creditsBox?.width).toBeGreaterThanOrEqual(44);
+  expect(creditsBox?.height).toBeGreaterThanOrEqual(44);
   const wallet = await (
     await request.get(`${pricingApi}/v1/credits/wallet`, { headers })
   ).json();

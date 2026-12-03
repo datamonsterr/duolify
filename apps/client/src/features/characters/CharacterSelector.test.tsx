@@ -220,6 +220,22 @@ describe("motion and layout", () => {
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce/);
     expect(css).toMatch(/@media \(min-width: 900px\)/);
   });
+
+  it("allows creator header title to wrap and keeps canvas surfaces", () => {
+    const css = readCss();
+    const headMatch = css.match(/\.cv2-head\s*\{[^}]*\}/);
+    expect(headMatch?.[0]).toContain("grid-template-columns: auto 1fr auto;");
+    expect(headMatch?.[0]).toContain("background: var(--canvas);");
+    expect(headMatch?.[0]).toContain("box-shadow: 0 -24px 0 var(--canvas);");
+    expect(headMatch?.[0]).not.toContain("--surface");
+    const h1Blocks = [...css.matchAll(/\.cv2-head\s*>\s*h1\s*\{[^}]*\}/g)].map(
+      (m) => m[0],
+    );
+    const combinedH1 = h1Blocks.join("\n");
+    expect(combinedH1).toContain("min-inline-size: 0;");
+    expect(combinedH1).toContain("overflow-wrap: anywhere;");
+    expect(combinedH1).not.toContain("white-space: nowrap");
+  });
 });
 
 function readCss() {

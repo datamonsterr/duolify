@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "../design/Button";
+import { Feedback } from "../design/chat/Feedback";
 import { useCharacterT } from "./useCharacterT";
 import { CharacterStage } from "./CharacterStage";
 import {
@@ -8,6 +9,7 @@ import {
   type Tab,
 } from "./CharacterSelector";
 import { applyDraftPatch, defaultDraft } from "./draft";
+import { characterErrorMessageKey, type CharactersV2Id } from "./messages";
 import { characterLibrary, type CharacterRecord } from "./library";
 import { POSES } from "./rig-v2";
 import { validateSpecV2 } from "./schema-v2";
@@ -21,23 +23,29 @@ import {
 /** Selector-driven creator and editor. The preview, selector and draft contract are standalone. */
 export function CharacterCreator({
   record,
+  draft,
+  draftFailure,
+  draftPrompt,
   onSaved,
   onClose,
 }: {
   record?: CharacterRecord;
+  draft?: CharacterSpecV2;
+  draftFailure?: ReactNode;
+  draftPrompt?: string;
   onSaved: (record: CharacterRecord) => void;
   onClose: () => void;
 }) {
   const t = useCharacterT();
   const [spec, setSpec] = useState<CharacterSpecV2>(
-    () => record?.document ?? defaultDraft("human"),
+    () => draft ?? record?.document ?? defaultDraft("human"),
   );
   const [tab, setTab] = useState<Tab>("kind");
   const [pose, setPose] = useState<Pose>("idle");
   const [expression, setExpression] = useState<ExpressionV2>("idle");
   const [rejected, setRejected] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<CharactersV2Id | "">("");
   const [saved, setSaved] = useState(false);
   const valid = validateSpecV2(spec).valid && spec.info.name.trim() !== "";
   const submit = async () => {
@@ -50,7 +58,7 @@ export function CharacterCreator({
       setSaved(true);
       onSaved(out);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "unavailable");
+      setError(characterErrorMessageKey(e));
     } finally {
       setPending(false);
     }
@@ -100,6 +108,23 @@ export function CharacterCreator({
         </Button>
       </header>
       <div className="cv2-side">
+        {draftPrompt && (
+          <label>
+            {t("characters.v2.draft_prompt")}
+            <textarea value={draftPrompt} readOnly dir="auto" />
+          </label>
+        )}
+        {draftFailure && (
+          <Feedback
+            tone="danger"
+            title={t("characters.draft_failed.title")}
+            action={t("characters.draft_failed.retry")}
+            onAction={onClose}
+            blocking
+          >
+            {draftFailure}
+          </Feedback>
+        )}
         <CharacterSelector
           spec={spec}
           tab={tab}
@@ -116,7 +141,15 @@ export function CharacterCreator({
           }}
         />
         {rejected && <p role="alert">{t("characters.v2.invalid")}</p>}
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <Feedback
+            tone="danger"
+            title={t("characters.request_failed.title")}
+            blocking
+          >
+            {t(error)}
+          </Feedback>
+        )}
         {saved && <p role="status">{t("characters.v2.saved")}</p>}
       </div>
     </section>
