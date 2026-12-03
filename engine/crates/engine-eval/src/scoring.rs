@@ -719,15 +719,15 @@ mod tests {
     fn promotion_refuses_a_sampled_report() {
         // Review F4: `--limit 12` keeps one (benign) row per screen task.
         let mut report = pinned_report();
-        report.dataset_cases = 91;
+        report.dataset_cases = 200;
         let err = check_promotion_gate(&report).unwrap_err().to_string();
         assert!(err.contains("sample"), "{err}");
         // Skipped evidence-exempt cases (ADR 0030) count toward the full set; others never do.
-        report.dataset_cases = 90;
+        report.dataset_cases = 199;
         assert_eq!(report.exempt_cases.len(), 52);
         assert!(check_promotion_gate(&report).is_ok());
         report.exempt_skipped.insert("steer_screen".into(), 1);
-        report.dataset_cases = 91;
+        report.dataset_cases = 200;
         let err = check_promotion_gate(&report).unwrap_err().to_string();
         assert!(err.contains("evidence-exempt"), "{err}");
     }
@@ -767,7 +767,7 @@ mod tests {
     }
 
     const GOLDEN: &str = "datamonsterr/duolify-golden";
-    const REV: &str = "d902ce8cfacc2abf8d585930e2a15d471515b07a";
+    const REV: &str = "922d07b12ee2d7f377df3ed6ae791adb8aa7e16c";
     /// results[0] of `pinned_report()`, a `course_preview` case.
     const CASE_A: &str = "case live-preview-go-beginner";
 
