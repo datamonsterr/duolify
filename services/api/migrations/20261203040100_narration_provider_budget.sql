@@ -17,6 +17,16 @@ CREATE TRIGGER openrouter_narration_budget_immutable
     FOR EACH STATEMENT EXECUTE FUNCTION prevent_pricing_mutation();
 
 -- +goose Down
+-- Reversible while unused: Down refuses once any OpenRouter spend or OpenRouter-voiced asset exists,
+-- so provider spend history is never dropped. Otherwise it removes exactly what Up added.
 -- +goose StatementBegin
-DO $$ BEGIN RAISE EXCEPTION 'provider spend history is immutable; use a forward migration'; END $$;
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM openrouter_narration_budget_ledger)
+       OR EXISTS (SELECT 1 FROM narration_assets WHERE provider <> 'elevenlabs' OR timing_source <> 'vendor') THEN
+        RAISE EXCEPTION 'provider spend history is immutable once used; use a forward migration';
+    END IF;
+END $$;
 -- +goose StatementEnd
+DROP TABLE openrouter_narration_budget_ledger;
+ALTER TABLE narration_assets DROP COLUMN timing_source, DROP COLUMN provider;

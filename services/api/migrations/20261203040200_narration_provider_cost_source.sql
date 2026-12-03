@@ -15,6 +15,33 @@ SELECT 'usd-openrouter-narration-cost-unapproved', policy || '{
 FROM pricing_quote_policies WHERE version='usd-voice-preview-2026-11-23';
 
 -- +goose Down
+-- Reversible at the owner's request, but never at the cost of financial history: Down refuses while any
+-- quote, ledger entry, consent, order, subscription term, cancellation, draft or audit row references the
+-- unapproved version. Otherwise it deletes exactly the rows Up inserted, with the immutability triggers
+-- disabled only inside this migration's transaction.
 -- +goose StatementBegin
-DO $$ BEGIN RAISE EXCEPTION 'pricing history requires seven-year retention; use a forward migration'; END $$;
+DO $$
+DECLARE
+    v constant text := 'usd-openrouter-narration-cost-unapproved';
+BEGIN
+    IF EXISTS (SELECT 1 FROM pricing_quotes WHERE pricing_version = v)
+       OR EXISTS (SELECT 1 FROM credit_entries WHERE pricing_version = v)
+       OR EXISTS (SELECT 1 FROM copy_generation_consents WHERE pricing_version = v)
+       OR EXISTS (SELECT 1 FROM credit_checkout_orders WHERE pricing_version = v)
+       OR EXISTS (SELECT 1 FROM credit_subscription_terms WHERE pricing_version = v)
+       OR EXISTS (SELECT 1 FROM credit_subscription_transitions WHERE pricing_version = v)
+       OR EXISTS (SELECT 1 FROM pricing_version_cancellations WHERE version = v)
+       OR EXISTS (SELECT 1 FROM pricing_drafts WHERE version = v OR parent_version = v OR rollback_source_version = v)
+       OR EXISTS (SELECT 1 FROM pricing_audit WHERE version = v)
+       OR EXISTS (SELECT 1 FROM pricing_activation_events WHERE version = v)
+       OR EXISTS (SELECT 1 FROM pricing_verification_evidence WHERE version = v) THEN
+        RAISE EXCEPTION '% is referenced by quotes, ledger or pricing history; roll forward with a new version instead', v;
+    END IF;
+END $$;
 -- +goose StatementEnd
+ALTER TABLE pricing_quote_policies DISABLE TRIGGER pricing_quote_policies_immutable;
+ALTER TABLE pricing_versions DISABLE TRIGGER pricing_versions_immutable;
+DELETE FROM pricing_quote_policies WHERE version = 'usd-openrouter-narration-cost-unapproved';
+DELETE FROM pricing_versions WHERE version = 'usd-openrouter-narration-cost-unapproved';
+ALTER TABLE pricing_versions ENABLE TRIGGER pricing_versions_immutable;
+ALTER TABLE pricing_quote_policies ENABLE TRIGGER pricing_quote_policies_immutable;
