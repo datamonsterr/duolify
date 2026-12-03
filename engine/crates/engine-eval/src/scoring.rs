@@ -783,6 +783,7 @@ mod tests {
             passed_cases: passed,
             deterministic_score: 1.0,
             judge_score: None,
+            quality: Default::default(),
         }
     }
 

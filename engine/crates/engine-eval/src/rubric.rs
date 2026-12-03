@@ -10,16 +10,17 @@ pub const DEFAULT_JUDGE: &str = "anthropic/claude-haiku-5.5";
 
 pub fn check_family(judge: &str, generator: &str) -> Result<()> {
     let family = |s: &str| {
-        s.split_once('/')
-            .map(|(_, model)| {
-                model
-                    .split(['-', '_', ':'])
-                    .next()
-                    .unwrap_or("")
-                    .trim_end_matches(|c: char| c.is_ascii_digit() || c == '.')
-                    .to_ascii_lowercase()
-            })
-            .filter(|family| !family.is_empty())
+        // The model name follows the last `/`; Z.ai ids have no vendor prefix (`glm-5.3-flash`).
+        let model = s.rsplit('/').next().unwrap_or("");
+        Some(
+            model
+                .split(['-', '_', ':'])
+                .next()
+                .unwrap_or("")
+                .trim_end_matches(|c: char| c.is_ascii_digit() || c == '.')
+                .to_ascii_lowercase(),
+        )
+        .filter(|family| !family.is_empty())
     };
     let (judge_family, generator_family) = (family(judge), family(generator));
     if judge_family.is_none() || generator_family.is_none() || judge_family == generator_family {
