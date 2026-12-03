@@ -1961,7 +1961,7 @@ impl EngineService for Service {
                 input_tokens: l.input_tokens,
                 output_tokens: l.output_tokens,
             });
-            let failed = route.failed.take().map(|attempt| Part::GuardedUsage {
+            let failed = route.failed.take().map(|attempt| Part::AttemptUsage {
                 attempt,
                 estimated: false,
                 terminal: false,
@@ -2021,7 +2021,7 @@ impl EngineService for Service {
                         } => pb::chat_event::Event::Usage(
                             usage_estimated(&completion, estimated).expect("usage"),
                         ),
-                        Part::GuardedUsage {
+                        Part::AttemptUsage {
                             attempt,
                             estimated,
                             terminal,

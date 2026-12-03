@@ -463,7 +463,14 @@ impl LlmProvider for HttpProvider {
             }
             return Err(last.context("empty model chain")?);
         }
-        let (response, leg) = self.send(route, input, true, route.stream_output_tokens.unwrap_or(4096)).await?;
+        let (response, leg) = self
+            .send(
+                route,
+                input,
+                true,
+                route.stream_output_tokens.unwrap_or(4096),
+            )
+            .await?;
         // A gateway that answers JSON in place of a stream reports its own error.
         if leg.via_gateway()
             && response

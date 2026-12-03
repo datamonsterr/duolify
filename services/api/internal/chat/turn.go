@@ -108,7 +108,7 @@ func boundedTutorUsage(q pricing.Quote, usage []*enginev1.Usage) []*enginev1.Usa
 	for i, u := range usage {
 		bounded = append(bounded, &enginev1.Usage{
 			Provider: q.Rate.Provider, Model: q.Rate.Model, Component: "content", Attempt: u32(int64(i + 1)),
-			Delivered: u.Delivered, UsageUnavailable: true, ErrorCode: u.ErrorCode,
+			Delivered: u.Delivered, UsageUnavailable: true, ErrorCode: u.ErrorCode, LlmTransport: u.GetLlmTransport(),
 		})
 	}
 	return bounded
@@ -591,7 +591,7 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, owner, course str
 			switch finished.Reason {
 			case "stop", "disconnect":
 				code = "stopped"
-			case "first_token_timeout", "idle_timeout", "deadline_exceeded", "provider_error":
+			case "first_token_timeout", "idle_timeout", "deadline_exceeded", "provider_error", "rate_limited":
 				code = finished.Reason
 			}
 			writeEvent(w, "error", map[string]any{"code": code, "interrupted": false, "retryable": finished.Retryable})
@@ -600,6 +600,8 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, owner, course str
 		switch finished.Reason {
 		case "stop", "disconnect":
 			fail(w, http.StatusConflict, "stopped")
+		case "rate_limited":
+			respond(w, http.StatusTooManyRequests, map[string]any{"error": finished.Reason, "retryable": finished.Retryable})
 		case "first_token_timeout", "idle_timeout", "deadline_exceeded", "provider_error":
 			respond(w, http.StatusBadGateway, map[string]any{"error": finished.Reason, "retryable": finished.Retryable})
 		default:

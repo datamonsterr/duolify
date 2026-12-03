@@ -994,7 +994,7 @@ async fn evaluate_tutor_answer_guard(input: &serde_json::Value) -> Result<String
         match part {
             Part::Delta(delta) => delivered_text.push_str(&delta),
             Part::AnswerGuardHit => guard_hit = true,
-            Part::GuardedUsage { attempt, .. } => {
+            Part::AttemptUsage { attempt, .. } => {
                 attempt_count += 1;
                 model_delivered |= attempt.delivered;
             }
