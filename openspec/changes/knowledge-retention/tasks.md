@@ -24,10 +24,11 @@ Each group is one ticket and one PR. TDD order: e2e, integration, unit, code. De
 
 ## 4. Tutor hint ladder, answer guard and teach-back (engine, api, client; KR-4)
 
-- [ ] 4.1 E2E: asking for the answer gets a hint; teach-back summary names a missed point.
-- [ ] 4.2 Engine tutor policy, deterministic answer check, regenerate then template; teach-back prompt using persona style only.
-- [ ] 4.3 API context: unanswered question ids and correct texts for the guard (never sent to the client).
-- [ ] 4.4 Client teach-back entry at the Lesson end; analytics; tutor golden rows.
+- [x] 4.1 Browser scenarios cover hints for unanswered test and retry questions and links to missed points in the Teach it back summary (#454).
+- [x] 4.2 Engine tutor policy, deterministic answer check, one regeneration within the quote, checked hint template and style-only Teach it back persona (#454).
+- [x] 4.3 The API sends unanswered test and retry question IDs and correct choice text on the private Engine hop (#454). Review coverage remains part of the Review implementation.
+- [x] 4.4 Lesson-end Teach it back entry, text-free analytics and seven critical repository mock eval cases (#454).
+- [ ] 4.5 Publish the seven KR-4 cases to the pinned Hugging Face dataset when write access is available.
 
 ## 5. Teaching core additions (engine; KR-5)
 

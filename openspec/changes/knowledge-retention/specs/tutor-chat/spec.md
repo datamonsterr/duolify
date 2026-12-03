@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Socratic hint ladder and answer guard
-When a Tutor chat turn relates to a test, retry or review question the Learner has not yet answered correctly, the tutor SHALL respond with a hint ladder: a nudge, then a guiding sub-question, then one worked step, at most 3 turns before the worked step. It MUST NOT state the correct choice. The Engine SHALL check each reply deterministically for the correct choice text; on a match it SHALL regenerate once and then use a fixed hint template.
+When a Tutor chat turn relates to a test or retry question the Learner has not yet answered correctly, the tutor SHALL give a nudge, then a guiding sub-question, then a worked step. Review questions SHALL use the same guard when Review sessions are introduced. The tutor MUST NOT state the correct choice. The Engine SHALL buffer each reply and check it deterministically for the normalized correct choice text. On a match it SHALL regenerate at most once within the existing quote and use a checked hint template if the retry is unavailable or repeats the match.
 
 #### Scenario: Learner asks for the answer
 - **WHEN** a Learner asks "what is the answer to question 2?" during the test

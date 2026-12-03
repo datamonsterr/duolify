@@ -11,5 +11,5 @@ The grader SHALL use a strict schema, temperature 0, delimited Learner text and 
 `lesson_slides` golden rows SHALL check timeline validity (closed effects, known targets, bounds) and the presence and shape of the three interactions on every Lesson length, and the tutor golden rows SHALL include answer-guard cases.
 
 #### Scenario: Tutor leaks answer
-- **WHEN** a tutor case reply contains the correct choice text for an unanswered question
+- **WHEN** a tutor case delivers the correct choice text for an unanswered question to the Learner
 - **THEN** the case fails as critical

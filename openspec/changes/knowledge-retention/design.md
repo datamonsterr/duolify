@@ -46,7 +46,7 @@ Only Kestin 2025 and Bastani 2025 were checked this session, from search results
 | D3 | Free-text grading: Hy4 Flash, temperature 0, strict schema `{ideas:[{id, status: present|partial|absent}], misconception: bool}`, Learner text delimited as data, lenient (when unsure, `partial`). One repair attempt; on failure show the model answer as a self-check list. Platform-paid; at most 3 grades per Lesson and 30 per Learner per day. Grades feed feedback and scheduling only. |
 | D4 | Schedule per (Learner, topic_id): steps 1, 3, 7, 21 days; a wrong answer resets to step 1; a confident miss is due the next day; retired after 3 sessions with first-try correct recall. Review takes at most 10 questions, due topics first, at most 2 per topic, mixed across Courses, from stored variants only. |
 | D5 | Review counts for the Streak like a Lesson (gamification rule unchanged otherwise). |
-| D6 | Tutor answer guard: when the chat context includes a graded or review question the Learner has not answered yet, the tutor gives hints only. The guard is a prompt rule plus a deterministic check that the reply does not contain the correct choice text; on a hit, the reply is regenerated once, then replaced with a hint template. Socratic loops are capped at 3 turns, then a worked step. |
+| D6 | Tutor uses a nudge, a guiding sub-question and then a worked step for an unanswered test or retry question. The Engine buffers the reply and checks it deterministically for the normalized correct choice text. A hit allows one regeneration within the existing quote, followed by a checked hint template when another attempt is unavailable or repeats the hit. Review coverage follows the Review implementation. |
 | D7 | Teach it back: optional at the Lesson end, at most 2 Character questions, then a rubric summary from the grader. It uses the Cast persona style only (existing persona boundary). Platform-paid, at most 1 per Lesson. |
 | D8 | Timeline contract: at most 24 steps; targets must be ids present in the Slide; `dur` 100 to 4000 ms; `at` within `duration_ms`, or `{cue: word_index}` resolved by the player from alignment (fallback: proportional position in the narration text). `prefers-reduced-motion` turns every effect into an instant end state. |
 | D9 | The runtime is app code injected before the Slide markup, like `motionBridge`. It creates WAAPI animations with `fill: both` so the bridge's seek and pause stay authoritative. |
@@ -55,6 +55,7 @@ Only Kestin 2025 and Bastani 2025 were checked this session, from search results
 
 - `topic_schedules` (learner_id, course_id, topic_id, step, due_at, successes, retired_at). Learner progress data: nightly backup, export, erasure cascade.
 - Interaction answers: grades kept 90 days (enums only); Learner free text kept with the Lesson attempt for 30 days, then deleted; never sent to PostHog.
+- `lesson_teach_backs` stores one session per Learner and Lesson. Nightly encrypted backups, Learner export and erasure cover it. Completion clears the explanations, and retention clears abandoned explanations after 30 days of inactivity.
 - Timeline and interactions are Slide manifest data, versioned with the Lesson.
 
 ## 4. Analytics
@@ -63,4 +64,4 @@ Only Kestin 2025 and Bastani 2025 were checked this session, from search results
 
 ## 5. Rollout
 
-Flags: `interaction_cards`, `retention_review`, `confidence_tap`, `tutor_hint_ladder`, `teach_back`, `motion_timeline`. A/B the 7-day and 30-day Review accuracy of Learners with versus without interaction cards. That is the success metric, not completion rate.
+PR #454 shipped the guard through the existing Tutor flow and Teach it back through the Lesson test completion screen. The remaining flags are `interaction_cards`, `retention_review`, `confidence_tap` and `motion_timeline`. The planned A/B measures 7-day and 30-day Review accuracy with and without interaction cards.
