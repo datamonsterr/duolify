@@ -89,7 +89,7 @@ export function NoteAnchorLine({
     return (
       <span
         data-testid="note-source-unavailable"
-        style={{ fontSize: 13, fontWeight: 700, color: "#5E5E5E" }}
+        style={{ fontSize: 13, fontWeight: 700, color: "var(--muted)" }}
       >
         Source unavailable · this Lesson was removed. Your note is kept.
       </span>
@@ -111,7 +111,7 @@ export function NoteAnchorLine({
         fontWeight: 700,
       }}
     >
-      <span data-testid="note-breadcrumb" style={{ color: "#5E5E5E" }}>
+      <span data-testid="note-breadcrumb" style={{ color: "var(--muted)" }}>
         {crumbs.join(" › ")}
       </span>
       <span data-testid="note-anchor-label">
@@ -123,9 +123,9 @@ export function NoteAnchorLine({
         href={showInLessonHref(lessonId, slideId, anchor)}
         data-testid="note-show-in-lesson"
         style={{
-          color: "#1667AB",
+          color: "var(--info)",
           fontWeight: 800,
-          border: "2px solid #1667AB",
+          border: "2px solid var(--info)",
           borderRadius: 999,
           padding: "2px 10px",
           textDecoration: "none",
