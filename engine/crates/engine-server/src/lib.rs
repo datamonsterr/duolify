@@ -1226,12 +1226,15 @@ impl EngineService for Service {
         };
         providers.push(mode.to_string());
         providers.extend(self.router.models.tasks.iter().map(|(task, m)| {
+            // Audio routes (`transcribe`) stay on OpenRouter whatever serves text (ADR 0030).
+            let (primary, fallback) = if m.endpoint.is_some() {
+                ("openrouter", "openrouter")
+            } else {
+                (self.router.primary.name(), self.router.fallback.name())
+            };
             format!(
-                "route:{task}={}/{},{}/{}",
-                self.router.primary.name(),
-                m.model,
-                self.router.fallback.name(),
-                m.fallback_model
+                "route:{task}={primary}/{},{fallback}/{}",
+                m.model, m.fallback_model
             )
         }));
         Ok(Response::new(pb::HealthResponse {

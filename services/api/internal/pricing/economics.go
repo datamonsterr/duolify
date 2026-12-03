@@ -37,7 +37,22 @@ func economicsSource(explicit, parent string) string {
 
 // routeProtectedCost prices every configured attempt at the highest input and
 // output rate in the pinned route, including the existing reliability reserve.
+// A policy with provider routes is protected at its dearest route, whichever
+// LLM_PROVIDER selects.
 func routeProtectedCost(p QuotePolicy, action string, input, output int64) (float64, error) {
+	worst, err := singleRouteProtectedCost(p, action, input, output)
+	for provider := range p.ProviderActionModels {
+		if err != nil {
+			break
+		}
+		var cost float64
+		cost, err = singleRouteProtectedCost(p.ForProvider(provider), action, input, output)
+		worst = max(worst, cost)
+	}
+	return worst, err
+}
+
+func singleRouteProtectedCost(p QuotePolicy, action string, input, output int64) (float64, error) {
 	key := p.ActionModels[action]
 	if key == "" || p.MaxAttempts <= 0 || input <= 0 || output <= 0 {
 		return 0, fmt.Errorf("missing economics route or bounds for %s", action)

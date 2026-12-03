@@ -169,6 +169,10 @@ run = 'for f in .github/matchers/*.json; do echo "::add-matcher::$PWD/$f"; done'
 description = "Free about 25 GB on GitHub-hosted runners (no-op elsewhere)"
 run = "bash scripts/ci/free-disk.sh"
 
+["ci:prompt-arms"]
+description = "Live prompt-arms comparison on the configured LLM route (LLM_PROVIDER, default zai); OpenRouter guard comparisons only with LLM_PROVIDER=openrouter. Env: BUDGET_USD, RUNS, EVAL_PRICING_URL"
+run = "bash scripts/ci/prompt-arms.sh"
+
 ["ci:require-secrets"]
 description = "Set enabled=true|false from REQUIRED_SECRETS; notice and summary line when skipped"
 run = "bash scripts/ci/require-secrets.sh"

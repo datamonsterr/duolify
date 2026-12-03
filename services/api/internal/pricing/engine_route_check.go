@@ -24,11 +24,13 @@ type RouteGap struct {
 
 // UnservedRoutes compares the providers each quoted action would use with the providers the
 // engine reports (Health: primary, fallback). The engine does not report its models, so a
-// model drift is caught by TestHy4RoutingPolicyCoversEngineRoutes instead.
+// model drift is caught by TestHy4RoutingPolicyCoversEngineRoutes instead. The quoted route is the one
+// selected by LLM_PROVIDER (QuotePolicy.ForProvider), exactly as quotes are created.
 func UnservedRoutes(c Config, p QuotePolicy, engineProviders []string) []RouteGap {
 	if len(engineProviders) < 2 {
 		return nil
 	}
+	p = p.ForProvider(LLMProvider())
 	var gaps []RouteGap
 	for action, key := range p.ActionModels {
 		if _, ok := c.Actions[action]; !ok {

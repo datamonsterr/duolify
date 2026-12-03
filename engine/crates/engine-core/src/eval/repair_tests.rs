@@ -355,6 +355,60 @@ fn lesson_rejection_names_the_offending_slide_text() {
     assert!(e.contains("found \"&nbsp;\""), "{e}");
 }
 
+/// The repair turn quotes the URL, says how to write an entity's character and how to fix overlapping
+/// slots, the three patterns GLM repeats on the second attempt.
+#[test]
+fn lesson_rejection_explains_urls_entities_and_overlaps() {
+    let reject = |html: &str, slots: &[&str]| {
+        let regions: Vec<_> = slots
+            .iter()
+            .map(|slot| {
+                serde_json::json!({"slot": slot, "role": "explanation",
+                "description": "A view", "start_ms": 0, "end_ms": 0})
+            })
+            .collect();
+        let lesson = serde_json::json!({
+            "slides": [{"html": html, "narration": "A view.", "duration_ms": 3000,
+                        "topic_ids": ["t"], "regions": regions}],
+            "test": [{"question_id": "q", "topic_id": "t", "prompt": "?", "choices": ["a", "b"],
+                      "answer_index": 0, "explanation": "e"}]
+        });
+        crate::lessontest::check_generated(&lesson.to_string(), &[], "").unwrap_err()
+    };
+    let e = reject(
+        r#"<div id="root"><img data-slot="body" src="https://cdn.example/a.png"></div>"#,
+        &["body"],
+    );
+    assert!(e.contains("found \"https://cdn.example/a.png\""), "{e}");
+    let e = reject(
+        r#"<div id="root"><p data-slot="body">A&#160;B</p></div>"#,
+        &["body"],
+    );
+    assert!(e.contains("type the character itself"), "{e}");
+    let e = reject(
+        r#"<div id="root"><p data-slot="body">A</p><p data-slot="right">B</p></div>"#,
+        &["body", "right"],
+    );
+    assert!(
+        e.contains("body covers left, right and the quarters"),
+        "{e}"
+    );
+    let e = reject(
+        r#"<div id="root"><div data-slot="left"><pre data-slot="left">x</pre></div></div>"#,
+        &["left"],
+    );
+    assert!(e.contains("put data-slot on the outer element only"), "{e}");
+    // The prompt states the same rules up front.
+    let prompt = crate::lessontest::lesson_prompt("");
+    for rule in [
+        "&#160;",
+        "never also on a child",
+        "body goes only with top and bottom",
+    ] {
+        assert!(prompt.contains(rule), "{rule}");
+    }
+}
+
 /// The longer contracts must still fit the approved quote envelopes (input bytes), with room
 /// left for learner data: preview 2000, lesson 8000 (pricing fixture `usd_design_chat_owner_approved`).
 #[test]

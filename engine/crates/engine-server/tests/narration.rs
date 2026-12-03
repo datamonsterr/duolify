@@ -11,7 +11,9 @@ async fn client() -> EngineServiceClient<tonic::transport::Channel> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let server = EngineServiceServer::new(Service {
-        router: Arc::new(engine_providers::router("mock").unwrap()),
+        router: Arc::new(
+            engine_providers::router_with("mock", &engine_core::LlmConfig::openrouter()).unwrap(),
+        ),
         speech: Arc::new(engine_core::narration::MockSpeechProvider),
         promotion: Default::default(),
     });
@@ -142,7 +144,9 @@ async fn client_with(
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let server = EngineServiceServer::new(Service {
-        router: Arc::new(engine_providers::router("mock").unwrap()),
+        router: Arc::new(
+            engine_providers::router_with("mock", &engine_core::LlmConfig::openrouter()).unwrap(),
+        ),
         speech,
         promotion: Arc::new(engine_core::promotion::Gate::for_tasks(&[
             "lesson_narration",

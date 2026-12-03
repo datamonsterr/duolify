@@ -100,7 +100,9 @@ async fn a_passing_case_is_not_rerun() {
         .run_cases(vec![case("c1")], &Thresholds::default())
         .await
         .unwrap();
-    assert!(report.results[0].attempts.is_empty() && !report.results[0].retried);
+    // One gate attempt, recorded with its outcome.
+    let r0 = &report.results[0];
+    assert!(r0.attempts.len() == 1 && r0.attempts[0].outcome == "passed" && !r0.retried);
     assert_eq!(*p.1.lock().unwrap(), 1);
 }
 
@@ -111,7 +113,8 @@ async fn retry_is_off_unless_enabled() {
         .run_cases(vec![case("c1")], &Thresholds::default())
         .await
         .unwrap();
-    assert!(!report.results[0].passed && report.results[0].attempts.is_empty());
+    let r0 = &report.results[0];
+    assert!(!r0.passed && r0.attempts.len() == 1 && r0.attempts[0].outcome == "failed");
     assert_eq!(*p.1.lock().unwrap(), 1);
 }
 

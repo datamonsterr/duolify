@@ -28,7 +28,7 @@ version = 1
 order = 41
 tokens = 71
 default = false
-body = """Skill code_slide: show code in <pre><code> inside the left or body slot, at most 8 lines, 24 columns wide per half, monospace, no syntax colors needed. Put the explanation of the key line in the other half (role explanation). Region role code, description quotes the key identifier."""
+body = """Skill code_slide: show code in <pre><code> inside the left slot, at most 8 lines, 24 columns wide, monospace, no syntax colors needed. Put the explanation of the key line in the right slot (role explanation), never body beside left or right. Region role code, description quotes the key identifier."""
 
 [[skill]]
 id = "math_notation"

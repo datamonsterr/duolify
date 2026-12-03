@@ -63,7 +63,9 @@ func TestCheckInPricingAddsOnlyOwnerApprovedGrant(t *testing.T) {
 	if !reflect.DeepEqual(a, b) {
 		t.Fatal("check-in migration changed other prices, packs, plans or limits")
 	}
-	if err = db.Pool.QueryRow(ctx, `SELECT (SELECT policy FROM pricing_quote_policies WHERE version=$1)=(SELECT policy FROM pricing_quote_policies WHERE version='usd-hy4-routing-2026-11-22')`, cfg.Version).Scan(&samePolicy); err != nil || !samePolicy {
+	// The check-in and voice versions keep the Hy4 routing policy; the Z.ai routing version on top only adds
+	// models and the zai route (approve_zai_routing_integration_test.go).
+	if err = db.Pool.QueryRow(ctx, `SELECT (SELECT policy FROM pricing_quote_policies WHERE version='usd-voice-preview-2026-11-23')=(SELECT policy FROM pricing_quote_policies WHERE version='usd-hy4-routing-2026-11-22')`).Scan(&samePolicy); err != nil || !samePolicy {
 		t.Fatalf("routing changed: %v", err)
 	}
 	var current []byte

@@ -31,6 +31,9 @@ type Config struct {
 	LessonTestMaxVariantsPerTopic int
 	LessonTestMaxVariantsPerTest  int
 	LessonTestSessionTTL          time.Duration
+	// LLMProvider is the engine's text-task provider (LLM_PROVIDER, same variable, parsing and default as
+	// the engine): "zai" or "openrouter". Quotes name the route the engine serves; other values fail startup.
+	LLMProvider string
 }
 
 // Load reads a supplied environment, allowing tests without process-global mutations.
@@ -80,6 +83,13 @@ func Load(getenv func(string) string) (Config, error) {
 		if err != nil {
 			return Config{}, fmt.Errorf("ANALYTICS_OPT_OUT is invalid")
 		}
+	}
+	// Parsed like the engine (engine_core::LlmConfig): trimmed and lower-cased; unset or blank is zai, since
+	// Railway may pass an empty reference variable.
+	switch cfg.LLMProvider = defaultValue(strings.ToLower(strings.TrimSpace(getenv("LLM_PROVIDER"))), "zai"); cfg.LLMProvider {
+	case "zai", "openrouter":
+	default:
+		return Config{}, fmt.Errorf("LLM_PROVIDER must be zai or openrouter")
 	}
 	if value := getenv("LESSON_TEST_TRACER_ENABLED"); value != "" {
 		var err error

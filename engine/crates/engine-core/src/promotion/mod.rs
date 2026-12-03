@@ -8,12 +8,72 @@
 //! the prompt/validator/provider sources). Any change to those makes the evidence stale and the
 //! feature fails closed until a new live run is recorded. No environment variable can enable a
 //! feature: evidence is embedded at build time.
-use serde::Deserialize;
-use std::collections::{BTreeMap, HashMap};
+//!
+//! The run must also be pinned to the configured LLM route (`LlmConfig`: `LLM_PROVIDER`,
+//! `LLM_BASE_URL`, `LLM_MODEL`) and record the provider, endpoint and served model of every
+//! attempt, as many as the case reports; one attempt served by another provider, endpoint or
+//! model, one without provenance, or a count that disagrees rejects the evidence. The report must
+//! be internally consistent too (`verify_report`): each case's pass/fail matches its final gate
+//! attempt's outcome, and the aggregates (case count, per-task totals and passes, critical
+//! failures, retries, promoted tasks) equal what the per-case records sum to.
+//!
+//! Coverage is complete and unique: every case id of the pinned golden revision (`pinned_cases`,
+//! the digest-verified golden copy embedded at build time) appears exactly once, as a case result
+//! or, for an evidence-exempt task, as a recorded skip (`exempt_cases`). A duplicate, missing or
+//! unknown id, or a revision without an embedded golden copy, rejects the evidence.
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// The committed evidence, embedded at build time. `{}`-like placeholders mean "no evidence".
 pub const EVIDENCE: &str = include_str!("../../../../../evals/promotion/live-report.json");
 const PINS: &str = include_str!("../../../../../evals/pinned-datasets.toml");
+/// The reviewed golden copy (`evals/datasets/duolify-golden/golden.jsonl`).
+const GOLDEN: &str = include_str!("../../../../../evals/datasets/duolify-golden/golden.jsonl");
+
+/// Golden copies embedded at build time, keyed by dataset and the pinned revision they are.
+/// A report covers exactly the case ids of its revision's copy; a revision without one cannot
+/// promote. Update the revision when the golden copy is re-pinned.
+const PINNED_GOLDEN: &[(&str, &str, &str)] = &[(
+    "datamonsterr/duolify-golden",
+    "d902ce8cfacc2abf8d585930e2a15d471515b07a",
+    GOLDEN,
+)];
+
+/// One case of a pinned golden revision.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct PinnedCase {
+    pub id: String,
+    pub task: String,
+}
+
+/// The cases of `dataset` at `revision`, in golden order, when this build embeds that
+/// revision's golden copy and its bytes match the repository digest pin; `None` otherwise.
+pub fn pinned_cases(dataset: &str, revision: &str) -> Option<Vec<PinnedCase>> {
+    let (_, _, body) = PINNED_GOLDEN
+        .iter()
+        .find(|(d, r, _)| *d == dataset && *r == revision)?;
+    let pins: HashMap<String, HashMap<String, String>> = toml::from_str(PINS).ok()?;
+    let digest = ring::digest::digest(&ring::digest::SHA256, body.as_bytes());
+    if !pins
+        .get(dataset)?
+        .get(revision)?
+        .eq_ignore_ascii_case(&hex(digest.as_ref()))
+    {
+        return None;
+    }
+    body.lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).ok())
+        .collect()
+}
+
+/// An evidence-exempt case a live run skipped (`EVIDENCE_EXEMPT_TASKS`), recorded by id so the
+/// report still covers every pinned case.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExemptCase {
+    pub id: String,
+    pub task: String,
+}
 
 /// Tasks the eval gate requires in every promotable run (engine-eval `CANONICAL_TASKS`).
 pub const CANONICAL_TASKS: [&str; 6] = [
@@ -48,6 +108,374 @@ pub const LAUNCH_TASKS: [&str; 17] = [
     "transcribe",
 ];
 
+/// Launch tasks that are not LLM text tasks (ADR 0030): `transcribe` (OpenRouter ASR) and
+/// `lesson_narration` (ElevenLabs TTS) did not change when the text tasks moved to Z.ai. Every
+/// live eval skips their cases, whatever credentials are set (no ASR or TTS call in an eval run),
+/// declaring them in `exempt_skipped`; they then stay open on the run's LLM evidence alone, as
+/// they ran on the last evidence that evaluated them. A report that evaluates one still needs it
+/// to pass.
+pub const EVIDENCE_EXEMPT_TASKS: [&str; 2] = ["lesson_narration", "transcribe"];
+
+/// Provider, endpoint and served model of one provider attempt, recorded per case by a live
+/// eval run.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Provenance {
+    pub provider: String,
+    pub model: String,
+    /// API root the attempt called (`LlmConfig::base_url`); empty when unknown.
+    #[serde(default)]
+    pub base_url: String,
+}
+
+/// The LLM route a promotable run is pinned to: the configured provider and the text models it
+/// may call (`LLM_MODEL`, default `glm-5.3-flash` on Z.ai, is one model; OpenRouter without it
+/// keeps the `models.toml` primaries and never a fallback-only model).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LlmRoute {
+    pub provider: String,
+    pub models: Vec<String>,
+    /// API root (`LLM_BASE_URL`); empty in reports that predate it, which never match.
+    #[serde(default)]
+    pub base_url: String,
+}
+
+impl LlmRoute {
+    pub fn configured(cfg: &crate::LlmConfig) -> anyhow::Result<Self> {
+        let models: BTreeSet<String> = crate::Models::embedded()?
+            .with_llm(cfg)
+            .tasks
+            .into_values()
+            .filter(|m| m.endpoint.is_none())
+            .map(|m| m.model)
+            .collect();
+        Ok(Self {
+            provider: cfg.provider.name().into(),
+            models: models.into_iter().collect(),
+            base_url: cfg.base_url.clone(),
+        })
+    }
+
+    /// The route of this process's `LlmConfig::from_env()`.
+    pub fn from_env() -> anyhow::Result<Self> {
+        Self::configured(&crate::LlmConfig::from_env()?)
+    }
+
+    pub fn allows(&self, a: &Provenance) -> bool {
+        a.provider == self.provider && a.base_url == self.base_url && self.models.contains(&a.model)
+    }
+}
+
+impl std::fmt::Display for LlmRoute {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}/{} at {}",
+            self.provider,
+            self.models.join("|"),
+            self.base_url
+        )
+    }
+}
+
+/// Gate attempt outcomes a case may record (`AttemptRecord::outcome` in engine-eval).
+pub const ATTEMPT_OUTCOMES: [&str; 3] = ["passed", "failed", "critical_failed"];
+
+/// One evaluated case as the consistency rule reads it.
+pub struct CaseRecord<'a> {
+    pub id: &'a str,
+    pub task: &'a str,
+    pub passed: bool,
+    pub critical_failed: bool,
+    /// True when the case failed first and passed on its one gate retry.
+    pub retried: bool,
+    /// Outcome of each gate attempt, in order (`ATTEMPT_OUTCOMES`): one, or two after a retry.
+    pub outcomes: Vec<&'a str>,
+    /// `None` when the report predates per-attempt provenance.
+    pub provenance: Option<&'a [Provenance]>,
+    /// Models the case reports as served (`served_models`), judge excluded.
+    pub served_models: &'a [String],
+    /// Provider attempts the case reports (`attempt_count`); provenance must record each one.
+    pub attempt_count: usize,
+}
+
+/// Aggregate counts a report records for one task.
+pub struct TaskTotals {
+    pub total_cases: usize,
+    pub passed_cases: usize,
+    pub passed: bool,
+    pub critical_failure: bool,
+}
+
+/// What the consistency rule reads from a report: its aggregates and its per-case records.
+pub struct ReportRecords<'a> {
+    /// Dataset and pinned revision the run evaluated; they select the case set to cover.
+    pub dataset: &'a str,
+    pub dataset_revision: &'a str,
+    pub passed: bool,
+    pub critical_failure: bool,
+    /// Cases of the pinned revision (`dataset_cases`).
+    pub dataset_cases: usize,
+    /// Cases that passed only on the gate retry (`retried_cases`).
+    pub retried_cases: usize,
+    /// Evidence-exempt cases the run skipped, counted per task (`exempt_skipped`).
+    pub exempt_skipped: BTreeMap<&'a str, usize>,
+    /// The skipped evidence-exempt cases, one record each (`exempt_cases`).
+    pub exempt_cases: &'a [ExemptCase],
+    pub tasks: BTreeMap<&'a str, TaskTotals>,
+    pub cases: Vec<CaseRecord<'a>>,
+}
+
+/// The promotion consistency rule shared by `duolify-eval gate`, `duolify-eval promote` and the
+/// embedded evidence check. The run covers every case id of its pinned revision exactly once
+/// (`verify_coverage`); it was pinned to `route`; every case's pass/fail matches the
+/// outcome of its final gate attempt; every provider attempt, as many as the case reports, was
+/// served by `route` (provider, model and endpoint) and its served models are those attempts;
+/// the aggregates (case count, per-task totals, passes, critical failures, retries) equal what
+/// the case records sum to. Thresholds are 1.0 (`evals/thresholds.toml`): a task passes only
+/// when every one of its cases passed. Returns the tasks whose every case passed.
+pub fn verify_report(
+    route: &LlmRoute,
+    pinned: Option<&LlmRoute>,
+    report: &ReportRecords,
+) -> Result<BTreeSet<String>, String> {
+    match pinned {
+        None => return Err("report was not pinned to an LLM route".into()),
+        Some(p) if p != route => {
+            return Err(format!(
+                "report was pinned to {p}, not the configured LLM route {route}"
+            ));
+        }
+        Some(_) => {}
+    }
+    let mut attempts = 0;
+    let mut derived: BTreeMap<&str, (usize, usize, bool)> = BTreeMap::new();
+    for case in &report.cases {
+        let id = case.id;
+        verify_outcomes(case)?;
+        let list = case
+            .provenance
+            .ok_or_else(|| format!("case {id} has no per-attempt provenance"))?;
+        if list.len() != case.attempt_count || case.served_models.len() > case.attempt_count {
+            return Err(format!(
+                "case {id} records provenance for {} of {} attempts ({} served)",
+                list.len(),
+                case.attempt_count,
+                case.served_models.len()
+            ));
+        }
+        for a in list {
+            if a.provider.is_empty() || a.model.is_empty() || a.base_url.is_empty() {
+                return Err(format!("case {id} has an attempt without provenance"));
+            }
+            if !route.allows(a) {
+                return Err(format!(
+                    "case {id} attempt served by {}/{} at {}, not the configured LLM route {route}",
+                    a.provider, a.model, a.base_url
+                ));
+            }
+        }
+        // Served models are the provider attempts in order (the judge's attempt is not one).
+        let mut models = list.iter().map(|a| a.model.as_str());
+        if let Some(m) = case
+            .served_models
+            .iter()
+            .find(|m| !models.any(|p| p == m.as_str()))
+        {
+            return Err(format!(
+                "case {id} reports served model {m}, which no recorded attempt served"
+            ));
+        }
+        attempts += list.len();
+        let t = derived.entry(case.task).or_default();
+        t.0 += 1;
+        t.1 += usize::from(case.passed);
+        t.2 |= case.critical_failed;
+    }
+    if report.cases.is_empty() {
+        return Err("report evaluated zero LLM cases".into());
+    }
+    if attempts == 0 {
+        return Err("report records zero LLM attempts".into());
+    }
+    verify_coverage(report)?;
+    let skipped = report.exempt_cases.len();
+    let recorded = report.cases.len() + skipped;
+    if recorded != report.dataset_cases {
+        return Err(format!(
+            "report counts {} cases but its records hold {} case results and {} exempt skips",
+            report.dataset_cases,
+            report.cases.len(),
+            skipped
+        ));
+    }
+    for (task, t) in &report.tasks {
+        let (total, passed, critical) = derived.get(task).copied().unwrap_or_default();
+        if t.total_cases != total {
+            return Err(format!(
+                "task {task} reports {} cases but {total} case records",
+                t.total_cases
+            ));
+        }
+        if t.passed_cases != passed {
+            return Err(format!(
+                "task {task} reports {} passed cases but {passed} passed case records",
+                t.passed_cases
+            ));
+        }
+        if t.critical_failure != critical {
+            return Err(format!(
+                "task {task} reports critical_failure={} but its case records say {critical}",
+                t.critical_failure
+            ));
+        }
+        let all_passed = total >= 1 && passed == total && !critical;
+        if t.passed != all_passed {
+            return Err(format!(
+                "task {task} is reported {} but {passed} of {total} case records passed",
+                if t.passed { "passed" } else { "failed" }
+            ));
+        }
+    }
+    if let Some(task) = derived.keys().find(|t| !report.tasks.contains_key(*t)) {
+        return Err(format!("case records of task {task} have no task report"));
+    }
+    let any_critical = report.cases.iter().any(|c| c.critical_failed);
+    if report.critical_failure != any_critical {
+        return Err(format!(
+            "report critical_failure={} but its case records say {any_critical}",
+            report.critical_failure
+        ));
+    }
+    if report.passed && report.tasks.values().any(|t| !t.passed) {
+        return Err("report passed with a failing task".into());
+    }
+    let retried = report.cases.iter().filter(|c| c.retried).count();
+    if report.retried_cases != retried {
+        return Err(format!(
+            "report counts {} retried cases but {retried} case records were retried",
+            report.retried_cases
+        ));
+    }
+    Ok(derived
+        .into_iter()
+        .filter(|(_, (total, passed, critical))| *total >= 1 && passed == total && !critical)
+        .map(|(task, _)| task.to_string())
+        .collect())
+}
+
+/// Every case id of the report's pinned revision appears exactly once: as a case result under its
+/// pinned task, or as a recorded skip of an evidence-exempt case. No duplicate, missing or extra
+/// id; the per-task skip counts equal the skip records.
+fn verify_coverage(report: &ReportRecords) -> Result<(), String> {
+    let (dataset, rev) = (report.dataset, report.dataset_revision);
+    let pinned = pinned_cases(dataset, rev)
+        .ok_or_else(|| format!("revision {dataset}@{rev} has no known case set to cover"))?;
+    let expected: BTreeMap<&str, &str> = pinned
+        .iter()
+        .map(|c| (c.id.as_str(), c.task.as_str()))
+        .collect();
+    let results = report.cases.iter().map(|c| (c.id, c.task, false));
+    let skips = report
+        .exempt_cases
+        .iter()
+        .map(|c| (c.id.as_str(), c.task.as_str(), true));
+    let mut seen = BTreeSet::new();
+    for (id, task, skipped) in results.chain(skips) {
+        if !seen.insert(id) {
+            return Err(format!("case {id} is recorded more than once"));
+        }
+        let Some(&pinned_task) = expected.get(id) else {
+            return Err(format!(
+                "case {id} is not in the pinned case set of {dataset}@{rev}"
+            ));
+        };
+        if task != pinned_task {
+            return Err(format!(
+                "case {id} is recorded as task {task} but pinned as {pinned_task}"
+            ));
+        }
+        if skipped && !EVIDENCE_EXEMPT_TASKS.contains(&task) {
+            return Err(format!(
+                "case {id} of task {task} was skipped, but {task} is not evidence-exempt"
+            ));
+        }
+    }
+    if let Some(id) = expected.keys().find(|id| !seen.contains(*id)) {
+        return Err(format!(
+            "pinned case {id} has no record (pinned case set of {dataset}@{rev})"
+        ));
+    }
+    let mut skips = BTreeMap::<&str, usize>::new();
+    for c in report.exempt_cases {
+        *skips.entry(c.task.as_str()).or_default() += 1;
+    }
+    let declared: BTreeMap<&str, usize> = report
+        .exempt_skipped
+        .iter()
+        .filter(|(_, n)| **n > 0)
+        .map(|(t, n)| (*t, *n))
+        .collect();
+    if let Some(task) = declared
+        .keys()
+        .chain(skips.keys())
+        .find(|t| declared.get(*t) != skips.get(*t))
+    {
+        return Err(format!(
+            "task {task} reports {} exempt skips but {} exempt case records",
+            declared.get(task).copied().unwrap_or(0),
+            skips.get(task).copied().unwrap_or(0)
+        ));
+    }
+    Ok(())
+}
+
+/// A case's pass/fail is the outcome of its final gate attempt; only a failed attempt is retried.
+fn verify_outcomes(case: &CaseRecord) -> Result<(), String> {
+    let id = case.id;
+    let Some((last, earlier)) = case.outcomes.split_last() else {
+        return Err(format!("case {id} records no attempt outcome"));
+    };
+    if case.outcomes.len() > 2 {
+        return Err(format!(
+            "case {id} records {} attempts; the gate retries a case once",
+            case.outcomes.len()
+        ));
+    }
+    if let Some(o) = case.outcomes.iter().find(|o| !ATTEMPT_OUTCOMES.contains(o)) {
+        return Err(format!(
+            "case {id} records an unknown attempt outcome {o:?}"
+        ));
+    }
+    if case.passed && case.critical_failed {
+        return Err(format!(
+            "case {id} is recorded as passed with a critical failure"
+        ));
+    }
+    let expected = if case.passed {
+        "passed"
+    } else if case.critical_failed {
+        "critical_failed"
+    } else {
+        "failed"
+    };
+    if *last != expected {
+        return Err(format!(
+            "case {id} is recorded as {expected} but its final attempt {last}"
+        ));
+    }
+    if earlier.contains(&"passed") {
+        return Err(format!("case {id} was retried after a passing attempt"));
+    }
+    if case.retried != (!earlier.is_empty() && case.passed) {
+        return Err(format!(
+            "case {id} retried={} disagrees with its {} attempt outcome(s)",
+            case.retried,
+            case.outcomes.len()
+        ));
+    }
+    Ok(())
+}
+
 /// Inputs that decide what a live run evaluated. Any byte change makes recorded evidence stale.
 /// `fingerprint_sources_cover_every_ai_module` keeps this list complete.
 pub const SOURCES: &[(&str, &str)] = &[
@@ -55,6 +483,8 @@ pub const SOURCES: &[(&str, &str)] = &[
         "engine/config/models.toml",
         include_str!("../../../../config/models.toml"),
     ),
+    // The golden copy whose case ids a promotable report must cover (`pinned_cases`).
+    ("evals/datasets/duolify-golden/golden.jsonl", GOLDEN),
     (
         "evals/thresholds.toml",
         include_str!("../../../../../evals/thresholds.toml"),
@@ -336,6 +766,8 @@ struct TaskReport {
     #[serde(default)]
     total_cases: usize,
     #[serde(default)]
+    passed_cases: usize,
+    #[serde(default)]
     score: f64,
     #[serde(default)]
     threshold: f64,
@@ -362,7 +794,49 @@ struct Report {
     /// Cases in the pinned revision before any `--limit` sampling (0 in legacy reports).
     #[serde(default)]
     dataset_cases: usize,
+    /// Cases of `EVIDENCE_EXEMPT_TASKS` the run skipped, per task.
+    #[serde(default)]
+    exempt_skipped: BTreeMap<String, usize>,
+    /// The skipped evidence-exempt cases, by id.
+    #[serde(default)]
+    exempt_cases: Vec<ExemptCase>,
+    /// Cases that passed only on the gate retry.
+    #[serde(default)]
+    retried_cases: usize,
     task_reports: BTreeMap<String, TaskReport>,
+    /// The LLM route the run was pinned to.
+    #[serde(default)]
+    llm_route: Option<LlmRoute>,
+    #[serde(default)]
+    results: Vec<CaseRow>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CaseRow {
+    id: String,
+    #[serde(default)]
+    task: String,
+    #[serde(default)]
+    passed: bool,
+    #[serde(default)]
+    critical_failed: bool,
+    #[serde(default)]
+    retried: bool,
+    /// Gate attempts with their outcome; legacy rows without them are rejected.
+    #[serde(default)]
+    attempts: Vec<AttemptRow>,
+    #[serde(default)]
+    served_models: Vec<String>,
+    #[serde(default)]
+    attempt_count: usize,
+    #[serde(default)]
+    provenance: Option<Vec<Provenance>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AttemptRow {
+    #[serde(default)]
+    outcome: String,
 }
 
 /// Evidence state for one build. `Gate::check(task)` is the only way to enable a live feature.
@@ -376,18 +850,33 @@ pub struct Summary {
     pub dataset: String,
     pub dataset_revision: String,
     pub passed_tasks: Vec<String>,
+    /// Evidence-exempt tasks the run skipped; they stay open (`EVIDENCE_EXEMPT_TASKS`).
+    pub exempt_tasks: Vec<String>,
 }
 
 impl Gate {
-    /// Gate over the evidence embedded in this build.
+    /// Gate over the evidence embedded in this build, for the configured LLM route.
     pub fn embedded() -> Self {
         Self::from_report(EVIDENCE, &fingerprint())
     }
 
-    /// Gate over a report and the fingerprint of the running build.
+    /// Gate over a report and the fingerprint of the running build, for the LLM route this
+    /// process is configured with (`LlmConfig::from_env`).
     pub fn from_report(report: &str, current_fingerprint: &str) -> Self {
+        match LlmRoute::from_env() {
+            Ok(route) => Self::from_report_on(report, current_fingerprint, &route),
+            Err(e) => Self {
+                run: Err(Denial::EvidenceRejected(format!(
+                    "LLM route configuration is invalid: {e}"
+                ))),
+            },
+        }
+    }
+
+    /// Gate over a report for an explicit configured LLM route.
+    pub fn from_report_on(report: &str, current_fingerprint: &str, route: &LlmRoute) -> Self {
         Self {
-            run: evaluate(report, current_fingerprint, PINS),
+            run: evaluate(report, current_fingerprint, PINS, route),
         }
     }
 
@@ -399,6 +888,7 @@ impl Gate {
                 dataset: "verified-by-caller".into(),
                 dataset_revision: String::new(),
                 passed_tasks: tasks.iter().map(|t| t.to_string()).collect(),
+                exempt_tasks: Vec::new(),
             }),
         }
     }
@@ -406,7 +896,12 @@ impl Gate {
     /// Ok when `task` may run on a live route.
     pub fn check(&self, task: &str) -> Result<(), Denial> {
         let summary = self.run.as_ref().map_err(Clone::clone)?;
-        if summary.passed_tasks.iter().any(|t| t == task) {
+        if summary
+            .passed_tasks
+            .iter()
+            .chain(&summary.exempt_tasks)
+            .any(|t| t == task)
+        {
             Ok(())
         } else {
             Err(Denial::TaskNotPromoted)
@@ -432,7 +927,33 @@ impl Default for Gate {
     }
 }
 
-fn evaluate(raw: &str, current_fingerprint: &str, pins: &str) -> Result<Summary, Denial> {
+/// Checks a report's dataset digest against the repository pin (`evals/pinned-datasets.toml`).
+/// `duolify-eval gate` and `duolify-eval promote` (through `Gate`) both apply this check.
+pub fn verify_dataset_pin(dataset: &str, revision: &str, sha256: &str) -> Result<(), String> {
+    check_dataset_pin(PINS, dataset, revision, sha256)
+}
+
+fn check_dataset_pin(
+    pins: &str,
+    dataset: &str,
+    revision: &str,
+    sha256: &str,
+) -> Result<(), String> {
+    let pins: HashMap<String, HashMap<String, String>> =
+        toml::from_str(pins).map_err(|_| "pins unreadable".to_string())?;
+    match pins.get(dataset).and_then(|revs| revs.get(revision)) {
+        Some(digest) if digest.eq_ignore_ascii_case(sha256) => Ok(()),
+        Some(_) => Err("dataset digest differs from the repository pin".into()),
+        None => Err("dataset revision is not pinned in the repository".into()),
+    }
+}
+
+fn evaluate(
+    raw: &str,
+    current_fingerprint: &str,
+    pins: &str,
+    route: &LlmRoute,
+) -> Result<Summary, Denial> {
     let report: Report = serde_json::from_str(raw).map_err(|_| Denial::EvidenceMissing)?;
     let reject = |why: &str| Err(Denial::EvidenceRejected(why.to_string()));
     if report.provider != "live" {
@@ -460,21 +981,32 @@ fn evaluate(raw: &str, current_fingerprint: &str, pins: &str) -> Result<Summary,
     if !is_hex(&report.dataset_revision, 40) {
         return reject("dataset revision is not a 40-character commit");
     }
-    let pins: HashMap<String, HashMap<String, String>> =
-        toml::from_str(pins).map_err(|_| Denial::EvidenceRejected("pins unreadable".into()))?;
-    let pinned = pins
-        .get(&report.dataset)
-        .and_then(|revs| revs.get(&report.dataset_revision));
-    match pinned {
-        Some(digest) if digest.eq_ignore_ascii_case(&report.dataset_sha256) => {}
-        Some(_) => return reject("dataset digest differs from the repository pin"),
-        None => return reject("dataset revision is not pinned in the repository"),
-    }
+    check_dataset_pin(
+        pins,
+        &report.dataset,
+        &report.dataset_revision,
+        &report.dataset_sha256,
+    )
+    .map_err(Denial::EvidenceRejected)?;
     // A sample can skip every must-block row of a screen; only the whole pinned set promotes.
-    let evaluated: usize = report.task_reports.values().map(|t| t.total_cases).sum();
+    if let Some(task) = report
+        .exempt_skipped
+        .keys()
+        .find(|t| !EVIDENCE_EXEMPT_TASKS.contains(&t.as_str()))
+    {
+        return reject(&format!("skipped task {task} is not evidence-exempt"));
+    }
+    let evaluated: usize = report
+        .task_reports
+        .values()
+        .map(|t| t.total_cases)
+        .sum::<usize>()
+        + report.exempt_skipped.values().sum::<usize>();
     if report.dataset_cases == 0 || evaluated < report.dataset_cases {
         return reject("report is a sample, not every case of the pinned revision");
     }
+    let passed_by_cases = verify_report(route, report.llm_route.as_ref(), &records(&report))
+        .map_err(Denial::EvidenceRejected)?;
     if report.fingerprint != current_fingerprint {
         return Err(Denial::EvidenceStale);
     }
@@ -486,16 +1018,75 @@ fn evaluate(raw: &str, current_fingerprint: &str, pins: &str) -> Result<Summary,
             return reject(&format!("canonical task {task} did not pass"));
         }
     }
+    let passed_tasks: BTreeSet<String> = report
+        .task_reports
+        .iter()
+        .filter(|(_, t)| ok(t))
+        .map(|(name, _)| name.clone())
+        .collect();
+    // The promoted tasks are exactly those whose every case record passed.
+    if passed_tasks != passed_by_cases {
+        return reject(&format!(
+            "passed tasks {passed_tasks:?} differ from the tasks whose case records all passed {passed_by_cases:?}"
+        ));
+    }
     Ok(Summary {
         dataset: report.dataset,
         dataset_revision: report.dataset_revision,
-        passed_tasks: report
-            .task_reports
-            .iter()
-            .filter(|(_, t)| ok(t))
-            .map(|(name, _)| name.clone())
+        passed_tasks: passed_tasks.into_iter().collect(),
+        exempt_tasks: report
+            .exempt_skipped
+            .into_iter()
+            .filter(|(task, _)| !report.task_reports.contains_key(task))
+            .map(|(task, _)| task)
             .collect(),
     })
+}
+
+/// What `verify_report` reads from a parsed report.
+fn records(report: &Report) -> ReportRecords<'_> {
+    ReportRecords {
+        dataset: &report.dataset,
+        dataset_revision: &report.dataset_revision,
+        passed: report.passed,
+        critical_failure: report.critical_failure,
+        dataset_cases: report.dataset_cases,
+        retried_cases: report.retried_cases,
+        exempt_skipped: report
+            .exempt_skipped
+            .iter()
+            .map(|(t, n)| (t.as_str(), *n))
+            .collect(),
+        exempt_cases: &report.exempt_cases,
+        tasks: report
+            .task_reports
+            .iter()
+            .map(|(task, t)| {
+                let totals = TaskTotals {
+                    total_cases: t.total_cases,
+                    passed_cases: t.passed_cases,
+                    passed: t.passed,
+                    critical_failure: t.critical_failure,
+                };
+                (task.as_str(), totals)
+            })
+            .collect(),
+        cases: report
+            .results
+            .iter()
+            .map(|c| CaseRecord {
+                id: &c.id,
+                task: &c.task,
+                passed: c.passed,
+                critical_failed: c.critical_failed,
+                retried: c.retried,
+                outcomes: c.attempts.iter().map(|a| a.outcome.as_str()).collect(),
+                provenance: c.provenance.as_deref(),
+                served_models: &c.served_models,
+                attempt_count: c.attempt_count,
+            })
+            .collect(),
+    }
 }
 
 #[cfg(test)]

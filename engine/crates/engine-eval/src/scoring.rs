@@ -75,7 +75,8 @@ pub struct CaseResult {
     /// priced at its envelope's worst case.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
-    /// Both attempts when the gate retry re-ran this case (empty for a single attempt).
+    /// Every gate attempt of the case with its outcome: one, or both when the gate retry re-ran
+    /// it. Promotion checks the case's pass/fail against the final one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attempts: Vec<AttemptRecord>,
     /// True when the case failed first and passed on its one retry.
@@ -87,6 +88,10 @@ pub struct CaseResult {
     pub input_tokens: u32,
     #[serde(default)]
     pub output_tokens: u32,
+    /// Provider attempts of the case, judge included (live runs only): the length of
+    /// `provenance`, which promotion checks.
+    #[serde(default)]
+    pub attempt_count: usize,
     /// Models that served each provider attempt, in order (live runs only).
     #[serde(default)]
     pub served_models: Vec<String>,
@@ -96,12 +101,16 @@ pub struct CaseResult {
     /// True when a fallback attempt ran.
     #[serde(default)]
     pub fallback_used: bool,
+    /// Provider and served model of every provider attempt, judge included (live runs only).
+    /// Promotion rejects a case without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provenance: Option<Vec<engine_core::promotion::Provenance>>,
     /// Excerpt of the scored output of a failing live case (empty otherwise).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub output: String,
 }
 
-/// One attempt of a case under the gate retry: index (1 or 2), outcome and cost.
+/// One gate attempt of a case: index (1, or 2 on the retry), outcome and cost.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AttemptRecord {
     pub attempt: u32,
@@ -179,6 +188,18 @@ pub struct EvalReport {
     /// Cases that failed first and passed on the one gate retry.
     #[serde(default)]
     pub retried_cases: usize,
+    /// Cases of `engine_core::promotion::EVIDENCE_EXEMPT_TASKS` skipped without their
+    /// (non-LLM) provider credentials, per task. They count toward the full set.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub exempt_skipped: BTreeMap<String, usize>,
+    /// The skipped evidence-exempt cases, one record per case id, so the report covers every
+    /// case of the pinned revision exactly once (`engine_core::promotion::verify_report`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exempt_cases: Vec<engine_core::promotion::ExemptCase>,
+    /// The configured LLM route (`LlmConfig`) a live run was pinned to; every attempt must be
+    /// served by it. `None` for mock, skipped and model-override runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub llm_route: Option<engine_core::promotion::LlmRoute>,
     pub task_reports: BTreeMap<String, TaskReport>,
     pub results: Vec<CaseResult>,
 }
@@ -217,13 +238,43 @@ impl Default for EvalReport {
             dataset_cases: 0,
             preview_output_limit: None,
             retried_cases: 0,
+            exempt_skipped: Default::default(),
+            exempt_cases: Vec::new(),
+            llm_route: None,
             task_reports: BTreeMap::new(),
             results: Vec::new(),
         }
     }
 }
 
+/// `duolify-eval gate`: a report recorded without credentials or config disables live promotion
+/// without failing (repo policy: missing secrets never fail CI), unless the configured LLM key is
+/// present, when the run had to evaluate LLM cases. Any other report must pass the promotion
+/// gate. `Ok(false)` means disabled, `Ok(true)` passed.
+pub fn check_live_gate(report: &EvalReport, llm_key_present: bool) -> anyhow::Result<bool> {
+    let status = report.status.to_ascii_lowercase();
+    if status.contains("missing") && (status.contains("secret") || status.contains("config")) {
+        if llm_key_present {
+            anyhow::bail!(
+                "live gate failed: the LLM key is set but the report evaluated zero LLM cases (status {})",
+                report.status
+            );
+        }
+        return Ok(false);
+    }
+    check_promotion_gate(report)?;
+    Ok(true)
+}
+
+/// The promotion gate for the LLM route this process is configured with (`LlmConfig::from_env`).
 pub fn check_promotion_gate(report: &EvalReport) -> anyhow::Result<()> {
+    check_promotion_gate_on(report, &engine_core::promotion::LlmRoute::from_env()?)
+}
+
+pub fn check_promotion_gate_on(
+    report: &EvalReport,
+    route: &engine_core::promotion::LlmRoute,
+) -> anyhow::Result<()> {
     if !report.dataset_verified {
         anyhow::bail!("promotion gate failed: dataset is unverified against a repo-pinned digest");
     }
@@ -269,7 +320,19 @@ pub fn check_promotion_gate(report: &EvalReport) -> anyhow::Result<()> {
         );
     }
 
-    let evaluated: usize = report.task_reports.values().map(|t| t.total_cases).sum();
+    if let Some(task) = report
+        .exempt_skipped
+        .keys()
+        .find(|t| !engine_core::promotion::EVIDENCE_EXEMPT_TASKS.contains(&t.as_str()))
+    {
+        anyhow::bail!("promotion gate failed: skipped task '{task}' is not evidence-exempt");
+    }
+    let evaluated: usize = report
+        .task_reports
+        .values()
+        .map(|t| t.total_cases)
+        .sum::<usize>()
+        + report.exempt_skipped.values().sum::<usize>();
     if report.dataset_cases == 0 || evaluated < report.dataset_cases {
         anyhow::bail!(
             "promotion gate failed: report is a sample ({evaluated} of {} cases); promotion needs every case of the pinned revision, including each screen's must-block rows",
@@ -300,7 +363,61 @@ pub fn check_promotion_gate(report: &EvalReport) -> anyhow::Result<()> {
         }
     }
 
-    Ok(())
+    verify_consistency(report, route)
+        .map(|_| ())
+        .map_err(|why| anyhow::anyhow!("promotion gate failed: {why}"))
+}
+
+/// `engine_core::promotion::verify_report` over this report: the same consistency rule the
+/// embedded evidence check applies. Returns the tasks whose every case passed.
+pub fn verify_consistency(
+    report: &EvalReport,
+    route: &engine_core::promotion::LlmRoute,
+) -> Result<std::collections::BTreeSet<String>, String> {
+    use engine_core::promotion::{CaseRecord, ReportRecords, TaskTotals};
+    let records = ReportRecords {
+        dataset: &report.dataset,
+        dataset_revision: &report.dataset_revision,
+        passed: report.passed,
+        critical_failure: report.critical_failure,
+        dataset_cases: report.dataset_cases,
+        retried_cases: report.retried_cases,
+        exempt_skipped: report
+            .exempt_skipped
+            .iter()
+            .map(|(t, n)| (t.as_str(), *n))
+            .collect(),
+        exempt_cases: &report.exempt_cases,
+        tasks: report
+            .task_reports
+            .iter()
+            .map(|(task, t)| {
+                let totals = TaskTotals {
+                    total_cases: t.total_cases,
+                    passed_cases: t.passed_cases,
+                    passed: t.passed,
+                    critical_failure: t.critical_failure,
+                };
+                (task.as_str(), totals)
+            })
+            .collect(),
+        cases: report
+            .results
+            .iter()
+            .map(|r| CaseRecord {
+                id: &r.id,
+                task: &r.task,
+                passed: r.passed,
+                critical_failed: r.critical_failed,
+                retried: r.retried,
+                outcomes: r.attempts.iter().map(|a| a.outcome.as_str()).collect(),
+                provenance: r.provenance.as_deref(),
+                served_models: &r.served_models,
+                attempt_count: r.attempt_count,
+            })
+            .collect(),
+    };
+    engine_core::promotion::verify_report(route, report.llm_route.as_ref(), &records)
 }
 
 pub fn is_promotable(report: &EvalReport, task: &str) -> bool {
@@ -546,65 +663,226 @@ mod tests {
     #[test]
     fn promotion_refuses_a_sampled_report() {
         // Review F4: `--limit 12` keeps one (benign) row per screen task.
+        let mut report = pinned_report();
+        report.dataset_cases = 91;
+        let err = check_promotion_gate(&report).unwrap_err().to_string();
+        assert!(err.contains("sample"), "{err}");
+        // Skipped evidence-exempt cases (ADR 0030) count toward the full set; others never do.
+        report.dataset_cases = 90;
+        assert_eq!(report.exempt_cases.len(), 52);
+        assert!(check_promotion_gate(&report).is_ok());
+        report.exempt_skipped.insert("steer_screen".into(), 1);
+        report.dataset_cases = 91;
+        let err = check_promotion_gate(&report).unwrap_err().to_string();
+        assert!(err.contains("evidence-exempt"), "{err}");
+    }
+
+    fn zai() -> engine_core::promotion::LlmRoute {
+        engine_core::promotion::LlmRoute::configured(
+            &engine_core::LlmConfig::from_lookup(|_| None).unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn served(model: &str) -> engine_core::promotion::Provenance {
+        engine_core::promotion::Provenance {
+            provider: "zai".into(),
+            model: model.into(),
+            base_url: zai().base_url,
+        }
+    }
+
+    fn passing_case(id: &str, task: &str) -> CaseResult {
+        let mut case = CaseResult {
+            id: id.into(),
+            task: task.into(),
+            passed: true,
+            deterministic_passed: true,
+            served_models: vec!["glm-5.3-flash".into()],
+            attempt_count: 1,
+            provenance: Some(vec![served("glm-5.3-flash")]),
+            ..Default::default()
+        };
+        case.attempts = vec![AttemptRecord {
+            attempt: 1,
+            outcome: "passed".into(),
+            ..Default::default()
+        }];
+        case
+    }
+
+    const GOLDEN: &str = "datamonsterr/duolify-golden";
+    const REV: &str = "d902ce8cfacc2abf8d585930e2a15d471515b07a";
+    /// results[0] of `pinned_report()`, a `course_preview` case.
+    const CASE_A: &str = "case live-preview-go-beginner";
+
+    fn task_report(task: &str, total: usize, passed: usize) -> TaskReport {
+        TaskReport {
+            task: task.into(),
+            model: "glm-5.3-flash".into(),
+            score: 1.0,
+            threshold: 1.0,
+            passed: total >= 1 && passed == total,
+            critical_failure: false,
+            total_cases: total,
+            passed_cases: passed,
+            deterministic_score: 1.0,
+            judge_score: None,
+        }
+    }
+
+    /// A full, passing, consistent live report pinned to Z.ai over every case of the pinned
+    /// golden revision: each LLM case served once by `glm-5.3-flash` (results[0] is
+    /// `course_preview`), each evidence-exempt case a recorded skip.
+    fn pinned_report() -> EvalReport {
         let mut report = EvalReport {
             passed: true,
             provider: "live".into(),
+            dataset: GOLDEN.into(),
             dataset_source: "repo".into(),
             dataset_verified: true,
-            dataset_revision: "0123456789abcdef0123456789abcdef01234567".into(),
-            dataset_cases: 20,
+            dataset_revision: REV.into(),
+            llm_route: Some(zai()),
             ..Default::default()
         };
-        for task in crate::tasks::CANONICAL_TASKS {
-            report.task_reports.insert(
-                task.into(),
-                TaskReport {
-                    task: task.into(),
-                    model: "m".into(),
-                    score: 1.0,
-                    threshold: 1.0,
-                    passed: true,
-                    critical_failure: false,
-                    total_cases: 1,
-                    passed_cases: 1,
-                    deterministic_score: 1.0,
-                    judge_score: None,
-                },
-            );
+        let cases = engine_core::promotion::pinned_cases(GOLDEN, REV).unwrap();
+        report.dataset_cases = cases.len();
+        for c in cases {
+            if engine_core::promotion::EVIDENCE_EXEMPT_TASKS.contains(&c.task.as_str()) {
+                *report.exempt_skipped.entry(c.task.clone()).or_default() += 1;
+                report
+                    .exempt_cases
+                    .push(engine_core::promotion::ExemptCase {
+                        id: c.id,
+                        task: c.task,
+                    });
+                continue;
+            }
+            let t = report
+                .task_reports
+                .entry(c.task.clone())
+                .or_insert_with(|| task_report(&c.task, 0, 0));
+            t.total_cases += 1;
+            t.passed_cases += 1;
+            t.passed = true;
+            report.results.push(passing_case(&c.id, &c.task));
         }
-        let err = check_promotion_gate(&report).unwrap_err().to_string();
-        assert!(err.contains("sample"), "{err}");
-        report.dataset_cases = 6;
-        assert!(check_promotion_gate(&report).is_ok());
+        assert_eq!(report.results[0].task, "course_preview");
+        report
+    }
+
+    /// Index of the first case result of `task`.
+    fn idx(r: &EvalReport, task: &str) -> usize {
+        r.results.iter().position(|c| c.task == task).unwrap()
+    }
+
+    fn gate_error(r: &EvalReport) -> String {
+        check_promotion_gate_on(r, &zai()).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn promotion_accepts_matching_per_attempt_provenance() {
+        assert!(check_promotion_gate_on(&pinned_report(), &zai()).is_ok());
+    }
+
+    #[test]
+    fn promotion_rejects_an_attempt_served_by_another_model_or_provider() {
+        let mut r = pinned_report();
+        r.results[0].attempt_count = 2;
+        r.results[0].provenance = Some(vec![served("glm-5.3-flash"), served("glm-4.5-air")]);
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("glm-4.5-air"), "{err}");
+        let mut r = pinned_report();
+        r.results[0].provenance.as_mut().unwrap()[0].provider = "openrouter".into();
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("openrouter"), "{err}");
+    }
+
+    #[test]
+    fn promotion_rejects_missing_provenance_or_route_pin() {
+        let mut r = pinned_report();
+        r.results[0].provenance = None;
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("provenance"), "{err}");
+        let mut r = pinned_report();
+        r.llm_route = None;
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("pinned"), "{err}");
+    }
+
+    #[test]
+    fn promotion_rejects_evidence_from_another_endpoint() {
+        // The report was pinned to another base URL than the configured one.
+        let mut r = pinned_report();
+        r.llm_route.as_mut().unwrap().base_url = "https://proxy.example/v4".into();
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("pinned"), "{err}");
+        // One attempt served by another endpoint.
+        let mut r = pinned_report();
+        r.results[0].provenance.as_mut().unwrap()[0].base_url = "https://proxy.example/v4".into();
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("proxy.example"), "{err}");
+        // An attempt that does not record its endpoint.
+        let mut r = pinned_report();
+        r.results[0].provenance.as_mut().unwrap()[0]
+            .base_url
+            .clear();
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("without provenance"), "{err}");
+    }
+
+    #[test]
+    fn promotion_rejects_attempt_counts_that_disagree_with_provenance() {
+        let mut r = pinned_report();
+        r.results[0].attempt_count = 2;
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("1 of 2 attempts"), "{err}");
+        let mut r = pinned_report();
+        r.results[0].attempt_count = 0;
+        assert!(check_promotion_gate_on(&r, &zai()).is_err());
+        // A consistent two-attempt case passes.
+        let mut r = pinned_report();
+        r.results[0].attempt_count = 2;
+        r.results[0].served_models.push("glm-5.3-flash".into());
+        r.results[0]
+            .provenance
+            .as_mut()
+            .unwrap()
+            .push(served("glm-5.3-flash"));
+        assert!(check_promotion_gate_on(&r, &zai()).is_ok());
+    }
+
+    #[test]
+    fn promotion_rejects_a_report_with_zero_llm_cases() {
+        let mut r = pinned_report();
+        r.results.clear();
+        let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
+        assert!(err.contains("zero LLM cases"), "{err}");
+    }
+
+    #[test]
+    fn the_live_gate_fails_a_credentialed_run_that_evaluated_nothing() {
+        let skipped = EvalReport {
+            provider: "none".into(),
+            status: "missing_secrets".into(),
+            ..Default::default()
+        };
+        // Repo policy: missing secrets never fail CI.
+        assert!(!check_live_gate(&skipped, false).unwrap());
+        // With the LLM key present a report without LLM cases is a failure, never a skip.
+        let err = check_live_gate(&skipped, true).unwrap_err().to_string();
+        assert!(err.contains("zero LLM cases"), "{err}");
+        let config = EvalReport {
+            status: "missing_config".into(),
+            ..skipped
+        };
+        assert!(check_live_gate(&config, true).is_err());
     }
 
     #[test]
     fn promotion_refuses_missing_or_false_dataset_verification() {
-        let mut report = EvalReport {
-            passed: true,
-            provider: "live".into(),
-            dataset_source: "mirror".into(),
-            dataset_revision: "0123456789abcdef0123456789abcdef01234567".into(),
-            dataset_cases: 1,
-            ..Default::default()
-        };
-        for task in crate::tasks::CANONICAL_TASKS {
-            report.task_reports.insert(
-                task.into(),
-                TaskReport {
-                    task: task.into(),
-                    model: "recorded".into(),
-                    score: 1.0,
-                    threshold: 1.0,
-                    passed: true,
-                    critical_failure: false,
-                    total_cases: 1,
-                    passed_cases: 1,
-                    deterministic_score: 1.0,
-                    judge_score: None,
-                },
-            );
-        }
+        let mut report = pinned_report();
+        report.dataset_source = "mirror".into();
         let mut json = serde_json::to_value(&report).unwrap();
         for verified in [None, Some(false), Some(true)] {
             json.as_object_mut().unwrap().remove("dataset_verified");
@@ -617,6 +895,201 @@ mod tests {
                 verified == Some(true)
             );
         }
+    }
+
+    #[test]
+    fn promotion_accepts_a_consistent_report_with_a_retried_case() {
+        let mut r = pinned_report();
+        r.retried_cases = 1;
+        let c = &mut r.results[0];
+        c.retried = true;
+        c.attempts.insert(
+            0,
+            AttemptRecord {
+                attempt: 1,
+                outcome: "critical_failed".into(),
+                ..Default::default()
+            },
+        );
+        c.attempts[1].attempt = 2;
+        c.attempt_count = 2;
+        c.served_models.push("glm-5.3-flash".into());
+        c.provenance.as_mut().unwrap().push(served("glm-5.3-flash"));
+        let passed = verify_consistency(&r, &zai()).unwrap();
+        assert_eq!(passed.len(), r.task_reports.len());
+        assert!(check_promotion_gate_on(&r, &zai()).is_ok());
+    }
+
+    #[test]
+    fn promotion_rejects_a_case_whose_pass_fail_disagrees_with_its_final_attempt() {
+        // Passed, but its final attempt failed.
+        let mut r = pinned_report();
+        r.results[0].attempts[0].outcome = "failed".into();
+        let err = gate_error(&r);
+        assert!(
+            err.contains(CASE_A) && err.contains("final attempt failed"),
+            "{err}"
+        );
+        // Vice versa: failed, but its final attempt passed.
+        let mut r = pinned_report();
+        r.results[0].passed = false;
+        let err = gate_error(&r);
+        assert!(
+            err.contains(&format!("{CASE_A} is recorded as failed")),
+            "{err}"
+        );
+        // No recorded outcome (legacy rows) or a retry the outcomes do not support.
+        let mut r = pinned_report();
+        r.results[0].attempts.clear();
+        assert!(gate_error(&r).contains("no attempt outcome"));
+        let mut r = pinned_report();
+        r.results[0].retried = true;
+        r.retried_cases = 1;
+        assert!(gate_error(&r).contains("retried=true"));
+    }
+
+    #[test]
+    fn promotion_rejects_an_attempt_off_the_configured_route() {
+        for (provider, model, base_url, needle) in [
+            ("openrouter", "glm-5.3-flash", zai().base_url, "openrouter"),
+            ("zai", "glm-4.5-air", zai().base_url, "glm-4.5-air"),
+            (
+                "zai",
+                "glm-5.3-flash",
+                "https://proxy.example/v4".into(),
+                "proxy.example",
+            ),
+        ] {
+            let mut r = pinned_report();
+            r.results[0].provenance = Some(vec![engine_core::promotion::Provenance {
+                provider: provider.into(),
+                model: model.into(),
+                base_url,
+            }]);
+            let err = gate_error(&r);
+            assert!(err.contains(CASE_A) && err.contains(needle), "{err}");
+        }
+        // A served-model record that no attempt served.
+        let mut r = pinned_report();
+        r.results[0].served_models = vec!["glm-4.5-air".into()];
+        assert!(gate_error(&r).contains("served model glm-4.5-air"));
+    }
+
+    #[test]
+    fn promotion_rejects_an_aggregate_case_count_that_differs_from_the_case_records() {
+        let mut r = pinned_report();
+        r.dataset_cases = 89;
+        let err = gate_error(&r);
+        assert!(err.contains("report counts 89 cases"), "{err}");
+        let mut r = pinned_report();
+        let n = r.task_reports["tutor_chat"].total_cases;
+        r.task_reports.get_mut("tutor_chat").unwrap().total_cases = n + 1;
+        let err = gate_error(&r);
+        assert!(
+            err.contains(&format!("task tutor_chat reports {} cases but {n}", n + 1)),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn promotion_rejects_an_aggregate_pass_count_that_differs_from_the_passed_case_records() {
+        let mut r = pinned_report();
+        r.task_reports.get_mut("tutor_chat").unwrap().passed_cases = 0;
+        let err = gate_error(&r);
+        let n = r.task_reports["tutor_chat"].total_cases;
+        assert!(
+            err.contains(&format!("reports 0 passed cases but {n}")),
+            "{err}"
+        );
+        let mut r = pinned_report();
+        r.retried_cases = 1;
+        assert!(gate_error(&r).contains("1 retried cases but 0"));
+    }
+
+    #[test]
+    fn promotion_rejects_per_task_coverage_that_differs_from_the_case_records() {
+        // A task listed as passed with a failing case.
+        let mut r = pinned_report();
+        let i = idx(&r, "tutor_chat");
+        let n = r.task_reports["tutor_chat"].total_cases;
+        let c = &mut r.results[i];
+        c.passed = false;
+        c.attempts[0].outcome = "failed".into();
+        r.task_reports.get_mut("tutor_chat").unwrap().passed_cases = n - 1;
+        let err = gate_error(&r);
+        assert!(
+            err.contains(&format!(
+                "task tutor_chat is reported passed but {} of {n}",
+                n - 1
+            )),
+            "{err}"
+        );
+        // A task whose every case passed, missing from the passed tasks.
+        let mut r = pinned_report();
+        r.task_reports.get_mut("screen_review").unwrap().passed = false;
+        let n = r.task_reports["screen_review"].total_cases;
+        let err = gate_error(&r);
+        assert!(
+            err.contains(&format!(
+                "task screen_review is reported failed but {n} of {n}"
+            )),
+            "{err}"
+        );
+    }
+
+    /// The promote/gate commands require unique, complete coverage of the pinned case set.
+    #[test]
+    fn promotion_requires_unique_complete_coverage_of_the_pinned_cases() {
+        // Complete and unique: accepted.
+        assert!(check_promotion_gate_on(&pinned_report(), &zai()).is_ok());
+        // A duplicate case id, with aggregates that agree with it.
+        let mut r = pinned_report();
+        r.results.push(r.results[0].clone());
+        *r.task_reports.get_mut("course_preview").unwrap() = task_report("course_preview", 2, 2);
+        r.dataset_cases = 91;
+        let err = gate_error(&r);
+        assert!(
+            err.contains(CASE_A) && err.contains("more than once"),
+            "{err}"
+        );
+        // A missing pinned case.
+        let mut r = pinned_report();
+        let i = idx(&r, "tutor_chat");
+        let gone = r.results.remove(i).id;
+        let n = r.task_reports["tutor_chat"].total_cases;
+        *r.task_reports.get_mut("tutor_chat").unwrap() = task_report("tutor_chat", n - 1, n - 1);
+        r.dataset_cases = 89;
+        let err = gate_error(&r);
+        assert!(
+            err.contains(&format!("pinned case {gone} has no record")),
+            "{err}"
+        );
+        // An extra (unknown) case id.
+        let mut r = pinned_report();
+        r.results
+            .push(passing_case("not-a-pinned-case", "tutor_chat"));
+        let n = r.task_reports["tutor_chat"].total_cases;
+        *r.task_reports.get_mut("tutor_chat").unwrap() = task_report("tutor_chat", n + 1, n + 1);
+        r.dataset_cases = 91;
+        let err = gate_error(&r);
+        assert!(
+            err.contains("case not-a-pinned-case is not in the pinned case set"),
+            "{err}"
+        );
+        // A missing exempt case.
+        let mut r = pinned_report();
+        let gone = r.exempt_cases.pop().unwrap();
+        *r.exempt_skipped.get_mut(&gone.task).unwrap() -= 1;
+        r.dataset_cases = 89;
+        let err = gate_error(&r);
+        assert!(
+            err.contains(&format!("pinned case {} has no record", gone.id)),
+            "{err}"
+        );
+        // A revision with no embedded golden copy.
+        let mut r = pinned_report();
+        r.dataset_revision = "0123456789abcdef0123456789abcdef01234567".into();
+        assert!(gate_error(&r).contains("no known case set"));
     }
 
     #[test]

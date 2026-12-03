@@ -31,6 +31,7 @@ COPY services/api/internal/characters/schema/v1.json services/api/internal/chara
 # engine-core include_str!s the E10-06 promotion evidence and the files its fingerprint covers.
 COPY evals/promotion/live-report.json /app/evals/promotion/
 COPY evals/pinned-datasets.toml evals/thresholds.toml /app/evals/
+COPY evals/datasets/duolify-golden/golden.jsonl /app/evals/datasets/duolify-golden/
 RUN --mount=type=cache,target=/usr/local/cargo/registry cargo build --release --locked -p engine-server --bin duolify-engine
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=probe /grpc_health_probe /grpc_health_probe

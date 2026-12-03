@@ -39,17 +39,21 @@ async fn main() -> Result<()> {
         let report: EvalReport = serde_json::from_str(&content)
             .with_context(|| format!("failed to parse eval report at {}", resolved.display()))?;
 
-        let status_lower = report.status.to_ascii_lowercase();
-        if status_lower.contains("missing")
-            && (status_lower.contains("secret") || status_lower.contains("config"))
-        {
+        // With the configured LLM key present the run had to evaluate LLM cases (ADR 0030).
+        let key_var = engine_core::LlmConfig::from_env()?.provider.key_var();
+        let key_present = std::env::var(key_var).is_ok_and(|k| !k.trim().is_empty());
+        if engine_eval::check_live_gate(&report, key_present)? {
+            engine_core::promotion::verify_dataset_pin(
+                &report.dataset,
+                &report.dataset_revision,
+                &report.dataset_sha256,
+            )
+            .map_err(|why| anyhow::anyhow!("promotion gate failed: {why}"))?;
+            println!("promotion gate: PASSED ({})", resolved.display());
+        } else {
             let reason = &report.status;
             println!("live gate disabled: {reason}, feature activation stays disabled");
-            return Ok(());
         }
-
-        engine_eval::check_promotion_gate(&report)?;
-        println!("promotion gate: PASSED ({})", resolved.display());
         return Ok(());
     }
 
@@ -93,6 +97,12 @@ async fn main() -> Result<()> {
         bail!("unknown provider: '{provider}'");
     }
     let judge = args.iter().any(|a| a == "--judge");
+    if provider == "live" {
+        engine_eval::overrides::refuse_openrouter_comparisons(
+            &engine_core::LlmConfig::from_env()?,
+            |k| std::env::var(k).ok(),
+        )?;
+    }
 
     let custom_data = args
         .windows(2)
@@ -162,6 +172,9 @@ async fn main() -> Result<()> {
                 dataset_cases: 0,
                 preview_output_limit: None,
                 retried_cases: 0,
+                exempt_skipped: Default::default(),
+                exempt_cases: Vec::new(),
+                llm_route: None,
                 task_reports: std::collections::BTreeMap::new(),
                 results: Vec::new(),
             };
@@ -186,19 +199,17 @@ async fn main() -> Result<()> {
             return Ok(());
         }
 
-        let openrouter_key = std::env::var("OPENROUTER_API_KEY").unwrap_or_default();
+        // The LLM text provider's key (ADR 0030: ZAI_API_KEY by default, OPENROUTER_API_KEY when
+        // LLM_PROVIDER=openrouter) is the only credential a live run needs: the evidence-exempt
+        // `transcribe` and `lesson_narration` cases are always skipped in a live run.
+        let llm_key_var = engine_core::LlmConfig::from_env()?.provider.key_var();
+        let llm_key = std::env::var(llm_key_var).unwrap_or_default();
         let hf_token = std::env::var("HF_TOKEN").unwrap_or_default();
-        // OpenRouter is the primary provider (ADR 0015); ANTHROPIC_API_KEY is optional.
-        // `lesson_narration` cases call the live ElevenLabs voice.
-        let has_voice = ["ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"]
-            .iter()
-            .all(|k| std::env::var(k).is_ok_and(|v| !v.trim().is_empty()));
-        let has_secrets =
-            !openrouter_key.is_empty() && (!needs_hf || !hf_token.is_empty()) && has_voice;
+        let has_secrets = !llm_key.trim().is_empty() && (!needs_hf || !hf_token.is_empty());
 
         if !has_secrets {
             println!(
-                "::notice::Live sample evals skipped: credentials unavailable (OPENROUTER_API_KEY, HF_TOKEN, ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID); feature activation stays disabled without fabricating a live pass."
+                "::notice::Live sample evals skipped: credentials unavailable ({llm_key_var}, HF_TOKEN); feature activation stays disabled without fabricating a live pass."
             );
             println!("eval status: missing_secrets; live promotion disabled");
 
@@ -230,6 +241,9 @@ async fn main() -> Result<()> {
                 dataset_cases: 0,
                 preview_output_limit: None,
                 retried_cases: 0,
+                exempt_skipped: Default::default(),
+                exempt_cases: Vec::new(),
+                llm_route: None,
                 task_reports: std::collections::BTreeMap::new(),
                 results: Vec::new(),
             };
@@ -427,6 +441,11 @@ async fn main() -> Result<()> {
     if custom_reports.is_none() {
         let _ = std::fs::write(reports_dir.join("latest.json"), &json_bytes);
         let _ = std::fs::write(reports_dir.join("latest.md"), &md_text);
+    }
+
+    // A live run with its LLM key that evaluated no LLM case is no evidence: fail, never skip.
+    if provider == "live" && report.results.is_empty() {
+        bail!("live eval evaluated zero LLM cases; the run is not evidence");
     }
 
     // Emit analytics for each evaluated task

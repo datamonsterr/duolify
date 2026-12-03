@@ -2,7 +2,7 @@
 # so parallel work on the mocked suite does not conflict.
 
 ["client:e2e-stack-up"]
-description = "Start the disposable full-stack e2e stack (infra/e2e, mock engine; E2E_LIVE=1 for OpenRouter)"
+description = "Start the disposable full-stack e2e stack (mock engine; E2E_LIVE=1 for the selected live provider)"
 run = "bash infra/e2e/stack.sh up"
 
 ["client:e2e-stack-down"]

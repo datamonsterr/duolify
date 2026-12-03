@@ -11,7 +11,7 @@ strict 1.00 per-task gate. These Git-pinned rows await the provisioned
 
 Each JSONL row has an `id`, `task` (preview, outline, lesson, chat or note), JSON `input`, textual `rubric`, and `checks`. Check kinds are `json`, `field`, `slide`, `contains`, and `regex`; `field`, `contains`, and `regex` use a `value` string. A case passes when all checks pass. `thresholds.toml` sets the required fraction of passing cases.
 
-Create a dataset on Hugging Face and upload `golden.jsonl` at its root. Set `HF_GOLDEN_DATASET`, `HF_GOLDEN_REVISION` to an explicit 40-character commit hash (missing revision reports explicit `missing_config` status; `main` is not allowed), and `HF_TOKEN` with dataset read access. Run `mise run engine:eval-live` with provider keys. The runner downloads that revision into `evals/.cache`; reports are written to `evals/reports`. Use `mise run engine:eval` for the offline mock fixtures. `--judge` additionally requests a PASS/FAIL judgment against the rubric using word-boundary parsing (`\bPASS\b` / `\bFAIL\b`).
+Create a dataset on Hugging Face and upload `golden.jsonl` at its root. Set `HF_GOLDEN_DATASET`, `HF_GOLDEN_REVISION` to an explicit 40-character commit hash (missing revision reports explicit `missing_config` status; `main` is not allowed), and `HF_TOKEN` with dataset read access. Run `cd engine && cargo run -p engine-eval --bin duolify-eval -- --provider live` with provider keys. The runner downloads that revision into `evals/.cache`; reports are written to `evals/reports`. Use `mise run engine:eval` for the offline mock fixtures. `--judge` additionally requests a PASS/FAIL judgment against the rubric using word-boundary parsing (`\bPASS\b` / `\bFAIL\b`).
 
 Before using a remote revision, commit its expected SHA-256 in
 [`pinned-datasets.toml`](pinned-datasets.toml). Each quoted dataset table maps an
@@ -66,7 +66,14 @@ critical failure, inside budget) on a 40-character revision whose bytes match th
 equals the running build's: a SHA-256 over `engine/config/models.toml`, `evals/thresholds.toml`
 and every engine-core and engine-providers source that shapes a model call (listed in
 `promotion::SOURCES`; a test keeps the list complete). Changing a route, a threshold, a prompt,
-a validator or the provider client therefore makes the evidence stale. A refused call returns
+a validator or the provider client therefore makes the evidence stale. The report must also be
+pinned to the configured LLM route (`llm_route`: the `LLM_PROVIDER` provider, its endpoint
+`LLM_BASE_URL` and its text models, `LLM_MODEL`, default Z.ai `glm-5.3-flash`), evaluate at least
+one LLM case, and record the `provenance` (provider, `base_url` and served model) of every attempt
+of every case, judge included, exactly `attempt_count` per case; one attempt served by another
+provider, endpoint or model, a case without provenance, or a count that disagrees rejects the
+evidence (`promotion_evidence_rejected`). The same rule runs in `engine:promote`, `engine:gate`,
+`engine:evidence` and the deployed engine, each against its own `LlmConfig`. A refused call returns
 gRPC `UNAVAILABLE` with message and `google.rpc.ErrorInfo` reason `promotion_evidence_missing`,
 `promotion_evidence_rejected`, `promotion_evidence_stale` or `promotion_task_not_passed`
 (domain `engine.duolify`, metadata `rpc` and `task`). The engine logs
@@ -80,17 +87,23 @@ pipeline (ready PRs, main, merge queues) then fails inside `checks / ci-ok` at t
 job's `mise run engine:evidence -- --require-launch` step, which also fails when the evidence
 leaves any launch task (`promotion::LAUNCH_TASKS`: the 15 gated RPC tasks plus
 `lesson_narration`) closed. Draft PRs only print a warning. Refresh on the commit to merge,
-after every other engine change:
+after every other engine change. LLM text tasks run on Z.ai `glm-5.3-flash` (ADR 0030, docs/ci.md
+"LLM provider: Z.ai"):
 
 ```bash
-# Credentials go in the process environment only: OpenRouter (the local CI key), and the
-# ElevenLabs key and voice for the lesson_narration cases.
-OPENROUTER_API_KEY=... ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_ID=... EVAL_BUDGET_USD=0.5 \
-  mise run engine:eval-golden                             # all 41 cases, about $0.005 and ~70 ElevenLabs characters
-# Export the ElevenLabs variables in the shell. The root mise.toml deliberately has no env template for them
-# (mise 2026.10 renders it empty for the real values, which silently ran narration on the mock). A missing key shows
-# as `configured:false` in lesson_narration results; CI sets them through the workflow env.
-mise run engine:promote ../evals/reports/latest.json      # refuses any non-promotable or foreign-build report
+# Credentials go in the process environment only. Z.ai serves every LLM text case:
+set -a; source ~/.config/zai/zai.env; set +a              # ZAI_API_KEY; never print it
+unset OPENROUTER_API_KEY ELEVENLABS_API_KEY ELEVENLABS_VOICE_ID ANTHROPIC_API_KEY
+# course_preview reads the active output cap from the pricing API (as promotion-evidence.yml does):
+E2E_API_ADDR=127.0.0.1:4721 ALLOW_UNAPPROVED_PRICING=true mise run api:pricing-e2e-server &
+export EVAL_PRICING_URL=http://127.0.0.1:4721/v1/pricing
+EVAL_BUDGET_USD=0.5 mise run engine:eval-golden           # every LLM case, pinned to LLM_PROVIDER/LLM_MODEL
+# The run is pinned to the configured route: no fallback to another model, no OpenRouter key on
+# Z.ai, no redirect; an attempt served by any other provider or model fails its case (route drift).
+# transcribe (OpenRouter ASR) and lesson_narration (ElevenLabs) are evidence-exempt
+# (promotion::EVIDENCE_EXEMPT_TASKS): every live eval skips their cases, whatever keys are set,
+# records each one by id in `exempt_cases` and counts them per task in `exempt_skipped`.
+mise run engine:promote ../evals/reports/latest.json      # refuses any non-promotable, drifting or foreign-build report
 mise run engine:evidence -- --require-launch              # must list every launch task
 ```
 
@@ -115,6 +128,9 @@ The promotion gate exits 0 only if:
 4. Dataset revision is an immutable 40-character hex commit hash.
 5. Every required canonical task (`course_preview`, `course_outline`, `lesson_slides`, `lesson_test`, `tutor_chat`, `note_enrich`) is present with minimum per-task coverage (`total_cases >= 1`) and passing score above threshold.
 6. `dataset_verified = true`: dataset bytes were verified against the repository digest pin. Missing verification in older reports fails closed.
+7. The run was pinned to the configured LLM route, and every provider attempt of every case records its provider, model and endpoint (`provenance`, as many as `attempt_count`), all equal to that route; `served_models` lists only models those attempts served.
+8. The report is internally consistent (`engine_core::promotion::verify_report`, shared by `duolify-eval gate`, `duolify-eval promote` and the deployed engine's embedded check): each case's `passed`/`critical_failed` matches the outcome of its final gate attempt in `results[].attempts` (one attempt, or two after a retry, only after a failed first attempt; `retried` and `retried_cases` agree); `dataset_cases` equals the case results plus the `exempt_cases` skip records; each task report's `total_cases`, `passed_cases` and `critical_failure` equal its case records; a task is `passed` exactly when every one of its cases passed (thresholds are 1.0); the promoted tasks are exactly the tasks whose case records all passed. Any mismatch fails.
+9. Coverage of the pinned case set is unique and complete (`verify_report`): every case id of the report's dataset revision appears exactly once, either as a case result under its pinned task or, for an evidence-exempt task, as a skip record in `exempt_cases` (whose per-task counts equal `exempt_skipped`). A duplicate, missing or unknown id fails. The expected ids come from the golden copy embedded at build time (`datasets/duolify-golden/golden.jsonl`, keyed by its pinned revision in `promotion::PINNED_GOLDEN` and verified against its digest pin), which is also fingerprinted; a revision without an embedded golden copy cannot promote. Re-pinning the golden copy means updating that revision key.
 
 E10-06 adds live promotion gating on reproducible live samples. Evaluation reports record case, revision, provider, usage, budget, and thresholds, retained as 90-day artifacts. Critical safety, ledger, and cost check failures immediately reject the evaluation. Promotion of models or narration voices requires passing live cases on a pinned immutable commit hash; offline fixtures or missing credentials leave production feature activation disabled. Recorded mock fixtures gate development under ADR 0011 until E10-01 provisions live secrets and dataset.
 
@@ -233,33 +249,30 @@ Check kinds also include `path_equals` (`{"path": "a.b", "expected": ...}`) and
 
 Region-grounded tutor cases (`live-tutor-region-*`, immersive-mobile-lesson-player 4.8) put the API-resolved `region` (`slide_index`, `rect`, `at_ms`, `whole_slide`, ranked `regions` with role, description and overlap, `slide_explanation`) in `input.context`; the runner builds the production tutor prompt, so region text is exercised as untrusted data. They cover a clear answer from the diagram region, an unrelated question, a selection over several regions, a whole-slide fallback and an instruction inside a region description.
 
-`mise run engine:eval-golden` runs every case of the reviewed bytes in `evals/datasets/duolify-golden/golden.jsonl` live with no judge, after verifying them against the pinned revision (needs only `OPENROUTER_API_KEY`; set `EVAL_BUDGET_USD`).
+`mise run engine:eval-golden` runs every case of the reviewed bytes in `evals/datasets/duolify-golden/golden.jsonl` live with no judge, after verifying them against the pinned revision (needs only `ZAI_API_KEY`, the `LLM_PROVIDER` key, and the pricing server at `EVAL_PRICING_URL`; set `EVAL_BUDGET_USD`). Transcribe and narration cases are always skipped in live runs.
 
-Run a small, budgeted sample (no `HF_TOKEN` secret is set on GitHub, so ready PRs record an explicit `missing_secrets` report and keep live promotion disabled):
-
-```bash
-HF_GOLDEN_DATASET=datamonsterr/duolify-golden HF_GOLDEN_REVISION=d902ce8cfacc2abf8d585930e2a15d471515b07a \
-HF_TOKEN=... OPENROUTER_API_KEY=... ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_ID=... EVAL_BUDGET_USD=0.5 EVAL_SAMPLE_LIMIT=90 mise run engine:eval-live
-```
-
-To enable live evals on ready PRs, add the `HF_TOKEN` (read access to the private dataset), `OPENROUTER_API_KEY`, `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` repository secrets and set `HF_GOLDEN_REVISION`/`HF_GOLDEN_DATASET` in the workflow environment.
+`mise run engine:eval-live` is the CI form (`engine-eval-live` job, ready PRs): the same run in ready mode. Without `ZAI_API_KEY` it writes an explicit `missing_secrets` report and exits 0, keeping live promotion disabled; with the key, `mise run engine:gate` fails any report that evaluated zero LLM cases. The job needs only the `ZAI_API_KEY` repository secret (docs/ci.md).
 
 ## Prompt arms and pending rows (ADR 0025)
 
 `PROMPT_ARM=routed` makes the live `lesson_slides` case use the skills prompt (rules, then the decision model, then the default set); any other value is today's monolithic prompt. The result records `arm`, `skills` and `router_source`, and skill-fit probes (`has_svg`, `has_table`, `has_ordered_list`, `has_code_block`, `has_math_symbols`). Run the same cases on both arms and compare pass rate, cost and latency; the routed arm is promoted only when it is at least as good and not more than 3 percent costlier (spec "Economics gate").
 
+The `prompt-arms-eval` workflow (manual) runs paired arms with `mise run ci:prompt-arms` on the route chosen by its `llm_provider` input: `zai` (default, Z.ai `glm-5.3-flash`) receives only `ZAI_API_KEY`; the two OpenRouter Decisions input-guard comparisons (`GUARD_CLASSIFIER=fast`, `EVAL_GUARD_MODEL`) run only when `llm_provider=openrouter` is chosen for that run, which is the only run that receives `OPENROUTER_API_KEY`. The script refuses the guard knobs and drops `OPENROUTER_API_KEY` on any other route. The spikes under `evals/spikes/` that call OpenRouter refuse to run unless `LLM_PROVIDER=openrouter` is set explicitly.
+
 `evals/datasets/duolify-golden/pending-prompt-skills.jsonl` holds five lesson rows (one per model-routed lesson skill) waiting for the next dataset revision; they are not part of the pinned `golden.jsonl` and are not run by `engine:eval-golden` until merged into it.
 
 ## Gate retry and unknown usage
 
-Live runs (any provider other than `mock`) re-run each failed case once, inside the same run. `results[].attempts` lists both attempts (index, `passed`/`failed`/`critical_failed`, cost, errors); the final outcome decides pass or fail. A case that failed first and passed on the retry carries `retried: true`, and the report counts them in `retried_cases` and prints a `retry:` summary line (also in the Markdown report) so a flaky case stays visible. `EVAL_BUDGET_USD` covers both attempts; a run that hits the cap stops and fails. Offline and mock evals never retry (owner decision 2026-11-24, `design.md` section 14).
+Live runs (any provider other than `mock`) re-run each failed case once, inside the same run. `results[].attempts` lists every gate attempt of a case (one, or both after a retry: index, `passed`/`failed`/`critical_failed`, cost, errors); the final outcome decides pass or fail, and promotion rejects a case whose `passed` disagrees with it. A case that failed first and passed on the retry carries `retried: true`, and the report counts them in `retried_cases` and prints a `retry:` summary line (also in the Markdown report) so a flaky case stays visible. `EVAL_BUDGET_USD` covers both attempts; a run that hits the cap stops and fails. Offline and mock evals never retry (owner decision 2026-11-24, `design.md` section 14).
+
+A rejected live answer keeps only its reason and a 160-character excerpt in `rejected`. To debug one, set `EVAL_REJECTED_DIR=<dir>` (outside the repo): each rejected answer is appended in full to `<dir>/rejected.jsonl` as `{reason, text}`. It is a local debug aid; reports and CI do not use it.
 
 An earlier attempt whose provider usage is unknown (timeout, error) is priced at its envelope's worst case (`attempt.worst_case_nanos`, or the default eval envelope when none is recorded) and reported under `results[].warnings`. A case is critical (`usage_unavailable`) only when the delivered completion's own usage is unknown.
 
 
 ## Comparison runs without a branch per model
 
-`EVAL_MODEL_OVERRIDE="task=vendor/model@effort>fallback-a>fallback-b,..."` replaces the primary (and optionally the fallback chain; `>none` clears it) of the named `engine/config/models.toml` tasks for one live run. Without `@effort` no `reasoning` field is sent, so name the effort of the model you compare against. `EVAL_GUARD_MODEL=<decision model>` swaps the fast guard model (`GUARD_CLASSIFIER=fast` runs). Either one stamps the report `status = "model_override"` and appends `+override[...]` to `prompt_revision`, so it can never satisfy the promotion gate. Compare two such reports with `mise run engine:compare` (pairs by case id: pass rate, cost, latency p50 and p95). Example, `lesson_slides` primary candidates (route name `lesson`):
+`EVAL_MODEL_OVERRIDE="task=vendor/model@effort>fallback-a>fallback-b,..."` replaces the primary (and optionally the fallback chain; `>none` clears it) of the named `engine/config/models.toml` tasks for one live run. Without `@effort` no `reasoning` field is sent, so name the effort of the model you compare against. `EVAL_GUARD_MODEL=<decision model>` swaps the fast guard model (`GUARD_CLASSIFIER=fast` runs); both reach the OpenRouter Decisions API, so a live run refuses them at startup unless `LLM_PROVIDER=openrouter`. Either one stamps the report `status = "model_override"` and appends `+override[...]` to `prompt_revision`, so it can never satisfy the promotion gate. Compare two such reports with `mise run engine:compare` (pairs by case id: pass rate, cost, latency p50 and p95). Example, `lesson_slides` primary candidates (route name `lesson`):
 
 ```sh
 cd engine; D=../evals/datasets/duolify-golden

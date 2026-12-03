@@ -365,29 +365,7 @@ fn promotion_gate_cli_subcommand_verifies_report() {
     let temp_dir = std::env::temp_dir().join(format!("gate-test-{}", std::process::id()));
     std::fs::create_dir_all(&temp_dir).unwrap();
 
-    let valid_report = serde_json::json!({
-        "timestamp_millis": 1000,
-        "dataset": "datamonsterr/duolify-golden",
-        "dataset_revision": "0123456789abcdef0123456789abcdef01234567",
-        "dataset_source": "hf",
-        "dataset_verified": true,
-        "prompt_revision": "head",
-        "provider": "live",
-        "status": "passed",
-        "live_promoted": true,
-        "passed": true,
-        "critical_failure": false,
-        "budget_exceeded": false,
-        "dataset_cases": 1, "task_reports": {
-            "course_preview": { "task": "course_preview", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 },
-            "course_outline": { "task": "course_outline", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 },
-            "lesson_slides": { "task": "lesson_slides", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 },
-            "lesson_test": { "task": "lesson_test", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 },
-            "tutor_chat": { "task": "tutor_chat", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 },
-            "note_enrich": { "task": "note_enrich", "model": "m", "score": 1.0, "threshold": 1.0, "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1, "deterministic_score": 1.0 }
-        },
-        "results": []
-    });
+    let valid_report = pinned_valid_report();
 
     let valid_path = temp_dir.join("valid_report.json");
     std::fs::write(&valid_path, serde_json::to_string(&valid_report).unwrap()).unwrap();
@@ -417,6 +395,8 @@ fn promotion_gate_cli_subcommand_verifies_report() {
     let output_sec = Command::new(bin)
         .arg("gate")
         .arg(&secrets_path)
+        .env_remove("ZAI_API_KEY")
+        .env_remove("LLM_PROVIDER")
         .output()
         .expect("failed to execute duolify-eval gate");
     assert!(
@@ -439,6 +419,8 @@ fn promotion_gate_cli_subcommand_verifies_report() {
     let output_cfg = Command::new(bin)
         .arg("gate")
         .arg(&config_path)
+        .env_remove("ZAI_API_KEY")
+        .env_remove("LLM_PROVIDER")
         .output()
         .expect("failed to execute duolify-eval gate");
     assert!(
@@ -453,11 +435,26 @@ fn promotion_gate_cli_subcommand_verifies_report() {
         "stdout must contain explicit live gate disabled notice: {cfg_stdout}"
     );
 
+    // Outcome 2b: with the LLM key present, a report that evaluated no LLM case fails the gate.
+    for path in [&secrets_path, &config_path] {
+        let output = Command::new(bin)
+            .arg("gate")
+            .arg(path)
+            .env("ZAI_API_KEY", "test-key")
+            .env_remove("LLM_PROVIDER")
+            .output()
+            .unwrap();
+        assert!(!output.status.success(), "{path:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("zero LLM cases"), "{stderr}");
+    }
+
     // Outcome 3: Status live exits non-zero unless every required task is present and passing with min coverage
     // 3a. Valid report exits 0
     let output_valid = Command::new(bin)
         .arg("gate")
         .arg(&valid_path)
+        .env_remove("LLM_PROVIDER")
         .output()
         .expect("failed to execute duolify-eval gate");
     assert!(
@@ -467,6 +464,28 @@ fn promotion_gate_cli_subcommand_verifies_report() {
     );
     let valid_stdout = String::from_utf8_lossy(&output_valid.stdout);
     assert!(valid_stdout.contains("promotion gate: PASSED"));
+
+    // 3b. A report whose dataset digest differs from the repository pin fails the gate, as it
+    // fails promote.
+    let mut mismatched = valid_report.clone();
+    mismatched["dataset_sha256"] = "0".repeat(64).into();
+    let mismatched_path = temp_dir.join("digest_mismatch.json");
+    std::fs::write(&mismatched_path, serde_json::to_vec(&mismatched).unwrap()).unwrap();
+    let output = Command::new(bin)
+        .arg("gate")
+        .arg(&mismatched_path)
+        .env_remove("LLM_PROVIDER")
+        .output()
+        .expect("failed to execute duolify-eval gate");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !output.status.success(),
+        "digest mismatch must fail the gate"
+    );
+    assert!(
+        stderr.contains("dataset digest differs from the repository pin"),
+        "{stderr}"
+    );
 
     for verified in [None, Some(false)] {
         let mut unverified = valid_report.clone();
@@ -551,5 +570,140 @@ fn promotion_gate_cli_subcommand_verifies_report() {
         "gate check must exit non-zero when task failed"
     );
 
+    // 3e. Reports whose aggregates, case results and attempts disagree exit non-zero.
+    let mut mismatches: Vec<(&str, serde_json::Value)> = Vec::new();
+    let mut r = valid_report.clone();
+    r["results"][0]["attempts"][0]["outcome"] = "failed".into();
+    mismatches.push(("final attempt failed", r));
+    let mut r = valid_report.clone();
+    r["results"][0]["passed"] = false.into();
+    mismatches.push(("recorded as failed", r));
+    for (field, value) in [
+        ("provider", "openrouter"),
+        ("model", "glm-4.5-air"),
+        ("base_url", "https://proxy.example/v4"),
+    ] {
+        let mut r = valid_report.clone();
+        r["results"][0]["provenance"][0][field] = value.into();
+        mismatches.push((value, r));
+    }
+    let mut r = valid_report.clone();
+    r["dataset_cases"] = 89.into();
+    mismatches.push(("report counts 89 cases", r));
+    let tutor = |r: &serde_json::Value| {
+        r["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|c| c["task"] == "tutor_chat")
+            .unwrap()
+    };
+    let tutor_total = valid_report["task_reports"]["tutor_chat"]["total_cases"]
+        .as_u64()
+        .unwrap();
+    let mut r = valid_report.clone();
+    r["task_reports"]["tutor_chat"]["passed_cases"] = 0.into();
+    mismatches.push(("0 passed cases but 7", r));
+    let mut r = valid_report.clone();
+    let i = tutor(&r);
+    r["results"][i]["passed"] = false.into();
+    r["results"][i]["attempts"][0]["outcome"] = "failed".into();
+    r["task_reports"]["tutor_chat"]["passed_cases"] = (tutor_total - 1).into();
+    mismatches.push(("tutor_chat is reported passed but 6 of 7", r));
+    // Coverage of the pinned case set, each with aggregates that agree with the defect.
+    let mut r = valid_report.clone();
+    let dup = r["results"][0].clone();
+    r["results"].as_array_mut().unwrap().push(dup);
+    r["task_reports"]["course_preview"]["total_cases"] = 2.into();
+    r["task_reports"]["course_preview"]["passed_cases"] = 2.into();
+    r["dataset_cases"] = 91.into();
+    mismatches.push((
+        "case live-preview-go-beginner is recorded more than once",
+        r,
+    ));
+    let mut r = valid_report.clone();
+    let i = tutor(&r);
+    let gone = r["results"].as_array_mut().unwrap().remove(i);
+    r["task_reports"]["tutor_chat"]["total_cases"] = (tutor_total - 1).into();
+    r["task_reports"]["tutor_chat"]["passed_cases"] = (tutor_total - 1).into();
+    r["dataset_cases"] = 89.into();
+    let missing = format!("pinned case {} has no record", gone["id"].as_str().unwrap());
+    mismatches.push((missing.as_str(), r));
+    let mut r = valid_report.clone();
+    let mut extra = r["results"][tutor(&r)].clone();
+    extra["id"] = "not-a-pinned-case".into();
+    r["results"].as_array_mut().unwrap().push(extra);
+    r["task_reports"]["tutor_chat"]["total_cases"] = (tutor_total + 1).into();
+    r["task_reports"]["tutor_chat"]["passed_cases"] = (tutor_total + 1).into();
+    r["dataset_cases"] = 91.into();
+    mismatches.push(("case not-a-pinned-case is not in the pinned case set", r));
+    let mut r = valid_report.clone();
+    let gone = r["exempt_cases"].as_array_mut().unwrap().pop().unwrap();
+    r["exempt_skipped"]["transcribe"] = 48.into();
+    r["dataset_cases"] = 89.into();
+    let missing_exempt = format!("pinned case {} has no record", gone["id"].as_str().unwrap());
+    mismatches.push((missing_exempt.as_str(), r));
+    for (needle, report) in mismatches {
+        let path = temp_dir.join("mismatch_report.json");
+        std::fs::write(&path, serde_json::to_string(&report).unwrap()).unwrap();
+        let output = Command::new(bin)
+            .arg("gate")
+            .arg(&path)
+            .env_remove("LLM_PROVIDER")
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{needle}: gate passed");
+        assert!(stderr.contains(needle), "{needle}: {stderr}");
+    }
+
     let _ = std::fs::remove_dir_all(temp_dir);
+}
+
+/// A passing live report covering every case of the pinned golden revision exactly once: each
+/// LLM case passes on one attempt served on the configured route, each evidence-exempt case is a
+/// recorded skip, and the aggregates are what those records sum to.
+fn pinned_valid_report() -> serde_json::Value {
+    const DATASET: &str = "datamonsterr/duolify-golden";
+    const REV: &str = "d902ce8cfacc2abf8d585930e2a15d471515b07a";
+    const SHA: &str = "202ac078afc07c9adf1f74eb289c458215088acb005a12538c6051abb7e79ed5";
+    let cases = engine_core::promotion::pinned_cases(DATASET, REV).unwrap();
+    let mut report = serde_json::json!({
+        "timestamp_millis": 1000, "dataset": DATASET, "dataset_revision": REV,
+        "dataset_source": "hf", "dataset_verified": true, "dataset_sha256": SHA,
+        "prompt_revision": "head",
+        "provider": "live", "status": "passed", "live_promoted": true, "passed": true,
+        "critical_failure": false, "budget_exceeded": false, "dataset_cases": cases.len(),
+        "task_reports": {}, "exempt_skipped": {}, "exempt_cases": [],
+        "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"], "base_url": "https://api.z.ai/api/paas/v4"},
+        "results": []
+    });
+    for c in cases {
+        if engine_core::promotion::EVIDENCE_EXEMPT_TASKS.contains(&c.task.as_str()) {
+            let n = report["exempt_skipped"][&c.task].as_u64().unwrap_or(0);
+            report["exempt_skipped"][&c.task] = (n + 1).into();
+            report["exempt_cases"]
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({"id": c.id, "task": c.task}));
+            continue;
+        }
+        let n = report["task_reports"][&c.task]["total_cases"]
+            .as_u64()
+            .unwrap_or(0)
+            + 1;
+        report["task_reports"][&c.task] = serde_json::json!({
+            "task": c.task, "model": "glm-5.3-flash", "score": 1.0, "threshold": 1.0,
+            "passed": true, "critical_failure": false, "total_cases": n, "passed_cases": n,
+            "deterministic_score": 1.0
+        });
+        report["results"].as_array_mut().unwrap().push(serde_json::json!({
+            "id": c.id, "task": c.task, "passed": true, "critical_failed": false,
+            "deterministic_passed": true, "judge_passed": null, "errors": [],
+            "attempts": [{"attempt": 1, "outcome": "passed", "cost_usd": 0.0}],
+            "served_models": ["glm-5.3-flash"], "attempt_count": 1,
+            "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": "https://api.z.ai/api/paas/v4"}]
+        }));
+    }
+    report
 }

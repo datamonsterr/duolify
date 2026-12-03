@@ -56,6 +56,11 @@ func TestSettlementUsageNormalisesCompleteAndInterruptedReplies(t *testing.T) {
 	if !fb[0].FallbackUsed {
 		t.Fatal("a different provider must be marked as fallback")
 	}
+	// Z.ai retries the same provider and model; the engine's own FallbackUsed flag must survive.
+	retry := settlementUsage(q, 100, "x", &enginev1.Usage{Provider: q.Rate.Provider, Model: q.Rate.Model, FallbackUsed: true})
+	if !retry[0].FallbackUsed {
+		t.Fatal("a same-model retry reported as fallback must stay a fallback")
+	}
 }
 
 func TestSSEFramingEscapesNewlinesInData(t *testing.T) {

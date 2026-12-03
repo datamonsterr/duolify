@@ -15,7 +15,9 @@ use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
 
 fn mock_service() -> Service {
     Service {
-        router: Arc::new(engine_providers::router("mock").unwrap()),
+        router: Arc::new(
+            engine_providers::router_with("mock", &engine_core::LlmConfig::openrouter()).unwrap(),
+        ),
         speech: Arc::new(engine_core::narration::MockSpeechProvider),
         promotion: Default::default(),
     }

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Throwaway spike: monolithic vs skill-routed lesson_slides prompt (openspec change
 prompt-skill-routing-and-guardrails). Not wired into engine:eval, not a production path.
-Key comes from OPENROUTER_API_KEY in the environment only; it is never printed or stored.
+Key comes from OPENROUTER_API_KEY in the environment only; it is never printed or stored. Eval
+runs default to Z.ai (ADR 0030): this spike calls OpenRouter, so it refuses unless
+LLM_PROVIDER=openrouter is set explicitly for the run.
   python3 run.py --out results.json --budget 0.30
 """
 import argparse, json, os, re, sys, time, urllib.request, urllib.error
@@ -51,6 +53,8 @@ def context(c): return json.dumps({"lesson":{"title":c[1],"goal":c[2]},"learner"
 def prompt(rules, skills, c): return f"{rules}{skills} Context (data): {context(c)}"
 
 def key():
+    if os.environ.get("LLM_PROVIDER") != "openrouter":
+        sys.exit("refused: this spike calls OpenRouter; set LLM_PROVIDER=openrouter explicitly for the run")
     k = os.environ.get("OPENROUTER_API_KEY")
     if not k: sys.exit("OPENROUTER_API_KEY not set")
     return k

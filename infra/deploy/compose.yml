@@ -229,8 +229,13 @@ services:
       ENGINE_ADDR_LISTEN: 0.0.0.0:50051
       ENGINE_DRAIN_TIMEOUT_SECS: ${ENGINE_DRAIN_TIMEOUT_SECS:-90}
       ENGINE_PROVIDER_MODE: ${ENGINE_PROVIDER_MODE:-mock}
+      LLM_PROVIDER: ${LLM_PROVIDER:-zai}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      ZAI_API_KEY: ${ZAI_API_KEY:-}
       # Skill-router decision cache and daily budget breaker (disposable state; unset keeps them process-local).
       REDIS_URL: redis://redis:6379/0
       # Live narration needs NARRATION_LIVE_ENABLED=true plus the ElevenLabs key and voice; otherwise the mock speaks.
@@ -260,6 +265,7 @@ services:
       MARKETPLACE_ENABLED: ${MARKETPLACE_ENABLED:-false}
       MARKETPLACE_CACHE_TTL_SECONDS: ${MARKETPLACE_CACHE_TTL_SECONDS:-60}
       API_ADDR: :8080
+      LLM_PROVIDER: ${LLM_PROVIDER:-zai}
       OPERATIONS_ADDR: :9091
       TURNSTILE_ENABLED: ${TURNSTILE_ENABLED:-false}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}

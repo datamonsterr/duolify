@@ -70,6 +70,39 @@ pub fn apply_env(router: &mut ProviderRouter) -> Result<Option<String>> {
     Ok((!labels.is_empty()).then(|| labels.join(",")))
 }
 
+/// Comparison knobs that reach the OpenRouter Decisions API (the fast input guard). They exist
+/// only on an OpenRouter route; on any other route a live run refuses them before any network call.
+pub fn refuse_openrouter_comparisons(
+    cfg: &engine_core::LlmConfig,
+    get: impl Fn(&str) -> Option<String>,
+) -> Result<()> {
+    if cfg.provider == engine_core::LlmProviderKind::OpenRouter {
+        return Ok(());
+    }
+    let set = |k: &str| {
+        get(k)
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty())
+    };
+    let knobs: Vec<&str> = [
+        set("EVAL_GUARD_MODEL").map(|_| "EVAL_GUARD_MODEL"),
+        set("GUARD_CLASSIFIER")
+            .filter(|c| c == "fast")
+            .map(|_| "GUARD_CLASSIFIER=fast"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if !knobs.is_empty() {
+        bail!(
+            "{}: the OpenRouter Decisions guard comparison needs LLM_PROVIDER=openrouter, but the configured LLM route is {}; run refused before any network call",
+            knobs.join(" and "),
+            cfg.provider.name()
+        );
+    }
+    Ok(())
+}
+
 pub fn apply(router: &mut ProviderRouter, o: &Override) -> Result<()> {
     let task = router
         .models
@@ -92,6 +125,55 @@ pub fn apply(router: &mut ProviderRouter, o: &Override) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn openrouter_comparison_knobs_need_an_openrouter_route() {
+        let zai = engine_core::LlmConfig::from_lookup(|_| None).unwrap();
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |k: &str| {
+                pairs
+                    .iter()
+                    .find(|(n, _)| *n == k)
+                    .map(|(_, v)| v.to_string())
+            }
+        };
+        let err = refuse_openrouter_comparisons(&zai, env(&[("EVAL_GUARD_MODEL", "liquid/d1.2")]))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("EVAL_GUARD_MODEL") && err.contains("LLM_PROVIDER=openrouter"),
+            "{err}"
+        );
+        let err = refuse_openrouter_comparisons(&zai, env(&[("GUARD_CLASSIFIER", "fast")]))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("GUARD_CLASSIFIER=fast"), "{err}");
+        // Knobs that stay on the configured route, and blank values, are allowed.
+        assert!(refuse_openrouter_comparisons(&zai, env(&[])).is_ok());
+        assert!(
+            refuse_openrouter_comparisons(
+                &zai,
+                env(&[
+                    ("EVAL_GUARD_MODEL", " "),
+                    ("GUARD_CLASSIFIER", "chat"),
+                    ("PROMPT_ARM", "routed"),
+                ])
+            )
+            .is_ok()
+        );
+        // An OpenRouter route runs the comparison.
+        let or = engine_core::LlmConfig::openrouter();
+        assert!(
+            refuse_openrouter_comparisons(
+                &or,
+                env(&[
+                    ("EVAL_GUARD_MODEL", "liquid/d1.2"),
+                    ("GUARD_CLASSIFIER", "fast")
+                ])
+            )
+            .is_ok()
+        );
+    }
 
     #[test]
     fn parses_model_effort_and_chain() {
