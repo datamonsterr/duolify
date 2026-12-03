@@ -4,9 +4,12 @@ package notes_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"net"
+	"os"
 	"testing"
 	"time"
 
@@ -18,11 +21,53 @@ import (
 	"github.com/datamonsterr/duolify/services/api/internal/worker"
 	"github.com/datamonsterr/duolify/services/api/migrations"
 	"github.com/google/uuid"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
+
+func TestVoiceNoteFormattingMigrationUpgradesAnExistingSchema(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	defer cancel()
+	migrationFiles := os.DirFS("../../migrations")
+	formatMigration, err := fs.Glob(migrationFiles, "*_voice_note_formatting.sql")
+	if err != nil || len(formatMigration) != 1 {
+		t.Fatalf("want one voice note formatting migration, got %v: %v", formatMigration, err)
+	}
+
+	container, err := postgres.Run(ctx, "postgres:18", postgres.WithDatabase("notes_voice_upgrade"), postgres.WithUsername("fixture"), postgres.WithPassword("test-only"), postgres.BasicWaitStrategies())
+	if err != nil {
+		t.Fatal(err)
+	}
+	testcontainers.CleanupContainer(t, container)
+	url, err := container.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := sql.Open("pgx", url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+
+	parent, err := goose.NewProvider(goose.DialectPostgres, conn, migrationFiles, goose.WithExcludeNames(formatMigration))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = parent.Up(ctx); err != nil {
+		t.Fatalf("apply parent migrations: %v", err)
+	}
+	if err = migrations.Up(ctx, url); err != nil {
+		t.Fatalf("upgrade the parent schema: %v", err)
+	}
+	var hasFormatTurns bool
+	if err = conn.QueryRowContext(ctx, `SELECT to_regclass('public.quick_note_format_turns') IS NOT NULL`).Scan(&hasFormatTurns); err != nil || !hasFormatTurns {
+		t.Fatalf("format turns table after upgrade: %v, error: %v", hasFormatTurns, err)
+	}
+}
 
 type formatEngine struct {
 	enginev1.UnimplementedEngineServiceServer
