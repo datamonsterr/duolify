@@ -52,13 +52,16 @@ export type GuidedScriptChatProps = {
   needsNetwork?: boolean;
   onDone?: () => void;
   /** Runs after a step validates and before it is accepted (e.g. request the sign-in code).
-   * Return an error message to keep the step open with the entry intact. */
+   * Return an error message or false for a failure with its own inline feedback. */
   onStepCommit?: (
     stepId: string,
     answers: Record<string, Value>,
-  ) => Promise<string | null>;
+  ) => Promise<string | false | null>;
   /** Names an answer that holds an id (e.g. a Character) in the transcript and summary. */
   describe?: (step: Step, value: Value) => string | null;
+  stepDisabled?: (step: Step) => boolean;
+  /** A gate the learner meets before the active widget (e.g. a security check). */
+  stepGate?: (step: Step) => ReactNode;
   /** Extra controls under the active widget (e.g. Resend code). */
   stepActions?: (step: Step) => ReactNode;
   /** Focus the first control on mount (a screen whose only job is the chat, e.g. sign-in). */
@@ -82,6 +85,8 @@ export function GuidedScriptChat({
   onCancel,
   onStepCommit,
   describe,
+  stepDisabled,
+  stepGate,
   stepActions,
   focusOnMount = false,
 }: GuidedScriptChatProps) {
@@ -243,7 +248,7 @@ export function GuidedScriptChat({
 
   const [committing, setCommitting] = useState(false);
   async function submitValue(value: Value, file?: File) {
-    if (!step || committing) return;
+    if (!step || committing || stepDisabled?.(step)) return;
     const editing = state.editing === step.id;
     const out = answerStep(script, state, step.id, value);
     if (out.error) {
@@ -269,15 +274,15 @@ export function GuidedScriptChat({
       for (const [id, a] of Object.entries(out.state.answers))
         if (!a.skipped) values[id] = a.value;
       setCommitting(true);
-      let failure: string | null;
+      let failure: string | false | null;
       try {
         failure = await onStepCommit(step.id, values);
       } catch {
         failure = label("guided.submit_failed");
       }
       setCommitting(false);
-      if (failure) {
-        setError(failure);
+      if (failure !== null) {
+        setError(failure || null);
         return;
       }
     }
@@ -520,6 +525,7 @@ export function GuidedScriptChat({
         )}
         {step && status !== "done" && (
           <div ref={widgetBox} className="gc-slot">
+            {stepGate?.(step)}
             <StepWidget
               key={`${step.id}:${state.editing ?? ""}:${Object.keys(state.answers).length}`}
               step={step}
@@ -531,6 +537,7 @@ export function GuidedScriptChat({
               disabled={
                 status === "sending" ||
                 committing ||
+                Boolean(stepDisabled?.(step)) ||
                 Boolean(onStepCommit && needsNetwork && !online)
               }
               onSubmit={submitValue}
