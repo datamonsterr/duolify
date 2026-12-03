@@ -13,20 +13,70 @@ pub fn dangerous_match(html: &str) -> Option<String> {
 }
 
 /// The SVG and XLink namespace names: identifiers a parser compares, never fetched.
-const NAMESPACES: &str = r"http://www\.w3\.org/2000/svg|http://www\.w3\.org/1999/xlink";
+const NAMESPACES: [&str; 2] = ["http://www.w3.org/2000/svg", "http://www.w3.org/1999/xlink"];
 
-/// Removes `xmlns` and `xmlns:*` attributes whose value is exactly one of `NAMESPACES`, inside
-/// tags only, so the URL scan still sees the same URIs in text, href, src, style or url().
+/// Removes `xmlns` and `xmlns:*` attributes whose quoted value is exactly one of `NAMESPACES`,
+/// inside tags only, so the URL scan still sees the same URIs in text, href, src, style or url().
 fn without_namespace_declarations(html: &str) -> String {
     let tag = Regex::new(r"(?i)<[a-z][a-z0-9-]*\b[^<>]*>").unwrap();
-    let decl = Regex::new(&format!(
-        r#"\s(?i:xmlns)(?::[A-Za-z][\w.-]*)?\s*=\s*(?:"(?:{NAMESPACES})"|'(?:{NAMESPACES})')"#
-    ))
-    .unwrap();
     tag.replace_all(html, |c: &regex::Captures| {
-        decl.replace_all(&c[0], "").into_owned()
+        strip_declarations(&c[0]).unwrap_or_else(|| c[0].to_owned())
     })
     .into_owned()
+}
+
+/// `tag` without its namespace declarations: real attributes, separated by whitespace, whose
+/// value opens and closes with the same quote. Text inside another attribute's value is kept.
+/// `None` when a quote is unterminated or stray, so the scan keeps every byte of the tag.
+fn strip_declarations(tag: &str) -> Option<String> {
+    let delim = |c: char| c.is_ascii_whitespace() || matches!(c, '=' | '>' | '/' | '"' | '\'');
+    let body = tag.strip_suffix('>')?;
+    let name_end = body[1..].find(delim).map_or(body.len(), |i| i + 1);
+    let mut out = body[..name_end].to_owned();
+    let mut rest = &body[name_end..];
+    while !rest.is_empty() {
+        let attr = rest.trim_start();
+        let gap = rest.len() - attr.len();
+        if let Some(after) = attr.strip_prefix('/') {
+            out.push_str(&rest[..=gap]);
+            rest = after;
+            continue;
+        }
+        let name_len = attr.find(delim).unwrap_or(attr.len());
+        if name_len == 0 {
+            return None;
+        }
+        let mut after = &attr[name_len..];
+        let mut quoted = None;
+        if let Some(value) = after.trim_start().strip_prefix('=') {
+            let value = value.trim_start();
+            after = match value.chars().next() {
+                Some(q @ ('"' | '\'')) => {
+                    let close = value[1..].find(q)? + 1;
+                    quoted = Some(&value[1..close]);
+                    &value[close + 1..]
+                }
+                _ => {
+                    &value[value
+                        .find(|c: char| c.is_ascii_whitespace())
+                        .unwrap_or(value.len())..]
+                }
+            };
+        }
+        let name = attr[..name_len].to_ascii_lowercase();
+        let declares = name == "xmlns"
+            || name.strip_prefix("xmlns:").is_some_and(|p| {
+                p.starts_with(|c: char| c.is_ascii_alphabetic())
+                    && p.chars()
+                        .all(|c| c.is_alphanumeric() || matches!(c, '_' | '.' | '-'))
+            });
+        if !(declares && gap > 0 && quoted.is_some_and(|v| NAMESPACES.contains(&v))) {
+            out.push_str(&rest[..rest.len() - after.len()]);
+        }
+        rest = after;
+    }
+    out.push('>');
+    Some(out)
 }
 
 /// The first URL the slide may not reference (comments ignored), with the reason.
@@ -141,6 +191,42 @@ mod tests {
             url_match(r#"<div id="root"><img src="https://cdn.example/a.png"></div>"#).as_deref(),
             Some("https://cdn.example/a.png")
         );
+    }
+
+    #[test]
+    fn only_a_properly_quoted_real_xmlns_attribute_is_a_declaration() {
+        let bad = [
+            // Unquoted value.
+            r#"<div id="root"><svg xmlns=http://www.w3.org/2000/svg><rect/></svg></div>"#,
+            // Mismatched quotes.
+            r#"<div id="root"><svg xmlns="http://www.w3.org/2000/svg'><rect/></svg></div>"#,
+            r#"<div id="root"><svg xmlns='http://www.w3.org/2000/svg"><rect/></svg></div>"#,
+            // Declaration text inside another attribute's quoted value.
+            r#"<div id="root" title="x xmlns='http://www.w3.org/2000/svg'">x</div>"#,
+            r#"<div id="root"><svg data-x='a xmlns="http://www.w3.org/1999/xlink"' xmlns="http://www.w3.org/2000/svg"><rect/></svg></div>"#,
+            // The same trick next to an external URL.
+            r#"<div id="root" title="x xmlns='http://www.w3.org/2000/svg'" data-u="//evil.example/a">x</div>"#,
+            r#"<div id="root"><a title="see xmlns='http://www.w3.org/2000/svg'" href="https://evil.example/x">x</a></div>"#,
+            // A declaration glued to the previous attribute is not a separate attribute.
+            r#"<div id="root"><svg viewBox="0 0 1 1"xmlns="http://www.w3.org/2000/svg"><rect/></svg></div>"#,
+            // An unterminated quote keeps the whole tag in the scan.
+            r#"<div id="root"><svg title="a xmlns="http://www.w3.org/2000/svg"><rect/></svg></div>"#,
+        ];
+        for html in bad {
+            assert_eq!(
+                validate(html, &[]),
+                Err("external URL is not allowed"),
+                "{html}"
+            );
+            assert!(url_match(html).is_some(), "{html}");
+        }
+        let ok = [
+            r#"<div id="root"><svg title="xmlns" xmlns="http://www.w3.org/2000/svg"><rect/></svg></div>"#,
+            r#"<div id="root"><svg data-x='a "b" c' xmlns:xlink = 'http://www.w3.org/1999/xlink' xmlns="http://www.w3.org/2000/svg" /></div>"#,
+        ];
+        for html in ok {
+            assert_eq!(validate(html, &[]), Ok(()), "{html}");
+        }
     }
 
     #[test]
