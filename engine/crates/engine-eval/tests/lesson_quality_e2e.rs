@@ -1,8 +1,10 @@
+mod common;
+
 use std::process::Command;
 
 #[test]
 fn offline_calibration_runs_and_reports_kappa() {
-    let output = Command::new(env!("CARGO_BIN_EXE_duolify-eval"))
+    let output = Command::new(common::eval_bin())
         .args(["judge-calibrate", "--mock"])
         .output()
         .unwrap();
