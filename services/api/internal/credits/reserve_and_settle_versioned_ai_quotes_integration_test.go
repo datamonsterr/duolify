@@ -356,6 +356,21 @@ func TestVersionedReservationTransactions(t *testing.T) {
 		if _, e := service.Reserve(ctx, owner, unaffordable.ID); !errors.Is(e, credits.ErrInsufficient) {
 			t.Fatalf("expected insufficiency: %v", e)
 		}
+		lessonQuote := acceptedQuote(t, quotes, owner, "lesson_content")
+		if _, err = database.Pool.Exec(ctx, `INSERT INTO credit_entries(learner_id,amount,kind,reference,pricing_version) VALUES($1,$2,'purchase','lesson-warning-fixture',$3)`, owner, lessonQuote.ContentCeiling, lessonQuote.PricingVersion); err != nil {
+			t.Fatal(err)
+		}
+		lessonJob, e := service.Reserve(ctx, owner, lessonQuote.ID)
+		if e != nil {
+			t.Fatal(e)
+		}
+		lessonUsage := &enginev1.Usage{
+			Provider: lessonQuote.Rate.Provider, Model: lessonQuote.Rate.Model, InputTokens: 100, OutputTokens: 20,
+			Attempt: 1, Component: "content", Delivered: true, QualityWarnings: []string{"visible_words"},
+		}
+		if _, e = service.Settle(ctx, owner, lessonJob.ID, []*enginev1.Usage{lessonUsage}); e != nil {
+			t.Fatal(e)
+		}
 		type captured struct {
 			Event      string         `json:"event"`
 			DistinctID string         `json:"distinct_id"`
@@ -417,6 +432,7 @@ func TestVersionedReservationTransactions(t *testing.T) {
 			t.Fatalf("delivered=%d want=%d", len(capturedEvents), want)
 		}
 		names := map[string]bool{}
+		warned := 0
 		for _, event := range capturedEvents {
 			names[event.Event] = true
 			if event.DistinctID != owner || event.Properties["source"] != "api" || event.Properties["platform"] != "web" || event.Properties["app_version"] == nil {
@@ -428,6 +444,18 @@ func TestVersionedReservationTransactions(t *testing.T) {
 					t.Fatalf("private metadata: %s", raw)
 				}
 			}
+			if event.Event == "$ai_generation" && event.Properties["feature"] == "lesson_content" {
+				warnings, _ := event.Properties["quality_warnings"].([]any)
+				if len(warnings) != 1 || warnings[0] != "visible_words" {
+					t.Fatalf("lesson quality_warnings = %v, want [visible_words]", warnings)
+				}
+				warned++
+			} else if _, ok := event.Properties["quality_warnings"]; ok {
+				t.Fatalf("unexpected quality_warnings on %s: %v", event.Event, event.Properties)
+			}
+		}
+		if warned != 1 {
+			t.Fatalf("delivered %d lesson warning events, want 1", warned)
 		}
 		for _, name := range []string{"credits_reserved", "credits_settled", "credits_released", "credits_insufficient", "credits_exhausted", "$ai_generation"} {
 			if !names[name] {

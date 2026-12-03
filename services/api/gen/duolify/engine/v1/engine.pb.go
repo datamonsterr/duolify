@@ -1266,11 +1266,13 @@ type Usage struct {
 	// ADR 0025: which prompt produced this attempt. prompt_mode is monolithic or routed; for a routed
 	// prompt router_source is rules, cache, model, default or breaker and skill_count is the number
 	// of skills loaded. Empty and zero for tasks that are not split.
-	PromptMode    string `protobuf:"bytes,18,opt,name=prompt_mode,json=promptMode,proto3" json:"prompt_mode,omitempty"`
-	RouterSource  string `protobuf:"bytes,19,opt,name=router_source,json=routerSource,proto3" json:"router_source,omitempty"`
-	SkillCount    uint32 `protobuf:"varint,20,opt,name=skill_count,json=skillCount,proto3" json:"skill_count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	PromptMode   string `protobuf:"bytes,18,opt,name=prompt_mode,json=promptMode,proto3" json:"prompt_mode,omitempty"`
+	RouterSource string `protobuf:"bytes,19,opt,name=router_source,json=routerSource,proto3" json:"router_source,omitempty"`
+	SkillCount   uint32 `protobuf:"varint,20,opt,name=skill_count,json=skillCount,proto3" json:"skill_count,omitempty"`
+	// Closed lesson quality warning codes, never generated text.
+	QualityWarnings []string `protobuf:"bytes,21,rep,name=quality_warnings,json=qualityWarnings,proto3" json:"quality_warnings,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Usage) Reset() {
@@ -1441,6 +1443,13 @@ func (x *Usage) GetSkillCount() uint32 {
 		return x.SkillCount
 	}
 	return 0
+}
+
+func (x *Usage) GetQualityWarnings() []string {
+	if x != nil {
+		return x.QualityWarnings
+	}
+	return nil
 }
 
 // Bounds come only from the API's immutable Pricing quote, never client prices.
@@ -5680,7 +5689,7 @@ const file_duolify_engine_v1_engine_proto_rawDesc = "" +
 	"\rHealthRequest\"H\n" +
 	"\x0eHealthResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1c\n" +
-	"\tproviders\x18\x02 \x03(\tR\tproviders\"\xb2\x05\n" +
+	"\tproviders\x18\x02 \x03(\tR\tproviders\"\xdd\x05\n" +
 	"\x05Usage\x12\x1a\n" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12!\n" +
@@ -5707,7 +5716,8 @@ const file_duolify_engine_v1_engine_proto_rawDesc = "" +
 	"promptMode\x12#\n" +
 	"\rrouter_source\x18\x13 \x01(\tR\frouterSource\x12\x1f\n" +
 	"\vskill_count\x18\x14 \x01(\rR\n" +
-	"skillCount\"\xe4\x04\n" +
+	"skillCount\x12)\n" +
+	"\x10quality_warnings\x18\x15 \x03(\tR\x0fqualityWarnings\"\xe4\x04\n" +
 	"\vUsageLimits\x12!\n" +
 	"\finput_tokens\x18\x01 \x01(\rR\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x02 \x01(\rR\foutputTokens\x12\x1d\n" +

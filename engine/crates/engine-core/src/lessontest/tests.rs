@@ -33,6 +33,48 @@ fn test_validate_narration_empty_rejected() {
 }
 
 #[test]
+fn narration_rate_is_bounded_at_3_3_words_per_second() {
+    assert!(validate_narration("one two three four five six seven eight nine ten", 3300).is_ok());
+    assert!(validate_narration("one two three", 1000).is_ok());
+    assert!(validate_narration("one two three four", 1000).is_err());
+}
+
+#[test]
+fn lesson_prompt_teaches_with_medium_length_targets() {
+    let prompt = lesson_prompt("{}");
+    for phrase in [
+        "one objective",
+        "worked example",
+        "misconception",
+        "40 visible words",
+        "330 ms",
+        "5 slides",
+        "3 questions",
+    ] {
+        assert!(prompt.to_lowercase().contains(phrase), "missing {phrase}");
+    }
+}
+
+#[test]
+fn lesson_context_is_allowlisted_and_caps_history() {
+    let value = serde_json::json!({"outline": {}, "lesson": {}, "learner": {}, "history": [1,2,3,4,5,6], "limits": {"deadline_unix_ms": 123}, "other": true});
+    let context = lesson_context(&value, None);
+    assert_eq!(context["history"], serde_json::json!([2, 3, 4, 5, 6]));
+    assert_eq!(context["lesson_length"], "medium");
+    assert!(context.get("limits").is_none());
+    assert!(context.get("other").is_none());
+}
+
+#[test]
+fn static_quality_checks_warn_without_rejecting() {
+    let lesson = serde_json::json!({"slides": [{"html": format!("<div id='root'>{}</div>", "word ".repeat(41)), "narration": "word word word", "duration_ms": 10000}]});
+    let warnings = quality_warnings(&lesson);
+    assert!(warnings.contains(&"visible_words"));
+    assert!(warnings.contains(&"narration_wpm"));
+    assert!(warnings.contains(&"narration_overlap"));
+}
+
+#[test]
 fn test_validate_question_valid() {
     let choices = vec![
         "Earth".to_string(),
@@ -411,4 +453,39 @@ fn every_rule_skill_exists_and_the_all_skills_set_fits_the_budget() {
     let all: Vec<String> = ts.skills.keys().cloned().collect();
     let p = routed_lesson_prompt_in(&lib, "C", &all).unwrap();
     assert!(p.system.len() > lesson_rules().len());
+}
+
+#[test]
+fn lesson_prompt_gives_plan_precedence_and_uses_plan_misconceptions_in_both_modes() {
+    let monolithic = lesson_prompt("CTX");
+    let monolithic_rules = monolithic.split("Context (data):").next().unwrap();
+    let lib = routed_lesson_library();
+    let routed =
+        routed_lesson_prompt_in(&lib, "CTX", &lesson_skill_ids("en-US", false, "")).unwrap();
+    assert!(!routed.system.contains("CTX"));
+
+    for (mode, rules) in [
+        ("monolithic", monolithic_rules),
+        ("routed", routed.system.as_str()),
+    ] {
+        let lower = rules.to_lowercase();
+        assert!(
+            lower
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|w| w == "plan"),
+            "{mode}: rules must mention whole-word 'plan'"
+        );
+        assert!(
+            lower.contains("plan objective over the lesson goal"),
+            "{mode}: rules must state plan objective takes precedence over lesson goal"
+        );
+        assert!(
+            lower.contains("goal only when no plan is present"),
+            "{mode}: rules must state goal is fallback only when no plan is present"
+        );
+        assert!(
+            lower.contains("wrong choices") && lower.contains("plan's stored misconceptions"),
+            "{mode}: rules must state wrong choices draw on the plan's stored misconceptions"
+        );
+    }
 }

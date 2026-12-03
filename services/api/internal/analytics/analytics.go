@@ -718,6 +718,29 @@ func safeProperties(event string, input map[string]any) map[string]any {
 			out["router_source"] = v
 		}
 		numeric("skill_count")
+		// Closed codes emitted by engine_core::lessontest::quality_warnings.
+		var warnings []string
+		addWarning := func(code string) {
+			switch code {
+			case "visible_words", "narration_wpm", "narration_overlap":
+				warnings = append(warnings, code)
+			}
+		}
+		switch values := input["quality_warnings"].(type) {
+		case []string:
+			for _, code := range values {
+				addWarning(code)
+			}
+		case []any: // The credits outbox decodes JSON arrays into []any.
+			for _, value := range values {
+				if code, ok := value.(string); ok {
+					addWarning(code)
+				}
+			}
+		}
+		if len(warnings) > 0 {
+			out["quality_warnings"] = warnings
+		}
 		for legacy, canonical := range map[string]string{"input_tokens": "$ai_input_tokens", "output_tokens": "$ai_output_tokens", "provider": "$ai_provider", "model": "$ai_model", "task": "feature"} {
 			if out[canonical] == nil && out[legacy] != nil {
 				out[canonical] = out[legacy]
