@@ -224,6 +224,10 @@ func TestZaiRoutingMigrationDownIsReversibleUntilReferenced(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Later migrations roll back first so Up can re-apply them in order.
+	if _, err := provider.DownTo(ctx, zaiMigrationVersion); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := provider.ApplyVersion(ctx, zaiMigrationVersion, false); err != nil {
 		t.Fatal(err)
 	}
@@ -253,6 +257,9 @@ func TestZaiRoutingMigrationDownIsReversibleUntilReferenced(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := pricing.NewQuotes(db.Pool).Create(ctx, learner, pricing.QuoteInput{Action: "preview"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, zaiMigrationVersion); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := provider.ApplyVersion(ctx, zaiMigrationVersion, false); err == nil || !strings.Contains(err.Error(), "roll forward") {

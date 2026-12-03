@@ -706,7 +706,7 @@ func safeProperties(event string, input map[string]any) map[string]any {
 	case "$ai_generation":
 		chatTransportProperty(input, out)
 		numeric("$ai_input_tokens", "$ai_output_tokens", "$ai_latency")
-		boolean("fallback_used", "$ai_is_error", "succeeded", "usage_available", "usage_estimated")
+		boolean("fallback_used", "$ai_is_error", "succeeded", "usage_available", "usage_estimated", "plan_present")
 		ids("$ai_provider", "$ai_model", "feature", "error_code")
 		numeric("input_tokens", "output_tokens", "latency_ms", "attempt", "cache_write_tokens", "cache_read_tokens", "narration_characters", "provider_cost_nanos")
 		ids("provider", "model", "task", "pricing_version", "error_code", "envelope", "cache_class")

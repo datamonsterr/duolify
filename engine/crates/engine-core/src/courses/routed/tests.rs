@@ -28,8 +28,9 @@ fn monolithic_prompts_are_unchanged_json_with_the_instruction_inside() {
     // exact-contract tasks is the same sentence, so the model is told the same contract.
     let outline = crate::courses::outline::creation_prompt(
         &units(),
-        serde_json::json!({}),
-        serde_json::json!({}),
+        &serde_json::json!({}),
+        &serde_json::json!({}),
+        serde_json::json!([]),
     )
     .unwrap();
     let v: serde_json::Value = serde_json::from_str(&outline).unwrap();
@@ -96,12 +97,15 @@ fn outline_tasks_split_instructions_from_data() {
     let c = routed_creation_prompt_in(
         &lib,
         &units(),
-        serde_json::json!({"topic":"x"}),
-        serde_json::json!({}),
+        &serde_json::json!({"topic":"x"}),
+        &serde_json::json!({}),
+        serde_json::json!([]),
     )
     .unwrap();
     assert_eq!(c.system, OUTLINE_CORE);
-    assert!(c.user.contains("\"outline\"") && !c.user.contains("Preserve exactly"));
+    assert!(
+        c.user.contains("\"outline\"") && !c.user.contains("Return a JSON object with only plans")
+    );
     let m = routed_change_prompt_in(&lib, &units(), "drop variables").unwrap();
     assert_eq!(m.system, CHANGE_CORE);
     assert!(m.user.contains("drop variables"));

@@ -28,6 +28,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 // LessonEngine executes lesson generation via engine gRPC.
@@ -463,10 +464,11 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 		return err
 	}
 
+	planPresent := false
 	fail := func(code string, cause error) error {
 		finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
-		return errors.Join(cause, s.failGeneration(finishCtx, owner, id, reservation, code))
+		return errors.Join(cause, s.failGeneration(credits.WithLessonPlanPresent(finishCtx, planPresent), owner, id, reservation, code))
 	}
 	if failureCode != "" {
 		return fail(failureCode, nil)
@@ -507,9 +509,17 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 
 		var authoredID, title, goal string
 		var pos int
-		err = s.opts.Pool.QueryRow(ctx, `SELECT authored_id, title, goal, position FROM course_lesson_stubs WHERE id=$1::uuid`, lessonID).Scan(&authoredID, &title, &goal, &pos)
+		var planJSON []byte
+		err = s.opts.Pool.QueryRow(ctx, `SELECT authored_id, title, goal, position, plan FROM course_lesson_stubs WHERE id=$1::uuid`, lessonID).Scan(&authoredID, &title, &goal, &pos, &planJSON)
 		if err != nil {
 			return fail("lesson_not_found", fmt.Errorf("lesson not found: %w", err))
+		}
+		var plan *enginev1.LessonPlan
+		if planJSON != nil {
+			plan = new(enginev1.LessonPlan)
+			if err := protojson.Unmarshal(planJSON, plan); err != nil {
+				return fail("invalid_lesson_plan", errors.New("invalid stored lesson plan"))
+			}
 		}
 
 		// Build CourseOutline
@@ -625,6 +635,7 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 				LessonId: authoredID,
 				Title:    title,
 				Goal:     goal,
+				Plan:     plan,
 			},
 			Learner: learner,
 			History: history,
@@ -650,6 +661,7 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 			}
 		}
 
+		planPresent = req.GetLesson().GetPlan() != nil
 		callCtx, callCancel := context.WithDeadline(ctx, job.DeadlineAt)
 		lesson, attempts, genErr := s.opts.Engine.GenerateLesson(callCtx, req)
 		callCancel()
@@ -689,7 +701,7 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 			}
 		}
 
-		saved := generationCheckpoint{Lesson: lesson, Attempts: attempts, Title: title}
+		saved := generationCheckpoint{Lesson: lesson, Attempts: attempts, Title: title, PlanPresent: planPresent}
 		raw, marshalErr := json.Marshal(saved)
 		if marshalErr != nil {
 			return fail("checkpoint_failed", marshalErr)
@@ -703,14 +715,16 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 }
 
 type generationCheckpoint struct {
-	Lesson   *enginev1.Lesson  `json:"lesson"`
-	Attempts []*enginev1.Usage `json:"attempts"`
-	Title    string            `json:"title"`
+	Lesson      *enginev1.Lesson  `json:"lesson"`
+	Attempts    []*enginev1.Usage `json:"attempts"`
+	Title       string            `json:"title"`
+	PlanPresent bool              `json:"plan_present,omitempty"`
 }
 
 func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lessonID, id, reservation string, saved generationCheckpoint) error {
 	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
+	finishCtx = credits.WithLessonPlanPresent(finishCtx, saved.PlanPresent)
 	lesson, attempts, title := saved.Lesson, saved.Attempts, saved.Title
 	slides := make([]player.GeneratedSlide, 0, len(lesson.Slides))
 	for _, slide := range lesson.Slides {
