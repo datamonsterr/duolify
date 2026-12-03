@@ -723,6 +723,7 @@ fn cover_pinned_set(report: &mut EvalReport) {
                 passed_cases: 0,
                 deterministic_score: 1.0,
                 judge_score: None,
+                quality: Default::default(),
             });
         t.total_cases += 1;
         t.passed_cases += 1;
