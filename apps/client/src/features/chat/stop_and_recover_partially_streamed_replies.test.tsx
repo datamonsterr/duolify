@@ -169,3 +169,48 @@ it("a first-token failure keeps the draft and says nothing was charged", async (
   expect((input as HTMLTextAreaElement).value).toBe("Tell me about Mars");
   expect(svc.turn).not.toHaveBeenCalled();
 });
+
+it("a connection cut after the thread frame and before any text recovers the turn by its key", async () => {
+  let sentKey = "";
+  const svc = service(
+    async (_c, input: SendInput, h) => {
+      sentKey = input.idempotency_key;
+      h.onOpen();
+      h.onThread("t1");
+      // The edge socket closes before the first delta.
+      throw new TutorStreamError("stream_closed", true);
+    },
+    {
+      turn: vi.fn().mockResolvedValue({
+        state: "complete",
+        thread_id: "t1",
+        message: {
+          id: "m-recovered",
+          content: "Because Earth spins",
+          status: "complete",
+        },
+      }),
+    },
+  );
+  const input = await ask(svc, "Why is there night?");
+  await screen.findByText("Because Earth spins");
+  expect(svc.turn).toHaveBeenCalledOnce();
+  expect(svc.turn).toHaveBeenCalledWith("c1", sentKey);
+  expect(svc.send).toHaveBeenCalledOnce();
+  expect((input as HTMLTextAreaElement).value).toBe("");
+  expect(screen.getByText("Why is there night?")).toBeTruthy();
+});
+
+it("a cut before any text with no stored turn gives the draft back", async () => {
+  const svc = service(async (_c, _i, h) => {
+    h.onOpen();
+    h.onThread("t1");
+    throw new TutorStreamError("stream_closed", true);
+  });
+  const input = await ask(svc, "Why is there night?");
+  await waitFor(() =>
+    expect((input as HTMLTextAreaElement).value).toBe("Why is there night?"),
+  );
+  expect(svc.turn).toHaveBeenCalledOnce();
+  expect(svc.send).toHaveBeenCalledOnce();
+});
