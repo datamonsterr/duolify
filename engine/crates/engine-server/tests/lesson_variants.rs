@@ -298,7 +298,7 @@ async fn steering_grpc_screening_and_escaped_prompt_preserve_mastery() {
     // of user data, after the lesson requirements and Course context.
     let data = engine_core::steering::provider_data(prompt).unwrap();
     let (context, section) = data.split_once("\n<learner_instructions>\n").unwrap();
-    assert!(context.starts_with("Generate a lesson with Motion HTML slides"));
+    assert!(context.starts_with("Generate a Motion HTML lesson"));
     assert!(context.contains("Context (data):"));
     assert!(!context.contains("Use Go"));
     assert!(!envelope["policy"].as_str().unwrap().contains("Use Go"));
