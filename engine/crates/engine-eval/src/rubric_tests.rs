@@ -20,3 +20,17 @@ fn family_check_reads_bare_provider_model_ids() {
     assert!(check_family("z-ai/glm-5.1", "glm-5.3-flash").is_err());
     assert!(check_family("anthropic/claude-haiku-5.5", "").is_err());
 }
+
+#[test]
+fn r1_prefers_lesson_plan_objective_over_stub_goal() {
+    for (goal, objective, expected) in [
+        ("Understand phases", "Explain Moon phases", true),
+        ("Explain Moon phases", "Understand phases", false),
+    ] {
+        let input = serde_json::json!({
+            "learner": {"locale": "en"},
+            "lesson": {"goal": goal, "plan": {"objective": objective}},
+        });
+        assert_eq!(static_checks(&input, &Value::Null)["R1"], expected);
+    }
+}

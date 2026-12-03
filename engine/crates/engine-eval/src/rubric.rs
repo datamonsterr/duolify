@@ -109,11 +109,15 @@ pub fn static_checks(input: &Value, lesson: &Value) -> BTreeMap<String, bool> {
             .or_else(|| input.get("goal"))
             .and_then(Value::as_str)
             .unwrap_or("");
-        let objective = input
-            .pointer("/plan/objective")
-            .or_else(|| input.get("objective"))
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let objective = ["/lesson/plan/objective", "/plan/objective", "/objective"]
+            .into_iter()
+            .find_map(|path| {
+                input
+                    .pointer(path)?
+                    .as_str()
+                    .filter(|s| !s.trim().is_empty())
+            })
+            .unwrap_or(goal);
         let verbs = [
             "identify",
             "explain",
@@ -143,9 +147,7 @@ pub fn static_checks(input: &Value, lesson: &Value) -> BTreeMap<String, bool> {
         ];
         out.insert(
             "R1".into(),
-            words(&format!("{goal} {objective}"))
-                .iter()
-                .any(|w| verbs.contains(&w.as_str())),
+            words(objective).iter().any(|w| verbs.contains(&w.as_str())),
         );
     }
     if let (Some(slides), Some(questions)) = (

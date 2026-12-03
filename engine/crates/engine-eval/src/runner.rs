@@ -2444,6 +2444,12 @@ impl Runner {
                     router.primary.base_url()
                 }
             };
+            let attempt_provenance =
+                |attempt: &engine_core::credits::Attempt| engine_core::promotion::Provenance {
+                    provider: attempt.provider.clone(),
+                    model: attempt.model.clone(),
+                    base_url: endpoint(attempt.fallback_used),
+                };
             // Every judge provider attempt, delivered or not.
             let mut judge_served = Vec::new();
             let mut quality = std::collections::BTreeMap::new();
@@ -2451,12 +2457,15 @@ impl Runner {
                 let output = primary_completion
                     .as_ref()
                     .map_or(response_text.as_str(), |c| c.text.as_str());
-                let value: serde_json::Value =
-                    serde_json::from_str(output).context("quality output must be JSON")?;
                 if canonical == "lesson_slides" {
+                    let value =
+                        serde_json::from_str(output).context("quality output must be JSON")?;
                     quality = crate::rubric::static_checks(&case.input, &value);
                 } else {
-                    quality = crate::rubric::outline_checks(&case.input, &value);
+                    // Both outline evaluators include the confirmed units in the validated result.
+                    let outline = serde_json::from_str(&response_text)
+                        .context("quality outline must be JSON")?;
+                    quality = crate::rubric::outline_checks(&case.input, &outline);
                 }
                 let criteria: &[&str] = if canonical == "course_outline" {
                     &["R2"]
@@ -2507,6 +2516,7 @@ impl Runner {
                             |_| true,
                         )
                         .await?;
+                        judge_served.extend(outcome.attempts.iter().map(attempt_provenance));
                         let completion =
                             outcome.completion.context("judge produced no completion")?;
                         if completion.usage_unavailable {
@@ -2556,15 +2566,7 @@ impl Runner {
                         |_| true,
                     )
                     .await?;
-                    judge_served = outcome
-                        .attempts
-                        .iter()
-                        .map(|a| engine_core::promotion::Provenance {
-                            provider: a.provider.clone(),
-                            model: a.model.clone(),
-                            base_url: endpoint(a.fallback_used),
-                        })
-                        .collect();
+                    judge_served.extend(outcome.attempts.iter().map(attempt_provenance));
                     let comp = outcome.completion.context("judge produced no completion")?;
                     let text = comp.text.clone();
                     (text, Some(comp))
@@ -2594,11 +2596,7 @@ impl Runner {
             let provenance = live.then(|| {
                 _attempts
                     .iter()
-                    .map(|a| engine_core::promotion::Provenance {
-                        provider: a.provider.clone(),
-                        model: a.model.clone(),
-                        base_url: endpoint(a.fallback_used),
-                    })
+                    .map(attempt_provenance)
                     .chain(judge_served)
                     .collect::<Vec<_>>()
             });
@@ -2774,6 +2772,80 @@ mod tests {
                 })
                 .collect(),
         }
+    }
+
+    fn valid_outline_case() -> Case {
+        let fixture = include_str!("../../../../evals/fixtures/golden.sample.jsonl");
+        let row = fixture
+            .lines()
+            .find(|line| line.contains(r#""id":"course-outline-structure-valid""#))
+            .unwrap();
+        serde_json::from_str(row).unwrap()
+    }
+
+    fn outline_quality_runner(case: &Case) -> Runner {
+        let router = live_router(&[
+            (
+                "tencent/hy4-flash",
+                case.input["recorded"][0]["text"].as_str().unwrap(),
+            ),
+            (
+                crate::rubric::DEFAULT_JUDGE,
+                r#"{"verdict":"PASS","evidence":"Explain why we see Moon phases"}"#,
+            ),
+        ]);
+        Runner::with_router(router, "mock", true)
+    }
+
+    #[tokio::test]
+    async fn valid_outline_passes_r1_gate_on_recorded_and_production_paths() {
+        let case = valid_outline_case();
+        let thresholds = Thresholds {
+            quality: [("R1".into(), 1.0)].into(),
+            ..Default::default()
+        };
+        let recorded = Runner::new("mock", true)
+            .run_cases(vec![case.clone()], &thresholds)
+            .await
+            .unwrap();
+        let production = outline_quality_runner(&case)
+            .run_cases(vec![case], &thresholds)
+            .await
+            .unwrap();
+
+        assert!(recorded.results[0].quality["R1"]);
+        assert!(recorded.passed);
+        let result = &production.results[0];
+        assert!(result.deterministic_passed);
+        assert!(result.quality["R2"]);
+        assert!(result.quality["R1"]);
+        assert!(production.passed);
+    }
+
+    #[tokio::test]
+    async fn outline_quality_provenance_includes_generator_and_judge() {
+        let case = valid_outline_case();
+        let report = outline_quality_runner(&case)
+            .run_cases(vec![case], &Thresholds::default())
+            .await
+            .unwrap();
+        let result = &report.results[0];
+        assert!(result.quality["R2"]);
+        let models: Vec<_> = result
+            .provenance
+            .as_ref()
+            .unwrap()
+            .iter()
+            .map(|attempt| (attempt.provider.as_str(), attempt.model.as_str()))
+            .collect();
+        assert_eq!(
+            models,
+            [
+                ("recorded", "tencent/hy4-flash"),
+                ("recorded", crate::rubric::DEFAULT_JUDGE),
+            ]
+        );
+        assert_eq!(result.attempt_count, 2);
     }
 
     #[tokio::test]
