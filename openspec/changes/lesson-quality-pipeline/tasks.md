@@ -45,7 +45,7 @@ Each group is one ticket and one PR. TDD order inside each: e2e, integration, un
 
 ## 6. Quality evals (engine-eval, evals; ticket LQ-6)
 
-- [ ] 6.1 Judge rubric R1 to R10 in `engine-eval` (one binary call per criterion, evidence quote, family check), thresholds in `evals/thresholds.toml`.
-- [ ] 6.2 Calibration anchors: authored example Lessons plus degraded copies; kappa report.
+- [x] 6.1 Judge rubric R1 to R10 in `engine-eval` (one binary call per criterion, evidence quote, family check), thresholds in `evals/thresholds.toml`.
+- [x] 6.2 Calibration anchors: authored example Lessons plus degraded copies; kappa report.
 - [ ] 6.3 Planner A/B (D2) on live outline cases; record the evidence and set the `course_plan` route.
 - [ ] 6.4 Golden rows (ai-reliability delta) in the Hugging Face dataset; bump `evals/pinned-datasets.toml`; live `mise run engine:eval` passes; re-score the audit's "Generated" column on live samples.
