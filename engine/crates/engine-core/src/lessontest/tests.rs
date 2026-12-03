@@ -454,3 +454,38 @@ fn every_rule_skill_exists_and_the_all_skills_set_fits_the_budget() {
     let p = routed_lesson_prompt_in(&lib, "C", &all).unwrap();
     assert!(p.system.len() > lesson_rules().len());
 }
+
+#[test]
+fn lesson_prompt_gives_plan_precedence_and_uses_plan_misconceptions_in_both_modes() {
+    let monolithic = lesson_prompt("CTX");
+    let monolithic_rules = monolithic.split("Context (data):").next().unwrap();
+    let lib = routed_lesson_library();
+    let routed =
+        routed_lesson_prompt_in(&lib, "CTX", &lesson_skill_ids("en-US", false, "")).unwrap();
+    assert!(!routed.system.contains("CTX"));
+
+    for (mode, rules) in [
+        ("monolithic", monolithic_rules),
+        ("routed", routed.system.as_str()),
+    ] {
+        let lower = rules.to_lowercase();
+        assert!(
+            lower
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|w| w == "plan"),
+            "{mode}: rules must mention whole-word 'plan'"
+        );
+        assert!(
+            lower.contains("plan objective over the lesson goal"),
+            "{mode}: rules must state plan objective takes precedence over lesson goal"
+        );
+        assert!(
+            lower.contains("goal only when no plan is present"),
+            "{mode}: rules must state goal is fallback only when no plan is present"
+        );
+        assert!(
+            lower.contains("wrong choices") && lower.contains("plan's stored misconceptions"),
+            "{mode}: rules must state wrong choices draw on the plan's stored misconceptions"
+        );
+    }
+}
