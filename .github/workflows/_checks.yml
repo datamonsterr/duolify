@@ -10,8 +10,6 @@ on:
     secrets:
       ANTHROPIC_API_KEY:
         required: false
-      OPENROUTER_API_KEY:
-        required: false
       ZAI_API_KEY:
         required: false
       HF_TOKEN:

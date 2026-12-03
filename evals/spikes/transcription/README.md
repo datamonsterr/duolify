@@ -36,7 +36,7 @@ with attribution, but the audio is not copied into the repo; keep the attributio
 ```sh
 cd evals/spikes/transcription
 uv run --with pyarrow python prepare.py --out audio --tts     # ~1.2 GB download; --tts spends 346 ElevenLabs characters
-OPENROUTER_API_KEY=... python run.py run --audio audio --models openai/whisper-large-v3-turbo,qwen/qwen3-asr-0.6b --out results.json --budget 0.45
+LLM_PROVIDER=openrouter OPENROUTER_API_KEY=... python run.py run --audio audio --models openai/whisper-large-v3-turbo,qwen/qwen3-asr-0.6b --out results.json --budget 0.45
 python run.py policy --audio audio --models mistralai/voxtral-mini-transcribe-3-0 --out policy.json
 python run.py report --results results.json
 ```

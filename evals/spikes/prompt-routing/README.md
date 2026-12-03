@@ -21,9 +21,9 @@ Deterministic, no LLM judge: `valid` mirrors the lesson contract checks (JSON, 2
 ```sh
 cd evals/spikes/prompt-routing
 # router-only: P(yes) per skill for several decision models (writes router-bench.json)
-OPENROUTER_API_KEY=... python3 -I run.py --bench baseten/joey-1,liquid/d1.2,respan/span-02,baseten/bison-1,perplexity/pplx-decider-flash-v1.2,microsoft/microsoft-decision-1.1 --out router-bench.json
+LLM_PROVIDER=openrouter OPENROUTER_API_KEY=... python3 -I run.py --bench baseten/joey-1,liquid/d1.2,respan/span-02,baseten/bison-1,perplexity/pplx-decider-flash-v1.2,microsoft/microsoft-decision-1.1 --out router-bench.json
 # 12 cases x 3 arms, stops at --budget (writes results.json)
-ROUTER_MODEL=microsoft/microsoft-decision-1.1 ROUTER_THRESHOLD=0.9 OPENROUTER_API_KEY=... python3 -I run.py --out results.json --budget 0.20
+ROUTER_MODEL=microsoft/microsoft-decision-1.1 ROUTER_THRESHOLD=0.9 LLM_PROVIDER=openrouter OPENROUTER_API_KEY=... python3 -I run.py --out results.json --budget 0.20
 ```
 
 The key comes from the environment only and is never printed or stored (the spike ran with `OPENROUTER_API_KEY_STAGING` from `~/.config/duolify/secrets.env` mapped for the command). Lesson text is not stored, only token counts, costs, latencies and check results. `results-run1.json` is an earlier full run with `baseten/joey-1` at 0.5, kept as a repeat for variance.

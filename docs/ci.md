@@ -160,7 +160,7 @@ be supplied by the operator (codes: the test inbox in [infra/e2e-mailbox.md](inf
 | `RAILWAY_TOKEN` | Repository secret for full-tier plans; dev environment secret for deploys. Scope to development. |
 | `ANTHROPIC_API_KEY` | Unused by the engine since ADR 0015. |
 | `ZAI_API_KEY` | The only secret the live eval needs (Z.ai `glm-5.3-flash`, ADR 0030). Not set: ready PRs record `missing_secrets`. |
-| `OPENROUTER_API_KEY` | The LLM provider when `LLM_PROVIDER=openrouter`; not used by the Z.ai live eval (transcribe cases are never called live in an eval). |
+| `OPENROUTER_API_KEY` | The LLM provider when `LLM_PROVIDER=openrouter`. No eval job receives it by default: `_checks.yml` (ready, nightly) does not declare it, and `prompt-arms-eval` passes it only to a run dispatched with `llm_provider=openrouter`. Runtime deploy config keeps it (transcribe, an OpenRouter-routed engine). |
 | `HF_TOKEN` | Golden-set access on Hugging Face (`datamonsterr/duolify-golden`) for dataset reviews and `HF_GOLDEN_REVISION` runs. The CI live eval reads the pinned local copy and does not need it. |
 | `POSTHOG_API_KEY` | Optional dev deployment analytics; no analytics key is passed to PR tests. |
 
@@ -259,6 +259,13 @@ its own model instead of falling back to another, a Z.ai run carries no OpenRout
 fail the attempt, and an attempt served by any other provider or model fails its case critically
 (`route drift`). With OpenRouter and no `LLM_MODEL` the route is the `models.toml` primaries; the
 Decisions skill router and fast guard stay part of that route. The app keeps its normal routing.
+
+Eval workflows never select OpenRouter on their own: the ready, nightly and promotion-evidence
+evals run on `LLM_PROVIDER=zai` with only `ZAI_API_KEY`, and the manual `prompt-arms-eval`
+workflow takes an `llm_provider` input (default `zai`) that sets `LLM_PROVIDER` for the whole run;
+its OpenRouter guard comparisons run, and `OPENROUTER_API_KEY` is passed, only when
+`llm_provider=openrouter` is chosen. Evidence from any run must also pass the consistency check
+(`evals/README.md`, promotion gate rule 8).
 
 `transcribe` (OpenRouter ASR) and `lesson_narration` (ElevenLabs) are not LLM text tasks and
 do not change in the app: they keep `OPENROUTER_API_KEY` and the ElevenLabs variables. They are

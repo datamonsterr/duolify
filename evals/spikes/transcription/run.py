@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Transcription model comparison on OpenRouter (voice-input spike, tasks 1.3).
 
-Stdlib only. The key is read from OPENROUTER_API_KEY and never printed or written.
+Stdlib only. The key is read from OPENROUTER_API_KEY and never printed or written. Eval runs
+default to Z.ai (ADR 0030): `run` and `policy` call OpenRouter, so they refuse unless
+LLM_PROVIDER=openrouter is set explicitly for the run.
 
   run.py run    --audio DIR --models a/b,c/d [--containers webm,m4a] [--out results.json]
   run.py policy --audio DIR --models a/b,...          # data_collection=deny and zdr=true routability
@@ -149,4 +151,6 @@ if __name__ == "__main__":
     pol = sp.add_parser("policy"); pol.add_argument("--audio", required=True); pol.add_argument("--models", required=True); pol.add_argument("--out", default="policy.json")
     rep = sp.add_parser("report"); rep.add_argument("--results", required=True)
     a = ap.parse_args()
+    if a.cmd != "report" and os.environ.get("LLM_PROVIDER") != "openrouter":
+        sys.exit("refused: this spike calls OpenRouter; set LLM_PROVIDER=openrouter explicitly for the run")
     {"run": cmd_run, "policy": cmd_policy, "report": cmd_report}[a.cmd](a)
