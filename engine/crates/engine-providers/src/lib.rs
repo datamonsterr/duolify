@@ -1,12 +1,19 @@
 pub mod decisions;
 pub mod elevenlabs;
+mod llm_gateway;
 pub mod openrouter_tts;
 pub mod state;
 use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
-use engine_core::{Completion, CompletionStream, LlmProvider, Route, StreamEvent};
+use engine_core::{
+    Completion, CompletionStream, GatewayBudget, GatewayCacheStatus, GatewayReason, LlmProvider,
+    LlmTransport, LlmTransportError, Route, StreamEvent,
+};
 use futures::{StreamExt, stream};
+pub use llm_gateway::GatewayConfig;
+use llm_gateway::{Gateway, GatewayFailure};
 use serde_json::{Value, json};
+use std::{future::Future, time::Duration};
 
 fn truncation_reason(value: &Value, anthropic: bool) -> Option<&'static str> {
     if anthropic && value["stop_reason"] == "max_tokens" {
@@ -28,6 +35,9 @@ pub struct HttpProvider {
     zai: bool,
     /// OpenRouter key and chat URL for transcription when the text route is Z.ai.
     audio: Option<(String, String)>,
+    /// Cloudflare AI Gateway for chat completions (`LLM_GATEWAY_URL`); `None` calls `url`
+    /// directly. Transcription never uses it.
+    gateway: Option<Gateway>,
 }
 pub type AnthropicProvider = HttpProvider;
 pub type OpenRouterProvider = HttpProvider;
@@ -40,6 +50,7 @@ impl HttpProvider {
             anthropic: true,
             zai: false,
             audio: None,
+            gateway: None,
         }
     }
     pub fn openrouter(key: String, url: String) -> Self {
@@ -50,6 +61,7 @@ impl HttpProvider {
             anthropic: false,
             zai: false,
             audio: None,
+            gateway: None,
         }
     }
     /// Z.ai text route; `audio` is the OpenRouter `(key, chat url)` that keeps serving
@@ -62,7 +74,19 @@ impl HttpProvider {
             anthropic: false,
             zai: true,
             audio,
+            gateway: None,
         }
+    }
+    /// Routes chat completions through the AI Gateway, with a bounded direct fallback to `url`.
+    /// `None` leaves the provider unchanged.
+    pub fn with_gateway(mut self, config: Option<GatewayConfig>) -> Result<Self> {
+        if let Some(config) = config {
+            if self.anthropic {
+                bail!("the direct Anthropic route has no AI Gateway");
+            }
+            self.gateway = Some(Gateway::new(config)?);
+        }
+        Ok(self)
     }
     /// Pinned eval routes (`eval_router`): a redirect to another endpoint fails the attempt.
     fn without_redirects(mut self) -> Self {
@@ -108,6 +132,18 @@ impl HttpProvider {
         streaming: bool,
         max_output: u32,
     ) -> reqwest::RequestBuilder {
+        let body = self.body_model(route, model, input, streaming, max_output);
+        self.authorize(self.client.post(&self.url)).json(&body)
+    }
+    /// The chat request body; identical on the direct and the gateway route.
+    fn body_model(
+        &self,
+        route: &Route,
+        model: &str,
+        input: &str,
+        streaming: bool,
+        max_output: u32,
+    ) -> Value {
         let mut body = json!({"model":model,"messages":[{"role":"user","content":input}],"stream":streaming,"max_tokens":max_output});
         if self.zai {
             // GLM always reasons and rejects `thinking: disabled`; `none` is sent as `low`.
@@ -166,25 +202,121 @@ impl HttpProvider {
                 body["provider"]["require_parameters"] = json!(true);
             }
         }
-        let mut req = self.client.post(&self.url);
         if self.anthropic {
             body["max_tokens"] = json!(max_output);
-            req = req
-                .header("x-api-key", &self.key)
-                .header("anthropic-version", "2023-06-01");
-        } else if self.zai {
-            req = req.bearer_auth(&self.key);
-        } else {
-            req = req
-                .bearer_auth(&self.key)
-                .header("HTTP-Referer", "https://duolify.online")
-                .header("X-Title", "Duolify");
         }
         if streaming && !self.anthropic {
             body["stream_options"] = json!({"include_usage":true});
         }
-        req.json(&body)
+        body
     }
+    /// The provider's own credentials; the gateway token travels separately.
+    fn authorize(&self, req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+        if self.anthropic {
+            req.header("x-api-key", &self.key)
+                .header("anthropic-version", "2023-06-01")
+        } else if self.zai {
+            req.bearer_auth(&self.key)
+        } else {
+            req.bearer_auth(&self.key)
+                .header("HTTP-Referer", "https://duolify.online")
+                .header("X-Title", "Duolify")
+        }
+    }
+    /// One chat attempt through the gateway, then at most one direct retry of the same body,
+    /// only for a gateway-side failure before any output, within the route's attempt budget.
+    async fn via_gateway<T, F, Fut>(
+        &self,
+        gateway: &Gateway,
+        route: &Route,
+        body: &Value,
+        parse: F,
+    ) -> Result<(T, Option<LlmTransport>)>
+    where
+        F: Fn(reqwest::Response, bool) -> Fut,
+        Fut: Future<Output = Result<T>>,
+    {
+        let public = route.gateway_cache_public;
+        let budget = route.gateway_budget.unwrap_or(GatewayBudget {
+            timeout: Duration::from_secs(30),
+            may_retry_billable: true,
+        });
+        let started = tokio::time::Instant::now();
+        let gateway_window = budget.timeout / 2;
+        let response = llm_gateway::try_gateway(gateway_window, async {
+            Ok(self
+                .authorize(gateway.request(body, public))
+                .json(body)
+                .send()
+                .await
+                .map_err(reqwest::Error::without_url)?)
+        })
+        .await;
+        let result = match response {
+            Ok(response) => {
+                let remaining = gateway_window.saturating_sub(started.elapsed());
+                let cache = llm_gateway::cache_status(&response, public);
+                match llm_gateway::check_gateway_response(response, remaining).await {
+                    Ok(response) => {
+                        llm_gateway::try_gateway(remaining, async {
+                            Ok((parse(response, true).await?, LlmTransport::Gateway(cache)))
+                        })
+                        .await
+                    }
+                    Err(error) => Err((GatewayFailure::classify(&error), error)),
+                }
+            }
+            Err(error) => Err(error),
+        };
+        match result {
+            Ok((value, transport)) => Ok((value, Some(transport))),
+            Err((failure, error)) => {
+                let remaining = budget.timeout.saturating_sub(started.elapsed());
+                if !remaining.is_zero()
+                    && let Some(transport) =
+                        failure.and_then(|failure| failure.fallback(self.name(), budget))
+                {
+                    let direct = async {
+                        let response = self.request_body(body).send().await?.error_for_status()?;
+                        parse(response, false).await
+                    };
+                    let result = tokio::time::timeout(remaining, direct)
+                        .await
+                        .unwrap_or_else(|_| Err(anyhow::anyhow!("direct LLM provider timeout")));
+                    return with_transport(result, transport);
+                }
+                let cache = if public {
+                    GatewayCacheStatus::Unknown
+                } else {
+                    GatewayCacheStatus::Bypass
+                };
+                with_transport(Err(error), LlmTransport::Gateway(cache))
+            }
+        }
+    }
+    fn request_body(&self, body: &Value) -> reqwest::RequestBuilder {
+        self.authorize(self.client.post(&self.url)).json(body)
+    }
+}
+
+fn with_transport<T>(
+    result: Result<T>,
+    transport: LlmTransport,
+) -> Result<(T, Option<LlmTransport>)> {
+    result
+        .map(|value| (value, Some(transport)))
+        .map_err(|source| LlmTransportError { transport, source }.into())
+}
+
+/// A JSON answer; through the gateway, a 200 that carries the gateway's own error is a failure.
+async fn json_response(response: reqwest::Response, via_gateway: bool) -> Result<Value> {
+    let value: Value = response.json().await?;
+    if via_gateway
+        && let Some(reason) = llm_gateway::classify_response(reqwest::StatusCode::OK, &value)
+    {
+        return Err(GatewayFailure::after_send(reason).into());
+    }
+    Ok(value)
 }
 /// OpenRouter answers audio on its own path under the same API root as chat completions.
 fn audio_url(chat_url: &str, endpoint: &str) -> String {
@@ -259,13 +391,22 @@ impl LlmProvider for HttpProvider {
             return Err(last.context("empty model chain")?);
         }
         let model = route.model.as_str();
-        let value: Value = self
-            .request(route, input, false, max_output)
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?;
+        let (value, transport) = match &self.gateway {
+            None => (
+                self.request(route, input, false, max_output)
+                    .send()
+                    .await?
+                    .error_for_status()?
+                    .json::<Value>()
+                    .await?,
+                None,
+            ),
+            Some(gateway) => {
+                let body = self.body_model(route, model, input, false, max_output);
+                self.via_gateway(gateway, route, &body, json_response)
+                    .await?
+            }
+        };
         if let Some(reason) = truncation_reason(&value, self.anthropic) {
             tracing::warn!(model, reason, "provider output truncated");
         }
@@ -356,201 +497,76 @@ impl LlmProvider for HttpProvider {
                     .and_then(|n| u32::try_from(n).ok())
                     .unwrap_or(0)
             },
+            transport,
         })
     }
     async fn stream_route(&self, route: &Route, input: &str) -> Result<CompletionStream> {
+        Ok(self.stream_route_with_transport(route, input).await?.0)
+    }
+    async fn stream_route_with_transport(
+        &self,
+        route: &Route,
+        input: &str,
+    ) -> Result<(CompletionStream, Option<LlmTransport>)> {
         if let Some(chain) = self.chain(route) {
             let mut last = None;
             for sub in chain {
-                match self.stream_route(&sub, input).await {
+                match self.stream_route_with_transport(&sub, input).await {
                     Ok(done) => return Ok(done),
                     Err(e) => last = Some(e),
                 }
             }
             return Err(last.context("empty model chain")?);
         }
-        let response = self
-            .request(
-                route,
-                input,
-                true,
-                route.stream_output_tokens.unwrap_or(4096),
-            )
-            .send()
-            .await?
-            .error_for_status()?;
-        let anthropic = self.anthropic;
-        let name = self.name();
-        let model = route.model.clone();
-        // Served model and reasoning tokens arrive in chunks; share them with the usage event.
-        let served = std::sync::Arc::new(std::sync::Mutex::new((None::<String>, 0_u32)));
-        let output = stream::unfold(
-            (
-                Box::pin(response.bytes_stream()),
-                Vec::<u8>::new(),
-                false,
-                None::<u32>,
-                None::<u32>,
-                0_u32,
-                0_u32,
-                false,
-            ),
-            move |(
-                mut bytes,
-                mut buffer,
-                mut done,
-                mut input,
-                mut output,
-                mut write,
-                mut read,
-                mut emitted,
-            )| {
+        let (anthropic, name, model) = (self.anthropic, self.name(), route.model.clone());
+        let Some(gateway) = &self.gateway else {
+            let response = self
+                .request(route, input, true, route.stream_output_tokens.unwrap_or(4096))
+                .send()
+                .await?
+                .error_for_status()?;
+            return Ok((
+                response_stream(response, anthropic, name, model, false),
+                None,
+            ));
+        };
+        let body = self.body_model(route, &route.model, input, true, route.stream_output_tokens.unwrap_or(4096));
+        let (stream, transport) = self
+            .via_gateway(gateway, route, &body, |response, via_gateway| {
                 let model = model.clone();
-                let served = served.clone();
                 async move {
-                    loop {
-                        if let Some(pos) = buffer.iter().position(|b| *b == b'\n') {
-                            let line = match String::from_utf8(buffer.drain(..=pos).collect()) {
-                                Ok(s) => s,
-                                Err(e) => {
-                                    return Some((
-                                        Err(e.into()),
-                                        (bytes, buffer, true, input, output, write, read, emitted),
-                                    ));
-                                }
-                            };
-                            if let Some(data) = line.trim().strip_prefix("data:") {
-                                let data = data.trim();
-                                if data == "[DONE]" {
-                                    done = true;
-                                    continue;
-                                }
-                                let v: Value = match serde_json::from_str(data) {
-                                    Ok(v) => v,
-                                    Err(e) => {
-                                        return Some((
-                                            Err(e.into()),
-                                            (
-                                                bytes, buffer, true, input, output, write, read,
-                                                emitted,
-                                            ),
-                                        ));
-                                    }
-                                };
-                                if v["type"] == "error" || !v["error"].is_null() {
-                                    return Some((
-                                        Err(anyhow::anyhow!("provider stream error")),
-                                        (bytes, buffer, true, input, output, write, read, true),
-                                    ));
-                                }
-                                let count =
-                                    |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok());
-                                if anthropic {
-                                    if let Some(n) =
-                                        count(&v["message"]["usage"]["cache_creation_input_tokens"])
-                                    {
-                                        write = n
-                                    }
-                                    if let Some(n) =
-                                        count(&v["message"]["usage"]["cache_read_input_tokens"])
-                                    {
-                                        read = n
-                                    }
-                                    if let Some(n) = count(&v["message"]["usage"]["input_tokens"]) {
-                                        input = Some(n);
-                                    }
-                                    if let Some(n) = count(&v["usage"]["output_tokens"]) {
-                                        output = Some(n);
-                                    }
-                                    if v["type"] == "message_stop" {
-                                        done = true;
-                                    }
-                                } else {
-                                    if let Some(n) =
-                                        count(&v["usage"]["prompt_tokens_details"]["cached_tokens"])
-                                    {
-                                        read = n
-                                    }
-                                    if let Some(n) = count(&v["usage"]["prompt_tokens"]) {
-                                        input = Some(n);
-                                    }
-                                    if let Some(n) = count(&v["usage"]["completion_tokens"]) {
-                                        output = Some(n);
-                                    }
-                                    if let Some(n) = count(
-                                        &v["usage"]["completion_tokens_details"]["reasoning_tokens"],
-                                    ) {
-                                        served.lock().unwrap().1 = n;
-                                    }
-                                    if let Some(m) = v["model"].as_str().filter(|m| !m.is_empty()) {
-                                        served.lock().unwrap().0 = Some(m.to_owned());
-                                    }
-                                }
-                                let delta = if anthropic {
-                                    v["delta"]["text"].as_str()
-                                } else {
-                                    v["choices"][0]["delta"]["content"].as_str()
-                                };
-                                if let Some(text) = delta {
-                                    return Some((
-                                        Ok(StreamEvent::Delta(text.to_owned())),
-                                        (bytes, buffer, done, input, output, write, read, emitted),
-                                    ));
-                                }
-                            }
-                        } else if done {
-                            if emitted {
-                                return None;
-                            }
-                            emitted = true;
-                            let usage = Completion {
-                                text: String::new(),
-                                provider: name.into(),
-                                model: {
-                                    let guard = served.lock().unwrap();
-                                    guard.0.clone().unwrap_or(model)
-                                },
-                                input_tokens: if anthropic {
-                                    input.unwrap_or(0)
-                                } else {
-                                    input.unwrap_or(0).saturating_sub(read)
-                                },
-                                output_tokens: billed_output(
-                                    output.unwrap_or(0),
-                                    served.lock().unwrap().1,
-                                ),
-                                cache_write_tokens: write,
-                                cache_read_tokens: read,
-                                usage_unavailable: input.is_none() || output.is_none(),
-                            };
-                            return Some((
-                                Ok(StreamEvent::Usage(usage)),
-                                (bytes, buffer, done, input, output, write, read, emitted),
-                            ));
-                        } else {
-                            match bytes.next().await {
-                                Some(Ok(b)) => buffer.extend_from_slice(&b),
-                                Some(Err(e)) => {
-                                    return Some((
-                                        Err(e.into()),
-                                        (bytes, buffer, true, input, output, write, read, true),
-                                    ));
-                                }
-                                None => {
-                                    return Some((
-                                        Err(anyhow::anyhow!(
-                                            "provider stream ended before completion"
-                                        )),
-                                        (bytes, Vec::new(), true, input, output, write, read, true),
-                                    ));
-                                }
-                            }
-                        }
+                    if via_gateway
+                        && response
+                            .headers()
+                            .get(reqwest::header::CONTENT_TYPE)
+                            .and_then(|value| value.to_str().ok())
+                            .is_some_and(|value| value.starts_with("application/json"))
+                    {
+                        json_response(response, true).await?;
+                        bail!("gateway returned JSON in place of a provider stream");
                     }
+                    let mut stream = response_stream(response, anthropic, name, model, via_gateway);
+                    // Wait for the first visible event inside the attempt budget. Once it is
+                    // returned, the stream has no retry path: an error after a delta ends it.
+                    let first = stream
+                        .next()
+                        .await
+                        .context("provider stream ended before completion")??;
+                    Ok(Box::pin(stream::once(async { Ok(first) }).chain(stream))
+                        as CompletionStream)
                 }
-            },
-        );
-        Ok(Box::pin(output))
+            })
+            .await?;
+        let stream = stream.map(move |event| {
+            event.map(|event| match event {
+                StreamEvent::Usage(mut usage) => {
+                    usage.transport = transport;
+                    StreamEvent::Usage(usage)
+                }
+                other => other,
+            })
+        });
+        Ok((Box::pin(stream), transport))
     }
     /// OpenRouter `POST /api/v1/audio/transcriptions`: base64 audio, data collection denied and
     /// zero data retention required (ADR 0021). One model per request; the caller owns fallback.
@@ -631,6 +647,197 @@ impl LlmProvider for HttpProvider {
             model: model.into(),
         })
     }
+}
+/// The SSE parser for one chat stream. `via_gateway` adds the gateway's error shapes and skips
+/// empty deltas, so the first event that ends gateway fallback is visible output.
+fn response_stream(
+    response: reqwest::Response,
+    anthropic: bool,
+    name: &'static str,
+    model: String,
+    via_gateway: bool,
+) -> CompletionStream {
+    // Served model and reasoning tokens arrive in chunks; share them with the usage event.
+    let served = std::sync::Arc::new(std::sync::Mutex::new((None::<String>, 0_u32)));
+    let output = stream::unfold(
+        (
+            Box::pin(response.bytes_stream()),
+            Vec::<u8>::new(),
+            false,
+            None::<u32>,
+            None::<u32>,
+            0_u32,
+            0_u32,
+            false,
+        ),
+        move |(
+            mut bytes,
+            mut buffer,
+            mut done,
+            mut input,
+            mut output,
+            mut write,
+            mut read,
+            mut emitted,
+        )| {
+            let model = model.clone();
+            let served = served.clone();
+            async move {
+                loop {
+                    if let Some(pos) = buffer.iter().position(|b| *b == b'\n') {
+                        let line = match String::from_utf8(buffer.drain(..=pos).collect()) {
+                            Ok(s) => s,
+                            Err(e) => {
+                                return Some((
+                                    Err(e.into()),
+                                    (bytes, buffer, true, input, output, write, read, emitted),
+                                ));
+                            }
+                        };
+                        if let Some(data) = line.trim().strip_prefix("data:") {
+                            let data = data.trim();
+                            if data == "[DONE]" {
+                                done = true;
+                                continue;
+                            }
+                            let v: Value = match serde_json::from_str(data) {
+                                Ok(v) => v,
+                                Err(e) => {
+                                    return Some((
+                                        Err(e.into()),
+                                        (bytes, buffer, true, input, output, write, read, emitted),
+                                    ));
+                                }
+                            };
+                            let gateway_error = via_gateway
+                                && v["errors"].as_array().is_some_and(|e| !e.is_empty());
+                            if v["type"] == "error" || !v["error"].is_null() || gateway_error {
+                                let error = match via_gateway
+                                    .then(|| {
+                                        llm_gateway::classify_response(reqwest::StatusCode::OK, &v)
+                                    })
+                                    .flatten()
+                                {
+                                    Some(reason) => GatewayFailure::after_send(reason).into(),
+                                    None => anyhow::anyhow!("provider stream error"),
+                                };
+                                return Some((
+                                    Err(error),
+                                    (bytes, buffer, true, input, output, write, read, true),
+                                ));
+                            }
+                            let count = |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok());
+                            if anthropic {
+                                if let Some(n) =
+                                    count(&v["message"]["usage"]["cache_creation_input_tokens"])
+                                {
+                                    write = n
+                                }
+                                if let Some(n) =
+                                    count(&v["message"]["usage"]["cache_read_input_tokens"])
+                                {
+                                    read = n
+                                }
+                                if let Some(n) = count(&v["message"]["usage"]["input_tokens"]) {
+                                    input = Some(n);
+                                }
+                                if let Some(n) = count(&v["usage"]["output_tokens"]) {
+                                    output = Some(n);
+                                }
+                                if v["type"] == "message_stop" {
+                                    done = true;
+                                }
+                            } else {
+                                if let Some(n) =
+                                    count(&v["usage"]["prompt_tokens_details"]["cached_tokens"])
+                                {
+                                    read = n
+                                }
+                                if let Some(n) = count(&v["usage"]["prompt_tokens"]) {
+                                    input = Some(n);
+                                }
+                                if let Some(n) = count(&v["usage"]["completion_tokens"]) {
+                                    output = Some(n);
+                                }
+                                if let Some(n) = count(
+                                    &v["usage"]["completion_tokens_details"]["reasoning_tokens"],
+                                ) {
+                                    served.lock().unwrap().1 = n;
+                                }
+                                if let Some(m) = v["model"].as_str().filter(|m| !m.is_empty()) {
+                                    served.lock().unwrap().0 = Some(m.to_owned());
+                                }
+                            }
+                            let delta = if anthropic {
+                                v["delta"]["text"].as_str()
+                            } else {
+                                v["choices"][0]["delta"]["content"].as_str()
+                            };
+                            if let Some(text) = delta.filter(|t| !via_gateway || !t.is_empty()) {
+                                return Some((
+                                    Ok(StreamEvent::Delta(text.to_owned())),
+                                    (bytes, buffer, done, input, output, write, read, emitted),
+                                ));
+                            }
+                        }
+                    } else if done {
+                        if emitted {
+                            return None;
+                        }
+                        emitted = true;
+                        let usage = Completion {
+                            text: String::new(),
+                            provider: name.into(),
+                            model: {
+                                let guard = served.lock().unwrap();
+                                guard.0.clone().unwrap_or(model)
+                            },
+                            input_tokens: if anthropic {
+                                input.unwrap_or(0)
+                            } else {
+                                input.unwrap_or(0).saturating_sub(read)
+                            },
+                            output_tokens: billed_output(
+                                output.unwrap_or(0),
+                                served.lock().unwrap().1,
+                            ),
+                            cache_write_tokens: write,
+                            cache_read_tokens: read,
+                            usage_unavailable: input.is_none() || output.is_none(),
+                            transport: None,
+                        };
+                        return Some((
+                            Ok(StreamEvent::Usage(usage)),
+                            (bytes, buffer, done, input, output, write, read, emitted),
+                        ));
+                    } else {
+                        match bytes.next().await {
+                            Some(Ok(b)) => buffer.extend_from_slice(&b),
+                            Some(Err(e)) => {
+                                let e = if via_gateway { e.without_url() } else { e };
+                                return Some((
+                                    Err(e.into()),
+                                    (bytes, buffer, true, input, output, write, read, true),
+                                ));
+                            }
+                            None => {
+                                return Some((
+                                    Err(if via_gateway {
+                                        GatewayFailure::after_send(GatewayReason::TransportError)
+                                            .into()
+                                    } else {
+                                        anyhow::anyhow!("provider stream ended before completion")
+                                    }),
+                                    (bytes, Vec::new(), true, input, output, write, read, true),
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    );
+    Box::pin(output)
 }
 /// Reasoning tokens bill as output. OpenAI-style `completion_tokens` already includes them;
 /// if a provider reports more reasoning than completion tokens they must be reported separately.
@@ -715,6 +922,7 @@ pub fn router_with(
                 cfg,
                 key(cfg.provider.key_var()),
                 key("OPENROUTER_API_KEY"),
+                GatewayConfig::from_env(cfg.provider)?,
                 false,
             )?;
             if cfg.provider == engine_core::LlmProviderKind::OpenRouter {
@@ -744,16 +952,30 @@ fn eval_router_with(
     cfg: &engine_core::LlmConfig,
     key: Option<String>,
 ) -> Result<engine_core::ProviderRouter> {
-    Ok(router_live(cfg, key, None, true)?.0)
+    // Eval runs never use the AI Gateway: the evidence covers the configured route itself.
+    Ok(router_live(cfg, key, None, None, true)?.0)
+}
+
+/// The app's live router from explicit keys and gateway (`router_with("live")` reads them from
+/// the environment and also installs the OpenRouter Decisions router).
+pub fn router_from(
+    cfg: &engine_core::LlmConfig,
+    key: Option<String>,
+    openrouter: Option<String>,
+    gateway: Option<GatewayConfig>,
+) -> Result<engine_core::ProviderRouter> {
+    Ok(router_live(cfg, key, openrouter, gateway, false)?.0)
 }
 
 /// Live router from explicit keys: `key` is the selected provider's key, `openrouter` the
-/// OpenRouter key (transcription on a Z.ai engine; optional there). `pinned` builds the eval
-/// route (`eval_router`). Returns the router and, for the OpenRouter provider, its key.
+/// OpenRouter key (transcription on a Z.ai engine; optional there), `gateway` the optional AI
+/// Gateway for chat completions. `pinned` builds the eval route (`eval_router`), which never
+/// uses a gateway. Returns the router and, for the OpenRouter provider, its key.
 fn router_live(
     cfg: &engine_core::LlmConfig,
     key: Option<String>,
     openrouter: Option<String>,
+    gateway: Option<GatewayConfig>,
     pinned: bool,
 ) -> Result<(engine_core::ProviderRouter, Option<String>)> {
     use std::sync::Arc;
@@ -771,9 +993,10 @@ fn router_live(
         }
     };
     let provider: Arc<dyn engine_core::LlmProvider> = Arc::new(if pinned {
+        anyhow::ensure!(gateway.is_none(), "eval routes never use the AI Gateway");
         provider.without_redirects()
     } else {
-        provider
+        provider.with_gateway(gateway)?
     });
     let mut router = engine_core::ProviderRouter::new(provider.clone(), provider)?;
     router.models = router.models.with_llm(cfg);
@@ -1013,7 +1236,7 @@ mod zai_tests {
             model: "glm-5.3-flash".into(),
             ..Route::default()
         };
-        let (app, _) = router_live(&cfg, Some("z".into()), None, false).unwrap();
+        let (app, _) = router_live(&cfg, Some("z".into()), None, None, false).unwrap();
         let served = app.primary.complete_route(&route, "x", 10).await.unwrap();
         assert_eq!(served.model, "other-model");
         let pinned = eval_router_with(&cfg, Some("z".into())).unwrap();
@@ -1029,19 +1252,20 @@ mod zai_tests {
     fn live_router_requires_the_selected_provider_key() {
         // `router_live` takes keys explicitly so the test never reads the real environment.
         let cfg = LlmConfig::from_lookup(|_| None).unwrap();
-        let err = router_live(&cfg, None, None, false).err().unwrap();
+        let err = router_live(&cfg, None, None, None, false).err().unwrap();
         assert!(err.to_string().contains("ZAI_API_KEY"), "{err}");
         // A Z.ai key does not serve the OpenRouter text route.
         let err = router_live(
             &LlmConfig::openrouter(),
             Some(" ".into()),
             Some("z".into()),
+            None,
             false,
         )
         .err()
         .unwrap();
         assert!(err.to_string().contains("OPENROUTER_API_KEY"), "{err}");
-        let (live, decisions) = router_live(&cfg, Some("z".into()), None, false).unwrap();
+        let (live, decisions) = router_live(&cfg, Some("z".into()), None, None, false).unwrap();
         assert!(decisions.is_none());
         assert_eq!(live.primary.name(), "zai");
         assert_eq!(live.models.tasks["chat"].model, "glm-5.3-flash");

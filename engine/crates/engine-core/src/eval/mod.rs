@@ -349,6 +349,10 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
         } else {
             timeout_duration
         };
+        route_cfg.gateway_budget = Some(crate::GatewayBudget {
+            timeout: timeout_duration,
+            may_retry_billable: worst <= l.max_cost_nanos.saturating_sub(spent) / 2,
+        });
         let response = tokio::time::timeout(
             timeout_duration,
             provider.complete_route(&route_cfg, input, max_out),
@@ -388,7 +392,13 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
                     usage_unavailable: c.usage_unavailable,
                     worst_case_nanos: worst,
                     error_code: None,
+                    transport: c.transport,
                 };
+                if c.transport
+                    .is_some_and(crate::LlmTransport::gateway_may_bill)
+                {
+                    spent += worst;
+                }
 
                 let cost_res = check_usage(
                     l,
@@ -435,6 +445,10 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
             }
             Ok(Err(e)) => {
                 spent += worst;
+                let transport = crate::LlmTransportError::transport(&e);
+                if transport.is_some_and(crate::LlmTransport::gateway_may_bill) {
+                    spent += worst;
+                }
                 let code = sanitize_error_code(&e.to_string());
                 outcome.attempts.push(Attempt {
                     provider: provider.name().into(),
@@ -450,6 +464,7 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
                     usage_unavailable: true,
                     worst_case_nanos: worst,
                     error_code: Some(code.into()),
+                    transport,
                 });
             }
             Err(_) => {
@@ -469,6 +484,7 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
                     usage_unavailable: true,
                     worst_case_nanos: worst,
                     error_code: Some("timeout".into()),
+                    transport: None,
                 });
             }
         }
@@ -506,6 +522,7 @@ pub struct StreamRoute {
     pub provider: String,
     pub model: String,
     pub fallback_used: bool,
+    pub transport: Option<crate::LlmTransport>,
 }
 
 /// Stream with first-token timeout, idle timeout, and no post-delta fallback.
@@ -561,6 +578,8 @@ pub async fn stream_bounded_system(
     first_token_timeout: Duration,
     idle_timeout: Duration,
 ) -> Result<(CompletionStream, StreamRoute)> {
+    // Attempts the quote covers at the worst case; bounds the AI Gateway's direct retry.
+    let mut covered_attempts = u64::MAX;
     if let Some(l) = limits {
         validate_limits(l)?;
         if input.len() + system.as_ref().map_or(0, String::len) > l.input_tokens as usize {
@@ -577,6 +596,7 @@ pub async fn stream_bounded_system(
         if worst > l.max_cost_nanos {
             bail!("worst-case cost exceeds USD cap");
         }
+        covered_attempts = l.max_cost_nanos / worst.max(1);
         if l.deadline_unix_ms != 0 {
             let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
             if u128::from(l.deadline_unix_ms) <= now {
@@ -586,46 +606,87 @@ pub async fn stream_bounded_system(
     }
 
     let model = router.models.tasks.get(task).context("unknown task")?;
-    let route = |fallback: bool| {
+    let deadline_unix_ms = limits.map(|l| l.deadline_unix_ms).unwrap_or(0);
+    let time_to_first = || -> Result<Duration> {
+        Ok(if deadline_unix_ms != 0 {
+            let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
+            let remaining = u128::from(deadline_unix_ms).saturating_sub(now);
+            first_token_timeout.min(Duration::from_millis(remaining as u64))
+        } else {
+            first_token_timeout
+        })
+    };
+    // The gateway budget is read only by a provider behind the AI Gateway.
+    let route = |fallback: bool, budget: crate::GatewayBudget| {
         let mut r = model.attempt_route(fallback);
         r.system = system.clone();
+        r.gateway_budget = Some(budget);
         r
     };
-    let deadline_unix_ms = limits.map(|l| l.deadline_unix_ms).unwrap_or(0);
+    let effective_first_to = time_to_first()?;
 
-    let effective_first_to = if deadline_unix_ms != 0 {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
-        let remaining = u128::from(deadline_unix_ms).saturating_sub(now);
-        first_token_timeout.min(Duration::from_millis(remaining as u64))
-    } else {
-        first_token_timeout
-    };
+    let primary_res = router
+        .primary
+        .stream_route_with_transport(
+            &route(
+                false,
+                crate::GatewayBudget {
+                    timeout: effective_first_to,
+                    may_retry_billable: covered_attempts >= 2,
+                },
+            ),
+            input,
+        )
+        .await;
 
-    let primary_res = router.primary.stream_route(&route(false), input).await;
-
-    let primary_route = StreamRoute {
+    let mut primary_route = StreamRoute {
         provider: router.primary.name().into(),
         model: model.model.clone(),
         fallback_used: false,
+        transport: None,
     };
-    let fallback_route = StreamRoute {
+    let mut fallback_route = StreamRoute {
         provider: router.fallback.name().into(),
         model: model.fallback_model.clone(),
         fallback_used: true,
+        transport: None,
     };
-    let (underlying, first_event, route) = match primary_res {
-        Ok(mut primary_stream) => {
+    // A gateway attempt that may have billed counts against the quote: fall back only when the
+    // quote still covers the fallback, with its own possible direct retry.
+    let mut primary_attempts = 1;
+    let primary_failure = match primary_res {
+        Ok((mut primary_stream, transport)) => {
             match tokio::time::timeout(effective_first_to, primary_stream.next()).await {
-                Ok(Some(Ok(event))) => (primary_stream, Some(Ok(event)), primary_route),
-                _ => {
-                    // First token timed out or failed before any delta; fall back to secondary stream
-                    let fallback_stream = router.fallback.stream_route(&route(true), input).await?;
-                    (fallback_stream, None, fallback_route)
+                Ok(Some(Ok(event))) => {
+                    primary_route.transport = transport;
+                    Some((primary_stream, Some(Ok(event)), primary_route))
                 }
+                // First token timed out or failed before any delta; fall back to secondary stream
+                _ => None,
             }
         }
-        Err(_) => {
-            let fallback_stream = router.fallback.stream_route(&route(true), input).await?;
+        Err(error) => {
+            if let Some(transport) = crate::LlmTransportError::transport(&error) {
+                primary_attempts += u64::from(transport.gateway_may_bill());
+                if transport.gateway_may_bill() && covered_attempts <= primary_attempts {
+                    return Err(error);
+                }
+            }
+            None
+        }
+    };
+    let (underlying, first_event, route) = match primary_failure {
+        Some(primary) => primary,
+        None => {
+            let budget = crate::GatewayBudget {
+                timeout: time_to_first()?,
+                may_retry_billable: covered_attempts >= primary_attempts + 2,
+            };
+            let (fallback_stream, transport) = router
+                .fallback
+                .stream_route_with_transport(&route(true, budget), input)
+                .await?;
+            fallback_route.transport = transport;
             (fallback_stream, None, fallback_route)
         }
     };

@@ -72,6 +72,8 @@ pub struct Attempt {
     pub worst_case_nanos: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transport: Option<crate::LlmTransport>,
 }
 pub struct Outcome {
     pub completion: Option<Completion>,

@@ -105,6 +105,7 @@ fn score(
             usage_unavailable: false,
             worst_case_nanos: 0,
             error_code: None,
+            transport: None,
         })
         .into_iter()
         .collect();

@@ -505,6 +505,7 @@ async fn course_plan_rejection_uses_bounded_fallback() {
                 cache_write_tokens: 0,
                 cache_read_tokens: 0,
                 usage_unavailable: false,
+                transport: None,
             })
         }
         async fn stream(

@@ -230,6 +230,16 @@ The rows come from `evals/spikes/transcription/golden_rows.py` over `manifest.js
 
 Ceilings per clip: WER 0.20 (English, Spanish), 0.40 (Vietnamese), 0.50 (the two-word clip); latency 6 s (9 s for the 27.8 s clip); cost 0.0005 USD. The targets those ceilings serve are a mean WER of 6 % for English and 12 % for Vietnamese. Measured on the pinned revision (primary model, both containers): clean English 2.7 % mean (11.1 % worst clip), accented 0 %, noisy 1.9 %, technical 1.4 %, 27.8 s clip 1.6 %, Spanish 0 %, Vietnamese 7.6 % mean with clip `vi-3` (a technical astronomy sentence) at 29 %; silence and noise-only text is empty on both models; latency p50 0.75 s, p95 1.1 s, worst 1.5 s; the dearest request cost 0.0001 USD (49 rows cost 0.0017 USD). The Vietnamese set has three clips, so the auto-send default stays off for Vietnamese until a larger set exists.
 
+## LLM gateway transport cases
+
+`fixtures/llm-gateway.json` records synthetic CF-01 cases for the Cloudflare AI Gateway transport
+(`LLM_GATEWAY_URL`): public cache eligibility, private cache bypass, transcription that stays
+direct with ZDR, and recovery before the first stream delta. The provider HTTP and Engine gRPC
+tests replay them against local servers for Z.ai and OpenRouter, including the mid-stream error
+that must end the reply without replay. They test transport policy, not model quality: eval runs
+(`eval_router`) never use the gateway, so the pinned live cases and the promotion evidence keep
+covering the configured route (`LLM_BASE_URL`).
+
 ## Live set (`datamonsterr/duolify-golden`)
 
 The 199-case v2 Character revision `922d07b12ee2d7f377df3ed6ae791adb8aa7e16c`

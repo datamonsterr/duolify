@@ -176,6 +176,39 @@ type RpcStream<T> = Pin<Box<dyn Stream<Item = Result<T, Status>> + Send>>;
 fn usage(c: &Completion) -> Option<pb::Usage> {
     usage_estimated(c, false)
 }
+fn llm_transport(transport: Option<engine_core::LlmTransport>) -> Option<pb::LlmTransport> {
+    use engine_core::{GatewayCacheStatus, GatewayReason, LlmTransport};
+    use pb::llm_transport::{CacheStatus, Reason, Route};
+    let (route, cache, reason, may_bill) = match transport? {
+        LlmTransport::Gateway(cache) => (Route::Gateway, cache, None, false),
+        LlmTransport::Direct {
+            fallback_reason,
+            gateway_may_bill,
+        } => (
+            Route::Direct,
+            GatewayCacheStatus::Bypass,
+            fallback_reason,
+            gateway_may_bill,
+        ),
+    };
+    Some(pb::LlmTransport {
+        route: route as i32,
+        gateway_cache_status: match cache {
+            GatewayCacheStatus::Hit => CacheStatus::Hit,
+            GatewayCacheStatus::Miss => CacheStatus::Miss,
+            GatewayCacheStatus::Bypass => CacheStatus::Bypass,
+            GatewayCacheStatus::Unknown => CacheStatus::Unknown,
+        } as i32,
+        gateway_fallback: reason.is_some(),
+        gateway_reason: match reason {
+            None => Reason::None,
+            Some(GatewayReason::Timeout) => Reason::Timeout,
+            Some(GatewayReason::Unavailable) => Reason::Unavailable,
+            Some(GatewayReason::TransportError) => Reason::TransportError,
+        } as i32,
+        gateway_may_bill: may_bill,
+    })
+}
 fn usage_estimated(c: &Completion, estimated: bool) -> Option<pb::Usage> {
     Some(pb::Usage {
         estimated,
@@ -187,6 +220,7 @@ fn usage_estimated(c: &Completion, estimated: bool) -> Option<pb::Usage> {
         cache_write_tokens: c.cache_write_tokens,
         cache_read_tokens: c.cache_read_tokens,
         usage_unavailable: c.usage_unavailable,
+        llm_transport: llm_transport(c.transport),
         ..Default::default()
     })
 }
@@ -568,6 +602,7 @@ fn attempt_usage(a: &engine_core::credits::Attempt) -> pb::Usage {
         delivered: a.delivered,
         usage_unavailable: a.usage_unavailable,
         error_code: a.error_code.clone().unwrap_or_default(),
+        llm_transport: llm_transport(a.transport),
         ..Default::default()
     }
 }
@@ -2327,16 +2362,20 @@ impl EngineService for Service {
         self.live_model("SetupChat", "setup_chat")?;
         struct RouterModelAdapter<'a> {
             router: &'a ProviderRouter,
+            /// AI Gateway transport of the last call, for `$ai_generation`.
+            transport: std::sync::Mutex<Option<engine_core::LlmTransport>>,
         }
         #[tonic::async_trait]
         impl engine_core::accounts::ModelProvider for RouterModelAdapter<'_> {
             async fn complete(&self, prompt: &str) -> anyhow::Result<String> {
                 let c = self.router.complete("setup_chat", prompt).await?;
+                *self.transport.lock().expect("setup chat transport lock") = c.transport;
                 Ok(c.text)
             }
         }
         let adapter = RouterModelAdapter {
             router: &self.router,
+            transport: Default::default(),
         };
         let mut state = engine_core::accounts::SetupState::default();
         if let Some(p) = req.profile {
@@ -2407,6 +2446,12 @@ impl EngineService for Service {
                 input_tokens: 100,
                 output_tokens: 50,
                 latency_ms: 0,
+                llm_transport: llm_transport(
+                    adapter
+                        .transport
+                        .into_inner()
+                        .expect("setup chat transport lock"),
+                ),
                 ..Default::default()
             }),
         }))
