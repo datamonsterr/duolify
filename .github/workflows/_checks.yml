@@ -1091,6 +1091,10 @@ jobs:
           api-level: 34
           arch: x86_64
           disable-animations: true
+          # The default swiftshader_indirect GLES translator hangs on the first
+          # WebView frame after sign-in, then the emulator exits (device not
+          # found). ANGLE over SwiftShader Vulkan renders the same flow.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: mise run client:android-device-test
       - run: mise run client:android-diagnostics-collect
         if: always()
