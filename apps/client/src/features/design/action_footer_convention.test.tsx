@@ -30,6 +30,7 @@ const hosts = [
   "design/sheet/ModalDialog.tsx",
   "sharing/ShareCourse.tsx",
   "design/chat/GuidedChatDemo.tsx",
+  "courses/builder/BuilderSheet.tsx",
 ];
 
 describe("dialog action convention (bottom, right-aligned, primary right-most)", () => {

@@ -45,6 +45,260 @@ impl Service {
             .map_err(|denial| not_promoted(rpc, "lesson_narration", &denial))
     }
 }
+/// A CB13 revision's prompt data and the extra acceptance rules it adds to normal Lesson checks.
+struct LessonRevision {
+    context: String,
+    base: serde_json::Value,
+    chips: Vec<String>,
+    feedback: String,
+}
+impl Service {
+    /// One Lesson generation under bounds the API chose. `revision` adds the explicit base, chips
+    /// and feedback of a CB13 revision as prompt data plus its extra acceptance rules.
+    async fn run_lesson(
+        &self,
+        rpc: &'static str,
+        mut req: pb::GenerateLessonRequest,
+        revision: Option<LessonRevision>,
+    ) -> Result<Response<RpcStream<pb::GenerateLessonEvent>>, Status> {
+        self.live_model(rpc, "lesson_slides")?;
+        // CB19: a revision is a Lesson generation plus its own adherence rules, so it also needs
+        // passing `builder_revision` evidence.
+        if revision.is_some() {
+            self.live_model(rpc, "builder_revision")?;
+        }
+        if let Some(b) = req.limits.as_mut()
+            && b.deadline_unix_ms == 0
+        {
+            b.deadline_unix_ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_err(|_| Status::internal("clock unavailable"))?
+                .as_millis()
+                .saturating_add(u128::from(b.timeout_ms)) as u64;
+        }
+        let bounds = req
+            .limits
+            .as_ref()
+            .ok_or_else(|| Status::invalid_argument("API quote bounds required"))?;
+        let limits = if platform_funded(bounds) {
+            platform_lesson_limits(bounds)?
+        } else {
+            lesson_limits(&self.router, bounds)?
+        };
+        let cast = req.character_personas_json.clone();
+        let mut context = req.clone();
+        context.character_personas_json.clear();
+        context.instructions.clear();
+        let instructions: Vec<_> = req
+            .instructions
+            .iter()
+            .map(|i| engine_core::steering::Instruction {
+                id: i.id.clone(),
+                text: i.text.clone(),
+                scope: i.scope,
+                added_at_unix_ms: i.added_at_unix_ms,
+                version: i.version,
+            })
+            .collect();
+        // Validate bounds early; the boundary itself is rebuilt per prompt by hardened_prompt.
+        engine_core::steering::prompt_section(&instructions)
+            .map_err(|_| Status::invalid_argument("instruction bounds exceeded"))?;
+        let context_text = engine_core::lessontest::render_context(&context);
+        let context_text = match &revision {
+            Some(r) => format!("{context_text} {}", r.context),
+            None => context_text,
+        };
+        let routed = engine_core::skills::bundled().mode("lesson_slides")
+            == engine_core::skills::PromptMode::Routed;
+        let personas = if cast.is_empty() {
+            String::new()
+        } else {
+            engine_core::characters::lesson_personas(&cast)
+                .map_err(|_| Status::invalid_argument("invalid character personas"))?
+        };
+        let neutral = "Use a neutral default narrator style for every speaker_key in character_personas; ignore persona flavour.";
+        let mut prompt_info = ("monolithic", "", 0u32);
+        let (system, prompts) = if routed {
+            let learner = req.learner.as_ref();
+            let lesson = req.lesson.as_ref();
+            let selection = engine_core::lessontest::select_lesson_skills(
+                learner.map_or("", |l| l.locale.as_str()),
+                !cast.is_empty(),
+                learner.map_or("", |l| l.level.as_str()),
+                lesson.map_or("", |l| l.title.as_str()),
+                lesson.map_or("", |l| l.goal.as_str()),
+                learner.map_or("", |l| l.topic.as_str()),
+            )
+            .await;
+            let ids = selection.ids;
+            prompt_info = ("routed", selection.source.code(), ids.len() as u32);
+            let p = engine_core::lessontest::routed_lesson_prompt(&context_text, &ids)
+                .map_err(|e| Status::internal(e.to_string()))?;
+            let prompts = if cast.is_empty() {
+                vec![p.user]
+            } else {
+                // Attempt 2 regenerates with neutral default personas, still pinned keys.
+                vec![
+                    format!("{}\n{personas}", p.user),
+                    format!("{}\n{neutral}", p.user),
+                ]
+            };
+            (Some(p.system), prompts)
+        } else {
+            let base = engine_core::lessontest::lesson_prompt(&context_text);
+            let prompts = if cast.is_empty() {
+                vec![base]
+            } else {
+                let segments = " Optional per-slide segments[] {speaker_key,text,expression,start_ms,duration_ms}: plain text only, speaker_key from character_personas, expression one of idle|happy|sad|thinking|celebrate.";
+                vec![
+                    format!("{base}{segments}\n{personas}"),
+                    format!("{base}{segments}\n{neutral}"),
+                ]
+            };
+            (None, prompts)
+        };
+        let prompts: Vec<String> = prompts
+            .iter()
+            .map(|data| engine_core::steering::hardened_prompt(data, &instructions))
+            .collect::<anyhow::Result<_>>()
+            .map_err(|_| Status::invalid_argument("instruction bounds exceeded"))?;
+        let inputs: Vec<&str> = prompts.iter().map(String::as_str).collect();
+        // Character lessons add per-slide segments, so only plain lessons take the strict schema.
+        let shape = engine_core::eval::Shape {
+            format: cast.is_empty().then(engine_core::structured::lesson_format),
+            prepare: Some(engine_core::lessontest::prepare_lesson),
+            system,
+        };
+        let outcome = engine_core::eval::run_bounded_formatted(
+            &self.router,
+            "lesson",
+            &inputs,
+            &limits,
+            shape,
+            |text| {
+                engine_core::lessontest::check_generated(text, &instructions, &cast)?;
+                match &revision {
+                    Some(r) => engine_core::courses::lesson_revision::check_revision(
+                        text,
+                        &r.base,
+                        &r.chips,
+                        &r.feedback,
+                    ),
+                    None => Ok(()),
+                }
+            },
+            true,
+        )
+        .await
+        .map_err(internal)?;
+        let mut attempts: Vec<pb::Usage> = outcome.attempts.iter().map(attempt_usage).collect();
+        for a in &mut attempts {
+            a.prompt_mode = prompt_info.0.into();
+            a.router_source = prompt_info.1.into();
+            a.skill_count = prompt_info.2;
+        }
+        let Some(c) = outcome.completion else {
+            return Ok(lesson_events(None, attempts));
+        };
+        let generated_slides = slides(&c, true)?;
+        let value = content(&c)?;
+        let test_questions: Vec<pb::Question> = serde_json::from_value::<
+            Vec<engine_core::lessontest::retry::Question>,
+        >(value["test"].clone())
+        .map_err(|_| Status::internal("invalid test identities"))?
+        .into_iter()
+        .map(proto_question)
+        .collect();
+        let mut variant_pool = Vec::new();
+        if let Some(pools) = value["variant_pool"].as_array() {
+            for pool in pools {
+                variant_pool.push(pb::TopicVariants {
+                    topic_id: pool["topic_id"].as_str().unwrap_or_default().into(),
+                    variants:
+                        serde_json::from_value::<Vec<engine_core::lessontest::retry::Question>>(
+                            pool["variants"].clone(),
+                        )
+                        .map_err(|_| Status::internal("invalid variants"))?
+                        .into_iter()
+                        .map(proto_question)
+                        .collect(),
+                });
+            }
+        }
+        for source in &test_questions {
+            if variant_pool
+                .iter()
+                .any(|p| p.topic_id == source.topic_id && !p.variants.is_empty())
+            {
+                continue;
+            }
+            let mut remaining = bounds.clone();
+            remaining.max_attempts = limits.max_attempts.saturating_sub(attempts.len() as u32);
+            let mut spent = 0u64;
+            for a in &attempts {
+                if a.usage_unavailable {
+                    remaining.max_attempts = 0;
+                    break;
+                }
+                spent = spent.saturating_add(
+                    engine_core::credits::check_usage(
+                        &limits,
+                        a.input_tokens,
+                        a.output_tokens,
+                        a.cache_write_tokens,
+                        a.cache_read_tokens,
+                    )
+                    .map_err(internal)?,
+                );
+            }
+            remaining.max_cost_nanos = limits.max_cost_nanos.saturating_sub(spent);
+            if remaining.max_attempts == 0 || remaining.max_cost_nanos == 0 {
+                for a in &mut attempts {
+                    a.delivered = false;
+                }
+                return Ok(lesson_events(None, attempts));
+            }
+            let response = self
+                .generate_retry_variants(Request::new(pb::GenerateRetryVariantsRequest {
+                    source: Some(source.clone()),
+                    previous_variants: vec![],
+                    learner: req.learner.clone(),
+                    limits: Some(remaining),
+                    character_personas_json: cast.clone(),
+                    instructions: req.instructions.clone(),
+                }))
+                .await?
+                .into_inner();
+            let offset = attempts.len() as u32;
+            for mut a in response.attempts {
+                a.attempt += offset;
+                attempts.push(a);
+            }
+            if response.unavailable {
+                for a in &mut attempts {
+                    a.delivered = false;
+                }
+                return Ok(lesson_events(None, attempts));
+            }
+            variant_pool.retain(|p| p.topic_id != source.topic_id);
+            variant_pool.push(pb::TopicVariants {
+                topic_id: source.topic_id.clone(),
+                variants: response.variants,
+            });
+        }
+        Ok(lesson_events(
+            Some(pb::Lesson {
+                applied_instruction_ids: req.instructions.iter().map(|i| i.id.clone()).collect(),
+                r#ref: req.lesson,
+                slides: generated_slides,
+                test: test_questions,
+                variant_pool,
+            }),
+            attempts,
+        ))
+    }
+}
+
 /// Domain of the `google.rpc.ErrorInfo` detail on a not-promoted refusal.
 pub const ERROR_DOMAIN: &str = "engine.duolify";
 /// UNAVAILABLE with a typed `ErrorInfo` (reason = denial code, metadata = rpc and task) so the API
@@ -145,7 +399,7 @@ pub fn log_promotion_status(service: &Service) {
     }
 }
 /// Every model-backed RPC and the Golden set task whose live pass enables it.
-pub const GATED: [(&str, &str); 16] = [
+pub const GATED: [(&str, &str); 18] = [
     ("PreviewCourse", "course_preview"),
     ("GenerateCourseOutline", "course_outline"),
     ("GenerateLesson", "lesson_slides"),
@@ -156,6 +410,8 @@ pub const GATED: [(&str, &str); 16] = [
     ("CourseBriefChat", "course_brief_chat"),
     ("OutlineChatChange", "outline_chat_change"),
     ("ReplanOutline", "outline_replan"),
+    ("PlanCourse", "course_plan"),
+    ("ReviseLesson", "builder_revision"),
     ("ScreenInstruction", "steer_screen"),
     ("ScreenCharacter", "character_screen"),
     ("ScreenCourse", "course_screen"),
@@ -412,6 +668,60 @@ fn region_proto(r: engine_core::regions::Region) -> pb::SlideRegion {
         description: r.description,
     }
 }
+/// Preserve explicit v2 narration selection at the private transport boundary.
+pub fn brief_from_proto(b: pb::CourseBrief) -> Result<engine_core::courses::Brief, Status> {
+    use pb::course_brief::CharacterSelection;
+    let character_id = match b.character_selection {
+        Some(CharacterSelection::CharacterId(id)) => Some(id),
+        Some(CharacterSelection::PlainNarration(true)) => None,
+        _ if b.brief_schema_version == 2 => {
+            return Err(Status::invalid_argument("missing character selection"));
+        }
+        _ => None,
+    };
+    Ok(engine_core::courses::Brief {
+        topic: b.topic,
+        goal: b.goal,
+        include_topics: b.include_topics,
+        skip_topics: b.skip_topics,
+        level: b.level,
+        maths: b.maths,
+        viewing_conditions: b.viewing_conditions,
+        lesson_length: b.lesson_length,
+        language: b.language,
+        brief_schema_version: b.brief_schema_version,
+        duration: b.duration,
+        days_per_week: b.days_per_week,
+        character_id,
+        lesson_styles: b.lesson_styles,
+    })
+}
+
+pub fn brief_to_proto(b: engine_core::courses::Brief) -> pb::CourseBrief {
+    use pb::course_brief::CharacterSelection;
+    let character_selection = match b.character_id {
+        Some(id) => Some(CharacterSelection::CharacterId(id)),
+        None if b.brief_schema_version == 2 => Some(CharacterSelection::PlainNarration(true)),
+        None => None,
+    };
+    pb::CourseBrief {
+        topic: b.topic,
+        goal: b.goal,
+        include_topics: b.include_topics,
+        skip_topics: b.skip_topics,
+        level: b.level,
+        maths: b.maths,
+        viewing_conditions: b.viewing_conditions,
+        lesson_length: b.lesson_length,
+        language: b.language,
+        brief_schema_version: b.brief_schema_version,
+        duration: b.duration,
+        days_per_week: b.days_per_week,
+        character_selection,
+        lesson_styles: b.lesson_styles,
+    }
+}
+
 fn retry_question(q: &pb::Question) -> engine_core::lessontest::retry::Question {
     engine_core::lessontest::retry::Question {
         question_id: q.question_id.clone(),
@@ -434,6 +744,40 @@ fn proto_question(q: engine_core::lessontest::retry::Question) -> pb::Question {
         variant_of: q.variant_of,
     }
 }
+/// A platform-funded builder preview names no quoted route: it runs on the evaluated lesson route
+/// under bounds the API took from its free-usage limits. Everything still has to be bounded.
+fn platform_funded(b: &pb::UsageLimits) -> bool {
+    b.provider.is_empty()
+        && b.model.is_empty()
+        && b.fallback_provider.is_empty()
+        && b.fallback_model.is_empty()
+}
+
+fn platform_lesson_limits(b: &pb::UsageLimits) -> Result<engine_core::credits::Limits, Status> {
+    if b.input_tokens == 0
+        || b.output_tokens == 0
+        || b.timeout_ms == 0
+        || b.max_attempts == 0
+        || b.max_cost_nanos == 0
+        || b.input_nanos == 0
+        || b.output_nanos == 0
+    {
+        return Err(Status::invalid_argument("platform bounds must all be set"));
+    }
+    Ok(engine_core::credits::Limits {
+        input_tokens: b.input_tokens,
+        output_tokens: b.output_tokens,
+        timeout_ms: b.timeout_ms,
+        max_attempts: b.max_attempts.min(2),
+        max_cost_nanos: b.max_cost_nanos,
+        input_nanos: b.input_nanos,
+        output_nanos: b.output_nanos,
+        cache_write_nanos: b.cache_write_nanos,
+        cache_read_nanos: b.cache_read_nanos,
+        deadline_unix_ms: b.deadline_unix_ms,
+    })
+}
+
 fn lesson_limits(
     router: &ProviderRouter,
     b: &pb::UsageLimits,
@@ -635,7 +979,7 @@ impl EngineService for Service {
         request: Request<pb::ScreenCharacterRequest>,
     ) -> Result<Response<pb::ScreenCharacterResponse>, Status> {
         let req = request.into_inner();
-        if (req.raw_prompt.is_empty() && !engine_core::characters::valid_spec(&req.spec_json))
+        if (req.raw_prompt.is_empty() && !engine_core::characters::valid_any_spec(&req.spec_json))
             || (!req.raw_prompt.is_empty() && !req.spec_json.is_empty())
             || (req.publication_export
                 && !engine_core::characters::publication_input_valid(
@@ -1090,6 +1434,87 @@ impl EngineService for Service {
         }))
     }
     #[tracing::instrument(name = "engine.rpc", skip_all, fields(request_id = %correlation(&request).request_id, trace_id = %correlation(&request).trace_id, parent_span_id = %correlation(&request).parent_span_id, span_id = %span_id()))]
+    async fn plan_course(
+        &self,
+        request: Request<pb::PlanCourseRequest>,
+    ) -> Result<Response<pb::PlanCourseResponse>, Status> {
+        use engine_core::courses::builder_plan as plan;
+        let req = request.into_inner();
+        self.live_model("PlanCourse", "course_plan")?;
+        if req.session_id.is_empty() || req.plan_revision == 0 {
+            return Err(Status::invalid_argument("plan identity required"));
+        }
+        if req.estimate_policy_version != plan::ESTIMATE_POLICY_VERSION {
+            return Err(Status::invalid_argument("unsupported estimate policy"));
+        }
+        let brief = brief_from_proto(req.brief.unwrap_or_default())?;
+        let scope = plan::scope(&brief)
+            .map_err(|_| Status::invalid_argument("brief needs a valid v2 schedule"))?;
+        if req.lesson_count != scope.lessons {
+            return Err(Status::invalid_argument(
+                "lesson count differs from the estimate policy",
+            ));
+        }
+        let l = req
+            .limits
+            .ok_or_else(|| Status::invalid_argument("missing platform limits"))?;
+        let limits = engine_core::credits::Limits {
+            input_tokens: l.input_tokens,
+            output_tokens: l.output_tokens,
+            timeout_ms: l.attempt_timeout_ms,
+            max_attempts: l.max_attempts,
+            max_cost_nanos: l.max_cost_nanos,
+            input_nanos: l.input_nanos_per_token,
+            output_nanos: l.output_nanos_per_token,
+            cache_write_nanos: l.input_nanos_per_token,
+            cache_read_nanos: l.input_nanos_per_token,
+            deadline_unix_ms: 0,
+        };
+        let generated = plan::generate(&self.router, &brief, &limits)
+            .await
+            .map_err(|_| Status::invalid_argument("invalid plan bounds"))?;
+        let attempts = generated
+            .attempts
+            .iter()
+            .map(|a| pb::BriefAttempt {
+                provider: a.provider.clone(),
+                model: a.model.clone(),
+                usage: Some(attempt_usage(a)),
+                fallback_used: a.fallback_used,
+                succeeded: a.delivered,
+            })
+            .collect();
+        let mut response = pb::PlanCourseResponse {
+            attempts,
+            lesson_count: scope.lessons,
+            ..Default::default()
+        };
+        match generated.plan {
+            Some(p) => {
+                response.rationale = p.rationale;
+                response.units = p
+                    .units
+                    .into_iter()
+                    .map(|u| pb::Unit {
+                        unit_id: u.id,
+                        title: u.title,
+                        lessons: u
+                            .lessons
+                            .into_iter()
+                            .map(|l| pb::LessonRef {
+                                lesson_id: l.id,
+                                title: l.title,
+                                goal: l.goal,
+                            })
+                            .collect(),
+                    })
+                    .collect();
+            }
+            None => response.unavailable = true,
+        }
+        Ok(Response::new(response))
+    }
+    #[tracing::instrument(name = "engine.rpc", skip_all, fields(request_id = %correlation(&request).request_id, trace_id = %correlation(&request).trace_id, parent_span_id = %correlation(&request).parent_span_id, span_id = %span_id()))]
     async fn synthesize_narration(
         &self,
         request: Request<pb::SynthesizeNarrationRequest>,
@@ -1281,17 +1706,7 @@ impl EngineService for Service {
             topic: req.topic,
             ..Default::default()
         });
-        let brief = engine_core::courses::Brief {
-            topic: b.topic,
-            goal: b.goal,
-            include_topics: b.include_topics,
-            skip_topics: b.skip_topics,
-            level: b.level,
-            maths: b.maths,
-            viewing_conditions: b.viewing_conditions,
-            lesson_length: b.lesson_length,
-            language: b.language,
-        };
+        let brief = brief_from_proto(b)?;
         let p = req.learner.unwrap_or_default();
         let plan = engine_core::courses::routed::plan_preview(
             &brief,
@@ -1395,9 +1810,9 @@ impl EngineService for Service {
                     .collect(),
             })
             .collect();
-        let b = req.brief.unwrap_or_default();
+        let b = brief_from_proto(req.brief.unwrap_or_default())?;
         let p = req.learner.unwrap_or_default();
-        let plan=engine_core::courses::routed::plan_creation(&units,serde_json::json!({"topic":b.topic,"goal":b.goal,"include_topics":b.include_topics,"skip_topics":b.skip_topics,"level":b.level,"maths":b.maths,"viewing_conditions":b.viewing_conditions,"lesson_length":b.lesson_length,"language":b.language}),serde_json::json!({"locale":p.locale,"background":p.background,"goals":p.goals,"level":p.level})).map_err(|_|Status::invalid_argument("invalid outline"))?;
+        let plan=engine_core::courses::routed::plan_creation(&units,serde_json::json!(b),serde_json::json!({"locale":p.locale,"background":p.background,"goals":p.goals,"level":p.level})).map_err(|_|Status::invalid_argument("invalid outline"))?;
         let outcome = engine_core::credits::run_validated_routed(
             &self.router,
             "outline",
@@ -1427,218 +1842,61 @@ impl EngineService for Service {
         &self,
         request: Request<pb::GenerateLessonRequest>,
     ) -> Result<Response<Self::GenerateLessonStream>, Status> {
-        let mut req = request.into_inner();
-        self.live_model("GenerateLesson", "lesson_slides")?;
-        if let Some(b) = req.limits.as_mut()
-            && b.deadline_unix_ms == 0
-        {
-            b.deadline_unix_ms = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_err(|_| Status::internal("clock unavailable"))?
-                .as_millis()
-                .saturating_add(u128::from(b.timeout_ms)) as u64;
-        }
-        let bounds = req
-            .limits
+        self.run_lesson("GenerateLesson", request.into_inner(), None)
+            .await
+    }
+    type ReviseLessonStream = RpcStream<pb::ReviseLessonEvent>;
+    #[tracing::instrument(name = "engine.rpc", skip_all, fields(request_id = %correlation(&request).request_id, trace_id = %correlation(&request).trace_id, parent_span_id = %correlation(&request).parent_span_id, span_id = %span_id()))]
+    async fn revise_lesson(
+        &self,
+        request: Request<pb::ReviseLessonRequest>,
+    ) -> Result<Response<Self::ReviseLessonStream>, Status> {
+        let r = request.into_inner();
+        engine_core::courses::lesson_revision::validate_request(&r.chips, &r.feedback)
+            .map_err(|_| Status::invalid_argument("invalid revision request"))?;
+        let base = r
+            .base
             .as_ref()
-            .ok_or_else(|| Status::invalid_argument("API quote bounds required"))?;
-        let limits = lesson_limits(&self.router, bounds)?;
-        let cast = req.character_personas_json.clone();
-        let mut context = req.clone();
-        context.character_personas_json.clear();
-        context.instructions.clear();
-        let instructions: Vec<_> = req
-            .instructions
-            .iter()
-            .map(|i| engine_core::steering::Instruction {
-                id: i.id.clone(),
-                text: i.text.clone(),
-                scope: i.scope,
-                added_at_unix_ms: i.added_at_unix_ms,
-                version: i.version,
+            .ok_or_else(|| Status::invalid_argument("base lesson required"))?;
+        let base = engine_core::courses::lesson_revision::base_json(
+            &serde_json::to_value(base).map_err(|_| Status::internal("base unreadable"))?,
+        );
+        let context = engine_core::courses::lesson_revision::context(&base, &r.chips, &r.feedback)
+            .map_err(|_| Status::invalid_argument("invalid revision request"))?;
+        let req = pb::GenerateLessonRequest {
+            outline: r.outline,
+            lesson: r.lesson,
+            learner: r.learner,
+            limits: r.limits,
+            character_personas_json: r.character_personas_json,
+            ..Default::default()
+        };
+        let revision = LessonRevision {
+            context,
+            base,
+            chips: r.chips,
+            feedback: r.feedback,
+        };
+        let stream = self
+            .run_lesson("ReviseLesson", req, Some(revision))
+            .await?
+            .into_inner();
+        Ok(Response::new(Box::pin(stream.map(|item| {
+            item.map(|e| pb::ReviseLessonEvent {
+                event: e.event.map(|event| {
+                    use pb::generate_lesson_event::Event as G;
+                    use pb::revise_lesson_event::Event as R;
+                    match event {
+                        G::Progress(v) => R::Progress(v),
+                        G::Slide(v) => R::Slide(v),
+                        G::Lesson(v) => R::Lesson(v),
+                        G::Usage(v) => R::Usage(v),
+                        G::Attempt(v) => R::Attempt(v),
+                        G::Unavailable(v) => R::Unavailable(v),
+                    }
+                }),
             })
-            .collect();
-        // Validate bounds early; the boundary itself is rebuilt per prompt by hardened_prompt.
-        engine_core::steering::prompt_section(&instructions)
-            .map_err(|_| Status::invalid_argument("instruction bounds exceeded"))?;
-        let context_text = engine_core::lessontest::render_context(&context);
-        let routed = engine_core::skills::bundled().mode("lesson_slides")
-            == engine_core::skills::PromptMode::Routed;
-        let personas = if cast.is_empty() {
-            String::new()
-        } else {
-            engine_core::characters::lesson_personas(&cast)
-                .map_err(|_| Status::invalid_argument("invalid character personas"))?
-        };
-        let neutral = "Use a neutral default narrator style for every speaker_key in character_personas; ignore persona flavour.";
-        let mut prompt_info = ("monolithic", "", 0u32);
-        let (system, prompts) = if routed {
-            let learner = req.learner.as_ref();
-            let lesson = req.lesson.as_ref();
-            let selection = engine_core::lessontest::select_lesson_skills(
-                learner.map_or("", |l| l.locale.as_str()),
-                !cast.is_empty(),
-                learner.map_or("", |l| l.level.as_str()),
-                lesson.map_or("", |l| l.title.as_str()),
-                lesson.map_or("", |l| l.goal.as_str()),
-                learner.map_or("", |l| l.topic.as_str()),
-            )
-            .await;
-            let ids = selection.ids;
-            prompt_info = ("routed", selection.source.code(), ids.len() as u32);
-            let p = engine_core::lessontest::routed_lesson_prompt(&context_text, &ids)
-                .map_err(|e| Status::internal(e.to_string()))?;
-            let prompts = if cast.is_empty() {
-                vec![p.user]
-            } else {
-                // Attempt 2 regenerates with neutral default personas, still pinned keys.
-                vec![
-                    format!("{}\n{personas}", p.user),
-                    format!("{}\n{neutral}", p.user),
-                ]
-            };
-            (Some(p.system), prompts)
-        } else {
-            let base = engine_core::lessontest::lesson_prompt(&context_text);
-            let prompts = if cast.is_empty() {
-                vec![base]
-            } else {
-                let segments = " Optional per-slide segments[] {speaker_key,text,expression,start_ms,duration_ms}: plain text only, speaker_key from character_personas, expression one of idle|happy|sad|thinking|celebrate.";
-                vec![
-                    format!("{base}{segments}\n{personas}"),
-                    format!("{base}{segments}\n{neutral}"),
-                ]
-            };
-            (None, prompts)
-        };
-        let prompts: Vec<String> = prompts
-            .iter()
-            .map(|data| engine_core::steering::hardened_prompt(data, &instructions))
-            .collect::<anyhow::Result<_>>()
-            .map_err(|_| Status::invalid_argument("instruction bounds exceeded"))?;
-        let inputs: Vec<&str> = prompts.iter().map(String::as_str).collect();
-        // Character lessons add per-slide segments, so only plain lessons take the strict schema.
-        let shape = engine_core::eval::Shape {
-            format: cast.is_empty().then(engine_core::structured::lesson_format),
-            prepare: Some(engine_core::lessontest::prepare_lesson),
-            system,
-        };
-        let outcome = engine_core::eval::run_bounded_formatted(
-            &self.router,
-            "lesson",
-            &inputs,
-            &limits,
-            shape,
-            |text| engine_core::lessontest::check_generated(text, &instructions, &cast),
-            true,
-        )
-        .await
-        .map_err(internal)?;
-        let mut attempts: Vec<pb::Usage> = outcome.attempts.iter().map(attempt_usage).collect();
-        for a in &mut attempts {
-            a.prompt_mode = prompt_info.0.into();
-            a.router_source = prompt_info.1.into();
-            a.skill_count = prompt_info.2;
-        }
-        let Some(c) = outcome.completion else {
-            return Ok(lesson_events(None, attempts));
-        };
-        let generated_slides = slides(&c, true)?;
-        let value = content(&c)?;
-        let test_questions: Vec<pb::Question> = serde_json::from_value::<
-            Vec<engine_core::lessontest::retry::Question>,
-        >(value["test"].clone())
-        .map_err(|_| Status::internal("invalid test identities"))?
-        .into_iter()
-        .map(proto_question)
-        .collect();
-        let mut variant_pool = Vec::new();
-        if let Some(pools) = value["variant_pool"].as_array() {
-            for pool in pools {
-                variant_pool.push(pb::TopicVariants {
-                    topic_id: pool["topic_id"].as_str().unwrap_or_default().into(),
-                    variants:
-                        serde_json::from_value::<Vec<engine_core::lessontest::retry::Question>>(
-                            pool["variants"].clone(),
-                        )
-                        .map_err(|_| Status::internal("invalid variants"))?
-                        .into_iter()
-                        .map(proto_question)
-                        .collect(),
-                });
-            }
-        }
-        for source in &test_questions {
-            if variant_pool
-                .iter()
-                .any(|p| p.topic_id == source.topic_id && !p.variants.is_empty())
-            {
-                continue;
-            }
-            let mut remaining = bounds.clone();
-            remaining.max_attempts = limits.max_attempts.saturating_sub(attempts.len() as u32);
-            let mut spent = 0u64;
-            for a in &attempts {
-                if a.usage_unavailable {
-                    remaining.max_attempts = 0;
-                    break;
-                }
-                spent = spent.saturating_add(
-                    engine_core::credits::check_usage(
-                        &limits,
-                        a.input_tokens,
-                        a.output_tokens,
-                        a.cache_write_tokens,
-                        a.cache_read_tokens,
-                    )
-                    .map_err(internal)?,
-                );
-            }
-            remaining.max_cost_nanos = limits.max_cost_nanos.saturating_sub(spent);
-            if remaining.max_attempts == 0 || remaining.max_cost_nanos == 0 {
-                for a in &mut attempts {
-                    a.delivered = false;
-                }
-                return Ok(lesson_events(None, attempts));
-            }
-            let response = self
-                .generate_retry_variants(Request::new(pb::GenerateRetryVariantsRequest {
-                    source: Some(source.clone()),
-                    previous_variants: vec![],
-                    learner: req.learner.clone(),
-                    limits: Some(remaining),
-                    character_personas_json: cast.clone(),
-                    instructions: req.instructions.clone(),
-                }))
-                .await?
-                .into_inner();
-            let offset = attempts.len() as u32;
-            for mut a in response.attempts {
-                a.attempt += offset;
-                attempts.push(a);
-            }
-            if response.unavailable {
-                for a in &mut attempts {
-                    a.delivered = false;
-                }
-                return Ok(lesson_events(None, attempts));
-            }
-            variant_pool.retain(|p| p.topic_id != source.topic_id);
-            variant_pool.push(pb::TopicVariants {
-                topic_id: source.topic_id.clone(),
-                variants: response.variants,
-            });
-        }
-        Ok(lesson_events(
-            Some(pb::Lesson {
-                applied_instruction_ids: req.instructions.iter().map(|i| i.id.clone()).collect(),
-                r#ref: req.lesson,
-                slides: generated_slides,
-                test: test_questions,
-                variant_pool,
-            }),
-            attempts,
-        ))
+        }))))
     }
     #[tracing::instrument(name = "engine.rpc", skip_all)]
     async fn generate_retry_variants(
@@ -1936,19 +2194,12 @@ impl EngineService for Service {
         request: Request<pb::CourseBriefChatRequest>,
     ) -> Result<Response<pb::CourseBriefChatResponse>, Status> {
         let req = request.into_inner();
+        if let Some(context) = &req.builder_context {
+            validate_builder_context(context)?;
+        }
         self.live_model("CourseBriefChat", "course_brief_chat")?;
         let b = req.brief.unwrap_or_default();
-        let brief = engine_core::courses::Brief {
-            topic: b.topic,
-            goal: b.goal,
-            include_topics: b.include_topics,
-            skip_topics: b.skip_topics,
-            level: b.level,
-            maths: b.maths,
-            viewing_conditions: b.viewing_conditions,
-            lesson_length: b.lesson_length,
-            language: b.language,
-        };
+        let brief = brief_from_proto(b)?;
         let l = req
             .limits
             .ok_or_else(|| Status::invalid_argument("missing platform limits"))?;
@@ -1992,17 +2243,7 @@ impl EngineService for Service {
         };
         if let Some(r) = outcome.result {
             let b = r.brief;
-            response.brief = Some(pb::CourseBrief {
-                topic: b.topic,
-                goal: b.goal,
-                include_topics: b.include_topics,
-                skip_topics: b.skip_topics,
-                level: b.level,
-                maths: b.maths,
-                viewing_conditions: b.viewing_conditions,
-                lesson_length: b.lesson_length,
-                language: b.language,
-            });
+            response.brief = Some(brief_to_proto(b));
             response.message = r.message;
             response.next_step = r.next_step;
             response.is_follow_up = r.is_follow_up;
@@ -2033,6 +2274,13 @@ impl EngineService for Service {
                 .collect();
         } else {
             response.unavailable = true;
+        }
+        if let Some(context) = &req.builder_context {
+            response.builder_turn = Some(builder_suggestion(
+                context,
+                &response.message,
+                &response.quick_replies,
+            )?);
         }
         Ok(Response::new(response))
     }
@@ -2192,5 +2440,178 @@ where
             tracing::warn!("drain timeout reached; closing remaining RPCs");
             Ok(())
         }
+    }
+}
+
+fn validate_builder_context(c: &pb::BuilderContext) -> Result<(), Status> {
+    let id = |s: &str, max: usize| {
+        !s.is_empty()
+            && s.len() <= max
+            && s.bytes().next().is_some_and(|b| b.is_ascii_alphanumeric())
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+    };
+    if !id(&c.session_id, 128)
+        || !id(&c.turn_id, 110)
+        || !id(&c.checkpoint_id, 128)
+        || c.session_id == c.turn_id
+    {
+        return Err(Status::invalid_argument("invalid builder context"));
+    }
+    Ok(())
+}
+
+// Opt-in transport only. The API assigns IDs and later authorizes actions from its own state.
+// Malformed content has exactly one deterministic fallback; provider text never enters errors.
+fn builder_suggestion(
+    c: &pb::BuilderContext,
+    markdown: &str,
+    replies: &[pb::QuickReply],
+) -> Result<pb::BuilderTurn, Status> {
+    use engine_core::structured::{BuilderPayload, parse_builder_turn};
+    validate_builder_context(c)?;
+    let envelope = |blocks: Vec<serde_json::Value>| serde_json::json!({"schema_version":1,"session_id":c.session_id,"session_revision":c.session_revision,"turn_id":c.turn_id,"blocks":blocks});
+    let text = |markdown: &str| serde_json::json!({"block_id":format!("{}_text",c.turn_id),"type":"text.rich","payload_version":1,"payload":{"markdown":markdown},"actions":[]});
+    let markdown = if markdown.trim().is_empty() {
+        "Response unavailable. Refresh or try again."
+    } else {
+        markdown
+    };
+    let mut blocks = vec![text(markdown)];
+    if (2..=6).contains(&replies.len()) {
+        let options: Vec<_> = replies
+            .iter()
+            .enumerate()
+            .map(|(i, r)| serde_json::json!({"id":format!("option_{i}"),"label":r.label}))
+            .collect();
+        blocks.push(serde_json::json!({"block_id":format!("{}_input",c.turn_id),"type":"ask.single","payload_version":1,"payload":{"checkpoint_id":c.checkpoint_id,"prompt":markdown,"options":options,"allow_other":true},"actions":[]}));
+    }
+    let turn = parse_builder_turn(&envelope(blocks).to_string())
+        .or_else(|_| {
+            parse_builder_turn(
+                &envelope(vec![text("Response unavailable. Refresh or try again.")]).to_string(),
+            )
+        })
+        .map_err(|_| Status::internal("invalid builder response"))?;
+    let mut blocks = Vec::new();
+    for block in turn.blocks {
+        let (kind, payload) = match block.content {
+            BuilderPayload::TextRich(p) => (
+                "text.rich",
+                pb::builder_block::Payload::TextRich(pb::BuilderTextRich {
+                    markdown: p.markdown,
+                }),
+            ),
+            BuilderPayload::AskSingle(p) => (
+                "ask.single",
+                pb::builder_block::Payload::AskSingle(pb::BuilderAskSingle {
+                    checkpoint_id: p.checkpoint_id,
+                    prompt: p.prompt,
+                    options: p
+                        .options
+                        .into_iter()
+                        .map(|o| pb::BuilderAskSingleOptionsItem {
+                            id: o.id,
+                            label: o.label,
+                        })
+                        .collect(),
+                    allow_other: p.allow_other,
+                }),
+            ),
+            _ => return Err(Status::internal("invalid builder suggestion")),
+        };
+        blocks.push(pb::BuilderBlock {
+            block_id: block.block_id,
+            r#type: kind.into(),
+            payload_version: 1,
+            actions: vec![],
+            payload: Some(payload),
+        });
+    }
+    Ok(pb::BuilderTurn {
+        schema_version: 1,
+        session_id: turn.session_id,
+        session_revision: turn.session_revision,
+        turn_id: turn.turn_id,
+        blocks,
+    })
+}
+
+#[cfg(test)]
+mod builder_protocol_tests {
+    use super::*;
+    #[test]
+    fn builder_suggestions_are_typed_and_stable() {
+        let context = pb::BuilderContext {
+            session_id: "session-1".into(),
+            session_revision: 7,
+            turn_id: "turn-1".into(),
+            checkpoint_id: "checkpoint-1".into(),
+        };
+        let replies = vec![
+            pb::QuickReply {
+                id: "unsafe label ID".into(),
+                label: "Work".into(),
+            },
+            pb::QuickReply {
+                id: "fun".into(),
+                label: "Fun".into(),
+            },
+        ];
+        let one = builder_suggestion(&context, "Choose a purpose", &replies).unwrap();
+        let two = builder_suggestion(&context, "Choose a purpose", &replies).unwrap();
+        assert_eq!(one, two);
+        assert_eq!(one.blocks.len(), 2);
+        assert_eq!(one.blocks[1].r#type, "ask.single");
+        assert!(one.blocks.iter().all(|b| b.actions.is_empty()));
+    }
+    #[test]
+    fn malformed_builder_suggestion_gets_one_safe_fallback() {
+        let context = pb::BuilderContext {
+            session_id: "session-1".into(),
+            session_revision: 7,
+            turn_id: "turn-1".into(),
+            checkpoint_id: "checkpoint-1".into(),
+        };
+        let turn = builder_suggestion(&context, "<script>bad</script>", &[]).unwrap();
+        assert_eq!(turn.blocks.len(), 1);
+        assert!(
+            matches!(&turn.blocks[0].payload,Some(pb::builder_block::Payload::TextRich(p)) if !p.markdown.contains("script"))
+        );
+    }
+    #[test]
+    fn platform_funded_lesson_bounds_need_every_limit_and_no_quoted_route() {
+        let free = pb::UsageLimits {
+            input_tokens: 24_000,
+            output_tokens: 16_000,
+            timeout_ms: 120_000,
+            max_attempts: 3,
+            max_cost_nanos: 50_000_000,
+            input_nanos: 100,
+            output_nanos: 400,
+            ..Default::default()
+        };
+        assert!(platform_funded(&free));
+        let limits = platform_lesson_limits(&free).unwrap();
+        assert_eq!(limits.max_attempts, 2, "attempts stay capped at two");
+        assert_eq!(limits.max_cost_nanos, 50_000_000);
+        // A missing bound is refused: nothing runs unbounded.
+        for clear in [
+            |b: &mut pb::UsageLimits| b.input_tokens = 0,
+            |b: &mut pb::UsageLimits| b.output_tokens = 0,
+            |b: &mut pb::UsageLimits| b.timeout_ms = 0,
+            |b: &mut pb::UsageLimits| b.max_attempts = 0,
+            |b: &mut pb::UsageLimits| b.max_cost_nanos = 0,
+            |b: &mut pb::UsageLimits| b.input_nanos = 0,
+            |b: &mut pb::UsageLimits| b.output_nanos = 0,
+        ] {
+            let mut bounds = free.clone();
+            clear(&mut bounds);
+            assert!(platform_lesson_limits(&bounds).is_err());
+        }
+        // Naming any route makes it a quoted request that must match the evaluated route.
+        let mut quoted = free.clone();
+        quoted.model = "some-model".into();
+        assert!(!platform_funded(&quoted));
     }
 }

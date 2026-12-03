@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"filippo.io/age"
+	"github.com/datamonsterr/duolify/services/api/internal/retention"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -196,6 +197,10 @@ func RunDrill(ctx context.Context, o DrillOptions) (report Report, result error)
 	// A dump older than a severe takedown must not lift it: the ledger outlives database restores.
 	step("moderation blocks", KindPrivacy, func() error {
 		_, err := ReplayModerationBlocks(ctx, pool, o.Store)
+		return err
+	})
+	step("expired builder sessions", KindPrivacy, func() error {
+		_, err := retention.PurgeExpiredBuilderSessions(ctx, pool, o.Now(), retention.DefaultBatchSize)
 		return err
 	})
 	step("character suppressions", KindPrivacy, func() error { return ReplayCharacterSuppressions(ctx, pool, o.Store) })

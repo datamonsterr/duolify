@@ -24,6 +24,9 @@
     "S01-Welcome.dc.html": {"x": 0, "y": 0, "w": 2696, "h": 2080, "title": "S01–S02 Welcome & chat onboarding", "page": "p1"},
     "S03-Courses.dc.html": {"x": 0, "y": 2280, "w": 1776, "h": 2080, "title": "S03 Course catalog", "page": "p1"},
     "S04-Create.dc.html": {"x": 0, "y": 4560, "w": 3066, "h": 2080, "title": "S04–S07 Create course: clarify, confirm, outline editor", "page": "p1"},
+    "S04-Builder-Desktop.dc.html": {"x": 0, "y": 6840, "w": 1440, "h": 960, "title": "S04 Course builder chat · desktop", "page": "p1"},
+    "S04-Builder-Mobile.dc.html": {"x": 1560, "y": 6840, "w": 1440, "h": 1000, "title": "S04 Course builder chat · mobile", "page": "p1"},
+    "S04-Builder-Responses.dc.html": {"x": 0, "y": 8040, "w": 1440, "h": 1640, "title": "S04 Course builder chat · response types", "page": "p1"},
     "S08-Path.dc.html": {"x": 0, "y": 0, "w": 2206, "h": 2080, "title": "S08 Learn path", "page": "p2"},
     "S09-Player.dc.html": {"x": 0, "y": 2280, "w": 2206, "h": 2080, "title": "S09 Lesson player", "page": "p2"},
     "S09-Sheets.dc.html": {"x": 0, "y": 4560, "w": 1776, "h": 2080, "title": "S09 Player panels · S20 Add quick note", "page": "p2"},
@@ -59,6 +62,7 @@
   "order": [
     "Main.dc.html", "Foundations.dc.html", "Components.dc.html", "Flows.dc.html",
     "S01-Welcome.dc.html", "S03-Courses.dc.html", "S04-Create.dc.html",
+    "S04-Builder-Desktop.dc.html", "S04-Builder-Mobile.dc.html", "S04-Builder-Responses.dc.html",
     "S08-Path.dc.html", "S09-Player.dc.html", "S09-Sheets.dc.html", "S10-Test.dc.html", "S12-Finish.dc.html",
     "S13-Streak-Leagues.dc.html", "S14-Friends.dc.html",
     "S16-Wallet.dc.html", "S17-Shop.dc.html",

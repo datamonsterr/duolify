@@ -148,6 +148,22 @@ func run() (result error) {
 		}
 	})
 	objects := &fixtureObjects{values: playerfixture.Documents()}
+	briefService := courses.New(courses.Options{Pool: db.Pool, Financial: creditService, Objects: objects, Engine: mockE2EBriefEngine{}, PlanEngine: mockE2EPlanEngine{}, LessonEngine: fixtureLessonEngine{}, Casts: characters.NewService(db.Pool, nil, nil), AssetOrigin: playerfixture.AssetOrigin, Pricing: setupPricing, Environment: "development"})
+	// CB12: the builder's Lesson 1 preview job runs in-process so the end-to-end flow is real.
+	builderQueue, err := briefService.CreationQueue(logger)
+	if err != nil {
+		return err
+	}
+	if err := builderQueue.Start(ctx); err != nil {
+		return err
+	}
+	// CB15/CB16: approval expiry and quiet-build recovery run as in the worker.
+	go briefService.Maintain(ctx, logger)
+	defer func() {
+		stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = builderQueue.Stop(stopCtx)
+	}()
 	tracerEnabled := os.Getenv("LESSON_TEST_TRACER_ENABLED") == "true"
 	var lessonHandler http.Handler
 	var sharingGeneration sharing.GenerationDeps
@@ -178,6 +194,7 @@ func run() (result error) {
 	lessonPlayer := player.New(player.Options{Pool: db.Pool, Objects: objects, AssetOrigin: playerfixture.AssetOrigin, Credits: paidCredits, Narration: lateNarration, CastSafety: characters.PoolSafetyProjection(db.Pool)})
 	mux := http.NewServeMux()
 	registerSteeringFixture(mux, auth, db.Pool, objects)
+	registerBuilderFundingFixture(mux, auth, db.Pool)
 	characterService := characters.NewService(db.Pool, nil, nil)
 	characterService.ConfigureScreening(characterScreenFixture{})
 	characterService.ConfigureCreation(creditService, characterMapFixture{}, "development", os.Getenv("ALLOW_UNAPPROVED_PRICING") == "true")
@@ -476,7 +493,7 @@ func run() (result error) {
 		Credits:                 creditHandler,
 		Accounts:                auth,
 		Social:                  socialService,
-		CourseBrief:             courses.New(courses.Options{Pool: db.Pool, Engine: mockE2EBriefEngine{}, Pricing: setupPricing, Environment: "development"}),
+		CourseBrief:             briefService,
 	}, logger))
 	// Exercise the real expiry worker across a historical local date. Only the
 	// disposable fixture exposes this clock control; amounts stay config-owned.
@@ -915,6 +932,18 @@ func (f *fixtureObjects) Get(_ context.Context, key string) ([]byte, error) {
 		return nil, errors.New("missing fixture object")
 	}
 	return v, nil
+}
+
+// PurgePrefix deletes every object under a prefix, like the real bucket's purge.
+func (f *fixtureObjects) PurgePrefix(_ context.Context, prefix string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for key := range f.values {
+		if strings.HasPrefix(key, prefix) {
+			delete(f.values, key)
+		}
+	}
+	return nil
 }
 
 // Put is write-once like the real bucket: new keys (published lesson copies) are stored,

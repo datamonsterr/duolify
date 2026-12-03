@@ -129,6 +129,49 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 	}
 	mux.HandleFunc("GET /v1/courses/shared-demo", courses.ServeSharedDemoHTTP)
 	if deps.CourseBrief != nil && deps.Accounts != nil {
+		if builder, ok := deps.CourseBrief.(interface {
+			ServeBuilderSessionHTTP(http.ResponseWriter, *http.Request)
+		}); ok {
+			handler := deps.Accounts.Protect(http.HandlerFunc(builder.ServeBuilderSessionHTTP))
+			mux.Handle("POST /v1/builder-sessions", handler)
+			mux.Handle("GET /v1/builder-sessions/{id}", handler)
+			mux.Handle("PUT /v1/builder-sessions/{id}", handler)
+		}
+		if planner, ok := deps.CourseBrief.(interface {
+			ServeBuilderPlanHTTP(http.ResponseWriter, *http.Request)
+		}); ok {
+			handler := deps.Accounts.Protect(http.HandlerFunc(planner.ServeBuilderPlanHTTP))
+			mux.Handle("POST /v1/builder-sessions/{id}/plan", handler)
+			mux.Handle("GET /v1/builder-sessions/{id}/plan", handler)
+		}
+		if confirmer, ok := deps.CourseBrief.(interface {
+			ServeBuilderConfirmDetailsHTTP(http.ResponseWriter, *http.Request)
+		}); ok {
+			mux.Handle("POST /v1/builder-sessions/{id}/confirm-details", deps.Accounts.Protect(http.HandlerFunc(confirmer.ServeBuilderConfirmDetailsHTTP)))
+		}
+		if creator, ok := deps.CourseBrief.(interface {
+			ServeBuilderCreateHTTP(http.ResponseWriter, *http.Request)
+			ServeBuilderStopHTTP(http.ResponseWriter, *http.Request)
+			ServeBuilderRetryHTTP(http.ResponseWriter, *http.Request)
+			ServeBuilderPreviewHTTP(http.ResponseWriter, *http.Request)
+			ServeBuilderPreviewsHTTP(http.ResponseWriter, *http.Request)
+			ServeBuilderRevisionHTTP(http.ResponseWriter, *http.Request)
+			ServeBuilderSelectionHTTP(http.ResponseWriter, *http.Request)
+		}); ok {
+			mux.Handle("POST /v1/builder-sessions/{id}/revisions", deps.Accounts.Protect(http.HandlerFunc(creator.ServeBuilderRevisionHTTP)))
+			mux.Handle("PUT /v1/builder-sessions/{id}/selection", deps.Accounts.Protect(http.HandlerFunc(creator.ServeBuilderSelectionHTTP)))
+			mux.Handle("GET /v1/builder-sessions/{id}/previews", deps.Accounts.Protect(http.HandlerFunc(creator.ServeBuilderPreviewsHTTP)))
+			mux.Handle("POST /v1/builder-sessions/{id}/create", deps.Accounts.Protect(http.HandlerFunc(creator.ServeBuilderCreateHTTP)))
+			mux.Handle("POST /v1/builder-sessions/{id}/stop", deps.Accounts.Protect(http.HandlerFunc(creator.ServeBuilderStopHTTP)))
+			mux.Handle("POST /v1/builder-sessions/{id}/retry", deps.Accounts.Protect(http.HandlerFunc(creator.ServeBuilderRetryHTTP)))
+			mux.Handle("GET /v1/builder-sessions/{id}/previews/{version_id}", deps.Accounts.Protect(http.HandlerFunc(creator.ServeBuilderPreviewHTTP)))
+		}
+		if approver, ok := deps.CourseBrief.(interface {
+			ServeBuilderApproveHTTP(http.ResponseWriter, *http.Request)
+		}); ok {
+			// CB15: the only builder route that charges.
+			mux.Handle("POST /v1/builder-sessions/{id}/approve", deps.Accounts.Protect(http.HandlerFunc(approver.ServeBuilderApproveHTTP)))
+		}
 		mux.Handle("/v1/course-brief/", deps.Accounts.Protect(deps.CourseBrief))
 		if creation, ok := deps.CourseBrief.(interface {
 			ServeCreationHTTP(http.ResponseWriter, *http.Request)

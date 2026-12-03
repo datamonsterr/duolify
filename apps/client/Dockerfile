@@ -12,6 +12,8 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
 COPY docs/design/tokens.json docs/design/theme.css docs/design/
 COPY services/api/internal/characters/schema/ services/api/internal/characters/schema/
 COPY services/api/internal/characters/rig/ services/api/internal/characters/rig/
+COPY services/api/internal/courses/builder_turn.schema.json services/api/internal/courses/
+COPY services/api/internal/courses/testdata/builder_turns.json services/api/internal/courses/testdata/
 COPY apps/client/ apps/client/
 ARG VITE_API_URL=""
 ARG VITE_POSTHOG_KEY=""

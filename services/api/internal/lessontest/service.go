@@ -21,6 +21,7 @@ import (
 	"github.com/datamonsterr/duolify/services/api/internal/courses"
 	"github.com/datamonsterr/duolify/services/api/internal/credits"
 	"github.com/datamonsterr/duolify/services/api/internal/gamification"
+	"github.com/datamonsterr/duolify/services/api/internal/lessoncontent"
 	"github.com/datamonsterr/duolify/services/api/internal/player"
 	"github.com/datamonsterr/duolify/services/api/internal/steering"
 	"github.com/google/uuid"
@@ -69,167 +70,10 @@ func New(opts Options) *Service {
 }
 
 // GeneratedRegions projects a generated Slide's regions into the Slide manifest shape.
-func GeneratedRegions(slide *enginev1.Slide) []player.Region {
-	if len(slide.GetRegions()) == 0 {
-		return nil
-	}
-	out := make([]player.Region, 0, len(slide.Regions))
-	for _, r := range slide.Regions {
-		region := player.Region{ID: r.GetRegionId(), Role: strings.ToLower(strings.TrimPrefix(r.GetRole().String(), "REGION_ROLE_")), Description: r.GetDescription()}
-		if b := r.GetBox(); b != nil {
-			region.Box = player.RegionBox{X: b.X, Y: b.Y, W: b.W, H: b.H}
-		}
-		if w := r.GetWindow(); w != nil {
-			region.Window = &player.RegionWindow{StartMS: int(w.StartMs), EndMS: int(w.EndMs)}
-		}
-		out = append(out, region)
-	}
-	return out
-}
+func GeneratedRegions(slide *enginev1.Slide) []player.Region { return lessoncontent.Regions(slide) }
 
 // ValidateGeneratedLesson ensures slides and test questions conform to contract and Motion HTML constraints.
-func ValidateGeneratedLesson(lesson *enginev1.Lesson) error {
-	if lesson == nil {
-		return errors.New("lesson is nil")
-	}
-	if len(lesson.Slides) == 0 {
-		return errors.New("lesson has no slides")
-	}
-	taughtTopics := make(map[string]bool)
-	for i, slide := range lesson.Slides {
-		if slide == nil {
-			return fmt.Errorf("slide %d is nil", i)
-		}
-		if slide.SlideId == "" {
-			return fmt.Errorf("slide %d has empty slide_id", i)
-		}
-		if slide.DurationMs <= 0 {
-			return fmt.Errorf("slide %d has non-positive duration_ms: %d", i, slide.DurationMs)
-		}
-		if strings.TrimSpace(slide.Narration) == "" {
-			return fmt.Errorf("slide %d has empty narration", i)
-		}
-		if !validSlideRoot(slide.Html) {
-			return fmt.Errorf("slide %d HTML missing root div element", i)
-		}
-		if strings.Contains(strings.ToLower(slide.Html), "<script") {
-			return fmt.Errorf("slide %d HTML contains forbidden script element", i)
-		}
-		if len(slide.TopicIds) == 0 {
-			return fmt.Errorf("slide %d has no taught topic_ids", i)
-		}
-		// Regions are re-validated at the trust boundary: invalid ones fail the job before
-		// settlement, so the reservation is released and nothing is published.
-		if player.ValidateRegions(GeneratedRegions(slide), int(slide.DurationMs)) != nil {
-			return fmt.Errorf("slide %d has invalid regions", i)
-		}
-		for _, t := range slide.TopicIds {
-			if strings.TrimSpace(t) != "" {
-				taughtTopics[t] = true
-			}
-		}
-	}
-	if len(lesson.Test) == 0 {
-		return errors.New("lesson test has no questions")
-	}
-	questionsByTopic := make(map[string]*enginev1.Question)
-	for i, q := range lesson.Test {
-		if q == nil {
-			return fmt.Errorf("question %d is nil", i)
-		}
-		if q.QuestionId == "" {
-			return fmt.Errorf("question %d has empty question_id", i)
-		}
-		if strings.TrimSpace(q.TopicId) == "" {
-			return fmt.Errorf("question %d has empty topic_id", i)
-		}
-		if !taughtTopics[q.TopicId] {
-			return fmt.Errorf("question %d topic_id %q is not taught by any slide", i, q.TopicId)
-		}
-		if strings.TrimSpace(q.Prompt) == "" {
-			return fmt.Errorf("question %d has empty prompt", i)
-		}
-		if len(q.Choices) < 2 {
-			return fmt.Errorf("question %d has fewer than 2 choices", i)
-		}
-		uniqueChoices := make(map[string]bool)
-		for j, c := range q.Choices {
-			trimmed := strings.TrimSpace(c)
-			if trimmed == "" {
-				return fmt.Errorf("question %d choice %d is empty", i, j)
-			}
-			norm := strings.ToLower(trimmed)
-			if uniqueChoices[norm] {
-				return fmt.Errorf("question %d choice %d is a duplicate: %q", i, j, c)
-			}
-			uniqueChoices[norm] = true
-		}
-		if int(q.AnswerIndex) >= len(q.Choices) {
-			return fmt.Errorf("question %d answer_index %d out of bounds (choices count: %d)", i, q.AnswerIndex, len(q.Choices))
-		}
-		if strings.TrimSpace(q.Explanation) == "" {
-			return fmt.Errorf("question %d has empty explanation", i)
-		}
-		if questionsByTopic[q.TopicId] != nil {
-			return fmt.Errorf("question %d duplicates topic_id %q", i, q.TopicId)
-		}
-		questionsByTopic[q.TopicId] = q
-	}
-
-	// Validate variant pool if present
-	for _, pool := range lesson.VariantPool {
-		if pool == nil {
-			continue
-		}
-		if !taughtTopics[pool.TopicId] {
-			return fmt.Errorf("variant pool topic %q is not taught by any slide", pool.TopicId)
-		}
-		sourceQ := questionsByTopic[pool.TopicId]
-		if sourceQ == nil {
-			return fmt.Errorf("variant pool topic %q has no source question in test", pool.TopicId)
-		}
-		seenVariantPrompts := make(map[string]bool)
-		for vi, v := range pool.Variants {
-			if v == nil {
-				return fmt.Errorf("variant %d for topic %q is nil", vi, pool.TopicId)
-			}
-			if strings.TrimSpace(v.Prompt) == "" {
-				return fmt.Errorf("variant %d for topic %q has empty prompt", vi, pool.TopicId)
-			}
-			if strings.EqualFold(strings.TrimSpace(v.Prompt), strings.TrimSpace(sourceQ.Prompt)) {
-				return fmt.Errorf("variant %d for topic %q prompt must differ from source question", vi, pool.TopicId)
-			}
-			normPrompt := strings.ToLower(strings.TrimSpace(v.Prompt))
-			if seenVariantPrompts[normPrompt] {
-				return fmt.Errorf("variant %d for topic %q prompt duplicate of earlier variant", vi, pool.TopicId)
-			}
-			seenVariantPrompts[normPrompt] = true
-
-			if len(v.Choices) < 2 {
-				return fmt.Errorf("variant %d for topic %q has fewer than 2 choices", vi, pool.TopicId)
-			}
-			vChoices := make(map[string]bool)
-			for j, c := range v.Choices {
-				trimmed := strings.TrimSpace(c)
-				if trimmed == "" {
-					return fmt.Errorf("variant %d choice %d is empty", vi, j)
-				}
-				norm := strings.ToLower(trimmed)
-				if vChoices[norm] {
-					return fmt.Errorf("variant %d choice %d duplicate: %q", vi, j, c)
-				}
-				vChoices[norm] = true
-			}
-			if int(v.AnswerIndex) >= len(v.Choices) {
-				return fmt.Errorf("variant %d answer_index out of bounds", vi)
-			}
-			if strings.TrimSpace(v.Explanation) == "" {
-				return fmt.Errorf("variant %d explanation is empty", vi)
-			}
-		}
-	}
-	return nil
-}
+func ValidateGeneratedLesson(lesson *enginev1.Lesson) error { return lessoncontent.Validate(lesson) }
 
 // MapQuestionsToTopics maps each question to a topic (E4-01 fallback, replaced in E4-02 with engine-generated topic_ids).
 func MapQuestionsToTopics(questions []*enginev1.Question) map[string]string {
@@ -729,12 +573,8 @@ func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lesso
 			return credits.ErrUsage
 		}
 
-		// Save generated lesson and its slides / questions in transaction
-		manifest := map[string]any{
-			"slide_count":    len(lesson.Slides),
-			"question_count": len(lesson.Test),
-		}
 		var cast *characters.LessonCastSnapshot
+		manifest := map[string]any{}
 		if s.opts.Casts != nil {
 			if snapshot, castErr := s.opts.Casts.SnapshotTx(finishCtx, tx, owner, courseID, id); castErr == nil {
 				cast = &snapshot
@@ -752,74 +592,8 @@ func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lesso
 			instructionIDs = append(instructionIDs, in.Id)
 		}
 		manifest["lesson_instruction_ids"] = instructionIDs
-		manifestRaw, _ := json.Marshal(manifest)
-
-		var genLessonID string
-		if err = tx.QueryRow(finishCtx, `
-			INSERT INTO generated_lessons (lesson_stub_id, course_id, learner_id, title, manifest)
-			VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5)
-			ON CONFLICT (lesson_stub_id) DO UPDATE SET title = EXCLUDED.title, manifest = EXCLUDED.manifest
-			RETURNING id::text`, lessonID, courseID, owner, title, manifestRaw).Scan(&genLessonID); err != nil {
+		if err = lessoncontent.InstallLessonContentTx(finishCtx, tx, lessoncontent.InstallInput{Owner: owner, CourseID: courseID, StubID: lessonID, Title: title, Lesson: lesson, Cast: cast, Manifest: manifest}); err != nil {
 			return err
-		}
-
-		if _, err = tx.Exec(finishCtx, `DELETE FROM lesson_slides WHERE lesson_stub_id = $1::uuid`, lessonID); err != nil {
-			return err
-		}
-		for i, slide := range lesson.Slides {
-			topicIDs := slide.TopicIds
-			segmentsRaw := []byte("[]")
-			if cast != nil {
-				segmentsRaw, _ = json.Marshal(characters.ProjectSegments(slide.Segments, *cast))
-			}
-			if _, err = tx.Exec(finishCtx, `
-				INSERT INTO lesson_slides (lesson_stub_id, learner_id, position, slide_id, html, duration_ms, narration, topic_ids, segments)
-				VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9)`,
-				lessonID, owner, i, slide.SlideId, slide.Html, slide.DurationMs, slide.Narration, topicIDs, segmentsRaw); err != nil {
-				return err
-			}
-		}
-
-		if _, err = tx.Exec(finishCtx, `DELETE FROM lesson_questions WHERE lesson_stub_id = $1::uuid`, lessonID); err != nil {
-			return err
-		}
-		for i, q := range lesson.Test {
-			choicesRaw, _ := json.Marshal(q.Choices)
-			topicID := q.TopicId
-			if _, err = tx.Exec(finishCtx, `
-				INSERT INTO lesson_questions (lesson_stub_id, learner_id, topic_id, position, prompt, choices, answer_index, explanation, variant_of)
-				VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9)`,
-				lessonID, owner, topicID, i, q.Prompt, choicesRaw, q.AnswerIndex, q.Explanation, q.VariantOf); err != nil {
-				return err
-			}
-		}
-
-		// Save private retry pools in Postgres
-		if _, err = tx.Exec(finishCtx, `DELETE FROM lesson_retry_pools WHERE lesson_stub_id = $1::uuid`, lessonID); err != nil {
-			return err
-		}
-		poolsByTopic := make(map[string][]*enginev1.Question)
-		for _, tp := range lesson.VariantPool {
-			if tp != nil && tp.TopicId != "" {
-				poolsByTopic[tp.TopicId] = tp.Variants
-			}
-		}
-
-		for _, q := range lesson.Test {
-			topicID := q.TopicId
-			variants := poolsByTopic[topicID]
-			if len(variants) == 0 {
-				return errors.New("validated retry pool required")
-			}
-
-			variantsRaw, _ := json.Marshal(variants)
-			if _, err = tx.Exec(finishCtx, `
-				INSERT INTO lesson_retry_pools (lesson_stub_id, learner_id, topic_id, variants)
-				VALUES ($1::uuid, $2::uuid, $3, $4)
-				ON CONFLICT (lesson_stub_id, topic_id) DO UPDATE SET variants = EXCLUDED.variants`,
-				lessonID, owner, topicID, variantsRaw); err != nil {
-				return err
-			}
 		}
 
 		if _, err = tx.Exec(finishCtx, `UPDATE course_lesson_stubs SET status = 'current' WHERE id = $1::uuid`, lessonID); err != nil {

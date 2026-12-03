@@ -15,7 +15,7 @@ type RowRetainer interface {
 }
 
 // RowRetentionResult counts deleted rows per table.
-type RowRetentionResult = struct{ PlaybackSyncEvents, AnswerOperations, GuidedChatDrafts int64 }
+type RowRetentionResult = struct{ PlaybackSyncEvents, AnswerOperations, GuidedChatDrafts, BuilderSessions int64 }
 
 // RowRetentionArgs is the content-free periodic retention job.
 type RowRetentionArgs struct{}

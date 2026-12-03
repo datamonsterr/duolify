@@ -5,7 +5,7 @@ fn config_has_all_tasks() {
     const HY4: &str = "tencent/hy4-flash";
     const GLM: &str = "z-ai/glm-5.3-flash";
     let config: Models = toml::from_str(include_str!("../../../config/models.toml")).unwrap();
-    assert_eq!(config.tasks.len(), 17);
+    assert_eq!(config.tasks.len(), 18);
     let transcribe = &config.tasks["transcribe"];
     assert_eq!(transcribe.model, "qwen/qwen3-asr-0.6b");
     assert_eq!(
@@ -37,6 +37,7 @@ fn config_has_all_tasks() {
         ("preview", "low"),
         ("outline", "low"),
         ("outline_replan", "low"),
+        ("course_plan", "low"),
         ("character_create", "low"),
         // ADR 0018: screens answer a two-field schema under a 200-300 token cap, and Hy4 reasoning
         // at `low` spent that cap before answering.
@@ -70,6 +71,20 @@ fn routes_carry_chain_and_per_model_reasoning() {
     assert_eq!(fallback.reasoning["z-ai/glm-5.3-flash"], "low");
     let legacy: Model = toml::from_str("model = \"a\"\nfallback_model = \"b\"").unwrap();
     assert_eq!(legacy.fallback_models, ["b"]);
+}
+
+/// CB19: PlanCourse runs `course_plan` and ReviseLesson runs the `lesson` route (engine-eval maps
+/// the `builder_revision` task to it): each names one primary and exactly one fallback, so a
+/// failed primary is served by the fallback and a second failure is the typed unavailable result.
+#[test]
+fn builder_routes_name_one_primary_then_one_fallback() {
+    let config: Models = toml::from_str(include_str!("../../../config/models.toml")).unwrap();
+    for task in ["course_plan", "lesson"] {
+        let route = &config.tasks[task];
+        assert_eq!(route.model, "tencent/hy4-flash", "{task}");
+        assert_eq!(route.fallback_models, ["z-ai/glm-5.3-flash"], "{task}");
+        assert_ne!(route.model, route.fallback_model, "{task}");
+    }
 }
 
 #[test]

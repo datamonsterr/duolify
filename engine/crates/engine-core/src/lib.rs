@@ -371,6 +371,8 @@ impl LlmProvider for MockProvider {
                 "../../../../services/api/internal/characters/schema/original.fixture.json"
             )
             .to_string()
+        } else if data.as_ref().is_some_and(|v| v["task"] == "course_plan") {
+            courses::builder_plan::mock_plan(data.as_ref().unwrap())
         } else if data.as_ref().is_some_and(|v| v["task"] == "course_outline") {
             serde_json::json!({"units":data.unwrap()["outline"]}).to_string()
         } else if serde_json::from_str::<serde_json::Value>(input)
@@ -585,6 +587,10 @@ impl LlmProvider for MockProvider {
             })
             .to_string()
         };
+        // A lesson prompt that carries pinned Character personas is narrated by the first speaker.
+        let text = characters::mock_narrate_as_first_speaker(input, &text).unwrap_or(text);
+        // A lesson revision prompt gets the base lesson back, reworded (CB20 stack flows).
+        let text = courses::lesson_revision::mock_revised(input, &text).unwrap_or(text);
         Ok(Completion {
             text,
             provider: "mock".into(),

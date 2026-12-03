@@ -1,0 +1,97 @@
+[
+  {
+    "name": "legacy_empty",
+    "brief": {
+      "topic": "",
+      "goal": "",
+      "include_topics": "",
+      "skip_topics": "",
+      "level": "",
+      "maths": "",
+      "viewing_conditions": "",
+      "lesson_length": "",
+      "language": ""
+    },
+    "canonical": "{\"topic\":\"\",\"goal\":\"\",\"include_topics\":\"\",\"skip_topics\":\"\",\"level\":\"\",\"maths\":\"\",\"viewing_conditions\":\"\",\"lesson_length\":\"\",\"language\":\"\"}",
+    "hash": "50c843676590d5f5ade819fbb40bc2ac8903b44e8b78e1ff3d2844aee43ad122"
+  },
+  {
+    "name": "legacy_full",
+    "brief": {
+      "topic": "Astronomy",
+      "goal": "Observe planets",
+      "include_topics": "Moon",
+      "skip_topics": "History",
+      "level": "Beginner",
+      "maths": "Light maths",
+      "viewing_conditions": "Balcony",
+      "lesson_length": "6 minutes",
+      "language": "en"
+    },
+    "canonical": "{\"topic\":\"Astronomy\",\"goal\":\"Observe planets\",\"include_topics\":\"Moon\",\"skip_topics\":\"History\",\"level\":\"Beginner\",\"maths\":\"Light maths\",\"viewing_conditions\":\"Balcony\",\"lesson_length\":\"6 minutes\",\"language\":\"en\"}",
+    "hash": "69f1cbb1fe799d035ccfc81a191632ace0e30f9ad0ee6e49fd9eded8b06babf9"
+  },
+  {
+    "name": "legacy_unicode",
+    "brief": {
+      "topic": "星 & <Moon>",
+      "goal": "Tiếng Việt ",
+      "include_topics": "",
+      "skip_topics": "",
+      "level": "",
+      "maths": "",
+      "viewing_conditions": "",
+      "lesson_length": "",
+      "language": "vi"
+    },
+    "canonical": "{\"topic\":\"星 \\u0026 \\u003cMoon\\u003e\",\"goal\":\"Tiếng Việt\\u2028\",\"include_topics\":\"\",\"skip_topics\":\"\",\"level\":\"\",\"maths\":\"\",\"viewing_conditions\":\"\",\"lesson_length\":\"\",\"language\":\"vi\"}",
+    "hash": "e89fa988cd3ce1ebb9395b44000850f66db0acbea6e304c5b7469c464015e43e"
+  },
+  {
+    "name": "v2_null",
+    "brief": {
+      "brief_schema_version": 2,
+      "topic": "星 & <Moon>",
+      "goal": "",
+      "include_topics": "",
+      "skip_topics": "",
+      "level": "",
+      "maths": "",
+      "viewing_conditions": "",
+      "lesson_length": "5",
+      "language": "",
+      "duration": "1m",
+      "days_per_week": 4,
+      "character_id": null,
+      "lesson_styles": []
+    },
+    "canonical": "{\"brief_schema_version\":2,\"topic\":\"星 \\u0026 \\u003cMoon\\u003e\",\"goal\":\"\",\"include_topics\":\"\",\"skip_topics\":\"\",\"level\":\"\",\"maths\":\"\",\"viewing_conditions\":\"\",\"lesson_length\":\"5\",\"language\":\"\",\"duration\":\"1m\",\"days_per_week\":4,\"character_id\":null,\"lesson_styles\":[]}",
+    "hash": "345c9299fc6e86aa7e8c7cb31be16e1937a15b6d563a979e84c7e69f7e56634a"
+  },
+  {
+    "name": "v2_styles",
+    "brief": {
+      "brief_schema_version": 2,
+      "topic": "星 & <Moon>",
+      "goal": "",
+      "include_topics": "",
+      "skip_topics": "",
+      "level": "",
+      "maths": "",
+      "viewing_conditions": "",
+      "lesson_length": "5",
+      "language": "",
+      "duration": "1m",
+      "days_per_week": 4,
+      "character_id": "cb020000-0000-4000-8000-000000000002",
+      "lesson_styles": [
+        "visual",
+        "stories",
+        "quiz",
+        "hands"
+      ]
+    },
+    "canonical": "{\"brief_schema_version\":2,\"topic\":\"星 \\u0026 \\u003cMoon\\u003e\",\"goal\":\"\",\"include_topics\":\"\",\"skip_topics\":\"\",\"level\":\"\",\"maths\":\"\",\"viewing_conditions\":\"\",\"lesson_length\":\"5\",\"language\":\"\",\"duration\":\"1m\",\"days_per_week\":4,\"character_id\":\"cb020000-0000-4000-8000-000000000002\",\"lesson_styles\":[\"hands\",\"quiz\",\"stories\",\"visual\"]}",
+    "hash": "35a2e7650c54d00f8f81e38a7590da85f4a295a23c3231d484cf12da69abcbd4"
+  }
+]

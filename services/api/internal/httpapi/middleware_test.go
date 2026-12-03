@@ -59,6 +59,11 @@ func TestMiddleware(t *testing.T) {
 			if tt.cors && !strings.Contains(recorder.Header().Get("Access-Control-Allow-Headers"), "X-App-Version") {
 				t.Error("lesson test app version header blocked by CORS")
 			}
+			for _, header := range []string{"If-Match", "Idempotency-Key"} {
+				if tt.cors && !strings.Contains(recorder.Header().Get("Access-Control-Allow-Headers"), header) {
+					t.Errorf("builder header %s blocked by CORS", header)
+				}
+			}
 
 			if strings.Contains(recorder.Body.String(), "private panic message") {
 				t.Error("panic exposed")

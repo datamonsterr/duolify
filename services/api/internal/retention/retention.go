@@ -63,7 +63,7 @@ func duration(value string, fallback time.Duration) time.Duration {
 }
 
 // Result counts what one sweep deleted.
-type Result = struct{ PlaybackSyncEvents, AnswerOperations, GuidedChatDrafts int64 }
+type Result = struct{ PlaybackSyncEvents, AnswerOperations, GuidedChatDrafts, BuilderSessions int64 }
 
 // Service purges expired rows.
 type Service struct {
@@ -112,10 +112,83 @@ func (s *Service) purgeAt(ctx context.Context, now time.Time) (Result, error) {
 	if res.GuidedChatDrafts, err = s.purgeBy(ctx, "guided_chat_drafts", "expires_at", now); err != nil {
 		return res, err
 	}
-	if s.logger != nil && (res.PlaybackSyncEvents > 0 || res.AnswerOperations > 0 || res.GuidedChatDrafts > 0) {
-		s.logger.InfoContext(ctx, "row retention purge", "playback_sync_events", res.PlaybackSyncEvents, "lesson_test_answer_operations", res.AnswerOperations, "guided_chat_drafts", res.GuidedChatDrafts)
+	if res.BuilderSessions, err = PurgeExpiredBuilderSessions(ctx, s.pool, now, s.cfg.BatchSize); err != nil {
+		return res, err
+	}
+	if s.logger != nil && (res.PlaybackSyncEvents > 0 || res.AnswerOperations > 0 || res.GuidedChatDrafts > 0 || res.BuilderSessions > 0) {
+		s.logger.InfoContext(ctx, "row retention purge", "playback_sync_events", res.PlaybackSyncEvents, "lesson_test_answer_operations", res.AnswerOperations, "guided_chat_drafts", res.GuidedChatDrafts, "builder_sessions", res.BuilderSessions)
 	}
 	return res, nil
+}
+
+// PurgeExpiredBuilderSessions is also applied after restore and before dumps.
+// Locks fence late publication; course deletion cascades generated content and
+// durable purge intents survive the personal rows. There is no extra grace.
+func PurgeExpiredBuilderSessions(ctx context.Context, pool *pgxpool.Pool, now time.Time, batch int) (int64, error) {
+	if batch <= 0 {
+		batch = DefaultBatchSize
+	}
+	var total int64
+	for {
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			return total, err
+		}
+		rows, err := tx.Query(ctx, `SELECT id::text, course_id::text FROM builder_sessions
+ WHERE approved_at IS NULL AND expires_at <= $1 ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED`, now, batch)
+		if err != nil {
+			_ = tx.Rollback(ctx)
+			return total, err
+		}
+		type expired struct {
+			id     string
+			course *string
+		}
+		var sessions []expired
+		for rows.Next() {
+			var item expired
+			if err = rows.Scan(&item.id, &item.course); err != nil {
+				break
+			}
+			sessions = append(sessions, item)
+		}
+		if err == nil {
+			err = rows.Err()
+		}
+		rows.Close()
+		for _, item := range sessions {
+			if err != nil {
+				break
+			}
+			if item.course != nil {
+				_, err = tx.Exec(ctx, `INSERT INTO course_object_purges(prefix,purge_after)
+ SELECT DISTINCT prefix, $2::timestamptz FROM (
+ SELECT 'lessons/generated/'||g.id::text||'/' AS prefix FROM generated_lessons g WHERE g.course_id=$1::uuid
+ UNION SELECT substring(m.manifest_key from '^lessons/generated/[0-9a-f-]{36}/') FROM lesson_manifests m
+ JOIN course_lesson_stubs l ON l.id=m.lesson_id JOIN course_units u ON u.id=l.unit_id WHERE u.course_id=$1::uuid
+ UNION SELECT 'lessons/generated/'||v.session_id::text||'/' FROM builder_preview_versions v WHERE v.course_id=$1::uuid
+ ) p WHERE prefix IS NOT NULL ON CONFLICT (prefix) DO UPDATE SET purge_after=LEAST(course_object_purges.purge_after,EXCLUDED.purge_after)`, *item.course, now)
+				if err == nil {
+					_, err = tx.Exec(ctx, `DELETE FROM courses WHERE id=$1::uuid`, *item.course)
+				}
+			}
+			if err == nil {
+				_, err = tx.Exec(ctx, `DELETE FROM builder_sessions WHERE id=$1::uuid`, item.id)
+			}
+		}
+		if err == nil {
+			err = tx.Commit(ctx)
+		} else {
+			_ = tx.Rollback(ctx)
+		}
+		if err != nil {
+			return total, err
+		}
+		total += int64(len(sessions))
+		if len(sessions) < batch {
+			return total, nil
+		}
+	}
 }
 
 // purgeTable takes a fixed table name from this file, never from input.
