@@ -6,7 +6,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"io/fs"
 	"log/slog"
 	"net"
 	"os"
@@ -30,13 +29,9 @@ import (
 )
 
 func TestVoiceNoteFormattingMigrationUpgradesAnExistingSchema(t *testing.T) {
+	const parentVersion = 20261203040200 // Last migration on main before voice note formatting.
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
-	migrationFiles := os.DirFS("../../migrations")
-	formatMigration, err := fs.Glob(migrationFiles, "*_voice_note_formatting.sql")
-	if err != nil || len(formatMigration) != 1 {
-		t.Fatalf("want one voice note formatting migration, got %v: %v", formatMigration, err)
-	}
 
 	container, err := postgres.Run(ctx, "postgres:18", postgres.WithDatabase("notes_voice_upgrade"), postgres.WithUsername("fixture"), postgres.WithPassword("test-only"), postgres.BasicWaitStrategies())
 	if err != nil {
@@ -53,18 +48,22 @@ func TestVoiceNoteFormattingMigrationUpgradesAnExistingSchema(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = conn.Close() })
 
-	parent, err := goose.NewProvider(goose.DialectPostgres, conn, migrationFiles, goose.WithExcludeNames(formatMigration))
+	parent, err := goose.NewProvider(goose.DialectPostgres, conn, os.DirFS("../../migrations"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = parent.Up(ctx); err != nil {
+	if _, err = parent.UpTo(ctx, parentVersion); err != nil {
 		t.Fatalf("apply parent migrations: %v", err)
+	}
+	const formatTurnsTableExists = `SELECT to_regclass('public.quick_note_format_turns') IS NOT NULL`
+	var hasFormatTurns bool
+	if err = conn.QueryRowContext(ctx, formatTurnsTableExists).Scan(&hasFormatTurns); err != nil || hasFormatTurns {
+		t.Fatalf("format turns table before upgrade: %v, error: %v", hasFormatTurns, err)
 	}
 	if err = migrations.Up(ctx, url); err != nil {
 		t.Fatalf("upgrade the parent schema: %v", err)
 	}
-	var hasFormatTurns bool
-	if err = conn.QueryRowContext(ctx, `SELECT to_regclass('public.quick_note_format_turns') IS NOT NULL`).Scan(&hasFormatTurns); err != nil || !hasFormatTurns {
+	if err = conn.QueryRowContext(ctx, formatTurnsTableExists).Scan(&hasFormatTurns); err != nil || !hasFormatTurns {
 		t.Fatalf("format turns table after upgrade: %v, error: %v", hasFormatTurns, err)
 	}
 }

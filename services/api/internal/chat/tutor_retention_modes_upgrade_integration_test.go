@@ -4,10 +4,7 @@ package chat_test
 
 import (
 	"database/sql"
-	"io/fs"
 	"os"
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/datamonsterr/duolify/services/api/migrations"
@@ -17,9 +14,8 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
-// A database already on the parent schema (every migration except the Tutor retention modes one)
-// must upgrade with a plain Up: Goose refuses a new migration that sorts below one already applied.
 func TestTutorRetentionModesMigrationUpgradesAnExistingSchema(t *testing.T) {
+	const parentVersion = 20261204041600 // Last migration on main before Tutor retention modes.
 	ctx := t.Context()
 	container, err := postgres.Run(ctx, "postgres:18", postgres.WithDatabase("tutor_upgrade"), postgres.WithUsername("fixture"), postgres.WithPassword("test-only"), postgres.BasicWaitStrategies())
 	if err != nil {
@@ -36,33 +32,22 @@ func TestTutorRetentionModesMigrationUpgradesAnExistingSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	provider, err := goose.NewProvider(goose.DialectPostgres, conn, withoutFile{os.DirFS("../../migrations"), "_tutor_retention_modes.sql"})
+	provider, err := goose.NewProvider(goose.DialectPostgres, conn, os.DirFS("../../migrations"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := provider.Up(ctx); err != nil {
-		t.Fatal(err)
+	if _, err := provider.UpTo(ctx, parentVersion); err != nil {
+		t.Fatalf("apply parent migrations: %v", err)
 	}
-
+	const teachBackTableExists = `SELECT to_regclass('public.lesson_teach_backs') IS NOT NULL`
+	var hasTeachBack bool
+	if err := conn.QueryRowContext(ctx, teachBackTableExists).Scan(&hasTeachBack); err != nil || hasTeachBack {
+		t.Fatalf("teach-back table before upgrade: %v, error: %v", hasTeachBack, err)
+	}
 	if err := migrations.Up(ctx, url); err != nil {
-		t.Fatalf("Up on the parent schema: %v", err)
+		t.Fatalf("upgrade the parent schema: %v", err)
 	}
-}
-
-// withoutFile hides the migration whose name ends in suffix, leaving the parent branch's schema.
-type withoutFile struct {
-	fs.FS
-	suffix string
-}
-
-func (w withoutFile) Open(name string) (fs.File, error) {
-	if strings.HasSuffix(name, w.suffix) {
-		return nil, fs.ErrNotExist
+	if err := conn.QueryRowContext(ctx, teachBackTableExists).Scan(&hasTeachBack); err != nil || !hasTeachBack {
+		t.Fatalf("teach-back table after upgrade: %v, error: %v", hasTeachBack, err)
 	}
-	return w.FS.Open(name)
-}
-
-func (w withoutFile) ReadDir(name string) ([]fs.DirEntry, error) {
-	entries, err := fs.ReadDir(w.FS, name)
-	return slices.DeleteFunc(entries, func(e fs.DirEntry) bool { return strings.HasSuffix(e.Name(), w.suffix) }), err
 }
