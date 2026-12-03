@@ -43,6 +43,7 @@
 - [ ] 7.2 Integration: deny-list test for revision numbers and spend-order arrows in learner copy
 - [ ] 7.3 Unit: course tile states; disclosure keeps version text in the DOM
 - [ ] 7.4 Code: Courses H1 and tiles, create focused shell, marketplace search and empty state
+- [ ] 7.5 Review follow-ups F3–F6 (Characters): `CourseCast.tsx:54`, `:135` map errors to learner copy with Retry instead of raw `err.message`; `CharacterLibrary.tsx:275-283` list-load 503 shows an error state with a working Retry; `invalid_spec` titled "Check this character" with per-field messages and no codes; edit errors render inside the form and are visible at 390
 
 ## 8. UI-9 Wallet
 - [ ] 8.1 E2E: one available figure, daily meter, activity rows with N4 labels and no UUIDs, Pricing details disclosure; `pricing_version_exposed` fires
@@ -62,6 +63,8 @@
 - [ ] 10.3 Unit: dark token mapping for fields and chips
 - [ ] 10.4 Code: dark fixes, Quick notes empty state with icon and Buo, settings layout
 - [ ] 10.5 Bug on main: `LessonTest.tsx:461` finish heading and "Back to your path" use mode tokens instead of inline `#2B2B2B` / white; `NotesPage.tsx` inline styles (about 40 raw hexes) move to token classes so note actions render on dark surfaces; axe in dark covers the finish screen and the note detail
+- [ ] 10.6 Review follow-ups F1, F2: `NotesPage.tsx:536` hidden label uses the clip-based visually-hidden class (no `left:-9999px`) so Arabic Notes is not blank at 390; Notes list themed from mode tokens in dark
+- [ ] 10.7 Review follow-up F7: `LandingShell.tsx:11` own preferences provider replaced by one signed-out provider covering landing, sign-in chat and share preview; e2e picks Arabic on landing and asserts `dir=rtl` and Arabic copy on sign-in and share preview
 
 ## 11. UI-12 Motion (last)
 - [ ] 11.1 E2E: reduced motion (OS or setting, stricter wins) renders end states; no animation outside M1–M5

@@ -1,6 +1,6 @@
 # E22: UI redesign — bring the live app back to the canvas
 
-> Owner-approved (decisions below). Not filed yet: issues follow after the owner reviews the canvas boards. Proposed labels: `epic`, `area:client`, `area:design`. Each ticket below is a proposed sub-issue with labels `area:client` (+ `area:design` where boards change) and `ready-for-agent` once the OpenSpec change exists. Per `docs/agents/issue-tracker.md`, the next step is an OpenSpec change (proposed id `ui-redesign-canvas-parity`), `openspec validate --strict`, then `/to-tickets`.
+> Owner-approved (decisions below). Filed as GitHub issues after the design PR (#472) merged: one `epic` issue with UI-1..UI-12 as sub-issues. Labels: `epic`, `area:client`, `area:design`. Each ticket below is a proposed sub-issue with labels `area:client` (+ `area:design` where boards change) and `ready-for-agent` once the OpenSpec change exists. Per `docs/agents/issue-tracker.md`, the next step is an OpenSpec change (proposed id `ui-redesign-canvas-parity`), `openspec validate --strict`, then `/to-tickets`.
 
 Spec: [`openspec/changes/ui-redesign-canvas-parity`](../../../../openspec/changes/ui-redesign-canvas-parity/proposal.md). Design: canvas page **E22 UI redesign** (`docs/design/canvas/E22-*.dc.html`), renders in [boards/](boards/), frame crops in [after/](after/), side-by-side in [boards/E22-BeforeAfter.png](boards/E22-BeforeAfter.png). Evidence: [audit.md](audit.md), screenshots in `screenshots/` (paths below are relative to this folder).
 
@@ -68,6 +68,20 @@ Found while capturing "before" shots for the 2026-12 UI PR review (#454, #416). 
 | B2. "Lesson complete!" heading is inline `#2B2B2B`, invisible in dark; "Back to your path" stays a white button in dark | `apps/client/src/features/lessontest/LessonTest.tsx:461` | UI-11 (UI-7 owns the finish redesign) | `screenshots/bug-finish--desktop-dark.png`, `screenshots/bug-finish--mobile-dark.png` | [after/ui11-finish-desktop-dark.png](after/ui11-finish-desktop-dark.png), [after/ui11-finish-phone-dark.png](after/ui11-finish-phone-dark.png) |
 | B3. About 40 raw hexes in 81 inline style blocks; "Back to notes", "Export markdown" and "Delete" render white in dark | `apps/client/src/features/notes/NotesPage.tsx` | UI-11 | `screenshots/bug-note-detail--mobile-dark.png` | [after/ui11-note-detail-phone-dark.png](after/ui11-note-detail-phone-dark.png) |
 | B4. Empty "TUTOR:" persona chip when the cast list is empty | `apps/client/src/features/chat/TutorChat.tsx` | UI-6 | `screenshots/bug-tutor-chip--mobile-light.png` | [after/ui06-tutor-test-phone.png](after/ui06-tutor-test-phone.png) |
+
+### Follow-ups from PR review
+
+Found in reviews of the 2026-12 client PRs (guided chats #424 and the UI PRs). Line numbers are as of main `20925e61`; re-check before editing. Each one is folded into the sub-issue that owns the view.
+
+| Follow-up | Where | Sub-issue |
+| --- | --- | --- |
+| F1. Arabic Notes page blank on phones: the visually hidden "Search notes" label uses `position:absolute; left:-9999px`, which in RTL widens the scroll area so the page scrolls to empty space | `apps/client/src/features/notes/NotesPage.tsx:536` | UI-11 |
+| F2. Notes list not themed for dark mode (list rows, search field, chips) | `apps/client/src/features/notes/NotesPage.tsx` | UI-11 |
+| F3. Course Cast shows raw `err.message` to learners | `apps/client/src/features/characters/CourseCast.tsx:54`, `:135` | UI-8 |
+| F4. Character library: a 503 on list load says "Try again" with no action beside it | `apps/client/src/features/characters/CharacterLibrary.tsx:275-283` (alert block `:204-227`) | UI-8 |
+| F5. Character library: local validation error is too vague (reported in review as "Character request failed") and the message starts with the code `invalid_spec:` | `apps/client/src/features/characters/CharacterLibrary.tsx:103-107` | UI-8 |
+| F6. Character library: the edit alert renders above the list, off-screen above the edit form at 390 | `apps/client/src/features/characters/CharacterLibrary.tsx:204`, form `:275` | UI-8 |
+| F7. Signed-out locale split: `LandingShell` mounts its own `UiPreferencesProvider`, so choosing Arabic on landing sets `dir=rtl` but the sign-in chat and share preview stay English | `apps/client/src/features/landing/LandingShell.tsx:11` | UI-11 (no existing issue found with `gh issue list --search LandingShell`) |
 
 ## Sub-issues
 
@@ -167,13 +181,18 @@ Order is the suggested build order. UI-1 and UI-2 unblock most others.
 
 ### UI-8: Courses and create flow — one path to a new course
 
-- **Views**: Courses `/courses` (My courses / Discover), Create `/courses/create` (brief, preview, outline, confirm), Marketplace `/marketplace`.
+- **Views**: Courses `/courses` (My courses / Discover), Create `/courses/create` (brief, preview, outline, confirm), Marketplace `/marketplace`, Character library and Course Cast (review follow-ups F3–F6).
 - **Current**: Courses has no H1, shows example courses above enrolled ones under "My courses", two full-width primaries per example card, "Remove course" as plain text, a dashed unselected tab, and a floating mobile "Create a course" covering cards. Create starts with ~600px of empty space above the first bubble, an unlabeled sparkle icon button, step 4 is a wall of muted lines with internal terms and two primaries with text wedged between buttons; the check-in toast covers the actions. Marketplace "SEARC/H" wraps, empty state reads "This course isn't available.", full-width Retry primary.
 - **Target**: `canvas/S03-Courses.png`: H1 "Courses", enrolled course tiles (`Card / course tile`) with progress first, example courses only as the empty state when the learner has no course, otherwise in Discover (owner decision 2), one "Create a course" primary in the header. `canvas/S04-Create.png`: guided chat column anchored to the top with `C14 Guided chat` and the `C15 Live summary` panel beside it ≥75rem, stepper Brief · Preview · Outline · Create, confirm step as a plain cost summary card (`Wallet / offer`: "Up to 55 credits from your daily and purchased credits; unused credits return") with one primary. Marketplace: label-sized Search, empty state "No courses match. Create this course" per E15-Market.
 - **Acceptance**:
   - No revision numbers or spend-order arrows in learner copy (deny-list test). The pricing version moves into a "Pricing details" disclosure and `pricing_version_exposed` / `action_quote_shown` still fire when the quote is shown (owner decision 4).
   - One primary per create step; F2 flow green; `courses-*` e2e specs green.
 - **Analytics at risk**: `example_courses_viewed`, `action_quote_shown`, `pricing_version_exposed`.
+- **Follow-ups from PR review (F3–F6)**:
+  - F3 `CourseCast.tsx:54`, `:135`. Current: `setError(err.message)` shows server and network text verbatim. Target: map errors to learner copy ("Couldn't load the cast. Check your connection and retry.") with a Retry button; raw text only in the console/Sentry. Acceptance: unit test that a thrown `Error("upstream 503: …")` renders the mapped copy, not the message.
+  - F4 `CharacterLibrary.tsx:275-283` (alert `:204-227`). Current: a 503 on list load says "Try again" with no action next to it. Target: list-load failure renders an inline error state in the list slot with a "Retry" button that reloads; copy says what failed. Acceptance: integration test mocks a 503 on list, asserts the error state has a working Retry that loads the list.
+  - F5 `CharacterLibrary.tsx:103-107`. Current: local `invalid_spec` validation reads as a vague request failure ("Character request failed" in review) and prefixes the code. Target: title "Check this character" with the specific field problems listed next to the fields; no error codes in learner copy. Acceptance: unit test for an invalid draft asserts the new title, per-field messages, and no `invalid_spec` text.
+  - F6 `CharacterLibrary.tsx:204`, form `:275`. Current: the edit alert renders at the top of the library, off-screen above the edit form at 390. Target: edit errors render inside the form above the actions and receive focus. Acceptance: e2e at 390 asserts the alert is in the viewport after a failed save.
 - **Before**: `screenshots/s03-courses--desktop-light.png`, `screenshots/s03-courses--mobile-dark.png`, `screenshots/s04-create-start--desktop-light.png`, `screenshots/flows/F2-07-creation-cost.png`, `screenshots/e15-market--desktop-light.png`
 - **After**: `docs/design/canvas/E22-UI08-Courses-Create.dc.html` ([render](boards/E22-UI08-Courses-Create.png))
 
@@ -203,7 +222,7 @@ Order is the suggested build order. UI-1 and UI-2 unblock most others.
 
 ### UI-11: Dark mode and settings pass
 
-- **Views**: Quick notes (list and note detail), Bookmarks, Settings, lesson finish, plus every route in dark at 1440/390.
+- **Views**: Quick notes (list and note detail), Bookmarks, Settings, lesson finish, signed-out landing locale, plus every route in dark at 1440/390.
 - **Current**: Quick notes H1 and empty-state heading near-invisible in dark, search field and "Not reviewed" chip stay light, white divider, `📝` empty icon. Settings has no H1, tabs wrap to two rows at 1440, the theme segmented control has no label and the Language label floats right of it, native selects, a detached Save bar. Bugs on main: (B2) the finish heading "Lesson complete!" is inline `#2B2B2B` (`LessonTest.tsx:461`), invisible in dark, and "Back to your path" stays a white button; (B3) `NotesPage.tsx` has 81 inline style blocks with about 40 raw hexes, so "Back to notes", "Export markdown" and "Delete" render white in dark.
 - **Target**: all colors from mode tokens (`color.dark`), no `#fff`/`#F5F5F5` literals; Notes list + detail per `canvas/S21-Notes.png` with an `Icon` empty state and Buo line; note actions as secondary buttons on `--surface`, Delete with `--danger` text (B3). Finish heading and actions from mode tokens (B2; UI-7 owns the finish layout). Settings per `canvas/S23-Settings.png`: H1 "Settings", tabs Appearance / Lessons & audio / Reminders / Privacy & social / Plan & account, label-left rows (Theme: System Light Dark; Language; Reduce motion with its explanation; Text size), save inline per section or autosave with toast.
 - **Acceptance**:
@@ -211,6 +230,10 @@ Order is the suggested build order. UI-1 and UI-2 unblock most others.
   - Text/background pairs only from the contrast table in `design-system.md`.
   - F10 flow green.
   - B2 and B3: no inline color literals left in `LessonTest.tsx` or `NotesPage.tsx`; axe in dark covers the finish screen and the note detail.
+- **Follow-ups from PR review (F1, F2, F7)**:
+  - F1 `NotesPage.tsx:536`. Current: "Search notes" label is hidden with `position:absolute; left:-9999px`; in Arabic (RTL) at 390 the page scrolls to the empty off-screen area and looks blank. Target: use the shared visually-hidden class (clip pattern, no offset) for every hidden label. Acceptance: e2e with locale `ar` at 390 asserts the Notes H1 is in the viewport and `scrollWidth <= clientWidth`; grep for `-9999px` in `apps/client/src` returns 0.
+  - F2 `NotesPage.tsx` (list). Current: Notes list rows, search field and chips keep light colors in dark. Target: list uses mode tokens per `canvas/S21-Notes.png` dark frames. Acceptance: covered by the dark axe scan on Quick notes (list and detail).
+  - F7 `LandingShell.tsx:11`. Current: landing wraps itself in its own `UiPreferencesProvider`, so a locale chosen on landing sets `dir=rtl` only there; the sign-in chat and share preview render English. Target: one signed-out preferences provider above landing, sign-in and share preview, persisting the chosen locale until sign-in, then handing it to account preferences. Acceptance: e2e picks Arabic on landing, opens sign-in and a share preview, asserts `dir=rtl` and Arabic copy on both.
 - **Before**: `screenshots/s21-notes--desktop-dark.png`, `screenshots/s21-notes--mobile-dark.png`, `screenshots/s23-settings--desktop-light.png`, `screenshots/bug-finish--desktop-dark.png` (B2), `screenshots/bug-note-detail--mobile-dark.png` (B3)
 - **After**: `docs/design/canvas/E22-UI11-Dark-Settings.dc.html` ([render](boards/E22-UI11-Dark-Settings.png)); B2 frames [after/ui11-finish-desktop-dark.png](after/ui11-finish-desktop-dark.png), [after/ui11-finish-phone-dark.png](after/ui11-finish-phone-dark.png); B3 frame [after/ui11-note-detail-phone-dark.png](after/ui11-note-detail-phone-dark.png)
 
