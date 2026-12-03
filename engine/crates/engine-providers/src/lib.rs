@@ -1,5 +1,6 @@
 pub mod decisions;
 pub mod elevenlabs;
+pub mod openrouter_tts;
 pub mod state;
 use anyhow::{Context, Result, bail};
 use async_trait::async_trait;

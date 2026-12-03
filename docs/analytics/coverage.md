@@ -44,6 +44,9 @@ Common properties are `source` (emitting tier), `platform`, and `app_version`. T
 | `landing_video_completed` | landing | `apps/client/src/features/landing/analytics.ts` | yes: `target` only, no identity | `landing.test.tsx` (anonymous, silent after opt-out) | Covered |
 | `landing_cta_clicked` | landing | `apps/client/src/features/landing/analytics.ts` | yes: `target` only, no identity | `landing.test.tsx` (anonymous, silent after opt-out) | Covered |
 | `edge_public_read` | Cloudflare offload | `services/api/internal/sharing/edge_read.go` | `surface`, `read_path`, `cache_status`, `outcome`, common fields. Only a consented viewer resolved by Go is eligible. | `services/api/internal/analytics/edge_public_read_test.go` | ok |
+| `narration_generated`, `narration_cache_hit`, `narration_failed` | analytics, narration | `services/api/internal/narration/service.go` | Applies `provider`, `model`, `timing_source`, `fallback_used` and bounded `reason_code` where available, plus existing identifiers and counts | CF-02 API E2E and narration analytics tests | ok |
+| `narration_budget_exhausted` | analytics, narration | `services/api/internal/narration/budget.go`, `openrouter_budget.go` | Provider/model, bounded reason, and provider-specific character or USD nanodollar totals | Narration budget integration tests | ok |
+| `$ai_generation` (`feature=narration`) | analytics, narration | `services/api/internal/credits/reservations.go` | Actual provider/model, estimated or vendor timing, fallback, latency, attempted characters, cost and bounded reason. No content | CF-02 API E2E and pricing integration | ok |
 
 ## Dashboards
 

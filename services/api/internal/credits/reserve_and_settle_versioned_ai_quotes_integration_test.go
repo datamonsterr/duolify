@@ -371,6 +371,29 @@ func TestVersionedReservationTransactions(t *testing.T) {
 		if _, e = service.Settle(ctx, owner, lessonJob.ID, []*enginev1.Usage{lessonUsage}); e != nil {
 			t.Fatal(e)
 		}
+		// One narration event carries the quality warning and the narration route properties together.
+		narrationQuote, e := quotes.Create(ctx, owner, pricing.QuoteInput{Action: "narration", NarrationCharacters: 100, Voice: "default"})
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = quotes.Accept(ctx, owner, narrationQuote.ID); e != nil {
+			t.Fatal(e)
+		}
+		if _, err = database.Pool.Exec(ctx, `INSERT INTO credit_entries(learner_id,amount,kind,reference,pricing_version) VALUES($1,$2,'purchase','narration-warning-fixture',$3)`, owner, narrationQuote.AudioCeiling+narrationQuote.ContentCeiling, narrationQuote.PricingVersion); err != nil {
+			t.Fatal(err)
+		}
+		narrationJob, e := service.Reserve(ctx, owner, narrationQuote.ID)
+		if e != nil {
+			t.Fatal(e)
+		}
+		narrationUsage := &enginev1.Usage{
+			Provider: "elevenlabs", Model: narrationQuote.Policy.AudioModel, NarrationCharacters: 100, Attempt: 1,
+			Component: "audio", Delivered: true, TimingSource: "estimated", FallbackUsed: true,
+			QualityWarnings: []string{"narration_wpm"},
+		}
+		if _, e = service.Settle(ctx, owner, narrationJob.ID, []*enginev1.Usage{narrationUsage}); e != nil {
+			t.Fatal(e)
+		}
 		type captured struct {
 			Event      string         `json:"event"`
 			DistinctID string         `json:"distinct_id"`
@@ -432,7 +455,7 @@ func TestVersionedReservationTransactions(t *testing.T) {
 			t.Fatalf("delivered=%d want=%d", len(capturedEvents), want)
 		}
 		names := map[string]bool{}
-		warned := 0
+		warned, narrated := 0, 0
 		for _, event := range capturedEvents {
 			names[event.Event] = true
 			if event.DistinctID != owner || event.Properties["source"] != "api" || event.Properties["platform"] != "web" || event.Properties["app_version"] == nil {
@@ -444,7 +467,16 @@ func TestVersionedReservationTransactions(t *testing.T) {
 					t.Fatalf("private metadata: %s", raw)
 				}
 			}
-			if event.Event == "$ai_generation" && event.Properties["feature"] == "lesson_content" {
+			if event.Event == "$ai_generation" && event.Properties["feature"] == "narration" {
+				warnings, _ := event.Properties["quality_warnings"].([]any)
+				if len(warnings) != 1 || warnings[0] != "narration_wpm" ||
+					event.Properties["provider"] != "elevenlabs" || event.Properties["model"] != narrationUsage.Model ||
+					event.Properties["timing_source"] != "estimated" || event.Properties["fallback_used"] != true ||
+					event.Properties["narration_characters"] != float64(narrationUsage.NarrationCharacters) {
+					t.Fatalf("narration event lost quality warnings or route properties: %v", event.Properties)
+				}
+				narrated++
+			} else if event.Event == "$ai_generation" && event.Properties["feature"] == "lesson_content" {
 				warnings, _ := event.Properties["quality_warnings"].([]any)
 				if len(warnings) != 1 || warnings[0] != "visible_words" {
 					t.Fatalf("lesson quality_warnings = %v, want [visible_words]", warnings)
@@ -454,8 +486,8 @@ func TestVersionedReservationTransactions(t *testing.T) {
 				t.Fatalf("unexpected quality_warnings on %s: %v", event.Event, event.Properties)
 			}
 		}
-		if warned != 1 {
-			t.Fatalf("delivered %d lesson warning events, want 1", warned)
+		if warned != 1 || narrated != 1 {
+			t.Fatalf("delivered %d lesson and %d narration warning events, want 1 each", warned, narrated)
 		}
 		for _, name := range []string{"credits_reserved", "credits_settled", "credits_released", "credits_insufficient", "credits_exhausted", "$ai_generation"} {
 			if !names[name] {

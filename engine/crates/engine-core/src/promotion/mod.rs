@@ -524,6 +524,10 @@ pub const SOURCES: &[(&str, &str)] = &[
         include_str!("../../../engine-eval/src/live.rs"),
     ),
     (
+        "engine-eval/src/narration_openrouter.rs",
+        include_str!("../../../engine-eval/src/narration_openrouter.rs"),
+    ),
+    (
         "engine-eval/src/runner.rs",
         include_str!("../../../engine-eval/src/runner.rs"),
     ),
@@ -722,6 +726,14 @@ pub const SOURCES: &[(&str, &str)] = &[
         "engine-providers/src/elevenlabs.rs",
         include_str!("../../../engine-providers/src/elevenlabs.rs"),
     ),
+    (
+        "engine-providers/src/openrouter_tts.rs",
+        include_str!("../../../engine-providers/src/openrouter_tts.rs"),
+    ),
+    (
+        "engine/config/narration-openrouter.json",
+        include_str!("../../../../config/narration-openrouter.json"),
+    ),
 ];
 
 /// Source files that never shape a model call (backups, pricing tables, this gate itself).
@@ -885,6 +897,7 @@ pub struct Summary {
     pub passed_tasks: Vec<String>,
     /// Evidence-exempt tasks the run skipped; they stay open (`EVIDENCE_EXEMPT_TASKS`).
     pub exempt_tasks: Vec<String>,
+    narration_models: Vec<String>,
 }
 
 impl Gate {
@@ -922,6 +935,7 @@ impl Gate {
                 dataset_revision: String::new(),
                 passed_tasks: tasks.iter().map(|t| t.to_string()).collect(),
                 exempt_tasks: Vec::new(),
+                narration_models: Vec::new(),
             }),
         }
     }
@@ -934,6 +948,19 @@ impl Gate {
             .iter()
             .chain(&summary.exempt_tasks)
             .any(|t| t == task)
+        {
+            Ok(())
+        } else {
+            Err(Denial::TaskNotPromoted)
+        }
+    }
+
+    /// OpenRouter speech needs model-specific audio and timing evidence on the pinned dataset.
+    pub fn check_narration_model(&self, model: &str) -> Result<(), Denial> {
+        self.check("lesson_narration")?;
+        let summary = self.run.as_ref().map_err(Clone::clone)?;
+        if summary.dataset == "verified-by-caller"
+            || summary.narration_models.iter().any(|m| m == model)
         {
             Ok(())
         } else {
@@ -1072,6 +1099,14 @@ fn evaluate(
             .into_iter()
             .filter(|(task, _)| !report.task_reports.contains_key(task))
             .map(|(task, _)| task)
+            .collect(),
+        narration_models: report
+            .results
+            .into_iter()
+            .filter(|r| {
+                r.passed && r.task == "lesson_narration" && r.id.starts_with("openrouter-tts-live-")
+            })
+            .flat_map(|r| r.served_models)
             .collect(),
     })
 }

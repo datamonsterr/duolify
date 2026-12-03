@@ -2,6 +2,7 @@ pub mod analytics;
 pub mod compare;
 pub mod judge;
 pub mod live;
+mod narration_openrouter;
 pub mod overrides;
 pub mod parity;
 pub mod report;
