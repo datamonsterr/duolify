@@ -461,7 +461,21 @@ export function useTutor(
         if (opened) {
           const typed = error instanceof TutorStreamError ? error : undefined;
           const cut = !typed || typed.interrupted;
-          if (received && (aborted || cut)) {
+          // A connection cut before the first token may still have started the turn on the server:
+          // look it up by key instead of handing the message back as a draft.
+          const started =
+            !received && cut && !aborted && attempt
+              ? await service.turn(courseId, attempt.key).catch(() => null)
+              : null;
+          if (started) {
+            update({
+              status: started.message?.status ?? "interrupted",
+              reason: typed?.code ?? started.end_reason,
+              ...(started.message
+                ? { id: started.message.id, content: started.message.content }
+                : {}),
+            });
+          } else if (received && (aborted || cut)) {
             // The server stored the prefix: take its id, text and status as the truth.
             const stored = attempt
               ? await service.turn(courseId, attempt.key)
