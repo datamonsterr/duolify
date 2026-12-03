@@ -48,7 +48,7 @@ One term, one meaning. Use these words in code, specs and UI copy.
 | **Promotion evidence** | The committed live eval report (`evals/promotion/live-report.json`) a deployed engine embeds; a live AI feature runs only when its task passed in it for the same build (ADR 0019). |
 | **API** | `services/api`, the Go service that clients call. |
 | **Engine** | `engine/`, the Rust service that runs AI agents. Only the API calls it. |
-| **AI Gateway** | The authenticated Cloudflare gateway the Engine can use for the configured LLM provider's chat requests (Z.ai or OpenRouter, `LLM_GATEWAY_URL`), with request-level logging and cache controls. Transport only: provenance stays `LLM_BASE_URL`. |
+| **AI Gateway** | The authenticated Cloudflare gateway the Engine can use for the configured LLM provider's chat requests (Z.ai or OpenRouter, `LLM_GATEWAY_URL`), with request logging and cache off. Transport only: provenance stays `LLM_BASE_URL`. |
 | **Edge Worker** | A Duolify service on Cloudflare Workers for eligible public reads or authenticated Edge chat transport. |
 | **Hyperdrive** | The Cloudflare binding that gives the Edge Worker pooled read-only access to eligible public projections in private Postgres over Cloudflare Tunnel. |
 | **Durable Object** | A Cloudflare instance that coordinates live chat connections for one Learner session. Go and Postgres own the durable turn records. |

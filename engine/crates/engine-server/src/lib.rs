@@ -177,28 +177,16 @@ fn usage(c: &Completion) -> Option<pb::Usage> {
     usage_estimated(c, false)
 }
 fn llm_transport(transport: Option<engine_core::LlmTransport>) -> Option<pb::LlmTransport> {
-    use engine_core::{GatewayCacheStatus, GatewayReason, LlmTransport};
+    use engine_core::{GatewayReason, LlmTransport};
     use pb::llm_transport::{CacheStatus, Reason, Route};
-    let (route, cache, reason, may_bill) = match transport? {
-        LlmTransport::Gateway(cache) => (Route::Gateway, cache, None, false),
-        LlmTransport::Direct {
-            fallback_reason,
-            gateway_may_bill,
-        } => (
-            Route::Direct,
-            GatewayCacheStatus::Bypass,
-            fallback_reason,
-            gateway_may_bill,
-        ),
+    let (route, reason) = match transport? {
+        LlmTransport::Gateway => (Route::Gateway, None),
+        LlmTransport::Direct(reason) => (Route::Direct, Some(reason)),
     };
     Some(pb::LlmTransport {
         route: route as i32,
-        gateway_cache_status: match cache {
-            GatewayCacheStatus::Hit => CacheStatus::Hit,
-            GatewayCacheStatus::Miss => CacheStatus::Miss,
-            GatewayCacheStatus::Bypass => CacheStatus::Bypass,
-            GatewayCacheStatus::Unknown => CacheStatus::Unknown,
-        } as i32,
+        // The gateway cache is off for every request (CF-01).
+        gateway_cache_status: CacheStatus::Bypass as i32,
         gateway_fallback: reason.is_some(),
         gateway_reason: match reason {
             None => Reason::None,
@@ -206,7 +194,6 @@ fn llm_transport(transport: Option<engine_core::LlmTransport>) -> Option<pb::Llm
             Some(GatewayReason::Unavailable) => Reason::Unavailable,
             Some(GatewayReason::TransportError) => Reason::TransportError,
         } as i32,
-        gateway_may_bill: may_bill,
     })
 }
 fn usage_estimated(c: &Completion, estimated: bool) -> Option<pb::Usage> {

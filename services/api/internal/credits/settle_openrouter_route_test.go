@@ -70,26 +70,27 @@ func TestSettlementAcceptsEveryModelOfALongerRouteAndIgnoresCycles(t *testing.T)
 	}
 }
 
-func TestGatewayRetryReservesPossibleUpstreamCostWithoutChangingCredits(t *testing.T) {
+func TestGatewayFailureIsOneQuotedAttemptAndTheDirectRetryAnother(t *testing.T) {
 	q := routeQuote()
-	u := contentUsage("tencent/hy4-flash", false, 1000, 400)
-	usage := []*enginev1.Usage{u}
-	baseline, err := credits.CalculateSettlement(q, usage)
-	if err != nil {
-		t.Fatal(err)
+	// A failed gateway leg reports unknown usage: it reserves a whole worst-case attempt.
+	failed := &enginev1.Usage{
+		Provider: "openrouter", Model: "tencent/hy4-flash", Attempt: 1, Component: "content", UsageUnavailable: true,
+		LlmTransport: &enginev1.LlmTransport{Route: enginev1.LlmTransport_ROUTE_GATEWAY, GatewayReason: enginev1.LlmTransport_REASON_NONE},
 	}
-	u.LlmTransport = &enginev1.LlmTransport{
-		Route: enginev1.LlmTransport_ROUTE_DIRECT, GatewayFallback: true,
-		GatewayReason: enginev1.LlmTransport_REASON_TIMEOUT, GatewayMayBill: true,
+	direct := contentUsage("z-ai/glm-5.3-flash", true, 1000, 400)
+	direct.Attempt = 2
+	direct.LlmTransport = &enginev1.LlmTransport{
+		Route: enginev1.LlmTransport_ROUTE_DIRECT, GatewayFallback: true, GatewayReason: enginev1.LlmTransport_REASON_TIMEOUT,
 	}
 	worst := q.WorstRate()
-	possibleCost := q.Bounds["input_tokens"]*max(worst.Input, worst.CacheWrite, worst.CacheRead) + q.Bounds["output_tokens"]*worst.Output
-	got, err := credits.CalculateSettlement(q, usage)
-	if err != nil || got.CostNanos != baseline.CostNanos+possibleCost || got.ContentSpent != baseline.ContentSpent {
-		t.Fatalf("transport fallback settlement: %+v, %v; baseline %+v", got, err, baseline)
+	possible := q.Bounds["input_tokens"]*max(worst.Input, worst.CacheWrite, worst.CacheRead) + q.Bounds["output_tokens"]*worst.Output
+	got, err := credits.CalculateSettlement(q, []*enginev1.Usage{failed, direct})
+	if err != nil || got.CostNanos != possible+1000*40+400*79 {
+		t.Fatalf("gateway then direct: %+v, %v", got, err)
 	}
-	q.Bounds["max_cost_nanos"] = got.CostNanos - 1
-	if _, err := credits.CalculateSettlement(q, usage); err == nil {
-		t.Fatal("expected the existing cost ceiling to include the possible Gateway charge")
+	// A one-attempt quote has no room for the direct retry.
+	q.Bounds["max_attempts"] = 1
+	if _, err := credits.CalculateSettlement(q, []*enginev1.Usage{failed, direct}); err == nil {
+		t.Fatal("expected the direct retry beyond max_attempts to be rejected")
 	}
 }

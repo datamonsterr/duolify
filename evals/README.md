@@ -233,8 +233,8 @@ Ceilings per clip: WER 0.20 (English, Spanish), 0.40 (Vietnamese), 0.50 (the two
 ## LLM gateway transport cases
 
 `fixtures/llm-gateway.json` records synthetic CF-01 cases for the Cloudflare AI Gateway transport
-(`LLM_GATEWAY_URL`): public cache eligibility, private cache bypass, transcription that stays
-direct with ZDR, and recovery before the first stream delta. The provider HTTP and Engine gRPC
+(`LLM_GATEWAY_URL`): a private input that skips the cache, transcription that stays direct with
+ZDR, and a direct next attempt before the first stream delta. The provider HTTP and Engine gRPC
 tests replay them against local servers for Z.ai and OpenRouter, including the mid-stream error
 that must end the reply without replay. They test transport policy, not model quality: eval runs
 (`eval_router`) never use the gateway, so the pinned live cases and the promotion evidence keep

@@ -1460,10 +1460,8 @@ type LlmTransport struct {
 	GatewayCacheStatus LlmTransport_CacheStatus `protobuf:"varint,2,opt,name=gateway_cache_status,json=gatewayCacheStatus,proto3,enum=duolify.engine.v1.LlmTransport_CacheStatus" json:"gateway_cache_status,omitempty"`
 	GatewayFallback    bool                     `protobuf:"varint,3,opt,name=gateway_fallback,json=gatewayFallback,proto3" json:"gateway_fallback,omitempty"`
 	GatewayReason      LlmTransport_Reason      `protobuf:"varint,4,opt,name=gateway_reason,json=gatewayReason,proto3,enum=duolify.engine.v1.LlmTransport_Reason" json:"gateway_reason,omitempty"`
-	// The gateway attempt might have reached a billable upstream before the direct retry.
-	GatewayMayBill bool `protobuf:"varint,5,opt,name=gateway_may_bill,json=gatewayMayBill,proto3" json:"gateway_may_bill,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *LlmTransport) Reset() {
@@ -1522,13 +1520,6 @@ func (x *LlmTransport) GetGatewayReason() LlmTransport_Reason {
 		return x.GatewayReason
 	}
 	return LlmTransport_REASON_UNSPECIFIED
-}
-
-func (x *LlmTransport) GetGatewayMayBill() bool {
-	if x != nil {
-		return x.GatewayMayBill
-	}
-	return false
 }
 
 // Usage is reported on every AI response so the API can settle credits.
@@ -6404,13 +6395,12 @@ const file_duolify_engine_v1_engine_proto_rawDesc = "" +
 	"\rHealthRequest\"H\n" +
 	"\x0eHealthResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1c\n" +
-	"\tproviders\x18\x02 \x03(\tR\tproviders\"\x9c\x05\n" +
+	"\tproviders\x18\x02 \x03(\tR\tproviders\"\xf2\x04\n" +
 	"\fLlmTransport\x12;\n" +
 	"\x05route\x18\x01 \x01(\x0e2%.duolify.engine.v1.LlmTransport.RouteR\x05route\x12]\n" +
 	"\x14gateway_cache_status\x18\x02 \x01(\x0e2+.duolify.engine.v1.LlmTransport.CacheStatusR\x12gatewayCacheStatus\x12)\n" +
 	"\x10gateway_fallback\x18\x03 \x01(\bR\x0fgatewayFallback\x12M\n" +
-	"\x0egateway_reason\x18\x04 \x01(\x0e2&.duolify.engine.v1.LlmTransport.ReasonR\rgatewayReason\x12(\n" +
-	"\x10gateway_may_bill\x18\x05 \x01(\bR\x0egatewayMayBill\"C\n" +
+	"\x0egateway_reason\x18\x04 \x01(\x0e2&.duolify.engine.v1.LlmTransport.ReasonR\rgatewayReason\"C\n" +
 	"\x05Route\x12\x15\n" +
 	"\x11ROUTE_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rROUTE_GATEWAY\x10\x01\x12\x10\n" +

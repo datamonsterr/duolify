@@ -2,8 +2,11 @@ package analytics
 
 import (
 	"math"
+	"reflect"
 	"slices"
 	"testing"
+
+	enginev1 "github.com/datamonsterr/duolify/services/api/gen/duolify/engine/v1"
 )
 
 func TestAIGenerationAllowsOnlyBoundedGatewayProperties(t *testing.T) {
@@ -24,6 +27,17 @@ func TestAIGenerationAllowsOnlyBoundedGatewayProperties(t *testing.T) {
 	for key := range valid {
 		if _, ok := got[key]; ok {
 			t.Errorf("unexpected property %s", key)
+		}
+	}
+}
+
+// With no gateway configured the engine reports no transport, and events stay exactly as before CF-01.
+func TestWithoutGatewayTransportEventsAreUnchanged(t *testing.T) {
+	props := map[string]any{"feature": "chat", "attempt": 1}
+	for _, transport := range []*enginev1.LlmTransport{nil, {}} {
+		got := WithLLMTransport(map[string]any{"feature": "chat", "attempt": 1}, transport)
+		if !reflect.DeepEqual(got, props) {
+			t.Fatalf("transport %v changed the event: %v", transport, got)
 		}
 	}
 }

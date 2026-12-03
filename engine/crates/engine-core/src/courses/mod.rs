@@ -177,6 +177,9 @@ pub async fn process(
         .ok_or_else(|| anyhow::anyhow!("cost overflow"))?;
     let mut attempts = Vec::new();
     let mut reserved = 0_u64;
+    // Behind an AI Gateway each upstream request is one of these attempts; after a gateway-side
+    // failure the next one goes direct, and a 429 ends the loop.
+    let mut gateway_failure: Option<crate::GatewayReason> = None;
     for index in 0..limits.max_attempts {
         if worst > limits.max_cost_nanos.saturating_sub(reserved) {
             break;
@@ -194,27 +197,27 @@ pub async fn process(
             &model.model
         };
         let mut route = model.attempt_route(fallback);
+        route.direct = gateway_failure.is_some();
+        let transport = crate::LlmTransport::for_attempt(provider.as_ref(), gateway_failure);
         let start = Instant::now();
-        let timeout = Duration::from_millis(u64::from(limits.attempt_timeout_ms));
-        route.gateway_budget = Some(crate::GatewayBudget {
-            timeout,
-            may_retry_billable: worst <= limits.max_cost_nanos.saturating_sub(reserved),
-        });
         let completion = tokio::time::timeout(
-            timeout,
+            Duration::from_millis(u64::from(limits.attempt_timeout_ms)),
             provider.complete_route(&route, &prompt, limits.output_tokens),
         )
-        .await
-        .ok();
-        let transport = match &completion {
-            Some(Ok(completion)) => completion.transport,
-            Some(Err(error)) => crate::LlmTransportError::transport(error),
-            None => None,
-        };
-        if transport.is_some_and(crate::LlmTransport::gateway_may_bill) {
-            reserved += worst;
+        .await;
+        let rate_limited =
+            matches!(&completion, Ok(Err(e)) if crate::GatewayError::is_rate_limited(e));
+        if transport == Some(crate::LlmTransport::Gateway) {
+            gateway_failure = match &completion {
+                Ok(Err(e)) => crate::GatewayError::reason(e),
+                Err(_) => Some(crate::GatewayReason::Timeout),
+                Ok(Ok(_)) => None,
+            };
         }
-        let completion = completion.and_then(Result::ok);
+        let completion = completion.ok().and_then(Result::ok).map(|mut c| {
+            c.transport = transport;
+            c
+        });
         let classification = completion
             .as_ref()
             .filter(|c| {
@@ -239,6 +242,9 @@ pub async fn process(
             succeeded: success,
             latency_ms: u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX),
         });
+        if rate_limited {
+            break;
+        }
         if let Some(classification) = classification {
             return Ok(Outcome {
                 result: Some(apply(

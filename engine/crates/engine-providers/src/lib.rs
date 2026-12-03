@@ -6,14 +6,12 @@ pub mod state;
 use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
 use engine_core::{
-    Completion, CompletionStream, GatewayBudget, GatewayCacheStatus, GatewayReason, LlmProvider,
-    LlmTransport, LlmTransportError, Route, StreamEvent,
+    Completion, CompletionStream, GatewayError, GatewayReason, LlmProvider, Route, StreamEvent,
 };
 use futures::{StreamExt, stream};
+use llm_gateway::Gateway;
 pub use llm_gateway::GatewayConfig;
-use llm_gateway::{Gateway, GatewayFailure};
 use serde_json::{Value, json};
-use std::{future::Future, time::Duration};
 
 fn truncation_reason(value: &Value, anthropic: bool) -> Option<&'static str> {
     if anthropic && value["stop_reason"] == "max_tokens" {
@@ -77,8 +75,8 @@ impl HttpProvider {
             gateway: None,
         }
     }
-    /// Routes chat completions through the AI Gateway, with a bounded direct fallback to `url`.
-    /// `None` leaves the provider unchanged.
+    /// Routes chat completions through the AI Gateway; an attempt the bounded caller sends
+    /// direct (`Route::direct`) calls `url`. `None` leaves the provider unchanged.
     pub fn with_gateway(mut self, config: Option<GatewayConfig>) -> Result<Self> {
         if let Some(config) = config {
             if self.anthropic {
@@ -223,101 +221,71 @@ impl HttpProvider {
                 .header("X-Title", "Duolify")
         }
     }
-    /// One chat attempt through the gateway, then at most one direct retry of the same body,
-    /// only for a gateway-side failure before any output, within the route's attempt budget.
-    async fn via_gateway<T, F, Fut>(
+    /// One upstream chat request: through the gateway unless the caller sent this attempt
+    /// direct. Behind a gateway every failure on either leg is a sanitized `GatewayError`, never
+    /// a URL or an upstream reason phrase. Without one this is the plain direct request.
+    async fn send(
         &self,
-        gateway: &Gateway,
         route: &Route,
-        body: &Value,
-        parse: F,
-    ) -> Result<(T, Option<LlmTransport>)>
-    where
-        F: Fn(reqwest::Response, bool) -> Fut,
-        Fut: Future<Output = Result<T>>,
-    {
-        let public = route.gateway_cache_public;
-        let budget = route.gateway_budget.unwrap_or(GatewayBudget {
-            timeout: Duration::from_secs(30),
-            may_retry_billable: true,
-        });
-        let started = tokio::time::Instant::now();
-        let gateway_window = budget.timeout / 2;
-        let response = llm_gateway::try_gateway(gateway_window, async {
-            Ok(self
-                .authorize(gateway.request(body, public))
-                .json(body)
+        input: &str,
+        streaming: bool,
+        max_output: u32,
+    ) -> Result<(reqwest::Response, Leg)> {
+        let Some(gateway) = &self.gateway else {
+            let response = self
+                .request(route, input, streaming, max_output)
                 .send()
-                .await
-                .map_err(reqwest::Error::without_url)?)
-        })
-        .await;
-        let result = match response {
-            Ok(response) => {
-                let remaining = gateway_window.saturating_sub(started.elapsed());
-                let cache = llm_gateway::cache_status(&response, public);
-                match llm_gateway::check_gateway_response(response, remaining).await {
-                    Ok(response) => {
-                        llm_gateway::try_gateway(remaining, async {
-                            Ok((parse(response, true).await?, LlmTransport::Gateway(cache)))
-                        })
-                        .await
-                    }
-                    Err(error) => Err((GatewayFailure::classify(&error), error)),
-                }
-            }
-            Err(error) => Err(error),
+                .await?
+                .error_for_status()?;
+            return Ok((response, Leg::Plain));
         };
-        match result {
-            Ok((value, transport)) => Ok((value, Some(transport))),
-            Err((failure, error)) => {
-                let remaining = budget.timeout.saturating_sub(started.elapsed());
-                if !remaining.is_zero()
-                    && let Some(transport) =
-                        failure.and_then(|failure| failure.fallback(self.name(), budget))
-                {
-                    let direct = async {
-                        let response = self.request_body(body).send().await?.error_for_status()?;
-                        parse(response, false).await
-                    };
-                    let result = tokio::time::timeout(remaining, direct)
-                        .await
-                        .unwrap_or_else(|_| Err(anyhow::anyhow!("direct LLM provider timeout")));
-                    return with_transport(result, transport);
-                }
-                let cache = if public {
-                    GatewayCacheStatus::Unknown
-                } else {
-                    GatewayCacheStatus::Bypass
-                };
-                with_transport(Err(error), LlmTransport::Gateway(cache))
-            }
-        }
-    }
-    fn request_body(&self, body: &Value) -> reqwest::RequestBuilder {
-        self.authorize(self.client.post(&self.url)).json(body)
+        let via_gateway = !route.direct;
+        let body = self.body_model(route, &route.model, input, streaming, max_output);
+        let request = if via_gateway {
+            gateway.request()
+        } else {
+            self.client.post(&self.url)
+        };
+        let response = self
+            .authorize(request)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|error| llm_gateway::send_error(&error, via_gateway))?;
+        let leg = if via_gateway {
+            Leg::Gateway
+        } else {
+            Leg::Direct
+        };
+        Ok((llm_gateway::check(response, via_gateway).await?, leg))
     }
 }
 
-fn with_transport<T>(
-    result: Result<T>,
-    transport: LlmTransport,
-) -> Result<(T, Option<LlmTransport>)> {
-    result
-        .map(|value| (value, Some(transport)))
-        .map_err(|source| LlmTransportError { transport, source }.into())
+/// Which way one chat request went.
+#[derive(Clone, Copy, PartialEq)]
+enum Leg {
+    /// No gateway configured: the request and its errors are exactly as without CF-01.
+    Plain,
+    Gateway,
+    /// Behind a gateway, an attempt the caller sent direct.
+    Direct,
 }
 
-/// A JSON answer; through the gateway, a 200 that carries the gateway's own error is a failure.
-async fn json_response(response: reqwest::Response, via_gateway: bool) -> Result<Value> {
-    let value: Value = response.json().await?;
-    if via_gateway
-        && let Some(reason) = llm_gateway::classify_response(reqwest::StatusCode::OK, &value)
-    {
-        return Err(GatewayFailure::after_send(reason).into());
+impl Leg {
+    fn via_gateway(self) -> bool {
+        self == Self::Gateway
     }
-    Ok(value)
 }
+
+/// A gateway-side failure or rate limit ends a provider chain: the bounded caller decides what
+/// the next upstream request is.
+fn ends_chain(error: &anyhow::Error) -> bool {
+    matches!(
+        GatewayError::of(error),
+        Some(GatewayError::Unavailable(_) | GatewayError::RateLimited)
+    )
+}
+
 /// OpenRouter answers audio on its own path under the same API root as chat completions.
 fn audio_url(chat_url: &str, endpoint: &str) -> String {
     let root = chat_url.find("/api/").map_or(chat_url, |i| &chat_url[..i]);
@@ -385,27 +353,16 @@ impl LlmProvider for HttpProvider {
             for sub in chain {
                 match self.complete_route(&sub, input, max_output).await {
                     Ok(done) => return Ok(done),
+                    Err(e) if ends_chain(&e) => return Err(e),
                     Err(e) => last = Some(e),
                 }
             }
             return Err(last.context("empty model chain")?);
         }
         let model = route.model.as_str();
-        let (value, transport) = match &self.gateway {
-            None => (
-                self.request(route, input, false, max_output)
-                    .send()
-                    .await?
-                    .error_for_status()?
-                    .json::<Value>()
-                    .await?,
-                None,
-            ),
-            Some(gateway) => {
-                let body = self.body_model(route, model, input, false, max_output);
-                self.via_gateway(gateway, route, &body, json_response)
-                    .await?
-            }
+        let value = match self.send(route, input, false, max_output).await? {
+            (response, Leg::Plain) => response.json::<Value>().await?,
+            (response, leg) => llm_gateway::json(response, leg.via_gateway()).await?,
         };
         if let Some(reason) = truncation_reason(&value, self.anthropic) {
             tracing::warn!(model, reason, "provider output truncated");
@@ -497,76 +454,43 @@ impl LlmProvider for HttpProvider {
                     .and_then(|n| u32::try_from(n).ok())
                     .unwrap_or(0)
             },
-            transport,
+            transport: None,
         })
     }
     async fn stream_route(&self, route: &Route, input: &str) -> Result<CompletionStream> {
-        Ok(self.stream_route_with_transport(route, input).await?.0)
-    }
-    async fn stream_route_with_transport(
-        &self,
-        route: &Route,
-        input: &str,
-    ) -> Result<(CompletionStream, Option<LlmTransport>)> {
         if let Some(chain) = self.chain(route) {
             let mut last = None;
             for sub in chain {
-                match self.stream_route_with_transport(&sub, input).await {
+                match self.stream_route(&sub, input).await {
                     Ok(done) => return Ok(done),
+                    Err(e) if ends_chain(&e) => return Err(e),
                     Err(e) => last = Some(e),
                 }
             }
             return Err(last.context("empty model chain")?);
         }
-        let (anthropic, name, model) = (self.anthropic, self.name(), route.model.clone());
-        let Some(gateway) = &self.gateway else {
-            let response = self
-                .request(route, input, true, route.stream_output_tokens.unwrap_or(4096))
-                .send()
-                .await?
-                .error_for_status()?;
-            return Ok((
-                response_stream(response, anthropic, name, model, false),
-                None,
-            ));
-        };
-        let body = self.body_model(route, &route.model, input, true, route.stream_output_tokens.unwrap_or(4096));
-        let (stream, transport) = self
-            .via_gateway(gateway, route, &body, |response, via_gateway| {
-                let model = model.clone();
-                async move {
-                    if via_gateway
-                        && response
-                            .headers()
-                            .get(reqwest::header::CONTENT_TYPE)
-                            .and_then(|value| value.to_str().ok())
-                            .is_some_and(|value| value.starts_with("application/json"))
-                    {
-                        json_response(response, true).await?;
-                        bail!("gateway returned JSON in place of a provider stream");
-                    }
-                    let mut stream = response_stream(response, anthropic, name, model, via_gateway);
-                    // Wait for the first visible event inside the attempt budget. Once it is
-                    // returned, the stream has no retry path: an error after a delta ends it.
-                    let first = stream
-                        .next()
-                        .await
-                        .context("provider stream ended before completion")??;
-                    Ok(Box::pin(stream::once(async { Ok(first) }).chain(stream))
-                        as CompletionStream)
-                }
-            })
-            .await?;
-        let stream = stream.map(move |event| {
-            event.map(|event| match event {
-                StreamEvent::Usage(mut usage) => {
-                    usage.transport = transport;
-                    StreamEvent::Usage(usage)
-                }
-                other => other,
-            })
-        });
-        Ok((Box::pin(stream), transport))
+        let (response, leg) = self.send(route, input, true, route.stream_output_tokens.unwrap_or(4096)).await?;
+        // A gateway that answers JSON in place of a stream reports its own error.
+        if leg.via_gateway()
+            && response
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.starts_with("application/json"))
+        {
+            llm_gateway::json(response, true).await?;
+            return Err(GatewayError::Unavailable(GatewayReason::Unavailable).into());
+        }
+        Ok(response_stream(
+            response,
+            self.anthropic,
+            self.name(),
+            route.model.clone(),
+            leg,
+        ))
+    }
+    fn has_gateway(&self) -> bool {
+        self.gateway.is_some()
     }
     /// OpenRouter `POST /api/v1/audio/transcriptions`: base64 audio, data collection denied and
     /// zero data retention required (ADR 0021). One model per request; the caller owns fallback.
@@ -648,15 +572,16 @@ impl LlmProvider for HttpProvider {
         })
     }
 }
-/// The SSE parser for one chat stream. `via_gateway` adds the gateway's error shapes and skips
-/// empty deltas, so the first event that ends gateway fallback is visible output.
+/// The SSE parser for one chat stream. Behind a gateway, errors are sanitized categories and the
+/// gateway leg also reads the gateway's own error shape.
 fn response_stream(
     response: reqwest::Response,
     anthropic: bool,
     name: &'static str,
     model: String,
-    via_gateway: bool,
+    leg: Leg,
 ) -> CompletionStream {
+    let via_gateway = leg.via_gateway();
     // Served model and reasoning tokens arrive in chunks; share them with the usage event.
     let served = std::sync::Arc::new(std::sync::Mutex::new((None::<String>, 0_u32)));
     let output = stream::unfold(
@@ -712,13 +637,12 @@ fn response_stream(
                             let gateway_error = via_gateway
                                 && v["errors"].as_array().is_some_and(|e| !e.is_empty());
                             if v["type"] == "error" || !v["error"].is_null() || gateway_error {
-                                let error = match via_gateway
-                                    .then(|| {
-                                        llm_gateway::classify_response(reqwest::StatusCode::OK, &v)
-                                    })
-                                    .flatten()
-                                {
-                                    Some(reason) => GatewayFailure::after_send(reason).into(),
+                                let error = match llm_gateway::classify(
+                                    reqwest::StatusCode::OK,
+                                    &v,
+                                    via_gateway,
+                                ) {
+                                    Some(error) => error.into(),
                                     None => anyhow::anyhow!("provider stream error"),
                                 };
                                 return Some((
@@ -773,7 +697,7 @@ fn response_stream(
                             } else {
                                 v["choices"][0]["delta"]["content"].as_str()
                             };
-                            if let Some(text) = delta.filter(|t| !via_gateway || !t.is_empty()) {
+                            if let Some(text) = delta {
                                 return Some((
                                     Ok(StreamEvent::Delta(text.to_owned())),
                                     (bytes, buffer, done, input, output, write, read, emitted),
@@ -814,16 +738,19 @@ fn response_stream(
                         match bytes.next().await {
                             Some(Ok(b)) => buffer.extend_from_slice(&b),
                             Some(Err(e)) => {
-                                let e = if via_gateway { e.without_url() } else { e };
+                                let e = match leg {
+                                    Leg::Plain => e.into(),
+                                    _ => llm_gateway::send_error(&e, via_gateway).into(),
+                                };
                                 return Some((
-                                    Err(e.into()),
+                                    Err(e),
                                     (bytes, buffer, true, input, output, write, read, true),
                                 ));
                             }
                             None => {
                                 return Some((
                                     Err(if via_gateway {
-                                        GatewayFailure::after_send(GatewayReason::TransportError)
+                                        GatewayError::Unavailable(GatewayReason::TransportError)
                                             .into()
                                     } else {
                                         anyhow::anyhow!("provider stream ended before completion")

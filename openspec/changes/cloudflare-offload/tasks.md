@@ -11,13 +11,13 @@ Write and run e2e, integration and then unit tests, in that order. Record each o
 ### Spec
 
 - [AI reliability delta](specs/ai-reliability/spec.md) and [voice-input delta](specs/voice-input/spec.md).
-- [x] Add optional `LLM_GATEWAY_URL` and `LLM_GATEWAY_TOKEN` for the configured LLM provider (Z.ai through a Custom Provider, or OpenRouter), direct `LLM_BASE_URL` by default, separate authenticated Gateway header, per-request logging/cache guards and a bounded direct fallback. Cache only verified non-personal, identical public generation requests. Keep provenance on `LLM_BASE_URL` and eval runs off the gateway. Keep STT provider ZDR and data collection denial, and use direct STT until the Gateway transcription route can meet the contract.
+- [x] Add optional `LLM_GATEWAY_URL` and `LLM_GATEWAY_TOKEN` for the configured LLM provider (Z.ai through a Custom Provider, or OpenRouter), direct `LLM_BASE_URL` by default, separate authenticated Gateway header, logging and cache off on every request, and a direct next attempt within the quote's bounded attempts after a gateway failure (429 terminal). Caching waits for per-request public verification. Keep provenance on `LLM_BASE_URL` and eval runs off the gateway. Keep STT provider ZDR and data collection denial, and use direct STT until the Gateway transcription route can meet the contract.
 
 ### Tests (TDD order)
 
-1. **E2E** `engine/crates/engine-server/tests/ai_gateway_e2e.rs` — boot the Engine with fake Gateway and provider servers (Z.ai and OpenRouter), drive production RPCs for generation, a streamed turn and transcription, assert direct default, direct recovery before first delta, and no second upstream call after a delta.
-2. **Integration** `engine/crates/engine-providers/tests/llm_gateway_routing.rs` and `engine/crates/engine-server/tests/transcribe.rs` — assert outbound path, auth header separation, timeout/error taxonomy, exact public cache opt-in, private cache skip, and identical ZDR payload across routes. Exercise a disabled or unsupported transcription route and the fail-closed privacy controls.
-3. **Unit** `engine/crates/engine-providers/src/llm_gateway/tests.rs` — check URL joining, allowlist and cache key bounds, request classification, redirect handling, non-retryable errors, cancellation and attempt budget.
+1. **E2E** `engine/crates/engine-server/tests/ai_gateway_e2e.rs` — boot the Engine with fake Gateway and provider servers (Z.ai and OpenRouter), drive production RPCs for generation, a streamed turn and transcription, assert direct default, direct recovery before first delta, no second upstream call after a delta, a one-attempt quote with no second upstream request, a terminal 429, and gateway-disabled attempts equal to main.
+2. **Integration** `engine/crates/engine-providers/tests/llm_gateway_routing.rs` and `engine/crates/engine-server/tests/transcribe.rs` — assert outbound path, auth header separation, timeout/error taxonomy without URLs, cache skip on every request, one upstream request per call, and identical ZDR payload across routes. Exercise a disabled or unsupported transcription route and the fail-closed privacy controls.
+3. **Unit** `engine/crates/engine-providers/src/llm_gateway/tests.rs` — check URL joining, the Cloudflare-only host allowlist, request classification and sanitized error text.
 
 ### Acceptance
 
@@ -30,7 +30,7 @@ Extend existing `$ai_generation` with `transport_route`, `gateway_fallback`, `ga
 
 ### Data and backup
 
-There are no new authoritative records. Disposable Gateway cache may hold eligible public results only. STT and private inputs remain transient and excluded from storage, logs, cache and backups.
+There are no new authoritative records. The Gateway cache is off for every request. STT and private inputs remain transient and excluded from storage, logs, cache and backups.
 
 ### AI reliability
 

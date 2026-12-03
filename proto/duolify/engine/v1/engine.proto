@@ -231,8 +231,6 @@ message LlmTransport {
   CacheStatus gateway_cache_status = 2;
   bool gateway_fallback = 3;
   Reason gateway_reason = 4;
-  // The gateway attempt might have reached a billable upstream before the direct retry.
-  bool gateway_may_bill = 5;
 }
 
 // Usage is reported on every AI response so the API can settle credits.

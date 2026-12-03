@@ -731,6 +731,10 @@ pub const SOURCES: &[(&str, &str)] = &[
         include_str!("../../../engine-providers/src/lib.rs"),
     ),
     (
+        "engine-providers/src/llm_gateway/mod.rs",
+        include_str!("../../../engine-providers/src/llm_gateway/mod.rs"),
+    ),
+    (
         "engine-providers/src/elevenlabs.rs",
         include_str!("../../../engine-providers/src/elevenlabs.rs"),
     ),
@@ -751,9 +755,6 @@ pub const EXCLUDED_SOURCES: &[&str] = &[
     "engine-core/src/promotion/mod.rs",
     // Redis cache and breaker for router decisions: they bound spend, never the prompt text.
     "engine-providers/src/state.rs",
-    // Cloudflare AI Gateway transport (LLM_GATEWAY_URL): forwards the request bytes `lib.rs`
-    // builds, and eval runs (`eval_router`) never use it, so it cannot change a live case.
-    "engine-providers/src/llm_gateway/mod.rs",
     // engine-eval: command line, report writing and analytics rows decide nothing about whether a
     // case passed.
     "engine-eval/src/lib.rs",

@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use async_trait::async_trait;
 use futures::Stream;
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, pin::Pin, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, pin::Pin, sync::Arc};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(from = "RawModels")]
@@ -48,7 +48,6 @@ pub struct Model {
     pub endpoint: Option<String>,
     pub zdr: bool,
     pub data_collection: Option<String>,
-    pub gateway_cache_public: bool,
 }
 #[derive(Deserialize)]
 struct RawModel {
@@ -65,8 +64,6 @@ struct RawModel {
     zdr: bool,
     #[serde(default)]
     data_collection: Option<String>,
-    #[serde(default)]
-    gateway_cache_public: bool,
 }
 impl From<RawModel> for Model {
     fn from(raw: RawModel) -> Self {
@@ -84,7 +81,6 @@ impl From<RawModel> for Model {
             endpoint: raw.endpoint,
             zdr: raw.zdr,
             data_collection: raw.data_collection,
-            gateway_cache_public: raw.gateway_cache_public,
         }
     }
 }
@@ -108,18 +104,12 @@ pub struct Route {
     pub system: Option<String>,
     /// Output cap for a quoted stream. Unset preserves the provider's stream default.
     pub stream_output_tokens: Option<u32>,
-    /// Set only on tasks whose entire request is server-identified public content.
-    pub gateway_cache_public: bool,
-    pub gateway_budget: Option<GatewayBudget>,
+    /// Send this attempt to the provider directly, bypassing an AI Gateway: the bounded caller
+    /// sets it on the attempt after a gateway-side failure. Ignored without a gateway.
+    pub direct: bool,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct GatewayBudget {
-    pub timeout: Duration,
-    /// The quote has room for a second attempt even if the first might still be billed.
-    pub may_retry_billable: bool,
-}
-
+/// Why a gateway leg failed before any output, so the next bounded attempt may go direct.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GatewayReason {
@@ -128,65 +118,74 @@ pub enum GatewayReason {
     TransportError,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum GatewayCacheStatus {
-    Hit,
-    Miss,
-    Bypass,
-    Unknown,
-}
-
+/// How one attempt reached the LLM provider when an AI Gateway is configured (`None` without
+/// one). Transport only: provider, model and endpoint provenance stay the configured route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LlmTransport {
-    Gateway(GatewayCacheStatus),
-    Direct {
-        fallback_reason: Option<GatewayReason>,
-        gateway_may_bill: bool,
-    },
+    Gateway,
+    /// Direct to `LLM_BASE_URL` after the previous attempt's gateway failure.
+    Direct(GatewayReason),
 }
 
 impl LlmTransport {
-    pub const DIRECT: Self = Self::Direct {
-        fallback_reason: None,
-        gateway_may_bill: false,
-    };
+    /// Transport of the next attempt on `provider`, after an earlier gateway failure if any.
+    pub fn for_attempt(provider: &dyn LlmProvider, after: Option<GatewayReason>) -> Option<Self> {
+        provider
+            .has_gateway()
+            .then(|| after.map_or(Self::Gateway, Self::Direct))
+    }
+}
 
-    pub fn gateway_may_bill(self) -> bool {
-        matches!(
-            self,
-            Self::Direct {
-                gateway_may_bill: true,
-                ..
+/// Sanitized provider errors on a provider with an AI Gateway: a numeric status and a category,
+/// never a URL, upstream reason phrase or body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GatewayError {
+    /// The gateway leg failed before any output; the next bounded attempt may go direct.
+    Unavailable(GatewayReason),
+    /// HTTP 429 on either leg: terminal, no further attempt.
+    RateLimited,
+    /// Any other non-success HTTP status.
+    Status(u16),
+    /// A transport or body failure on the direct leg.
+    Transport,
+}
+
+impl GatewayError {
+    pub fn of(error: &anyhow::Error) -> Option<&Self> {
+        error.downcast_ref()
+    }
+    /// A gateway-side failure of `error`, when it was one.
+    pub fn reason(error: &anyhow::Error) -> Option<GatewayReason> {
+        match Self::of(error) {
+            Some(Self::Unavailable(reason)) => Some(*reason),
+            _ => None,
+        }
+    }
+    pub fn is_rate_limited(error: &anyhow::Error) -> bool {
+        Self::of(error) == Some(&Self::RateLimited)
+    }
+}
+
+impl std::fmt::Display for GatewayError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unavailable(GatewayReason::Timeout) => f.write_str("gateway timeout"),
+            Self::Unavailable(GatewayReason::Unavailable) => {
+                f.write_str("gateway service unavailable")
             }
-        )
+            Self::Unavailable(GatewayReason::TransportError) => {
+                f.write_str("gateway transport error")
+            }
+            Self::RateLimited => f.write_str("rate_limited (HTTP 429)"),
+            Self::Status(status) => write!(f, "provider answered HTTP {status}"),
+            Self::Transport => f.write_str("provider transport error"),
+        }
     }
 }
 
-#[derive(Debug)]
-pub struct LlmTransportError {
-    pub transport: LlmTransport,
-    pub source: anyhow::Error,
-}
+impl std::error::Error for GatewayError {}
 
-impl std::fmt::Display for LlmTransportError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.source.fmt(formatter)
-    }
-}
-
-impl std::error::Error for LlmTransportError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(self.source.as_ref())
-    }
-}
-
-impl LlmTransportError {
-    pub fn transport(error: &anyhow::Error) -> Option<LlmTransport> {
-        error.downcast_ref::<Self>().map(|error| error.transport)
-    }
-}
 /// A rejected answer and the corrective user message sent after it on the repair attempt.
 #[derive(Debug, Clone, Default)]
 pub struct Repair {
@@ -206,8 +205,7 @@ impl Model {
             data_collection: self.data_collection.clone(),
             system: None,
             stream_output_tokens: None,
-            gateway_cache_public: self.gateway_cache_public,
-            gateway_budget: None,
+            direct: false,
         }
     }
     /// One bounded attempt: exactly one model request, no provider-side chain, so the bounded
@@ -233,8 +231,7 @@ impl Model {
             data_collection: self.data_collection.clone(),
             system: None,
             stream_output_tokens: None,
-            gateway_cache_public: self.gateway_cache_public,
-            gateway_budget: None,
+            direct: false,
         }
     }
 }
@@ -388,6 +385,10 @@ pub trait LlmProvider: Send + Sync {
     fn base_url(&self) -> String {
         String::new()
     }
+    /// True when chat requests go through an AI Gateway (`LLM_GATEWAY_URL`).
+    fn has_gateway(&self) -> bool {
+        false
+    }
     /// True for deterministic fixture backends, whatever route name they serve under. Features
     /// without live evidence (E10-06) run only when both router members are fixtures.
     fn is_fixture(&self) -> bool {
@@ -414,14 +415,6 @@ pub trait LlmProvider: Send + Sync {
     }
     async fn stream_route(&self, route: &Route, input: &str) -> Result<CompletionStream> {
         self.stream(&route.model, input).await
-    }
-    /// [`Self::stream_route`] and the AI Gateway transport it ran on (`None` without a gateway).
-    async fn stream_route_with_transport(
-        &self,
-        route: &Route,
-        input: &str,
-    ) -> Result<(CompletionStream, Option<LlmTransport>)> {
-        Ok((self.stream_route(route, input).await?, None))
     }
     /// Speech to text on the route's audio endpoint. The audio is borrowed for the call only.
     async fn transcribe(
@@ -457,31 +450,68 @@ impl ProviderRouter {
     pub async fn complete(&self, task: &str, input: &str) -> Result<Completion> {
         let model = self.models.tasks.get(task).context("unknown task")?;
         // An empty answer (null content with measured usage) is a failure here: use the fallback.
-        if let Ok(value) = self
+        // Behind an AI Gateway a 429 is terminal and a gateway failure sends the fallback direct.
+        let after = match self
             .primary
             .complete_route(&model.primary_route(), input, 4096)
             .await
-            && !value.text.is_empty()
         {
-            return Ok(value);
-        }
-        self.fallback
-            .complete_route(&model.fallback_route(), input, 4096)
-            .await
+            Ok(mut value) if !value.text.is_empty() => {
+                value.transport = LlmTransport::for_attempt(self.primary.as_ref(), None);
+                return Ok(value);
+            }
+            Ok(_) => None,
+            Err(e) if GatewayError::is_rate_limited(&e) => return Err(e),
+            Err(e) => GatewayError::reason(&e),
+        };
+        let mut route = model.fallback_route();
+        route.direct = after.is_some();
+        let mut value = self.fallback.complete_route(&route, input, 4096).await?;
+        value.transport = LlmTransport::for_attempt(self.fallback.as_ref(), after);
+        Ok(value)
     }
     pub async fn stream(&self, task: &str, input: &str) -> Result<CompletionStream> {
         let model = self.models.tasks.get(task).context("unknown task")?;
-        if let Ok(value) = self
+        let after = match self
             .primary
             .stream_route(&model.primary_route(), input)
             .await
         {
-            return Ok(value);
-        }
-        self.fallback
-            .stream_route(&model.fallback_route(), input)
-            .await
+            Ok(value) => {
+                let transport = LlmTransport::for_attempt(self.primary.as_ref(), None);
+                return Ok(with_transport(value, transport));
+            }
+            Err(e) if GatewayError::is_rate_limited(&e) => return Err(e),
+            Err(e) => GatewayError::reason(&e),
+        };
+        let mut route = model.fallback_route();
+        route.direct = after.is_some();
+        let value = self.fallback.stream_route(&route, input).await?;
+        Ok(with_transport(
+            value,
+            LlmTransport::for_attempt(self.fallback.as_ref(), after),
+        ))
     }
+}
+
+/// Labels a stream's usage event with its attempt's transport; unchanged without a gateway.
+pub fn with_transport(
+    stream: CompletionStream,
+    transport: Option<LlmTransport>,
+) -> CompletionStream {
+    use futures::StreamExt;
+    let Some(transport) = transport else {
+        return stream;
+    };
+    Box::pin(stream.map(move |event| {
+        event.map(|event| match event {
+            StreamEvent::Usage(mut usage) => {
+                usage.transport = Some(transport);
+                StreamEvent::Usage(usage)
+            }
+            other => other,
+        })
+    }))
 }
 pub struct MockProvider;
 #[async_trait]

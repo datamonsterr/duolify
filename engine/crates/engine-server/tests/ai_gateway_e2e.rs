@@ -55,13 +55,12 @@ async fn serve(
         _ => None,
     })
     .unwrap();
-    let gateway_url = gateway.map(|server| format!("{}{}", server.uri(), route.gateway));
-    let gateway = GatewayConfig::parse(
-        cfg.provider,
-        gateway_url.as_deref(),
-        gateway.map(|_| "gateway-token"),
-    )
-    .unwrap();
+    // A local fake gateway goes through the non-env constructor: the environment path only
+    // accepts gateway.ai.cloudflare.com.
+    let gateway = gateway.map(|server| {
+        let url = format!("{}{}", server.uri(), route.gateway);
+        GatewayConfig::for_origin(&url, Some("gateway-token")).unwrap()
+    });
     let router = engine_providers::router_from(
         &cfg,
         Some(format!("{}-key", route.provider)),
@@ -117,6 +116,38 @@ async fn chat_events(client: &mut EngineServiceClient<Channel>) -> Vec<Event> {
     events
 }
 
+fn note(summary: &str) -> ResponseTemplate {
+    ResponseTemplate::new(200).set_body_json(json!({
+        "choices": [{"message": {"content": json!({"summary": summary, "tags": [], "links": []}).to_string()}}],
+        "usage": {"prompt_tokens": 20, "completion_tokens": 10}
+    }))
+}
+
+async fn enrich(
+    client: &mut EngineServiceClient<Channel>,
+    max_attempts: u32,
+) -> pb::EnrichNoteResponse {
+    client
+        .enrich_note(pb::EnrichNoteRequest {
+            note: "Stars".into(),
+            limits: Some(pb::UsageLimits {
+                max_attempts,
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .await
+        .unwrap()
+        .into_inner()
+}
+
+fn route_of(usage: &pb::Usage) -> Option<(transport::Route, transport::Reason)> {
+    usage
+        .llm_transport
+        .as_ref()
+        .map(|t| (t.route(), t.gateway_reason()))
+}
+
 #[tokio::test]
 async fn zai_chat_runs_through_the_gateway_custom_provider_with_separate_credentials() {
     let gateway = MockServer::start().await;
@@ -155,6 +186,7 @@ async fn zai_chat_runs_through_the_gateway_custom_provider_with_separate_credent
     task.abort();
 }
 
+/// The gateway failure is the primary attempt; the direct request is the stream's one fallback.
 #[tokio::test]
 async fn openrouter_gateway_502_recovers_directly_before_the_first_delta() {
     let gateway = MockServer::start().await;
@@ -176,7 +208,7 @@ async fn openrouter_gateway_502_recovers_directly_before_the_first_delta() {
     assert!(
         matches!(events.as_slice(), [Event::Delta(text), Event::Usage(usage)]
         if text == delta && usage.provider == "openrouter"
-            && usage.model == "tencent/hy4-flash" && !usage.fallback_used
+            && usage.model == "z-ai/glm-5.3-flash"
             && usage.llm_transport.as_ref().is_some_and(|t| t.gateway_fallback
                 && t.route() == transport::Route::Direct
                 && t.gateway_reason() == transport::Reason::Unavailable
@@ -188,9 +220,14 @@ async fn openrouter_gateway_502_recovers_directly_before_the_first_delta() {
     let via_direct = direct.received_requests().await.unwrap();
     assert_eq!(via_gateway.len(), 1);
     assert_eq!(via_direct.len(), 1);
-    // The same ZDR payload on both routes; only the gateway leg carries cf-aig headers.
-    assert_eq!(via_gateway[0].body, via_direct[0].body);
-    let body: Value = via_direct[0].body_json().unwrap();
+    // The direct request is the fallback model's attempt: the same messages and privacy flags,
+    // and only the gateway leg carries cf-aig headers.
+    let (sent, body): (Value, Value) = (
+        via_gateway[0].body_json().unwrap(),
+        via_direct[0].body_json().unwrap(),
+    );
+    assert_eq!(sent["messages"], body["messages"]);
+    assert_eq!(sent["provider"], body["provider"]);
     assert_eq!(body["provider"]["data_collection"], "deny");
     assert!(
         via_direct[0]
@@ -228,6 +265,134 @@ async fn zai_gateway_error_after_a_delta_never_replays_the_stream() {
     );
     assert!(direct.received_requests().await.unwrap().is_empty());
     assert_eq!(gateway.received_requests().await.unwrap().len(), 1);
+    task.abort();
+}
+
+#[tokio::test]
+async fn a_gateway_rate_limit_ends_the_chat_without_a_direct_request() {
+    let gateway = MockServer::start().await;
+    let direct = MockServer::start().await;
+    Mock::given(path(format!("{ZAI_GATEWAY}{CHAT}")))
+        .respond_with(ResponseTemplate::new(429))
+        .mount(&gateway)
+        .await;
+    let (mut client, task) = serve(&ZAI, &direct, Some(&gateway)).await;
+    let status = client
+        .chat(pb::ChatRequest::default())
+        .await
+        .expect_err("a rate limit ends the call");
+    assert_eq!(status.code(), tonic::Code::ResourceExhausted);
+    assert_eq!(gateway.received_requests().await.unwrap().len(), 1);
+    assert!(direct.received_requests().await.unwrap().is_empty());
+    task.abort();
+}
+
+#[tokio::test]
+async fn a_one_attempt_quote_never_sends_a_second_upstream_request() {
+    let gateway = MockServer::start().await;
+    let direct = MockServer::start().await;
+    Mock::given(path(format!("{ZAI_GATEWAY}{CHAT}")))
+        .respond_with(ResponseTemplate::new(502))
+        .mount(&gateway)
+        .await;
+    Mock::given(path(format!("{ZAI_BASE}{CHAT}")))
+        .respond_with(note("never sent"))
+        .mount(&direct)
+        .await;
+    let (mut client, task) = serve(&ZAI, &direct, Some(&gateway)).await;
+    let reply = enrich(&mut client, 1).await;
+    assert!(reply.unavailable);
+    assert_eq!(reply.attempts.len(), 1);
+    assert_eq!(reply.attempts[0].error_code, "provider_outage");
+    assert_eq!(
+        route_of(&reply.attempts[0]),
+        Some((transport::Route::Gateway, transport::Reason::None))
+    );
+    assert_eq!(gateway.received_requests().await.unwrap().len(), 1);
+    assert!(direct.received_requests().await.unwrap().is_empty());
+
+    // With a second quoted attempt the retry goes direct, and it is reported as attempt 2.
+    let reply = enrich(&mut client, 2).await;
+    assert_eq!(reply.summary, "never sent");
+    assert_eq!(
+        reply.attempts.iter().map(|a| a.attempt).collect::<Vec<_>>(),
+        [1, 2]
+    );
+    assert_eq!(
+        route_of(&reply.attempts[1]),
+        Some((transport::Route::Direct, transport::Reason::Unavailable))
+    );
+    assert!(
+        reply.attempts[1]
+            .llm_transport
+            .as_ref()
+            .unwrap()
+            .gateway_fallback
+    );
+    assert_eq!(gateway.received_requests().await.unwrap().len(), 2);
+    assert_eq!(direct.received_requests().await.unwrap().len(), 1);
+    task.abort();
+}
+
+#[tokio::test]
+async fn a_quoted_gateway_rate_limit_is_terminal() {
+    let gateway = MockServer::start().await;
+    let direct = MockServer::start().await;
+    Mock::given(path(format!("{ZAI_GATEWAY}{CHAT}")))
+        .respond_with(ResponseTemplate::new(429))
+        .mount(&gateway)
+        .await;
+    let (mut client, task) = serve(&ZAI, &direct, Some(&gateway)).await;
+    let reply = enrich(&mut client, 3).await;
+    assert!(reply.unavailable);
+    assert_eq!(reply.attempts.len(), 1);
+    assert_eq!(reply.attempts[0].error_code, "rate_limited");
+    assert_eq!(gateway.received_requests().await.unwrap().len(), 1);
+    assert!(direct.received_requests().await.unwrap().is_empty());
+    task.abort();
+}
+
+/// Gateway disabled: the attempts the API settles and the analytics fields it emits are main's.
+#[tokio::test]
+async fn gateway_disabled_attempts_and_usage_equal_main() {
+    let direct = MockServer::start().await;
+    Mock::given(path(format!("{ZAI_BASE}{CHAT}")))
+        .respond_with(ResponseTemplate::new(503))
+        .up_to_n_times(1)
+        .mount(&direct)
+        .await;
+    Mock::given(path(format!("{ZAI_BASE}{CHAT}")))
+        .respond_with(note("A star note"))
+        .mount(&direct)
+        .await;
+    let (mut client, task) = serve(&ZAI, &direct, None).await;
+    let reply = enrich(&mut client, 2).await;
+    assert_eq!(reply.summary, "A star note");
+    let attempts: Vec<_> = reply
+        .attempts
+        .iter()
+        .map(|a| {
+            (
+                a.attempt,
+                a.error_code.as_str(),
+                a.fallback_used,
+                a.delivered,
+                a.input_tokens,
+                a.output_tokens,
+                a.llm_transport.is_some(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        attempts,
+        [
+            (1, "provider_outage", false, false, 0, 0, false),
+            (2, "", true, true, 20, 10, false)
+        ]
+    );
+    let usage = reply.usage.unwrap();
+    assert_eq!((usage.input_tokens, usage.output_tokens), (20, 10));
+    assert!(usage.llm_transport.is_none());
     task.abort();
 }
 
