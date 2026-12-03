@@ -280,3 +280,9 @@ EVAL_MODEL_OVERRIDE='lesson=tencent/hy4-flash@none>z-ai/glm-5.3-flash' cargo run
 EVAL_MODEL_OVERRIDE='lesson=<candidate>@low>z-ai/glm-5.3-flash'        cargo run -p engine-eval --bin duolify-eval -- --provider live --data $D/golden.jsonl --limit 0 --budget 1 --reports ../evals/reports/model-cand
 mise run engine:compare -- ../evals/reports/model-base/<r>.json ../evals/reports/model-cand/<r>.json
 ```
+
+### Lesson quality judge and calibration
+
+Run `mise run engine:judge-calibrate` for the offline mock calibration. It prints Cohen's kappa and the number of anchors for each criterion and fails when any is below 0.6 or has fewer than 20 anchors. Mock results exercise the calibration pipeline and are **not** evidence that a live judge is calibrated. Authored lessons that already violate R9 are excluded from R9 pass anchors; degraded copies remain fail anchors. R8 uses authored lessons without review as fail anchors and copies with earlier-course questions as pass anchors. The mock judge is a structural fixture, not an independent language model. The summary-removal degrader is available for future rubric criteria; R1–R10 do not contain a summary criterion.
+
+Quality judging for `lesson_slides` and `course_outline` is enabled by `--judge`. The default model is `anthropic/claude-haiku-5.5`; `EVAL_JUDGE_MODEL` overrides it. The runner rejects a judge whose model family matches the primary or fallback generator route. Each judge response must contain a binary verdict and a nonempty exact quote from the evaluated output. The JSON and Markdown reports include per-criterion rates and thresholds; the owner should raise the initial zero thresholds after calibration. Offline mock calibration does not authorize promotion or replace owner-reviewed live calibration. Tasks 6.3 and 6.4 (planner A/B and golden rows) remain open.

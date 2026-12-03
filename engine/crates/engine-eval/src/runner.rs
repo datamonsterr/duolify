@@ -2084,6 +2084,21 @@ impl Runner {
             }
             let canonical = canonical_task_name(&case.task);
             let route = model_route_for_task(&case.task);
+            let quality_task =
+                self.judge && matches!(canonical.as_str(), "lesson_slides" | "course_outline");
+            let judge_model = std::env::var("EVAL_JUDGE_MODEL")
+                .unwrap_or_else(|_| crate::rubric::DEFAULT_JUDGE.into());
+            if quality_task {
+                let generator = router
+                    .models
+                    .tasks
+                    .get(&route)
+                    .context("missing generator route")?;
+                crate::rubric::check_family(&judge_model, &generator.model)?;
+                for fallback in &generator.fallback_models {
+                    crate::rubric::check_family(&judge_model, fallback)?;
+                }
+            }
             models
                 .entry(canonical.clone())
                 .or_insert_with(|| route.clone());
@@ -2429,9 +2444,96 @@ impl Runner {
                     router.primary.base_url()
                 }
             };
+            let attempt_provenance =
+                |attempt: &engine_core::credits::Attempt| engine_core::promotion::Provenance {
+                    provider: attempt.provider.clone(),
+                    model: attempt.model.clone(),
+                    base_url: endpoint(attempt.fallback_used),
+                };
             // Every judge provider attempt, delivered or not.
             let mut judge_served = Vec::new();
-            let judge_passed = if self.judge {
+            let mut quality = std::collections::BTreeMap::new();
+            let judge_passed = if quality_task {
+                let output = primary_completion
+                    .as_ref()
+                    .map_or(response_text.as_str(), |c| c.text.as_str());
+                if canonical == "lesson_slides" {
+                    let value =
+                        serde_json::from_str(output).context("quality output must be JSON")?;
+                    quality = crate::rubric::static_checks(&case.input, &value);
+                } else {
+                    // Both outline evaluators include the confirmed units in the validated result.
+                    let outline = serde_json::from_str(&response_text)
+                        .context("quality outline must be JSON")?;
+                    quality = crate::rubric::outline_checks(&case.input, &outline);
+                }
+                let criteria: &[&str] = if canonical == "course_outline" {
+                    &["R2"]
+                } else {
+                    &crate::rubric::JUDGED[1..]
+                };
+                for criterion in criteria {
+                    let preset = self.judge_fixtures.get(&format!("{}:{criterion}", case.id));
+                    let verdict = if let Some(preset) = preset {
+                        preset.clone()
+                    } else if self.provider_name == "mock" && self.custom_router.is_none() {
+                        let quote = crate::rubric::mock_quote(output)?;
+                        serde_json::json!({"verdict":"PASS", "evidence":quote}).to_string()
+                    } else {
+                        let mut judge_router = router.clone();
+                        let mut judge_route = judge_router
+                            .models
+                            .tasks
+                            .get("chat")
+                            .context("missing chat route")?
+                            .clone();
+                        judge_route.model = judge_model.clone();
+                        judge_route.fallback_models.clear();
+                        judge_route.fallback_model.clear();
+                        judge_route.response_format = None;
+                        judge_router
+                            .models
+                            .tasks
+                            .insert("quality_judge".into(), judge_route);
+                        let limits = engine_core::credits::Limits {
+                            input_tokens: 64000,
+                            output_tokens: 1000,
+                            timeout_ms: 30000,
+                            max_attempts: 1,
+                            max_cost_nanos: 1_000_000_000,
+                            input_nanos: 1000,
+                            output_nanos: 5000,
+                            cache_write_nanos: 1250,
+                            cache_read_nanos: 100,
+                            deadline_unix_ms: 0,
+                        };
+                        let prompt = crate::rubric::prompt(criterion, &case.input, output);
+                        let outcome = engine_core::eval::run_bounded(
+                            &judge_router,
+                            "quality_judge",
+                            &prompt,
+                            &limits,
+                            |_| true,
+                        )
+                        .await?;
+                        judge_served.extend(outcome.attempts.iter().map(attempt_provenance));
+                        let completion =
+                            outcome.completion.context("judge produced no completion")?;
+                        if completion.usage_unavailable {
+                            bail!("quality judge usage unavailable");
+                        }
+                        input_tokens += completion.input_tokens;
+                        output_tokens += completion.output_tokens;
+                        case_cost_usd += price_table.cost_usd(&completion);
+                        completion.text
+                    };
+                    quality.insert(
+                        (*criterion).into(),
+                        crate::rubric::parse_verdict(&verdict, output)?,
+                    );
+                }
+                Some(criteria.iter().all(|c| quality.get(*c) == Some(&true)))
+            } else if self.judge {
                 let (verdict_str, judge_comp) = if let Some(preset) =
                     self.judge_fixtures.get(&case.id)
                 {
@@ -2464,15 +2566,7 @@ impl Runner {
                         |_| true,
                     )
                     .await?;
-                    judge_served = outcome
-                        .attempts
-                        .iter()
-                        .map(|a| engine_core::promotion::Provenance {
-                            provider: a.provider.clone(),
-                            model: a.model.clone(),
-                            base_url: endpoint(a.fallback_used),
-                        })
-                        .collect();
+                    judge_served.extend(outcome.attempts.iter().map(attempt_provenance));
                     let comp = outcome.completion.context("judge produced no completion")?;
                     let text = comp.text.clone();
                     (text, Some(comp))
@@ -2502,11 +2596,7 @@ impl Runner {
             let provenance = live.then(|| {
                 _attempts
                     .iter()
-                    .map(|a| engine_core::promotion::Provenance {
-                        provider: a.provider.clone(),
-                        model: a.model.clone(),
-                        base_url: endpoint(a.fallback_used),
-                    })
+                    .map(attempt_provenance)
                     .chain(judge_served)
                     .collect::<Vec<_>>()
             });
@@ -2534,7 +2624,7 @@ impl Runner {
 
             let deterministic_passed = errors.is_empty();
             let passed = deterministic_passed
-                && judge_passed.unwrap_or(true)
+                && (quality_task || judge_passed.unwrap_or(true))
                 && !case_budget_exceeded
                 && !critical_failed;
 
@@ -2545,6 +2635,7 @@ impl Runner {
                 critical_failed,
                 deterministic_passed,
                 judge_passed,
+                quality,
                 errors,
                 warnings,
                 cost_usd: case_cost_usd,
@@ -2681,6 +2772,80 @@ mod tests {
                 })
                 .collect(),
         }
+    }
+
+    fn valid_outline_case() -> Case {
+        let fixture = include_str!("../../../../evals/fixtures/golden.sample.jsonl");
+        let row = fixture
+            .lines()
+            .find(|line| line.contains(r#""id":"course-outline-structure-valid""#))
+            .unwrap();
+        serde_json::from_str(row).unwrap()
+    }
+
+    fn outline_quality_runner(case: &Case) -> Runner {
+        let router = live_router(&[
+            (
+                "tencent/hy4-flash",
+                case.input["recorded"][0]["text"].as_str().unwrap(),
+            ),
+            (
+                crate::rubric::DEFAULT_JUDGE,
+                r#"{"verdict":"PASS","evidence":"Explain why we see Moon phases"}"#,
+            ),
+        ]);
+        Runner::with_router(router, "mock", true)
+    }
+
+    #[tokio::test]
+    async fn valid_outline_passes_r1_gate_on_recorded_and_production_paths() {
+        let case = valid_outline_case();
+        let thresholds = Thresholds {
+            quality: [("R1".into(), 1.0)].into(),
+            ..Default::default()
+        };
+        let recorded = Runner::new("mock", true)
+            .run_cases(vec![case.clone()], &thresholds)
+            .await
+            .unwrap();
+        let production = outline_quality_runner(&case)
+            .run_cases(vec![case], &thresholds)
+            .await
+            .unwrap();
+
+        assert!(recorded.results[0].quality["R1"]);
+        assert!(recorded.passed);
+        let result = &production.results[0];
+        assert!(result.deterministic_passed);
+        assert!(result.quality["R2"]);
+        assert!(result.quality["R1"]);
+        assert!(production.passed);
+    }
+
+    #[tokio::test]
+    async fn outline_quality_provenance_includes_generator_and_judge() {
+        let case = valid_outline_case();
+        let report = outline_quality_runner(&case)
+            .run_cases(vec![case], &Thresholds::default())
+            .await
+            .unwrap();
+        let result = &report.results[0];
+        assert!(result.quality["R2"]);
+        let models: Vec<_> = result
+            .provenance
+            .as_ref()
+            .unwrap()
+            .iter()
+            .map(|attempt| (attempt.provider.as_str(), attempt.model.as_str()))
+            .collect();
+        assert_eq!(
+            models,
+            [
+                ("recorded", "tencent/hy4-flash"),
+                ("recorded", crate::rubric::DEFAULT_JUDGE),
+            ]
+        );
+        assert_eq!(result.attempt_count, 2);
     }
 
     #[tokio::test]
