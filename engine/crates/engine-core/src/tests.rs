@@ -210,7 +210,7 @@ fn llm_config_reads_overrides_and_rejects_unknown_provider() {
 #[test]
 fn llm_model_pins_every_text_task_but_not_transcribe() {
     let models = Models::embedded().unwrap().with_llm(&llm_env(&[]).unwrap());
-    assert_eq!(models.tasks.len(), 17);
+    assert_eq!(models.tasks.len(), 18);
     for (task, route) in &models.tasks {
         if task == "transcribe" {
             assert_eq!(route.model, "qwen/qwen3-asr-0.6b");

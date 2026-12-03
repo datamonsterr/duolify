@@ -134,7 +134,9 @@ async fn spanish_course_brief_returns_the_confirmed_outline_with_a_plan() {
 #[tokio::test]
 async fn all_rpcs() {
     let (mut c, task) = start_engine(Service {
-        router: Arc::new(engine_providers::router_with("mock", &engine_core::LlmConfig::openrouter()).unwrap()),
+        router: Arc::new(
+            engine_providers::router_with("mock", &engine_core::LlmConfig::openrouter()).unwrap(),
+        ),
         speech: Arc::new(engine_core::narration::MockSpeechProvider),
         promotion: Default::default(),
     })
