@@ -165,6 +165,7 @@ mod tests {
             preview_output_limit: None,
             retried_cases: 0,
             exempt_skipped: Default::default(),
+            exempt_cases: Vec::new(),
             llm_route: None,
             task_reports,
             results: vec![CaseResult {

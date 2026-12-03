@@ -17,8 +17,8 @@ use wiremock::{
     Mock, MockServer, Request as Received, Respond, ResponseTemplate, matchers::method,
 };
 
-const REV: &str = "b7979d57f81401aaabb21aba2cb82c64cddafd96";
-const SHA: &str = "eecd8e63076797b780a1a5bb10ed83cc64ba249e788b8f149383dae4834cfb71";
+const REV: &str = "d902ce8cfacc2abf8d585930e2a15d471515b07a";
+const SHA: &str = "202ac078afc07c9adf1f74eb289c458215088acb005a12538c6051abb7e79ed5";
 const SCREENS: [&str; 4] = [
     "steer_screen",
     "character_screen",
@@ -35,37 +35,50 @@ fn golden(task: &str) -> Vec<Value> {
         .collect()
 }
 
-/// A live report in the shape engine-eval writes, for the given build fingerprint: two cases per
-/// task, the second critically failed for each `failing` task.
+/// A live report in the shape engine-eval writes, for the given build fingerprint, covering
+/// every case of the pinned golden revision once: each LLM case served once on Z.ai (the last
+/// case of each `failing` task critically failed), each evidence-exempt case a recorded skip.
 fn report(fingerprint: &str, failing: &[&str]) -> String {
     let url = "https://api.z.ai/api/paas/v4";
+    let cases = engine_core::promotion::pinned_cases("datamonsterr/duolify-golden", REV).unwrap();
+    let (exempt, llm): (Vec<_>, Vec<_>) = cases
+        .iter()
+        .partition(|c| engine_core::promotion::EVIDENCE_EXEMPT_TASKS.contains(&c.task.as_str()));
+    let mut skipped = serde_json::Map::new();
+    for c in &exempt {
+        let n = skipped.get(&c.task).and_then(Value::as_u64).unwrap_or(0);
+        skipped.insert(c.task.clone(), json!(n + 1));
+    }
     let mut tasks = serde_json::Map::new();
     let mut results = Vec::new();
-    for t in engine_core::promotion::CANONICAL_TASKS
-        .iter()
-        .chain(SCREENS.iter())
-    {
-        let passed = !failing.contains(t);
+    for (k, c) in llm.iter().enumerate() {
+        let t = c.task.as_str();
+        let last = !llm[k + 1..].iter().any(|o| o.task == t);
+        let ok = !(failing.contains(&t) && last);
+        let n = llm.iter().filter(|o| o.task == t).count();
+        let passed = !failing.contains(&t);
         tasks.insert(
-            (*t).into(),
-            json!({"task": t, "passed": passed, "critical_failure": !passed, "total_cases": 2,
-                   "passed_cases": if passed {2} else {1}, "score": if passed {1.0} else {0.5}, "threshold": 1.0}),
+            t.into(),
+            json!({"task": t, "passed": passed, "critical_failure": !passed, "total_cases": n,
+                   "passed_cases": if passed {n} else {n - 1}, "score": if passed {1.0} else {0.5}, "threshold": 1.0}),
         );
-        for i in 0..2 {
-            let ok = passed || i == 0;
-            results.push(json!({
-                "id": format!("{t}-{i}"), "task": t, "passed": ok, "critical_failed": !ok,
-                "attempts": [{"attempt": 1, "outcome": if ok {"passed"} else {"critical_failed"}}],
-                "served_models": ["glm-5.3-flash"], "attempt_count": 1,
-                "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": url}]
-            }));
-        }
+        results.push(json!({
+            "id": c.id, "task": t, "passed": ok, "critical_failed": !ok,
+            "attempts": [{"attempt": 1, "outcome": if ok {"passed"} else {"critical_failed"}}],
+            "served_models": ["glm-5.3-flash"], "attempt_count": 1,
+            "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": url}]
+        }));
     }
+    let exempt_cases: Vec<Value> = exempt
+        .iter()
+        .map(|c| json!({"id": c.id, "task": c.task}))
+        .collect();
     json!({
         "dataset": "datamonsterr/duolify-golden", "dataset_revision": REV, "dataset_source": "repo",
         "dataset_verified": true, "dataset_sha256": SHA, "provider": "live", "status": "passed",
         "passed": failing.is_empty(), "critical_failure": !failing.is_empty(), "budget_exceeded": false,
-        "fingerprint": fingerprint, "dataset_cases": results.len(), "task_reports": tasks,
+        "fingerprint": fingerprint, "dataset_cases": cases.len(), "task_reports": tasks,
+        "exempt_skipped": skipped, "exempt_cases": exempt_cases,
         // Pinned to the default LLM route (ADR 0030), with per-attempt provenance.
         "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"], "base_url": url},
         "results": results
@@ -293,9 +306,12 @@ fn launch_tasks_are_exactly_the_gated_rpcs_plus_live_narration() {
 }
 
 #[tokio::test]
-async fn a_task_without_live_cases_stays_closed_even_when_the_run_passed() {
-    let fp = engine_core::promotion::fingerprint();
-    let (svc, server) = live(Gate::from_report(&report(&fp, &[]), &fp), false).await;
+async fn a_task_the_evidence_does_not_promote_stays_closed() {
+    // Passing evidence covers every pinned case, so it promotes every launch task; a gate that
+    // promotes only the canonical tasks and the screens keeps the others closed.
+    let mut promoted = engine_core::promotion::CANONICAL_TASKS.to_vec();
+    promoted.extend(SCREENS);
+    let (svc, server) = live(Gate::for_tasks(&promoted), false).await;
     let status = svc
         .map_character(Request::new(pb::MapCharacterRequest {
             prompt: "a friendly robot".into(),

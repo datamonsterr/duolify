@@ -1790,11 +1790,9 @@ pub struct Runner {
 }
 
 /// Promotable runs make no live call for the evidence-exempt audio tasks (`transcribe`,
-/// `lesson_narration`): their cases are skipped and counted per task, whatever credentials exist.
-pub fn skip_exempt_cases(
-    cases: Vec<Case>,
-) -> (Vec<Case>, std::collections::BTreeMap<String, usize>) {
-    let mut skipped = std::collections::BTreeMap::<String, usize>::new();
+/// `lesson_narration`): their cases are skipped and recorded by id, whatever credentials exist.
+pub fn skip_exempt_cases(cases: Vec<Case>) -> (Vec<Case>, Vec<engine_core::promotion::ExemptCase>) {
+    let mut skipped = Vec::new();
     let kept = cases
         .into_iter()
         .filter(|case| {
@@ -1802,7 +1800,10 @@ pub fn skip_exempt_cases(
             if !engine_core::promotion::EVIDENCE_EXEMPT_TASKS.contains(&task.as_str()) {
                 return true;
             }
-            *skipped.entry(task).or_default() += 1;
+            skipped.push(engine_core::promotion::ExemptCase {
+                id: case.id.clone(),
+                task,
+            });
             false
         })
         .collect();
@@ -1892,12 +1893,16 @@ impl Runner {
         };
         // ADR 0030: the evidence-exempt audio cases make no live call in a promotable run; they
         // are declared in the report instead of calling OpenRouter ASR or ElevenLabs.
-        let (cases, exempt_skipped) = if real_live {
+        let (cases, exempt_cases) = if real_live {
             skip_exempt_cases(cases)
         } else {
-            (cases, Default::default())
+            (cases, Vec::new())
         };
-        let skipped_cases: usize = exempt_skipped.values().sum();
+        let skipped_cases = exempt_cases.len();
+        let mut exempt_skipped = std::collections::BTreeMap::<String, usize>::new();
+        for c in &exempt_cases {
+            *exempt_skipped.entry(c.task.clone()).or_default() += 1;
+        }
         let price_table = PriceTable::load();
         let needs_preview = cases.iter().any(|case| case.task == "course_preview");
         let preview_limit = if needs_preview
@@ -2036,6 +2041,7 @@ impl Runner {
             preview_output_limit: preview_limit,
             retried_cases: results.iter().filter(|r| r.retried).count(),
             exempt_skipped,
+            exempt_cases,
             llm_route: pin,
             task_reports,
             results,

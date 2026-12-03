@@ -16,12 +16,64 @@
 //! be internally consistent too (`verify_report`): each case's pass/fail matches its final gate
 //! attempt's outcome, and the aggregates (case count, per-task totals and passes, critical
 //! failures, retries, promoted tasks) equal what the per-case records sum to.
+//!
+//! Coverage is complete and unique: every case id of the pinned golden revision (`pinned_cases`,
+//! the digest-verified golden copy embedded at build time) appears exactly once, as a case result
+//! or, for an evidence-exempt task, as a recorded skip (`exempt_cases`). A duplicate, missing or
+//! unknown id, or a revision without an embedded golden copy, rejects the evidence.
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// The committed evidence, embedded at build time. `{}`-like placeholders mean "no evidence".
 pub const EVIDENCE: &str = include_str!("../../../../../evals/promotion/live-report.json");
 const PINS: &str = include_str!("../../../../../evals/pinned-datasets.toml");
+/// The reviewed golden copy (`evals/datasets/duolify-golden/golden.jsonl`).
+const GOLDEN: &str = include_str!("../../../../../evals/datasets/duolify-golden/golden.jsonl");
+
+/// Golden copies embedded at build time, keyed by dataset and the pinned revision they are.
+/// A report covers exactly the case ids of its revision's copy; a revision without one cannot
+/// promote. Update the revision when the golden copy is re-pinned.
+const PINNED_GOLDEN: &[(&str, &str, &str)] = &[(
+    "datamonsterr/duolify-golden",
+    "d902ce8cfacc2abf8d585930e2a15d471515b07a",
+    GOLDEN,
+)];
+
+/// One case of a pinned golden revision.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct PinnedCase {
+    pub id: String,
+    pub task: String,
+}
+
+/// The cases of `dataset` at `revision`, in golden order, when this build embeds that
+/// revision's golden copy and its bytes match the repository digest pin; `None` otherwise.
+pub fn pinned_cases(dataset: &str, revision: &str) -> Option<Vec<PinnedCase>> {
+    let (_, _, body) = PINNED_GOLDEN
+        .iter()
+        .find(|(d, r, _)| *d == dataset && *r == revision)?;
+    let pins: HashMap<String, HashMap<String, String>> = toml::from_str(PINS).ok()?;
+    let digest = ring::digest::digest(&ring::digest::SHA256, body.as_bytes());
+    if !pins
+        .get(dataset)?
+        .get(revision)?
+        .eq_ignore_ascii_case(&hex(digest.as_ref()))
+    {
+        return None;
+    }
+    body.lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).ok())
+        .collect()
+}
+
+/// An evidence-exempt case a live run skipped (`EVIDENCE_EXEMPT_TASKS`), recorded by id so the
+/// report still covers every pinned case.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExemptCase {
+    pub id: String,
+    pub task: String,
+}
 
 /// Tasks the eval gate requires in every promotable run (engine-eval `CANONICAL_TASKS`).
 pub const CANONICAL_TASKS: [&str; 6] = [
@@ -156,20 +208,26 @@ pub struct TaskTotals {
 
 /// What the consistency rule reads from a report: its aggregates and its per-case records.
 pub struct ReportRecords<'a> {
+    /// Dataset and pinned revision the run evaluated; they select the case set to cover.
+    pub dataset: &'a str,
+    pub dataset_revision: &'a str,
     pub passed: bool,
     pub critical_failure: bool,
     /// Cases of the pinned revision (`dataset_cases`).
     pub dataset_cases: usize,
     /// Cases that passed only on the gate retry (`retried_cases`).
     pub retried_cases: usize,
-    /// Evidence-exempt cases the run skipped (`exempt_skipped`, summed).
-    pub exempt_skipped: usize,
+    /// Evidence-exempt cases the run skipped, counted per task (`exempt_skipped`).
+    pub exempt_skipped: BTreeMap<&'a str, usize>,
+    /// The skipped evidence-exempt cases, one record each (`exempt_cases`).
+    pub exempt_cases: &'a [ExemptCase],
     pub tasks: BTreeMap<&'a str, TaskTotals>,
     pub cases: Vec<CaseRecord<'a>>,
 }
 
 /// The promotion consistency rule shared by `duolify-eval gate`, `duolify-eval promote` and the
-/// embedded evidence check. The run was pinned to `route`; every case's pass/fail matches the
+/// embedded evidence check. The run covers every case id of its pinned revision exactly once
+/// (`verify_coverage`); it was pinned to `route`; every case's pass/fail matches the
 /// outcome of its final gate attempt; every provider attempt, as many as the case reports, was
 /// served by `route` (provider, model and endpoint) and its served models are those attempts;
 /// the aggregates (case count, per-task totals, passes, critical failures, retries) equal what
@@ -239,13 +297,15 @@ pub fn verify_report(
     if attempts == 0 {
         return Err("report records zero LLM attempts".into());
     }
-    let recorded = report.cases.len() + report.exempt_skipped;
+    verify_coverage(report)?;
+    let skipped = report.exempt_cases.len();
+    let recorded = report.cases.len() + skipped;
     if recorded != report.dataset_cases {
         return Err(format!(
             "report counts {} cases but its records hold {} case results and {} exempt skips",
             report.dataset_cases,
             report.cases.len(),
-            report.exempt_skipped
+            skipped
         ));
     }
     for (task, t) in &report.tasks {
@@ -303,6 +363,72 @@ pub fn verify_report(
         .collect())
 }
 
+/// Every case id of the report's pinned revision appears exactly once: as a case result under its
+/// pinned task, or as a recorded skip of an evidence-exempt case. No duplicate, missing or extra
+/// id; the per-task skip counts equal the skip records.
+fn verify_coverage(report: &ReportRecords) -> Result<(), String> {
+    let (dataset, rev) = (report.dataset, report.dataset_revision);
+    let pinned = pinned_cases(dataset, rev)
+        .ok_or_else(|| format!("revision {dataset}@{rev} has no known case set to cover"))?;
+    let expected: BTreeMap<&str, &str> = pinned
+        .iter()
+        .map(|c| (c.id.as_str(), c.task.as_str()))
+        .collect();
+    let results = report.cases.iter().map(|c| (c.id, c.task, false));
+    let skips = report
+        .exempt_cases
+        .iter()
+        .map(|c| (c.id.as_str(), c.task.as_str(), true));
+    let mut seen = BTreeSet::new();
+    for (id, task, skipped) in results.chain(skips) {
+        if !seen.insert(id) {
+            return Err(format!("case {id} is recorded more than once"));
+        }
+        let Some(&pinned_task) = expected.get(id) else {
+            return Err(format!(
+                "case {id} is not in the pinned case set of {dataset}@{rev}"
+            ));
+        };
+        if task != pinned_task {
+            return Err(format!(
+                "case {id} is recorded as task {task} but pinned as {pinned_task}"
+            ));
+        }
+        if skipped && !EVIDENCE_EXEMPT_TASKS.contains(&task) {
+            return Err(format!(
+                "case {id} of task {task} was skipped, but {task} is not evidence-exempt"
+            ));
+        }
+    }
+    if let Some(id) = expected.keys().find(|id| !seen.contains(*id)) {
+        return Err(format!(
+            "pinned case {id} has no record (pinned case set of {dataset}@{rev})"
+        ));
+    }
+    let mut skips = BTreeMap::<&str, usize>::new();
+    for c in report.exempt_cases {
+        *skips.entry(c.task.as_str()).or_default() += 1;
+    }
+    let declared: BTreeMap<&str, usize> = report
+        .exempt_skipped
+        .iter()
+        .filter(|(_, n)| **n > 0)
+        .map(|(t, n)| (*t, *n))
+        .collect();
+    if let Some(task) = declared
+        .keys()
+        .chain(skips.keys())
+        .find(|t| declared.get(*t) != skips.get(*t))
+    {
+        return Err(format!(
+            "task {task} reports {} exempt skips but {} exempt case records",
+            declared.get(task).copied().unwrap_or(0),
+            skips.get(task).copied().unwrap_or(0)
+        ));
+    }
+    Ok(())
+}
+
 /// A case's pass/fail is the outcome of its final gate attempt; only a failed attempt is retried.
 fn verify_outcomes(case: &CaseRecord) -> Result<(), String> {
     let id = case.id;
@@ -357,6 +483,8 @@ pub const SOURCES: &[(&str, &str)] = &[
         "engine/config/models.toml",
         include_str!("../../../../config/models.toml"),
     ),
+    // The golden copy whose case ids a promotable report must cover (`pinned_cases`).
+    ("evals/datasets/duolify-golden/golden.jsonl", GOLDEN),
     (
         "evals/thresholds.toml",
         include_str!("../../../../../evals/thresholds.toml"),
@@ -669,6 +797,9 @@ struct Report {
     /// Cases of `EVIDENCE_EXEMPT_TASKS` the run skipped, per task.
     #[serde(default)]
     exempt_skipped: BTreeMap<String, usize>,
+    /// The skipped evidence-exempt cases, by id.
+    #[serde(default)]
+    exempt_cases: Vec<ExemptCase>,
     /// Cases that passed only on the gate retry.
     #[serde(default)]
     retried_cases: usize,
@@ -856,42 +987,7 @@ fn evaluate(
     if report.dataset_cases == 0 || evaluated < report.dataset_cases {
         return reject("report is a sample, not every case of the pinned revision");
     }
-    let records = ReportRecords {
-        passed: report.passed,
-        critical_failure: report.critical_failure,
-        dataset_cases: report.dataset_cases,
-        retried_cases: report.retried_cases,
-        exempt_skipped: report.exempt_skipped.values().sum(),
-        tasks: report
-            .task_reports
-            .iter()
-            .map(|(task, t)| {
-                let totals = TaskTotals {
-                    total_cases: t.total_cases,
-                    passed_cases: t.passed_cases,
-                    passed: t.passed,
-                    critical_failure: t.critical_failure,
-                };
-                (task.as_str(), totals)
-            })
-            .collect(),
-        cases: report
-            .results
-            .iter()
-            .map(|c| CaseRecord {
-                id: &c.id,
-                task: &c.task,
-                passed: c.passed,
-                critical_failed: c.critical_failed,
-                retried: c.retried,
-                outcomes: c.attempts.iter().map(|a| a.outcome.as_str()).collect(),
-                provenance: c.provenance.as_deref(),
-                served_models: &c.served_models,
-                attempt_count: c.attempt_count,
-            })
-            .collect(),
-    };
-    let passed_by_cases = verify_report(route, report.llm_route.as_ref(), &records)
+    let passed_by_cases = verify_report(route, report.llm_route.as_ref(), &records(&report))
         .map_err(Denial::EvidenceRejected)?;
     if report.fingerprint != current_fingerprint {
         return Err(Denial::EvidenceStale);
@@ -927,6 +1023,52 @@ fn evaluate(
             .map(|(task, _)| task)
             .collect(),
     })
+}
+
+/// What `verify_report` reads from a parsed report.
+fn records(report: &Report) -> ReportRecords<'_> {
+    ReportRecords {
+        dataset: &report.dataset,
+        dataset_revision: &report.dataset_revision,
+        passed: report.passed,
+        critical_failure: report.critical_failure,
+        dataset_cases: report.dataset_cases,
+        retried_cases: report.retried_cases,
+        exempt_skipped: report
+            .exempt_skipped
+            .iter()
+            .map(|(t, n)| (t.as_str(), *n))
+            .collect(),
+        exempt_cases: &report.exempt_cases,
+        tasks: report
+            .task_reports
+            .iter()
+            .map(|(task, t)| {
+                let totals = TaskTotals {
+                    total_cases: t.total_cases,
+                    passed_cases: t.passed_cases,
+                    passed: t.passed,
+                    critical_failure: t.critical_failure,
+                };
+                (task.as_str(), totals)
+            })
+            .collect(),
+        cases: report
+            .results
+            .iter()
+            .map(|c| CaseRecord {
+                id: &c.id,
+                task: &c.task,
+                passed: c.passed,
+                critical_failed: c.critical_failed,
+                retried: c.retried,
+                outcomes: c.attempts.iter().map(|a| a.outcome.as_str()).collect(),
+                provenance: c.provenance.as_deref(),
+                served_models: &c.served_models,
+                attempt_count: c.attempt_count,
+            })
+            .collect(),
+    }
 }
 
 #[cfg(test)]

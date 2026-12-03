@@ -142,12 +142,16 @@ fn exempt_audio_cases_are_skipped_whatever_credentials_exist() {
         kept.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
         ["p1"]
     );
+    // Each skipped case is recorded by id, so the report still covers every pinned case.
     assert_eq!(
-        skipped,
+        skipped
+            .iter()
+            .map(|c| (c.id.as_str(), c.task.as_str()))
+            .collect::<Vec<_>>(),
         [
-            ("lesson_narration".to_string(), 1),
-            ("transcribe".to_string(), 2)
+            ("t1", "transcribe"),
+            ("t2", "transcribe"),
+            ("n1", "lesson_narration")
         ]
-        .into()
     );
 }

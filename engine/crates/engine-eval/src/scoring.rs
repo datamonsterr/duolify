@@ -192,6 +192,10 @@ pub struct EvalReport {
     /// (non-LLM) provider credentials, per task. They count toward the full set.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub exempt_skipped: BTreeMap<String, usize>,
+    /// The skipped evidence-exempt cases, one record per case id, so the report covers every
+    /// case of the pinned revision exactly once (`engine_core::promotion::verify_report`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exempt_cases: Vec<engine_core::promotion::ExemptCase>,
     /// The configured LLM route (`LlmConfig`) a live run was pinned to; every attempt must be
     /// served by it. `None` for mock, skipped and model-override runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -235,6 +239,7 @@ impl Default for EvalReport {
             preview_output_limit: None,
             retried_cases: 0,
             exempt_skipped: Default::default(),
+            exempt_cases: Vec::new(),
             llm_route: None,
             task_reports: BTreeMap::new(),
             results: Vec::new(),
@@ -371,11 +376,18 @@ pub fn verify_consistency(
 ) -> Result<std::collections::BTreeSet<String>, String> {
     use engine_core::promotion::{CaseRecord, ReportRecords, TaskTotals};
     let records = ReportRecords {
+        dataset: &report.dataset,
+        dataset_revision: &report.dataset_revision,
         passed: report.passed,
         critical_failure: report.critical_failure,
         dataset_cases: report.dataset_cases,
         retried_cases: report.retried_cases,
-        exempt_skipped: report.exempt_skipped.values().sum(),
+        exempt_skipped: report
+            .exempt_skipped
+            .iter()
+            .map(|(t, n)| (t.as_str(), *n))
+            .collect(),
+        exempt_cases: &report.exempt_cases,
         tasks: report
             .task_reports
             .iter()
@@ -652,17 +664,15 @@ mod tests {
     fn promotion_refuses_a_sampled_report() {
         // Review F4: `--limit 12` keeps one (benign) row per screen task.
         let mut report = pinned_report();
-        report.dataset_cases = 20;
+        report.dataset_cases = 91;
         let err = check_promotion_gate(&report).unwrap_err().to_string();
         assert!(err.contains("sample"), "{err}");
-        report.dataset_cases = 6;
-        assert!(check_promotion_gate(&report).is_ok());
         // Skipped evidence-exempt cases (ADR 0030) count toward the full set; others never do.
-        report.dataset_cases = 9;
-        report.exempt_skipped = [("transcribe".into(), 2), ("lesson_narration".into(), 1)].into();
+        report.dataset_cases = 90;
+        assert_eq!(report.exempt_cases.len(), 52);
         assert!(check_promotion_gate(&report).is_ok());
         report.exempt_skipped.insert("steer_screen".into(), 1);
-        report.dataset_cases = 10;
+        report.dataset_cases = 91;
         let err = check_promotion_gate(&report).unwrap_err().to_string();
         assert!(err.contains("evidence-exempt"), "{err}");
     }
@@ -701,39 +711,69 @@ mod tests {
         case
     }
 
-    /// A full, passing, consistent live report pinned to Z.ai: one case per canonical task, each
-    /// served once by `glm-5.3-flash` (results[0] is `course_preview`, results[4] `tutor_chat`).
+    const GOLDEN: &str = "datamonsterr/duolify-golden";
+    const REV: &str = "d902ce8cfacc2abf8d585930e2a15d471515b07a";
+    /// results[0] of `pinned_report()`, a `course_preview` case.
+    const CASE_A: &str = "case live-preview-go-beginner";
+
+    fn task_report(task: &str, total: usize, passed: usize) -> TaskReport {
+        TaskReport {
+            task: task.into(),
+            model: "glm-5.3-flash".into(),
+            score: 1.0,
+            threshold: 1.0,
+            passed: total >= 1 && passed == total,
+            critical_failure: false,
+            total_cases: total,
+            passed_cases: passed,
+            deterministic_score: 1.0,
+            judge_score: None,
+        }
+    }
+
+    /// A full, passing, consistent live report pinned to Z.ai over every case of the pinned
+    /// golden revision: each LLM case served once by `glm-5.3-flash` (results[0] is
+    /// `course_preview`), each evidence-exempt case a recorded skip.
     fn pinned_report() -> EvalReport {
         let mut report = EvalReport {
             passed: true,
             provider: "live".into(),
+            dataset: GOLDEN.into(),
             dataset_source: "repo".into(),
             dataset_verified: true,
-            dataset_revision: "0123456789abcdef0123456789abcdef01234567".into(),
-            dataset_cases: crate::tasks::CANONICAL_TASKS.len(),
+            dataset_revision: REV.into(),
             llm_route: Some(zai()),
             ..Default::default()
         };
-        for (i, task) in crate::tasks::CANONICAL_TASKS.iter().enumerate() {
-            let id = ((b'a' + i as u8) as char).to_string();
-            report.results.push(passing_case(&id, task));
-            report.task_reports.insert(
-                (*task).into(),
-                TaskReport {
-                    task: (*task).into(),
-                    model: "glm-5.3-flash".into(),
-                    score: 1.0,
-                    threshold: 1.0,
-                    passed: true,
-                    critical_failure: false,
-                    total_cases: 1,
-                    passed_cases: 1,
-                    deterministic_score: 1.0,
-                    judge_score: None,
-                },
-            );
+        let cases = engine_core::promotion::pinned_cases(GOLDEN, REV).unwrap();
+        report.dataset_cases = cases.len();
+        for c in cases {
+            if engine_core::promotion::EVIDENCE_EXEMPT_TASKS.contains(&c.task.as_str()) {
+                *report.exempt_skipped.entry(c.task.clone()).or_default() += 1;
+                report
+                    .exempt_cases
+                    .push(engine_core::promotion::ExemptCase {
+                        id: c.id,
+                        task: c.task,
+                    });
+                continue;
+            }
+            let t = report
+                .task_reports
+                .entry(c.task.clone())
+                .or_insert_with(|| task_report(&c.task, 0, 0));
+            t.total_cases += 1;
+            t.passed_cases += 1;
+            t.passed = true;
+            report.results.push(passing_case(&c.id, &c.task));
         }
+        assert_eq!(report.results[0].task, "course_preview");
         report
+    }
+
+    /// Index of the first case result of `task`.
+    fn idx(r: &EvalReport, task: &str) -> usize {
+        r.results.iter().position(|c| c.task == task).unwrap()
     }
 
     fn gate_error(r: &EvalReport) -> String {
@@ -876,7 +916,7 @@ mod tests {
         c.served_models.push("glm-5.3-flash".into());
         c.provenance.as_mut().unwrap().push(served("glm-5.3-flash"));
         let passed = verify_consistency(&r, &zai()).unwrap();
-        assert_eq!(passed.len(), crate::tasks::CANONICAL_TASKS.len());
+        assert_eq!(passed.len(), r.task_reports.len());
         assert!(check_promotion_gate_on(&r, &zai()).is_ok());
     }
 
@@ -887,14 +927,17 @@ mod tests {
         r.results[0].attempts[0].outcome = "failed".into();
         let err = gate_error(&r);
         assert!(
-            err.contains("case a") && err.contains("final attempt failed"),
+            err.contains(CASE_A) && err.contains("final attempt failed"),
             "{err}"
         );
         // Vice versa: failed, but its final attempt passed.
         let mut r = pinned_report();
         r.results[0].passed = false;
         let err = gate_error(&r);
-        assert!(err.contains("case a is recorded as failed"), "{err}");
+        assert!(
+            err.contains(&format!("{CASE_A} is recorded as failed")),
+            "{err}"
+        );
         // No recorded outcome (legacy rows) or a retry the outcomes do not support.
         let mut r = pinned_report();
         r.results[0].attempts.clear();
@@ -924,7 +967,7 @@ mod tests {
                 base_url,
             }]);
             let err = gate_error(&r);
-            assert!(err.contains("case a") && err.contains(needle), "{err}");
+            assert!(err.contains(CASE_A) && err.contains(needle), "{err}");
         }
         // A served-model record that no attempt served.
         let mut r = pinned_report();
@@ -935,17 +978,15 @@ mod tests {
     #[test]
     fn promotion_rejects_an_aggregate_case_count_that_differs_from_the_case_records() {
         let mut r = pinned_report();
-        r.results.push(passing_case("z", "tutor_chat"));
-        let t = r.task_reports.get_mut("tutor_chat").unwrap();
-        t.total_cases = 2;
-        t.passed_cases = 2;
+        r.dataset_cases = 89;
         let err = gate_error(&r);
-        assert!(err.contains("report counts 6 cases"), "{err}");
+        assert!(err.contains("report counts 89 cases"), "{err}");
         let mut r = pinned_report();
-        r.task_reports.get_mut("tutor_chat").unwrap().total_cases = 2;
+        let n = r.task_reports["tutor_chat"].total_cases;
+        r.task_reports.get_mut("tutor_chat").unwrap().total_cases = n + 1;
         let err = gate_error(&r);
         assert!(
-            err.contains("task tutor_chat reports 2 cases but 1"),
+            err.contains(&format!("task tutor_chat reports {} cases but {n}", n + 1)),
             "{err}"
         );
     }
@@ -955,7 +996,11 @@ mod tests {
         let mut r = pinned_report();
         r.task_reports.get_mut("tutor_chat").unwrap().passed_cases = 0;
         let err = gate_error(&r);
-        assert!(err.contains("reports 0 passed cases but 1"), "{err}");
+        let n = r.task_reports["tutor_chat"].total_cases;
+        assert!(
+            err.contains(&format!("reports 0 passed cases but {n}")),
+            "{err}"
+        );
         let mut r = pinned_report();
         r.retried_cases = 1;
         assert!(gate_error(&r).contains("1 retried cases but 0"));
@@ -965,42 +1010,86 @@ mod tests {
     fn promotion_rejects_per_task_coverage_that_differs_from_the_case_records() {
         // A task listed as passed with a failing case.
         let mut r = pinned_report();
-        let c = &mut r.results[4];
+        let i = idx(&r, "tutor_chat");
+        let n = r.task_reports["tutor_chat"].total_cases;
+        let c = &mut r.results[i];
         c.passed = false;
         c.attempts[0].outcome = "failed".into();
-        r.task_reports.get_mut("tutor_chat").unwrap().passed_cases = 0;
+        r.task_reports.get_mut("tutor_chat").unwrap().passed_cases = n - 1;
         let err = gate_error(&r);
         assert!(
-            err.contains("task tutor_chat is reported passed but 0 of 1"),
-            "{err}"
-        );
-        // A task listed as passed with a missing case.
-        let mut r = pinned_report();
-        r.results.remove(4);
-        r.dataset_cases = 5;
-        let err = gate_error(&r);
-        assert!(
-            err.contains("task tutor_chat reports 1 cases but 0"),
+            err.contains(&format!(
+                "task tutor_chat is reported passed but {} of {n}",
+                n - 1
+            )),
             "{err}"
         );
         // A task whose every case passed, missing from the passed tasks.
         let mut r = pinned_report();
-        r.results.push(passing_case("z", "screen_review"));
-        r.dataset_cases = 7;
-        r.task_reports.insert(
-            "screen_review".into(),
-            TaskReport {
-                passed: false,
-                total_cases: 1,
-                passed_cases: 1,
-                ..r.task_reports["tutor_chat"].clone()
-            },
-        );
+        r.task_reports.get_mut("screen_review").unwrap().passed = false;
+        let n = r.task_reports["screen_review"].total_cases;
         let err = gate_error(&r);
         assert!(
-            err.contains("task screen_review is reported failed but 1 of 1"),
+            err.contains(&format!(
+                "task screen_review is reported failed but {n} of {n}"
+            )),
             "{err}"
         );
+    }
+
+    /// The promote/gate commands require unique, complete coverage of the pinned case set.
+    #[test]
+    fn promotion_requires_unique_complete_coverage_of_the_pinned_cases() {
+        // Complete and unique: accepted.
+        assert!(check_promotion_gate_on(&pinned_report(), &zai()).is_ok());
+        // A duplicate case id, with aggregates that agree with it.
+        let mut r = pinned_report();
+        r.results.push(r.results[0].clone());
+        *r.task_reports.get_mut("course_preview").unwrap() = task_report("course_preview", 2, 2);
+        r.dataset_cases = 91;
+        let err = gate_error(&r);
+        assert!(
+            err.contains(CASE_A) && err.contains("more than once"),
+            "{err}"
+        );
+        // A missing pinned case.
+        let mut r = pinned_report();
+        let i = idx(&r, "tutor_chat");
+        let gone = r.results.remove(i).id;
+        let n = r.task_reports["tutor_chat"].total_cases;
+        *r.task_reports.get_mut("tutor_chat").unwrap() = task_report("tutor_chat", n - 1, n - 1);
+        r.dataset_cases = 89;
+        let err = gate_error(&r);
+        assert!(
+            err.contains(&format!("pinned case {gone} has no record")),
+            "{err}"
+        );
+        // An extra (unknown) case id.
+        let mut r = pinned_report();
+        r.results
+            .push(passing_case("not-a-pinned-case", "tutor_chat"));
+        let n = r.task_reports["tutor_chat"].total_cases;
+        *r.task_reports.get_mut("tutor_chat").unwrap() = task_report("tutor_chat", n + 1, n + 1);
+        r.dataset_cases = 91;
+        let err = gate_error(&r);
+        assert!(
+            err.contains("case not-a-pinned-case is not in the pinned case set"),
+            "{err}"
+        );
+        // A missing exempt case.
+        let mut r = pinned_report();
+        let gone = r.exempt_cases.pop().unwrap();
+        *r.exempt_skipped.get_mut(&gone.task).unwrap() -= 1;
+        r.dataset_cases = 89;
+        let err = gate_error(&r);
+        assert!(
+            err.contains(&format!("pinned case {} has no record", gone.id)),
+            "{err}"
+        );
+        // A revision with no embedded golden copy.
+        let mut r = pinned_report();
+        r.dataset_revision = "0123456789abcdef0123456789abcdef01234567".into();
+        assert!(gate_error(&r).contains("no known case set"));
     }
 
     #[test]

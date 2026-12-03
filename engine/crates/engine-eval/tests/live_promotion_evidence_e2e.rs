@@ -29,25 +29,34 @@ fn golden_path() -> PathBuf {
 
 const ZAI_URL: &str = "https://api.z.ai/api/paas/v4";
 
-/// A passing, consistent live report: one case per task (results[4] is `tutor_chat`), each
-/// served once on the default Z.ai route.
+/// A passing, consistent live report covering every case of the pinned golden revision exactly
+/// once: each LLM case served once on the default Z.ai route, each evidence-exempt case a
+/// recorded skip (results[0] is `course_preview`).
 fn live_report(fingerprint: &str) -> Value {
+    let cases = engine_core::promotion::pinned_cases("datamonsterr/duolify-golden", REV).unwrap();
     let mut tasks = serde_json::Map::new();
     let mut results = Vec::new();
-    for (i, t) in engine_eval::CANONICAL_TASKS
-        .iter()
-        .chain(["steer_screen", "screen_review"].iter())
-        .enumerate()
-    {
+    let mut skipped = serde_json::Map::new();
+    let mut exempt_cases = Vec::new();
+    for c in &cases {
+        if engine_core::promotion::EVIDENCE_EXEMPT_TASKS.contains(&c.task.as_str()) {
+            let n = skipped.get(&c.task).and_then(Value::as_u64).unwrap_or(0);
+            skipped.insert(c.task.clone(), json!(n + 1));
+            exempt_cases.push(json!({"id": c.id, "task": c.task}));
+            continue;
+        }
+        let n = tasks
+            .get(&c.task)
+            .map_or(0, |t: &Value| t["total_cases"].as_u64().unwrap())
+            + 1;
         tasks.insert(
-            (*t).into(),
-            json!({"task": t, "model": "glm-5.3-flash", "score": 1.0, "threshold": 1.0,
-            "passed": true, "critical_failure": false, "total_cases": 1, "passed_cases": 1,
+            c.task.clone(),
+            json!({"task": c.task, "model": "glm-5.3-flash", "score": 1.0, "threshold": 1.0,
+            "passed": true, "critical_failure": false, "total_cases": n, "passed_cases": n,
             "deterministic_score": 1.0, "judge_score": null}),
         );
         results.push(json!({
-            "id": if i == 0 { "a".to_string() } else { format!("case-{i}") },
-            "task": t, "passed": true, "critical_failed": false,
+            "id": c.id, "task": c.task, "passed": true, "critical_failed": false,
             "deterministic_passed": true, "judge_passed": null, "errors": [],
             "attempts": [{"attempt": 1, "outcome": "passed", "cost_usd": 0.0}],
             "served_models": ["glm-5.3-flash"], "attempt_count": 1,
@@ -57,13 +66,29 @@ fn live_report(fingerprint: &str) -> Value {
     json!({
         "timestamp_millis": 1, "dataset": "datamonsterr/duolify-golden", "dataset_revision": REV,
         "dataset_source": "repo", "dataset_verified": true, "dataset_sha256": SHA,
-        "fingerprint": fingerprint, "dataset_cases": results.len(), "prompt_revision": "test",
+        "fingerprint": fingerprint, "dataset_cases": cases.len(), "prompt_revision": "test",
         "provider": "live", "budget_usd": 0.5, "total_cost_usd": 0.002, "budget_exceeded": false,
         "status": "passed", "live_promoted": true, "passed": true, "critical_failure": false,
-        "task_reports": tasks,
+        "task_reports": tasks, "exempt_skipped": skipped, "exempt_cases": exempt_cases,
         "llm_route": {"provider": "zai", "models": ["glm-5.3-flash"], "base_url": ZAI_URL},
         "results": results
     })
+}
+
+/// Index of the first case result of `task`.
+fn idx(r: &Value, task: &str) -> usize {
+    r["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|c| c["task"] == task)
+        .unwrap()
+}
+
+/// Sets `task`'s reported case and pass counts.
+fn set_counts(r: &mut Value, task: &str, total: u64, passed: u64) {
+    r["task_reports"][task]["total_cases"] = json!(total);
+    r["task_reports"][task]["passed_cases"] = json!(passed);
 }
 
 fn promote(report: &Value, dir: &Path) -> (std::process::Output, PathBuf) {
@@ -120,31 +145,71 @@ fn promote_rejects_drift_missing_provenance_and_zero_case_reports() {
     let mut final_passed = live_report(&fp);
     final_passed["results"][0]["passed"] = json!(false);
     let mut case_count = live_report(&fp);
-    case_count["results"].as_array_mut().unwrap().pop();
+    case_count["dataset_cases"] = json!(89);
     let mut pass_count = live_report(&fp);
     pass_count["task_reports"]["tutor_chat"]["passed_cases"] = json!(0);
     let mut failing_task = live_report(&fp);
-    failing_task["results"][4]["passed"] = json!(false);
-    failing_task["results"][4]["attempts"][0]["outcome"] = json!("failed");
-    failing_task["task_reports"]["tutor_chat"]["passed_cases"] = json!(0);
+    let i = idx(&failing_task, "tutor_chat");
+    failing_task["results"][i]["passed"] = json!(false);
+    failing_task["results"][i]["attempts"][0]["outcome"] = json!("failed");
+    failing_task["task_reports"]["tutor_chat"]["passed_cases"] = json!(6);
+    // Coverage of the pinned case set, each with aggregates that agree with the defect.
+    let mut duplicate = live_report(&fp);
+    let dup = duplicate["results"][0].clone();
+    duplicate["results"].as_array_mut().unwrap().push(dup);
+    set_counts(&mut duplicate, "course_preview", 2, 2);
+    duplicate["dataset_cases"] = json!(91);
+    let mut missing_case = live_report(&fp);
+    let i = idx(&missing_case, "tutor_chat");
+    let gone = missing_case["results"].as_array_mut().unwrap().remove(i);
+    set_counts(&mut missing_case, "tutor_chat", 6, 6);
+    missing_case["dataset_cases"] = json!(89);
+    let gone = format!("pinned case {} has no record", gone["id"].as_str().unwrap());
+    let mut extra = live_report(&fp);
+    let mut unknown = extra["results"][idx(&extra, "tutor_chat")].clone();
+    unknown["id"] = json!("not-a-pinned-case");
+    extra["results"].as_array_mut().unwrap().push(unknown);
+    set_counts(&mut extra, "tutor_chat", 8, 8);
+    extra["dataset_cases"] = json!(91);
+    let mut missing_exempt = live_report(&fp);
+    let skip = missing_exempt["exempt_cases"]
+        .as_array_mut()
+        .unwrap()
+        .pop()
+        .unwrap();
+    missing_exempt["exempt_skipped"]["transcribe"] = json!(48);
+    missing_exempt["dataset_cases"] = json!(89);
+    let gone_skip = format!("pinned case {} has no record", skip["id"].as_str().unwrap());
     let mut unlisted = live_report(&fp);
     unlisted["task_reports"]["screen_review"]["passed"] = json!(false);
     for (name, report, why) in [
         ("provider", provider, "openrouter"),
         ("final-failed", final_failed, "final attempt failed"),
         ("final-passed", final_passed, "recorded as failed"),
-        ("case-count", case_count, "report counts 8 cases"),
-        ("pass-count", pass_count, "0 passed cases but 1"),
+        ("case-count", case_count, "report counts 89 cases"),
+        ("pass-count", pass_count, "0 passed cases but 7"),
         (
             "failing-task",
             failing_task,
-            "tutor_chat is reported passed but 0 of 1",
+            "tutor_chat is reported passed but 6 of 7",
         ),
         (
             "unlisted-task",
             unlisted,
-            "screen_review is reported failed but 1 of 1",
+            "screen_review is reported failed but 2 of 2",
         ),
+        (
+            "duplicate-case",
+            duplicate,
+            "case live-preview-go-beginner is recorded more than once",
+        ),
+        ("missing-case", missing_case, gone.as_str()),
+        (
+            "extra-case",
+            extra,
+            "case not-a-pinned-case is not in the pinned case set",
+        ),
+        ("missing-exempt-case", missing_exempt, gone_skip.as_str()),
         ("endpoint", endpoint, "pinned"),
         ("attempt-endpoint", attempt_endpoint, "proxy.example"),
         ("count", count, "1 of 2 attempts"),
@@ -186,8 +251,12 @@ fn promote_records_a_passing_live_report_of_this_build_as_engine_evidence() {
     );
     let evidence = std::fs::read_to_string(&out).unwrap();
     let gate = engine_core::promotion::Gate::from_report(&evidence, &fp);
+    // Complete, unique coverage of the pinned case set promotes every evaluated task, and the
+    // recorded exempt skips keep the audio tasks open.
     assert_eq!(gate.check("steer_screen"), Ok(()));
-    assert!(gate.check("character_create").is_err());
+    assert_eq!(gate.check("character_create"), Ok(()));
+    assert_eq!(gate.check("transcribe"), Ok(()));
+    assert!(gate.check("unknown_task").is_err());
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -333,9 +402,16 @@ fn launch_evidence_rejects_stale_and_partial_evidence_with_the_refresh_commands(
     assert!(err.contains("promotion_evidence_stale"), "{err}");
     assert!(err.contains("mise run engine:eval-golden"), "{err}");
     assert!(err.contains("mise run engine:promote"), "{err}");
-    // Partial: valid for this build, but launch tasks without live cases stay closed.
+    // Partial: launch tasks without passing live cases stay closed.
+    let partial = Gate::for_tasks(&engine_core::promotion::CANONICAL_TASKS);
+    let err = engine_eval::launch_evidence(&partial).unwrap_err();
+    assert!(
+        err.contains("lesson_narration") && err.contains("outline_replan"),
+        "{err}"
+    );
+    // Complete: a passing report of this build covering every pinned case opens every launch task.
     let fp = engine_core::promotion::fingerprint();
-    let partial = Gate::from_report_on(
+    let complete = Gate::from_report_on(
         &live_report(&fp).to_string(),
         &fp,
         &engine_core::promotion::LlmRoute::configured(
@@ -343,11 +419,6 @@ fn launch_evidence_rejects_stale_and_partial_evidence_with_the_refresh_commands(
         )
         .unwrap(),
     );
-    let err = engine_eval::launch_evidence(&partial).unwrap_err();
-    assert!(
-        err.contains("lesson_narration") && err.contains("outline_replan"),
-        "{err}"
-    );
-    // Complete.
+    assert!(engine_eval::launch_evidence(&complete).is_ok());
     assert!(engine_eval::launch_evidence(&Gate::for_tasks(&LAUNCH_TASKS)).is_ok());
 }

@@ -126,6 +126,7 @@ fn artifact_report_contracts_record_case_revision_provider_usage_budget_threshol
         preview_output_limit: None,
         retried_cases: 0,
         exempt_skipped: Default::default(),
+        exempt_cases: Vec::new(),
         llm_route: None,
         task_reports,
         results: vec![],
@@ -228,6 +229,7 @@ fn feature_promotion_verification_disallows_missing_secrets_and_fixture_passes()
         preview_output_limit: None,
         retried_cases: 0,
         exempt_skipped: Default::default(),
+        exempt_cases: Vec::new(),
         llm_route: None,
         task_reports: task_reports.clone(),
         results: vec![],
@@ -259,6 +261,7 @@ fn feature_promotion_verification_disallows_missing_secrets_and_fixture_passes()
         preview_output_limit: None,
         retried_cases: 0,
         exempt_skipped: Default::default(),
+        exempt_cases: Vec::new(),
         llm_route: None,
         task_reports: task_reports.clone(),
         results: vec![],
@@ -287,7 +290,7 @@ fn feature_promotion_verification_disallows_missing_secrets_and_fixture_passes()
             });
     }
 
-    let valid_live_report = EvalReport {
+    let mut valid_live_report = EvalReport {
         timestamp_millis: 1000,
         dataset: "datamonsterr/duolify-golden".to_string(),
         dataset_revision: "0123456789abcdef0123456789abcdef01234567".to_string(),
@@ -308,10 +311,12 @@ fn feature_promotion_verification_disallows_missing_secrets_and_fixture_passes()
         preview_output_limit: None,
         retried_cases: 0,
         exempt_skipped: Default::default(),
+        exempt_cases: Vec::new(),
         llm_route: Some(zai_route()),
         results: zai_cases(&task_reports),
         task_reports,
     };
+    cover_pinned_set(&mut valid_live_report);
     assert!(
         is_promotable(&valid_live_report, "course_brief_chat"),
         "valid passing live run must be promotable"
@@ -559,7 +564,7 @@ fn test_promotion_gate_enforces_all_canonical_tasks_and_minimum_coverage() {
         );
     }
 
-    let valid_report = EvalReport {
+    let mut valid_report = EvalReport {
         timestamp_millis: 1000,
         dataset: "datamonsterr/duolify-golden".to_string(),
         dataset_revision: "0123456789abcdef0123456789abcdef01234567".to_string(),
@@ -580,10 +585,12 @@ fn test_promotion_gate_enforces_all_canonical_tasks_and_minimum_coverage() {
         preview_output_limit: None,
         retried_cases: 0,
         exempt_skipped: Default::default(),
+        exempt_cases: Vec::new(),
         llm_route: Some(zai_route()),
         task_reports: task_reports.clone(),
         results: zai_cases(&task_reports),
     };
+    cover_pinned_set(&mut valid_report);
 
     // 1. Fully valid -> Ok
     assert!(check_promotion_gate(&valid_report).is_ok());
@@ -645,25 +652,75 @@ fn zai_route() -> engine_core::promotion::LlmRoute {
 fn zai_cases(tasks: &BTreeMap<String, TaskReport>) -> Vec<engine_eval::CaseResult> {
     tasks
         .iter()
-        .flat_map(|(task, t)| (0..t.total_cases).map(move |i| (task, i)))
-        .map(|(task, i)| engine_eval::CaseResult {
-            id: format!("{task}-{i}"),
-            task: task.clone(),
-            passed: true,
-            deterministic_passed: true,
-            attempts: vec![engine_eval::AttemptRecord {
-                attempt: 1,
-                outcome: "passed".into(),
-                ..Default::default()
-            }],
-            served_models: vec!["glm-5.3-flash".into()],
-            attempt_count: 1,
-            provenance: Some(vec![engine_core::promotion::Provenance {
-                provider: "zai".into(),
-                model: "glm-5.3-flash".into(),
-                base_url: zai_route().base_url,
-            }]),
-            ..Default::default()
+        .flat_map(|(task, t)| {
+            (0..t.total_cases).map(move |i| zai_case(&format!("{task}-{i}"), task))
         })
         .collect()
+}
+
+/// One passing case served once by Z.ai `glm-5.3-flash`.
+fn zai_case(id: &str, task: &str) -> engine_eval::CaseResult {
+    engine_eval::CaseResult {
+        id: id.into(),
+        task: task.into(),
+        passed: true,
+        deterministic_passed: true,
+        attempts: vec![engine_eval::AttemptRecord {
+            attempt: 1,
+            outcome: "passed".into(),
+            ..Default::default()
+        }],
+        served_models: vec!["glm-5.3-flash".into()],
+        attempt_count: 1,
+        provenance: Some(vec![engine_core::promotion::Provenance {
+            provider: "zai".into(),
+            model: "glm-5.3-flash".into(),
+            base_url: zai_route().base_url,
+        }]),
+        ..Default::default()
+    }
+}
+
+/// Makes `report` cover every case of the pinned golden revision exactly once: one passing Z.ai
+/// case per LLM case and one recorded skip per evidence-exempt case, with matching aggregates.
+fn cover_pinned_set(report: &mut EvalReport) {
+    const REV: &str = "d902ce8cfacc2abf8d585930e2a15d471515b07a";
+    report.dataset = "datamonsterr/duolify-golden".into();
+    report.dataset_revision = REV.into();
+    report.results.clear();
+    report.task_reports.clear();
+    report.exempt_skipped.clear();
+    report.exempt_cases.clear();
+    let cases = engine_core::promotion::pinned_cases(&report.dataset, REV).unwrap();
+    report.dataset_cases = cases.len();
+    for c in cases {
+        if engine_core::promotion::EVIDENCE_EXEMPT_TASKS.contains(&c.task.as_str()) {
+            *report.exempt_skipped.entry(c.task.clone()).or_default() += 1;
+            report
+                .exempt_cases
+                .push(engine_core::promotion::ExemptCase {
+                    id: c.id,
+                    task: c.task,
+                });
+            continue;
+        }
+        let t = report
+            .task_reports
+            .entry(c.task.clone())
+            .or_insert_with(|| TaskReport {
+                task: c.task.clone(),
+                model: "glm-5.3-flash".into(),
+                score: 1.0,
+                threshold: 1.0,
+                passed: true,
+                critical_failure: false,
+                total_cases: 0,
+                passed_cases: 0,
+                deterministic_score: 1.0,
+                judge_score: None,
+            });
+        t.total_cases += 1;
+        t.passed_cases += 1;
+        report.results.push(zai_case(&c.id, &c.task));
+    }
 }
