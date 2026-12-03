@@ -18,7 +18,12 @@ FROM pricing_quote_policies WHERE version='usd-voice-preview-2026-11-23';
 -- Reversible at the owner's request, but never at the cost of financial history: Down refuses while any
 -- quote, ledger entry, consent, order, subscription term, cancellation, draft or audit row references the
 -- unapproved version. Otherwise it deletes exactly the rows Up inserted, with the immutability triggers
--- disabled only inside this migration's transaction.
+-- disabled only inside this migration's transaction. The locks come first so writes in flight finish
+-- (and are seen by the guard) and new ones wait until Down commits.
+LOCK TABLE pricing_versions, pricing_quote_policies, pricing_quotes, credit_entries, copy_generation_consents,
+    credit_checkout_orders, credit_subscription_terms, credit_subscription_transitions,
+    pricing_version_cancellations, pricing_drafts, pricing_audit, pricing_activation_events,
+    pricing_verification_evidence IN SHARE ROW EXCLUSIVE MODE;
 -- +goose StatementBegin
 DO $$
 DECLARE

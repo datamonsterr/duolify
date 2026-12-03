@@ -19,6 +19,8 @@ CREATE TRIGGER openrouter_narration_budget_immutable
 -- +goose Down
 -- Reversible while unused: Down refuses once any OpenRouter spend or OpenRouter-voiced asset exists,
 -- so provider spend history is never dropped. Otherwise it removes exactly what Up added.
+-- The lock comes first so writes in flight finish (and are seen by the guard) and new ones wait.
+LOCK TABLE openrouter_narration_budget_ledger, narration_assets IN ACCESS EXCLUSIVE MODE;
 -- +goose StatementBegin
 DO $$
 BEGIN

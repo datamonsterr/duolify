@@ -5,6 +5,7 @@ package pricing_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/datamonsterr/duolify/services/api/migrations"
 )
@@ -60,5 +61,71 @@ func TestNarrationProviderMigrationsDownAreReversibleUntilUsed(t *testing.T) {
 	}
 	if !exists(costRows, narrationCostVersion) {
 		t.Fatal("cost source missing after re-Up")
+	}
+}
+
+// A write in flight when Down starts must be seen by its guard: Down waits for it, then refuses.
+func TestNarrationProviderMigrationsDownWaitForInFlightWriters(t *testing.T) {
+	cases := []struct {
+		name   string
+		target int64
+		write  []string
+	}{
+		{"budget ledger", narrationBudgetMigration - 1, []string{
+			"INSERT INTO openrouter_narration_budget_ledger(occurred_at, usd_nanos) VALUES (now(), 1000)",
+		}},
+		{"cost audit reference", narrationBudgetMigration, []string{
+			"LOCK TABLE pricing_quote_policies IN ROW EXCLUSIVE MODE",
+			"INSERT INTO pricing_audit(actor_id,action,version,change_class,reason,request_id) VALUES (repeat('a',64),'version_created','" +
+				narrationCostVersion + "','non_adverse','in-flight reference','narration-down-race')",
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			db, url := migratedZaiDB(t, "narration_race_"+strings.ReplaceAll(tc.name, " ", "_"))
+			provider := zaiGoose(t, url)
+			writer, err := db.Pool.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = writer.Rollback(ctx) }()
+			for _, q := range tc.write {
+				if _, err := writer.Exec(ctx, q); err != nil {
+					t.Fatal(err)
+				}
+			}
+			down := make(chan error, 1)
+			go func() { _, err := provider.DownTo(ctx, tc.target); down <- err }()
+			// Commit only once Down is blocked on a lock the writer holds.
+			deadline := time.Now().Add(30 * time.Second)
+			for {
+				var waiting bool
+				if err := db.Pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND datname=current_database())").Scan(&waiting); err != nil {
+					t.Fatal(err)
+				}
+				if waiting {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("Down never waited for the in-flight writer")
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			if err := writer.Commit(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-down; err == nil || !strings.Contains(err.Error(), "forward") {
+				t.Fatalf("Down must refuse once the in-flight write commits, got %v", err)
+			}
+			var kept bool
+			check := "SELECT EXISTS (SELECT 1 FROM openrouter_narration_budget_ledger)"
+			if tc.target == narrationBudgetMigration {
+				check = "SELECT EXISTS (SELECT 1 FROM pricing_versions WHERE version='" + narrationCostVersion + "') AND EXISTS (SELECT 1 FROM pricing_quote_policies WHERE version='" + narrationCostVersion + "')"
+			}
+			if err := db.Pool.QueryRow(ctx, check).Scan(&kept); err != nil || !kept {
+				t.Fatalf("refused Down lost guarded data: %v", err)
+			}
+		})
 	}
 }
