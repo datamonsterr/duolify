@@ -60,6 +60,10 @@ func (e *edgeChatEngine) Chat(ctx context.Context, _ *enginev1.ChatRequest) (eng
 	return &edgeChatStream{ctx: ctx}, nil
 }
 
+func (e *edgeChatEngine) TeachBack(context.Context, *enginev1.TeachBackRequest) (*enginev1.TeachBackResponse, error) {
+	return nil, fmt.Errorf("teach-back is not part of the edge chat transport")
+}
+
 type edgeChatStream struct {
 	enginev1.EngineService_ChatClient
 	ctx  context.Context
