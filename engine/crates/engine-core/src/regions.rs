@@ -271,9 +271,13 @@ pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, St
         };
         let problem = match found.get(id) {
             None => Some("no element in the html has it"),
-            Some(e) if e.count > 1 => Some("more than one element has it"),
+            Some(e) if e.count > 1 => {
+                Some("more than one element has it (put data-slot on the outer element only)")
+            }
             Some(e) if !e.in_root => Some("its element is outside the root element"),
-            Some(e) if e.nested => Some("its element is inside another slot's element"),
+            Some(e) if e.nested => Some(
+                "its element is inside another slot's element (no data-slot inside a data-slot element)",
+            ),
             Some(_) => None,
         };
         if let Some(problem) = problem {
@@ -293,7 +297,7 @@ pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, St
             windows_meet(o.window, region.window) && overlap(o.bbox, region.bbox) > cfg.max_overlap
         }) {
             return Err(format!(
-                "slots {} and {slot} overlap while both are visible; use slots that do not overlap or disjoint start_ms/end_ms",
+                "slots {} and {slot} overlap while both are visible; body covers left, right and the quarters, so use body alone or left with right, or disjoint start_ms/end_ms",
                 other.slot
             ));
         }
@@ -386,7 +390,7 @@ pub fn shape() -> String {
         return String::new();
     }
     format!(
-        " Lay out every slide on fixed slots of the 16:9 stage: top (title band), body (main area), left and right (its halves), left_top, left_bottom, right_top and right_bottom (its quarters) and bottom (caption band). Put each visible block in one element inside the root element (not inside another block) whose data-slot attribute is the slot name, for example <h1 data-slot=\"top\">; use each slot at most once per slide. The player sizes and places that element in its slot, so do not position or size it, never use !important, and keep the text short enough to fit. Each slide lists regions (1 to {max}), one per block: slot (the same name as its element's data-slot), role (one of {roles}; diagram for any figure, chart or labelled drawing, code for code, question for a question to the learner), description (plain text, at most {chars} characters, no markup, in the slide's language, saying what the block shows and quoting its key words) and start_ms/end_ms on the slide clock when the block is visible only part of the slide, else 0 and 0. Blocks visible at the same time use slots that do not overlap (body overlaps left, right and the quarters; left overlaps left_top and left_bottom; right overlaps right_top and right_bottom).",
+        " Lay out every slide on fixed slots of the 16:9 stage: top (title band), body (main area), left and right (its halves), left_top, left_bottom, right_top and right_bottom (its quarters) and bottom (caption band). Put each visible block in one element inside the root element (not inside another block) whose data-slot attribute is the slot name, for example <h1 data-slot=\"top\">: exactly one element per region slot, never also on a child element, each slot at most once per slide. The player sizes and places that element in its slot, so do not position or size it, never use !important, and keep the text short enough to fit. Each slide lists regions (1 to {max}), one per block: slot (the same name as its element's data-slot), role (one of {roles}; diagram for any figure, chart or labelled drawing, code for code, question for a question to the learner, its answer choices as <li> items), description (plain text, at most {chars} characters, no markup, in the slide's language, saying what the block shows and quoting its key words) and start_ms/end_ms on the slide clock when the block is visible only part of the slide, else 0 and 0. Blocks visible at the same time use slots that do not overlap: body goes only with top and bottom; left goes with right, right_top or right_bottom; right goes with left, left_top or left_bottom; quarters go with each other.",
         max = cfg.max_per_slide,
         roles = ROLES.join(", "),
         chars = cfg.max_description_chars,

@@ -123,6 +123,18 @@ impl Rejections {
         if let Err(e) = &verdict {
             let excerpt: String = text.chars().take(160).collect();
             self.0.lock().unwrap().push(format!("{e} | {excerpt}"));
+            // Debug only: `EVAL_REJECTED_DIR` keeps each full rejected answer out of the report.
+            if let Ok(dir) = std::env::var("EVAL_REJECTED_DIR") {
+                use std::io::Write;
+                let line = json!({"reason": e, "text": text}).to_string();
+                let _ = std::fs::create_dir_all(&dir).and_then(|_| {
+                    std::fs::OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(std::path::Path::new(&dir).join("rejected.jsonl"))
+                        .and_then(|mut f| writeln!(f, "{line}"))
+                });
+            }
         }
         verdict
     }

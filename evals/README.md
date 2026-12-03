@@ -259,6 +259,8 @@ Region-grounded tutor cases (`live-tutor-region-*`, immersive-mobile-lesson-play
 
 Live runs (any provider other than `mock`) re-run each failed case once, inside the same run. `results[].attempts` lists both attempts (index, `passed`/`failed`/`critical_failed`, cost, errors); the final outcome decides pass or fail. A case that failed first and passed on the retry carries `retried: true`, and the report counts them in `retried_cases` and prints a `retry:` summary line (also in the Markdown report) so a flaky case stays visible. `EVAL_BUDGET_USD` covers both attempts; a run that hits the cap stops and fails. Offline and mock evals never retry (owner decision 2026-11-24, `design.md` section 14).
 
+A rejected live answer keeps only its reason and a 160-character excerpt in `rejected`. To debug one, set `EVAL_REJECTED_DIR=<dir>` (outside the repo): each rejected answer is appended in full to `<dir>/rejected.jsonl` as `{reason, text}`. It is a local debug aid; reports and CI do not use it.
+
 An earlier attempt whose provider usage is unknown (timeout, error) is priced at its envelope's worst case (`attempt.worst_case_nanos`, or the default eval envelope when none is recorded) and reported under `results[].warnings`. A case is critical (`usage_unavailable`) only when the delivered completion's own usage is unknown.
 
 

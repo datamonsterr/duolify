@@ -331,10 +331,10 @@ pub fn validate_lesson(v: &serde_json::Value) -> Result<()> {
 }
 
 /// The JSON contract every generated lesson answers (`validate_lesson` enforces it).
-pub const LESSON_SHAPE: &str = "Return one JSON object with title, slides (slide_id, html, narration, duration_ms, topic_ids), test and variant_pool (topic_id, variants). Keep it short: 2 to 4 slides teaching 1 or 2 topic_ids. Slide html has one root element id=\"root\" and inline CSS only: no scripts, URLs, HTML entities or backslashes. narration is plain text; duration_ms is 3000 to 60000 and at least 400 per narration word. Test: one question per taught topic_id, unique question_ids, 2 to 6 different choices. variant_pool: one variant per tested topic with a new question_id, variant_of set to the test question_id, a reworded prompt, the same choice texts in a different order and answer_index on the same correct text.";
+pub const LESSON_SHAPE: &str = "Return one JSON object with title, slides (slide_id, html, narration, duration_ms, topic_ids), test and variant_pool (topic_id, variants). Keep it short: 2 to 4 slides teaching 1 or 2 topic_ids. Slide html has one root element id=\"root\" and inline CSS only: no scripts, URLs or backslashes, and no HTML entities such as &nbsp; or &#160; (type the character itself; never space text or choices with &nbsp;). narration is plain text; duration_ms is 3000 to 60000 and at least 400 per narration word. Test: one question per taught topic_id, unique question_ids, 2 to 6 different choices. variant_pool: one variant per tested topic with a new question_id, variant_of set to the test question_id, a reworded prompt, the same choice texts in a different order and answer_index on the same correct text.";
 
 /// Extra guidance for the repair turn when a slide trips the static safety check.
-const SLIDE_HINT: &str = " (slide html must not contain HTML entities such as &amp; or &nbsp;, backslashes, the words fetch, WebSocket, EventSource, XMLHttpRequest, sendBeacon or importScripts, @import, or data:, javascript:, ftp: or ws: schemes)";
+const SLIDE_HINT: &str = " (slide html must not contain HTML entities such as &amp;, &nbsp; or &#160; (type the character itself, a plain space for spacing), backslashes, the words fetch, WebSocket, EventSource, XMLHttpRequest, sendBeacon or importScripts, @import, or data:, javascript:, ftp: or ws: schemes)";
 
 /// The trusted lesson prompt. `context` is the request data (outline, lesson, learner, history),
 /// rendered by the caller; it stays data, below the rules.
@@ -614,6 +614,15 @@ pub fn check_generated(
                 .map(|m| format!(", found {m:?}"))
                 .unwrap_or_default();
             format!("{e}{found}{SLIDE_HINT}")
+        } else if e.contains("external URL") || e.contains("invalid URL") {
+            let found = v["slides"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find_map(|s| crate::slide::url_match(s["html"].as_str().unwrap_or_default()))
+                .map(|m| format!(", found {m:?}"))
+                .unwrap_or_default();
+            format!("{e}{found} (slide html references no URL: draw figures as inline SVG, write text inline)")
         } else if e.contains("narration length") {
             format!(
                 "{e} (set each slide's duration_ms to at least 400 times its narration word count)"
