@@ -194,9 +194,9 @@ export function CourseBuilder({
 
   const persist = builder.save;
   const save = useCallback(
-    async (next: Answers) => {
+    async (next: Answers, detail?: string) => {
       try {
-        const saved = await builder.save(next);
+        const saved = await builder.save(next, detail);
         setFailed(false);
         return saved;
       } catch {
@@ -247,7 +247,8 @@ export function CourseBuilder({
     if (action.kind !== "answer") return;
     const next = applyAnswer({}, id, value);
     if (!(id in next)) return;
-    const saved = await save({ [id]: next[id] });
+    const detail = detailIds.find((field) => field === id);
+    const saved = await save({ [id]: next[id] }, detail);
     if (!saved) return;
     if (id === "focus_topics" || (id === "purpose" && editing === "purpose"))
       setEditing(null);

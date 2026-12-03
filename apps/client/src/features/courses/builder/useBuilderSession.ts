@@ -23,7 +23,20 @@ export function useBuilderSession(owner: string, sessionId: string) {
     ready: boolean;
     session: BuilderSession | null;
     error: unknown;
-  }>({ store, ready: false, session: null, error: null });
+    pendingAnswers: Record<string, unknown>;
+  }>({ store, ready: false, session: null, error: null, pendingAnswers: {} });
+  const publish = useCallback(
+    (error: unknown = null) => {
+      setState({
+        store,
+        ready: true,
+        session: store.current(),
+        error,
+        pendingAnswers: store.pendingAnswers(),
+      });
+    },
+    [store],
+  );
   useEffect(() => {
     let live = true;
     const resume = () => {
@@ -35,17 +48,11 @@ export function useBuilderSession(owner: string, sessionId: string) {
             if (live) {
               const loaded = store.current();
               if (loaded) trackBuilderResumed(loaded);
-              setState({
-                store,
-                ready: true,
-                session: loaded,
-                error: null,
-              });
+              publish();
             }
           },
           (error) => {
-            if (live)
-              setState({ store, ready: true, session: store.current(), error });
+            if (live) publish(error);
           },
         );
     };
@@ -55,60 +62,67 @@ export function useBuilderSession(owner: string, sessionId: string) {
       live = false;
       window.removeEventListener("online", resume);
     };
-  }, [store]);
+  }, [store, publish]);
   const save = useCallback(
-    async (answers: Record<string, unknown>) => {
+    async (answers: Record<string, unknown>, detail?: string) => {
+      const saving = store.save(answers, detail);
+      if (detail !== undefined) {
+        const pendingAnswers = store.pendingAnswers();
+        setState((previous) =>
+          previous.store === store ? { ...previous, pendingAnswers } : previous,
+        );
+      }
       try {
-        const saved = await store.save(answers);
-        setState({ store, ready: true, session: saved, error: null });
+        const saved = await saving;
+        publish();
         return saved;
       } catch (error) {
-        setState({ store, ready: true, session: store.current(), error });
+        publish(error);
         throw error;
       }
     },
-    [store],
+    [store, publish],
   );
   const step = useCallback(
     async (name: BuilderStepName, body?: unknown) => {
       try {
         const saved = await store.step(name, body);
-        setState({ store, ready: true, session: saved, error: null });
+        publish();
         return saved;
       } catch (error) {
-        setState({ store, ready: true, session: store.current(), error });
+        publish(error);
         throw error;
       }
     },
-    [store],
+    [store, publish],
   );
   const select = useCallback(
     async (versionId: string) => {
       try {
         const saved = await store.select(versionId);
-        setState({ store, ready: true, session: saved, error: null });
+        publish();
         return saved;
       } catch (error) {
-        setState({ store, ready: true, session: store.current(), error });
+        publish(error);
         throw error;
       }
     },
-    [store],
+    [store, publish],
   );
   /** Re-read the canonical snapshot, for example while a job publishes its progress. */
   const refresh = useCallback(async () => {
     try {
-      const head = await store.load();
-      setState({ store, ready: true, session: head, error: null });
+      await store.load();
+      publish();
     } catch {
       /* The next poll tries again; the last snapshot stays on screen. */
     }
-  }, [store]);
+  }, [store, publish]);
   return {
     ready: state.store === store && state.ready,
     session: state.store === store ? state.session : null,
     error: state.store === store ? state.error : null,
-    pendingAnswers: store.pendingAnswers(),
+    pendingAnswers: state.store === store ? state.pendingAnswers : {},
     save,
     step,
     select,

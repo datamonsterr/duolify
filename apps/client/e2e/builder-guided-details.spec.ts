@@ -2,12 +2,26 @@ import { test, expect } from "./accounts-fixture";
 import { apiBase } from "./servers";
 
 test("builder_guided_details_receipts", async ({ page, request }) => {
+  let releasePaceSave!: () => void;
+  const heldPaceSave = new Promise<void>((resolve) => {
+    releasePaceSave = resolve;
+  });
+  let paceSaveDelayed = false;
   await page.addInitScript(() =>
     localStorage.setItem("duolify.guided.course_builder", "on"),
   );
   // The session API is the real one; the browser's API base is not the e2e server.
   await page.route("**/v1/builder-sessions**", async (route) => {
     const original = route.request();
+    if (
+      !paceSaveDelayed &&
+      original.method() === "PUT" &&
+      typeof original.postDataJSON()?.answers?.days_per_week === "number"
+    ) {
+      // Later writes could reach the API first if the client sent them concurrently.
+      paceSaveDelayed = true;
+      await heldPaceSave;
+    }
     const target = new URL(original.url());
     target.host = new URL(apiBase).host;
     const headers = original.headers();
@@ -40,10 +54,29 @@ test("builder_guided_details_receipts", async ({ page, request }) => {
   // Details: live estimate follows duration and days.
   await page.getByRole("button", { name: "3 months" }).click();
   await page.getByRole("button", { name: "10 min" }).click();
-  for (let i = 0; i < 3; i++)
-    await page.getByRole("button", { name: "More days" }).click();
+  const more = page.getByRole("button", { name: "More days" });
+  const fewer = page.getByRole("button", { name: "Fewer days" });
+  try {
+    for (const button of [more, fewer, more, more, more]) await button.click();
+    await expect(page.getByLabel("Days a week")).toHaveText("7");
+    await expect.poll(() => paceSaveDelayed).toBe(true);
+    const finalSave = page.waitForResponse((response) => {
+      const request = response.request();
+      return (
+        response.ok() &&
+        request.url().includes("/v1/builder-sessions/") &&
+        request.method() === "PUT" &&
+        request.postDataJSON()?.answers?.days_per_week === 7
+      );
+    });
+    releasePaceSave();
+    await finalSave;
+  } finally {
+    releasePaceSave();
+  }
+  await page.reload();
   await expect(page.getByLabel("Days a week")).toHaveText("7");
-  await page.getByRole("button", { name: "More days" }).click({ force: true });
+  await more.click({ force: true });
   await expect(page.getByLabel("Days a week")).toHaveText("7");
   await expect(page.getByText("About 76 lessons").first()).toBeVisible();
   await page.getByRole("button", { name: "Quick quizzes" }).click();

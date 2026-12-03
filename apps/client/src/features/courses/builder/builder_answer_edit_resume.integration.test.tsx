@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,7 +10,10 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { BuilderSession } from "./api";
 
-const server = vi.hoisted(() => ({ head: null as BuilderSession | null }));
+const server = vi.hoisted(() => ({
+  head: null as BuilderSession | null,
+  beforeSave: vi.fn<(answers: Record<string, unknown>) => Promise<void>>(),
+}));
 vi.mock("../../accounts/session", () => ({
   session: {
     current: () => ({ id: "owner" }),
@@ -20,6 +24,7 @@ vi.mock("../../accounts/session", () => ({
     ) => {
       const head = server.head!;
       if (method === "PUT") {
+        await server.beforeSave(body!.answers);
         for (const [k, v] of Object.entries(body!.answers)) {
           if (JSON.stringify(head.answers[k]) !== JSON.stringify(v)) {
             head.answers[k] = v;
@@ -84,6 +89,7 @@ function seed(): BuilderSession {
 beforeEach(() => {
   localStorage.clear();
   server.head = seed();
+  server.beforeSave.mockReset();
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -97,6 +103,55 @@ afterEach(() => {
 
 const mount = () =>
   render(<CourseBuilder owner="owner" sessionId="s1" onClose={() => {}} />);
+
+function holdResponse() {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { held, release };
+}
+
+it("keeps the latest pace visible and saves it after five rapid taps", async () => {
+  delete server.head!.answers.details_confirmation;
+  server.head!.answers.days_per_week = 2;
+  const first = holdResponse();
+  const last = holdResponse();
+  let firstReleased = false;
+  server.beforeSave.mockImplementation(({ days_per_week }) => {
+    if (days_per_week === 3 && !firstReleased) return first.held;
+    // A concurrent final write could finish before the first response.
+    if (days_per_week === 5 && firstReleased) return last.held;
+    return Promise.resolve();
+  });
+  mount();
+
+  const more = await screen.findByRole("button", { name: "More days" });
+  const fewer = screen.getByRole("button", { name: "Fewer days" });
+  const pace = screen.getByLabelText("Days a week");
+  fireEvent.click(more);
+  await waitFor(() =>
+    expect(server.beforeSave).toHaveBeenCalledWith({ days_per_week: 3 }),
+  );
+
+  try {
+    for (const button of [more, fewer, more, more]) fireEvent.click(button);
+    expect(pace).toHaveTextContent("5");
+    await act(async () => {
+      firstReleased = true;
+      first.release();
+    });
+    expect(server.head!.answers.days_per_week).toBeLessThan(5);
+    expect(pace).toHaveTextContent("5");
+    await act(async () => last.release());
+    await waitFor(() => expect(server.head!.answers.days_per_week).toBe(5));
+    expect(server.beforeSave).toHaveBeenLastCalledWith({ days_per_week: 5 });
+    expect(pace).toHaveTextContent("5");
+  } finally {
+    first.release();
+    last.release();
+  }
+});
 
 it("marks details stale after an upstream edit, keeps later answers, and resumes", async () => {
   const view = mount();
