@@ -381,15 +381,11 @@ fn v2_validator_matches_the_shared_fixture_codes() {
         let got = validate_v2(&raw);
         if case["valid"].as_bool().unwrap() {
             assert_eq!(got, Ok(()), "{}", case["name"]);
-            assert!(
-                valid_spec_v2(&raw) && valid_any_spec(&raw),
-                "{}",
-                case["name"]
-            );
+            assert!(valid_spec_v2(&raw) && valid_spec(&raw), "{}", case["name"]);
         } else {
             let code = case["code"].as_str().or(case["reason"].as_str());
             assert_eq!(got.clone().err().as_deref(), code, "{}", case["name"]);
-            assert!(!valid_any_spec(&raw), "{}", case["name"]);
+            assert!(!valid_spec(&raw), "{}", case["name"]);
         }
     }
 }
@@ -401,20 +397,20 @@ fn v2_validator_rejects_oversized_and_non_json_input() {
         Some("spec_not_object")
     );
     assert_eq!(validate_v2("[]").err().as_deref(), Some("spec_not_object"));
-    assert!(!valid_any_spec(&"x".repeat(9000)));
+    assert!(!valid_spec(&"x".repeat(9000)));
 }
 
 #[test]
-fn any_spec_keeps_v1_behavior_and_rejects_cross_version_documents() {
+fn spec_validation_accepts_the_supported_v1_and_v2_shapes() {
     let original = include_str!(
         "../../../../../services/api/internal/characters/schema/original.fixture.json"
     );
-    assert!(valid_any_spec(original));
+    assert!(valid_spec(original));
     assert!(!valid_spec_v2(original));
     let fixtures: serde_json::Value = serde_json::from_str(V2_FIXTURES).unwrap();
     let v2 = fixtures["cases"][0]["spec"].to_string();
-    assert!(!valid_spec(&v2), "v1 validator must stay v1-only");
-    assert!(valid_any_spec(&v2));
+    assert!(valid_spec_v2(&v2));
+    assert!(valid_spec(&v2));
 }
 
 #[test]

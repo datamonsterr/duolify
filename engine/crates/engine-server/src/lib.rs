@@ -1033,7 +1033,7 @@ impl EngineService for Service {
         request: Request<pb::ScreenCharacterRequest>,
     ) -> Result<Response<pb::ScreenCharacterResponse>, Status> {
         let req = request.into_inner();
-        if (req.raw_prompt.is_empty() && !engine_core::characters::valid_any_spec(&req.spec_json))
+        if (req.raw_prompt.is_empty() && !engine_core::characters::valid_spec(&req.spec_json))
             || (!req.raw_prompt.is_empty() && !req.spec_json.is_empty())
             || (req.publication_export
                 && !engine_core::characters::publication_input_valid(
