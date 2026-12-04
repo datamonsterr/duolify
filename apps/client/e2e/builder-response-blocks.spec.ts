@@ -1,60 +1,34 @@
 import { test, expect } from "@playwright/test";
-import {
-  createServer,
-  optimizeDeps,
-  resolveConfig,
-  type InlineConfig,
-  type ViteDevServer,
-} from "vite";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createServer, type ViteDevServer } from "vite";
 let server: ViteDevServer;
 let origin: string;
+let cacheDir: string;
 test.beforeAll(async () => {
-  const config: InlineConfig = {
-    define: { __BUILD_ID__: JSON.stringify("builder-blocks-keyboard") },
-    // A fixed dependency set prevents optimizer reloads while the fixture is mounting.
-    optimizeDeps: {
-      noDiscovery: true,
-      include: [
-        "react",
-        "react-dom/client",
-        "react/jsx-dev-runtime",
-        "ajv",
-        "posthog-js",
-      ],
-    },
+  cacheDir = await mkdtemp(join(tmpdir(), "duolify-builder-blocks-"));
+  server = await createServer({
+    cacheDir,
+    optimizeDeps: { entries: ["e2e/builder-response-blocks.html"] },
     server: { host: "127.0.0.1", port: 0, hmr: false },
-    plugins: [
-      {
-        name: "builder-blocks-keyboard-fixture",
-        configureServer(vite) {
-          vite.middlewares.use(async (request, response, next) => {
-            if (request.url !== "/__builder_blocks") return next();
-            const html = await vite.transformIndexHtml(
-              "/__builder_blocks",
-              '<html><head></head><body><div id="root"></div><script type="module" src="/src/features/courses/builder/blocks/KeyboardHarness.tsx"></script></body></html>',
-            );
-            response.setHeader("Content-Type", "text/html");
-            response.end(html);
-          });
-        },
-      },
-    ],
-  };
-  // Complete prebundling before Chromium requests the first module.
-  await optimizeDeps(await resolveConfig(config, "serve"));
-  server = await createServer(config);
+  });
   await server.listen();
   origin = server.resolvedUrls!.local[0];
 });
 test.afterAll(async () => {
-  await server?.close();
+  try {
+    await server?.close();
+  } finally {
+    if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
+  }
 });
 for (const rtl of [false, true]) {
   test(`builder_response_blocks_keyboard ${rtl ? "RTL dark" : "light"}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: rtl ? 360 : 1280, height: 900 });
-    await page.goto(`${origin}__builder_blocks`);
+    await page.goto(`${origin}e2e/builder-response-blocks.html`);
     await expect(page.locator(".builder-blocks").first()).toBeVisible();
     await page.evaluate((rtl) => {
       document.documentElement.dir = rtl ? "rtl" : "ltr";

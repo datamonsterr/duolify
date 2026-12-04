@@ -81,6 +81,21 @@ fn adherence_scores_each_chip_deterministically() {
 }
 
 #[test]
+fn shorter_japanese_narration_counts_even_without_word_spaces() {
+    let original = json!({"slides":[{"narration":"月が太陽を隠すと日食になります。"}]});
+    let shorter = json!({"slides":[{"narration":"月が太陽を隠します。"}]});
+    let chips = strings(&["short"]);
+    assert_eq!(
+        adherence(&original, Some(&shorter), &chips, "")["short_adhered"],
+        true
+    );
+    assert_eq!(
+        adherence(&shorter, Some(&original), &chips, "")["short_adhered"],
+        false
+    );
+}
+
+#[test]
 fn mock_revision_rewords_the_base_and_keeps_the_test() {
     let generic = json!({"title": "Sample", "slides": [{"slide_id": "g", "html": "<p>x</p>", "narration": "x"}], "test": [{"question_id": "q9"}]}).to_string();
     let chips = strings(&["short", "ex"]);
