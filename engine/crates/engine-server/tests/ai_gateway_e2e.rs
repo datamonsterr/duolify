@@ -363,16 +363,21 @@ async fn a_quoted_gateway_rate_limit_is_terminal() {
 #[tokio::test]
 async fn gateway_disabled_attempts_and_usage_equal_main() {
     let direct = MockServer::start().await;
-    Mock::given(path(format!("{ZAI_BASE}{CHAT}")))
+    // An endpoint containing "429" must not change the classification of HTTP 503.
+    let route = Route {
+        base: "/429",
+        ..ZAI
+    };
+    Mock::given(path(format!("{}{CHAT}", route.base)))
         .respond_with(ResponseTemplate::new(503))
         .up_to_n_times(1)
         .mount(&direct)
         .await;
-    Mock::given(path(format!("{ZAI_BASE}{CHAT}")))
+    Mock::given(path(format!("{}{CHAT}", route.base)))
         .respond_with(note("A star note"))
         .mount(&direct)
         .await;
-    let (mut client, task) = serve(&ZAI, &direct, None).await;
+    let (mut client, task) = serve(&route, &direct, None).await;
     let reply = enrich(&mut client, 2).await;
     assert_eq!(reply.summary, "A star note");
     let attempts: Vec<_> = reply

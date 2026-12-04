@@ -241,8 +241,9 @@ impl HttpProvider {
             let response = self
                 .request(route, input, streaming, max_output)
                 .send()
-                .await?
-                .error_for_status()?;
+                .await
+                .and_then(reqwest::Response::error_for_status)
+                .map_err(reqwest::Error::without_url)?;
             return Ok((response, Leg::Plain));
         };
         let via_gateway = !route.direct;
