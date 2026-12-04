@@ -71,11 +71,11 @@ async fn client() -> EngineServiceClient<tonic::transport::Channel> {
 #[tokio::test]
 async fn builder_plan_matches_schedule() {
     let mut c = client().await;
-    for (duration, days, lessons) in [
-        ("2w", 1, 6),
-        ("1m", 4, 14),
-        ("ongoing", 7, 50),
-        ("3m", 7, 76),
+    for (duration, days, lessons, attempts) in [
+        ("2w", 1, 6, 1),
+        ("1m", 4, 14, 1),
+        ("ongoing", 7, 50, 1),
+        ("3m", 7, 76, 2), // Large plans use one provider call for each section.
     ] {
         let r = c
             .plan_course(request(
@@ -94,7 +94,8 @@ async fn builder_plan_matches_schedule() {
         assert_eq!(r.lesson_count, lessons);
         assert!((1..=3).contains(&r.rationale.len()));
         assert!(r.units.iter().any(|u| u.title == "Planets"));
-        assert_eq!(r.attempts.len(), 1);
+        assert_eq!(r.attempts.len(), attempts);
+        assert!(r.attempts.iter().all(|attempt| attempt.succeeded));
         assert!(!format!("{r:?}").to_lowercase().contains("astrology"));
     }
 }
