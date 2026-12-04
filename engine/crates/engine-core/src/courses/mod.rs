@@ -208,6 +208,7 @@ pub async fn process(
             provider.complete_route(&route, &prompt, limits.output_tokens),
         )
         .await;
+        let terminal = matches!(&completion, Ok(Err(e)) if crate::GatewayError::is_terminal(e));
         let rate_limited =
             matches!(&completion, Ok(Err(e)) if crate::GatewayError::is_rate_limited(e));
         if transport == Some(crate::LlmTransport::Gateway) {
@@ -245,11 +246,11 @@ pub async fn process(
             succeeded: success,
             latency_ms: u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX),
         });
-        if rate_limited {
+        if terminal {
             return Ok(Outcome {
                 result: None,
                 attempts,
-                rate_limited: true,
+                rate_limited,
             });
         }
         if let Some(classification) = classification {

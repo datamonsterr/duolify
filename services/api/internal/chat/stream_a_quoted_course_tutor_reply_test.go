@@ -105,6 +105,25 @@ func TestSettlementIncludesAGatewayAttemptThatFailedBeforeTheReply(t *testing.T)
 	}
 }
 
+func TestFailedGatewayAttemptsSettleOperationalCostWithoutLearnerCharge(t *testing.T) {
+	q := testQuote()
+	failed := func(attempt uint32) *enginev1.Usage {
+		return &enginev1.Usage{
+			Provider: q.Rate.Provider, Model: q.Rate.Model, Component: "content",
+			Attempt: attempt, UsageUnavailable: true,
+		}
+	}
+	attempts := []*enginev1.Usage{failed(1), failed(2)}
+	const worstCasePerAttempt = 12500*1250 + 250*5000
+	for count := 1; count <= len(attempts); count++ {
+		usage := tutorUsage(q, 4000, "", nil, attempts[:count])
+		got, err := credits.CalculateSettlement(q, usage)
+		if err != nil || got.CostNanos != int64(count)*worstCasePerAttempt || got.ContentSpent != 0 || got.State != "released" {
+			t.Fatalf("%d failed attempts settled as %+v, %v", count, got, err)
+		}
+	}
+}
+
 func TestSSEFramingEscapesNewlinesInData(t *testing.T) {
 	rec := httptest.NewRecorder()
 	writeEvent(rec, "delta", map[string]any{"text": "line1\nline2"})

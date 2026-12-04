@@ -8,6 +8,8 @@ import (
 	"time"
 
 	enginev1 "github.com/datamonsterr/duolify/services/api/gen/duolify/engine/v1"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // errStopped is the cancellation cause of an explicit Stop, so it is never mistaken for a disconnect.
@@ -53,6 +55,9 @@ func classifyEnd(streamErr, cause, reqErr error) end {
 	}
 	if errors.Is(cause, context.DeadlineExceeded) {
 		return end{State: "interrupted", Reason: "deadline_exceeded"}
+	}
+	if status.Code(streamErr) == codes.ResourceExhausted {
+		return end{State: "interrupted", Reason: "rate_limited"}
 	}
 	return end{State: "interrupted", Reason: "engine_error", Retryable: true}
 }

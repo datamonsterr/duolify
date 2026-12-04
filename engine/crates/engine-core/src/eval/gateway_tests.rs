@@ -181,18 +181,17 @@ async fn an_outer_timeout_on_the_gateway_leg_is_an_attempt_and_moves_the_next_di
 }
 
 #[tokio::test]
-async fn a_provider_error_through_the_gateway_keeps_the_next_attempt_on_the_gateway() {
-    let provider = Gatewayed::new(vec![
-        Step::Fail(GatewayError::Status(400)),
-        Step::Answer("ok"),
-    ]);
+async fn a_permanent_provider_error_through_the_gateway_is_terminal() {
+    let provider = Gatewayed::new(vec![Step::Fail(GatewayError::Status(400))]);
     let outcome = run_bounded(&router(&provider), "preview", "q", &limits(2, 5000), |_| {
         true
     })
     .await
     .unwrap();
-    assert_eq!(provider.sent(), [false, false]);
-    assert_eq!(outcome.attempts[1].transport, Some(LlmTransport::Gateway));
+    assert_eq!(provider.sent(), [false]);
+    assert_eq!(outcome.attempts.len(), 1);
+    assert_eq!(outcome.attempts[0].transport, Some(LlmTransport::Gateway));
+    assert!(outcome.completion.is_none());
 }
 
 #[tokio::test]

@@ -502,3 +502,58 @@ async fn an_undecodable_stream_line_is_a_sanitized_transport_failure() {
         }
     }
 }
+
+#[tokio::test]
+async fn tcp_gateway_failure_preserves_the_explicit_direct_fallback_models() {
+    let gateway = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!(
+        "http://{}{OPENROUTER_GATEWAY}",
+        gateway.local_addr().unwrap()
+    );
+    let disconnect = tokio::spawn(async move {
+        while let Ok((connection, _)) = gateway.accept().await {
+            drop(connection);
+        }
+    });
+    let direct = MockServer::start().await;
+    Mock::given(path(direct_chat(LlmProviderKind::OpenRouter)))
+        .and(wiremock::matchers::body_partial_json(
+            json!({"model":"direct-primary"}),
+        ))
+        .respond_with(ResponseTemplate::new(503))
+        .mount(&direct)
+        .await;
+    Mock::given(path(direct_chat(LlmProviderKind::OpenRouter)))
+        .and(wiremock::matchers::body_partial_json(
+            json!({"model":"direct-fallback"}),
+        ))
+        .respond_with(ok("direct answer"))
+        .mount(&direct)
+        .await;
+    let provider = direct_provider(LlmProviderKind::OpenRouter, &direct)
+        .with_gateway(Some(
+            GatewayConfig::for_origin(&origin, Some("gateway-token")).unwrap(),
+        ))
+        .unwrap();
+    let mut route = Route {
+        model: "direct-primary".into(),
+        fallbacks: vec!["direct-fallback".into()],
+        ..task_route(LlmProviderKind::OpenRouter)
+    };
+    let err = provider.complete_route(&route, "q", 200).await.unwrap_err();
+    assert_eq!(
+        GatewayError::reason(&err),
+        Some(GatewayReason::TransportError)
+    );
+    route.direct = true;
+    let answer = provider.complete_route(&route, "q", 200).await.unwrap();
+    assert_eq!(answer.text, "direct answer");
+    let requests = direct.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 2);
+    assert!(
+        requests
+            .iter()
+            .all(|request| !request.headers.contains_key("cf-aig-authorization"))
+    );
+    disconnect.abort();
+}

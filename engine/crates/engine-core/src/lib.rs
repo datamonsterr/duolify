@@ -165,6 +165,12 @@ impl GatewayError {
     pub fn is_rate_limited(error: &anyhow::Error) -> bool {
         Self::of(error) == Some(&Self::RateLimited)
     }
+    pub fn is_terminal(error: &anyhow::Error) -> bool {
+        matches!(
+            Self::of(error),
+            Some(Self::RateLimited | Self::Status(400..=499))
+        )
+    }
 }
 
 impl std::fmt::Display for GatewayError {
@@ -461,7 +467,7 @@ impl ProviderRouter {
                 return Ok(value);
             }
             Ok(_) => None,
-            Err(e) if GatewayError::is_rate_limited(&e) => return Err(e),
+            Err(e) if GatewayError::is_terminal(&e) => return Err(e),
             Err(e) => GatewayError::reason(&e),
         };
         let mut route = model.fallback_route();
@@ -481,7 +487,7 @@ impl ProviderRouter {
                 let transport = LlmTransport::for_attempt(self.primary.as_ref(), None);
                 return Ok(with_transport(value, transport));
             }
-            Err(e) if GatewayError::is_rate_limited(&e) => return Err(e),
+            Err(e) if GatewayError::is_terminal(&e) => return Err(e),
             Err(e) => GatewayError::reason(&e),
         };
         let mut route = model.fallback_route();

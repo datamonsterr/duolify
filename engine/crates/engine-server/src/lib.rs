@@ -1946,7 +1946,7 @@ impl EngineService for Service {
         let parts: RpcStream<Part> = if req.guarded_questions.is_empty() {
             let plan = chat::plan(&ctx);
             let sent_len = plan.user.len() + plan.system.as_ref().map_or(0, String::len);
-            let (stream, mut route) = engine_core::eval::stream_bounded_system(
+            let started = engine_core::eval::stream_bounded_system(
                 &self.router,
                 "chat",
                 plan.system,
@@ -1955,19 +1955,39 @@ impl EngineService for Service {
                 first_to,
                 idle_to,
             )
-            .await
-            .map_err(internal)?;
-            let bounds = limits.as_ref().map(|l| chat::stream::Bounds {
-                input_tokens: l.input_tokens,
-                output_tokens: l.output_tokens,
-            });
-            let failed = route.failed.take().map(|attempt| Part::AttemptUsage {
-                attempt,
-                estimated: false,
-                terminal: false,
-            });
-            let parts = chat::stream::reconcile(stream, route, sent_len, bounds);
-            Box::pin(futures::stream::iter(failed).chain(parts).map(Ok))
+            .await;
+            match started {
+                Ok((stream, mut route)) => {
+                    let bounds = limits.as_ref().map(|l| chat::stream::Bounds {
+                        input_tokens: l.input_tokens,
+                        output_tokens: l.output_tokens,
+                    });
+                    let failed = route.failed.take().map(|attempt| Part::AttemptUsage {
+                        attempt,
+                        estimated: false,
+                        terminal: false,
+                    });
+                    let parts = chat::stream::reconcile(stream, route, sent_len, bounds);
+                    Box::pin(futures::stream::iter(failed).chain(parts).map(Ok))
+                }
+                Err(error) => {
+                    let Some(failed) =
+                        error.downcast_ref::<engine_core::eval::FailedStreamAttempts>()
+                    else {
+                        return Err(internal(error));
+                    };
+                    let attempts = failed.attempts.clone().into_iter().map(|attempt| {
+                        Ok(Part::AttemptUsage {
+                            attempt,
+                            estimated: false,
+                            terminal: false,
+                        })
+                    });
+                    Box::pin(futures::stream::iter(
+                        attempts.chain(std::iter::once(Err(internal(error)))),
+                    ))
+                }
+            }
         } else {
             let limits = limits.ok_or_else(|| Status::invalid_argument("missing chat quote"))?;
             let questions: Vec<_> = req
@@ -2035,6 +2055,9 @@ impl EngineService for Service {
                             }
                         }
                         Part::AnswerGuardHit => pb::chat_event::Event::AnswerGuardHit(true),
+                        Part::Error(failure) if failure.code == "rate_limited" => {
+                            return Err(Status::resource_exhausted(failure.code));
+                        }
                         Part::Error(failure) => {
                             pb::chat_event::Event::StreamError(pb::ChatStreamError {
                                 code: failure.code.into(),

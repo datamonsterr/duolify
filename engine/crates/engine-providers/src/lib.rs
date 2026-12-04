@@ -100,10 +100,11 @@ impl HttpProvider {
             .expect("static client config");
         self
     }
-    /// Single-model routes for a fallback chain; `None` when the route is already one model, or
-    /// behind an AI Gateway, where one call is one upstream request and the caller owns retries.
+    /// Expand explicit model fallbacks on a direct route. Quoted callers pass single-model
+    /// routes, and every call through the Gateway is one upstream request.
     fn chain(&self, route: &Route) -> Option<Vec<Route>> {
-        if self.anthropic || self.gateway.is_some() || route.fallbacks.is_empty() {
+        if self.anthropic || (self.gateway.is_some() && !route.direct) || route.fallbacks.is_empty()
+        {
             return None;
         }
         Some(
@@ -349,6 +350,7 @@ impl LlmProvider for HttpProvider {
             for sub in chain {
                 match self.complete_route(&sub, input, max_output).await {
                     Ok(done) => return Ok(done),
+                    Err(e) if GatewayError::is_terminal(&e) => return Err(e),
                     Err(e) => last = Some(e),
                 }
             }
@@ -458,6 +460,7 @@ impl LlmProvider for HttpProvider {
             for sub in chain {
                 match self.stream_route(&sub, input).await {
                     Ok(done) => return Ok(done),
+                    Err(e) if GatewayError::is_terminal(&e) => return Err(e),
                     Err(e) => last = Some(e),
                 }
             }

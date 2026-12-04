@@ -429,7 +429,12 @@ pub async fn run(
     }
 
     crate::router::note_engine_spend(spent).await;
-    if !delivered && hit {
+    if !delivered
+        && hit
+        && failure
+            .as_ref()
+            .is_none_or(|error| error.code != "rate_limited")
+    {
         frames.push(Part::Delta(
             fallback_hint(&ctx.profile.locale, turn, questions).into(),
         ));

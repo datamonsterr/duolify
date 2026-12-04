@@ -512,11 +512,17 @@ fn guarded_request() -> pb::ChatRequest {
             correct_choice: "Compass rose".into(),
             ..Default::default()
         }],
+        ..quoted_request(2)
+    }
+}
+
+fn quoted_request(max_attempts: u32) -> pb::ChatRequest {
+    pb::ChatRequest {
         limits: Some(pb::UsageLimits {
             input_tokens: 8_000,
             output_tokens: 120,
             timeout_ms: 10_000,
-            max_attempts: 2,
+            max_attempts,
             max_cost_nanos: 20_000,
             input_nanos: 1,
             output_nanos: 1,
@@ -569,15 +575,85 @@ async fn guarded_gateway_rate_limit_records_one_terminal_attempt() {
         .mount(&gateway)
         .await;
     let (mut client, task) = serve(&ZAI, &direct, Some(&gateway)).await;
-    let events = chat_request_events(&mut client, guarded_request()).await;
+    let mut stream = client.chat(guarded_request()).await.unwrap().into_inner();
+    let event = stream.message().await.unwrap().unwrap().event.unwrap();
     assert!(
-        matches!(events.as_slice(), [Event::Usage(usage), Event::StreamError(error)]
+        matches!(&event, Event::Usage(usage)
         if usage.attempt == 1 && usage.usage_unavailable && !usage.delivered
-            && route_of(usage) == Some((transport::Route::Gateway, transport::Reason::None))
-            && error.code == "rate_limited" && !error.retryable),
-        "{events:?}"
+            && route_of(usage) == Some((transport::Route::Gateway, transport::Reason::None))),
+        "{event:?}"
+    );
+    assert_eq!(
+        stream.message().await.unwrap_err().code(),
+        tonic::Code::ResourceExhausted
     );
     assert_eq!(gateway.received_requests().await.unwrap().len(), 1);
     assert!(direct.received_requests().await.unwrap().is_empty());
     task.abort();
+}
+
+#[tokio::test]
+async fn quoted_chat_gateway_403_is_terminal() {
+    let gateway = MockServer::start().await;
+    let direct = MockServer::start().await;
+    Mock::given(path(format!("{ZAI_GATEWAY}{CHAT}")))
+        .respond_with(ResponseTemplate::new(403))
+        .mount(&gateway)
+        .await;
+    let (mut client, task) = serve(&ZAI, &direct, Some(&gateway)).await;
+    if let Ok(response) = client.chat(quoted_request(2)).await {
+        let mut stream = response.into_inner();
+        while let Ok(Some(event)) = stream.message().await {
+            assert!(!matches!(event.event, Some(Event::Delta(_))));
+        }
+    }
+    assert_eq!(gateway.received_requests().await.unwrap().len(), 1);
+    assert!(direct.received_requests().await.unwrap().is_empty());
+    task.abort();
+}
+
+#[tokio::test]
+async fn quoted_chat_reports_each_failed_gateway_or_direct_attempt() {
+    for max_attempts in [1, 2] {
+        let gateway = MockServer::start().await;
+        let direct = MockServer::start().await;
+        Mock::given(path(format!("{ZAI_GATEWAY}{CHAT}")))
+            .respond_with(ResponseTemplate::new(502))
+            .mount(&gateway)
+            .await;
+        Mock::given(path(format!("{ZAI_BASE}{CHAT}")))
+            .respond_with(ResponseTemplate::new(503))
+            .mount(&direct)
+            .await;
+        let (mut client, task) = serve(&ZAI, &direct, Some(&gateway)).await;
+        let mut stream = client
+            .chat(quoted_request(max_attempts))
+            .await
+            .unwrap()
+            .into_inner();
+        for index in 1..=max_attempts {
+            let event = stream.message().await.unwrap().unwrap().event.unwrap();
+            let Event::Attempt(usage) = event else {
+                panic!("expected accounting for the failed attempt, got {event:?}");
+            };
+            assert_eq!(usage.attempt, index);
+            assert!(usage.usage_unavailable && !usage.delivered);
+            let expected = if index == 1 {
+                (transport::Route::Gateway, transport::Reason::None)
+            } else {
+                (transport::Route::Direct, transport::Reason::Unavailable)
+            };
+            assert_eq!(route_of(&usage), Some(expected));
+        }
+        assert_eq!(
+            stream.message().await.unwrap_err().code(),
+            tonic::Code::Unavailable
+        );
+        assert_eq!(gateway.received_requests().await.unwrap().len(), 1);
+        assert_eq!(
+            direct.received_requests().await.unwrap().len(),
+            (max_attempts - 1) as usize
+        );
+        task.abort();
+    }
 }
