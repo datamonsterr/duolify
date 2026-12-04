@@ -392,7 +392,7 @@ fn require_launch_fails_exactly_when_committed_evidence_leaves_a_launch_task_clo
 
 #[test]
 fn launch_evidence_rejects_stale_and_partial_evidence_with_the_refresh_commands() {
-    use engine_core::promotion::{Gate, LAUNCH_TASKS};
+    use engine_core::promotion::{Gate, LAUNCH_TASKS, pinned_cases};
     // Stale: a valid report of another build.
     let stale = Gate::from_report(
         &live_report("0".repeat(64).as_str()).to_string(),
@@ -409,7 +409,8 @@ fn launch_evidence_rejects_stale_and_partial_evidence_with_the_refresh_commands(
         err.contains("lesson_narration") && err.contains("outline_replan"),
         "{err}"
     );
-    // Complete: a passing report of this build covering every pinned case opens every launch task.
+    // The report covers every case in the current pin. As documented in evals/README.md,
+    // launch tasks added before their golden rows are pinned must still fail closed.
     let fp = engine_core::promotion::fingerprint();
     let complete = Gate::from_report_on(
         &live_report(&fp).to_string(),
@@ -419,6 +420,19 @@ fn launch_evidence_rejects_stale_and_partial_evidence_with_the_refresh_commands(
         )
         .unwrap(),
     );
-    assert!(engine_eval::launch_evidence(&complete).is_ok());
+    let cases = pinned_cases("datamonsterr/duolify-golden", REV).unwrap();
+    let pending: Vec<_> = LAUNCH_TASKS
+        .into_iter()
+        .filter(|task| !cases.iter().any(|case| case.task == *task))
+        .collect();
+    assert!(complete.summary().is_ok());
+    assert_eq!(complete.missing_launch_tasks(), pending);
+    if pending.is_empty() {
+        assert!(engine_eval::launch_evidence(&complete).is_ok());
+    } else {
+        let err = engine_eval::launch_evidence(&complete).unwrap_err();
+        assert!(err.contains(&format!("{pending:?}")), "{err}");
+        assert!(err.contains("mise run engine:eval-golden"), "{err}");
+    }
     assert!(engine_eval::launch_evidence(&Gate::for_tasks(&LAUNCH_TASKS)).is_ok());
 }
