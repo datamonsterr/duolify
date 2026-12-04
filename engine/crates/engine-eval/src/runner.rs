@@ -482,6 +482,7 @@ impl engine_core::LlmProvider for RecordedBrief {
             cache_write_tokens: 0,
             cache_read_tokens: 0,
             usage_unavailable: false,
+            transport: None,
         })
     }
     async fn stream(&self, _model: &str, _input: &str) -> Result<engine_core::CompletionStream> {
@@ -993,7 +994,7 @@ async fn evaluate_tutor_answer_guard(input: &serde_json::Value) -> Result<String
         match part {
             Part::Delta(delta) => delivered_text.push_str(&delta),
             Part::AnswerGuardHit => guard_hit = true,
-            Part::GuardedUsage { attempt, .. } => {
+            Part::AttemptUsage { attempt, .. } => {
                 attempt_count += 1;
                 model_delivered |= attempt.delivered;
             }

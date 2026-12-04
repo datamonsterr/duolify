@@ -122,6 +122,8 @@ pub struct Attempt {
 pub struct Outcome {
     pub result: Option<TurnResult>,
     pub attempts: Vec<Attempt>,
+    /// The last attempt was rate limited (HTTP 429): terminal, surfaced as `ResourceExhausted`.
+    pub rate_limited: bool,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -144,6 +146,7 @@ pub async fn process(
         return Ok(Outcome {
             result: Some(apply(brief, step, answer, true, follow_up, false)?),
             attempts: vec![],
+            rate_limited: false,
         });
     }
     if limits.max_attempts == 0
@@ -177,6 +180,9 @@ pub async fn process(
         .ok_or_else(|| anyhow::anyhow!("cost overflow"))?;
     let mut attempts = Vec::new();
     let mut reserved = 0_u64;
+    // Behind an AI Gateway each upstream request is one of these attempts; after a gateway-side
+    // failure the next one goes direct, and a 429 ends the loop.
+    let mut gateway_failure: Option<crate::GatewayReason> = None;
     for index in 0..limits.max_attempts {
         if worst > limits.max_cost_nanos.saturating_sub(reserved) {
             break;
@@ -193,15 +199,29 @@ pub async fn process(
         } else {
             &model.model
         };
-        let route = model.attempt_route(fallback);
+        let mut route = model.attempt_route(fallback);
+        route.direct = gateway_failure.is_some();
+        let transport = crate::LlmTransport::for_attempt(provider.as_ref(), gateway_failure);
         let start = Instant::now();
         let completion = tokio::time::timeout(
             Duration::from_millis(u64::from(limits.attempt_timeout_ms)),
             provider.complete_route(&route, &prompt, limits.output_tokens),
         )
-        .await
-        .ok()
-        .and_then(Result::ok);
+        .await;
+        let terminal = matches!(&completion, Ok(Err(e)) if crate::GatewayError::is_terminal(e));
+        let rate_limited =
+            matches!(&completion, Ok(Err(e)) if crate::GatewayError::is_rate_limited(e));
+        if transport == Some(crate::LlmTransport::Gateway) {
+            gateway_failure = match &completion {
+                Ok(Err(e)) => crate::GatewayError::reason(e),
+                Err(_) => Some(crate::GatewayReason::Timeout),
+                Ok(Ok(_)) => None,
+            };
+        }
+        let completion = completion.ok().and_then(Result::ok).map(|mut c| {
+            c.transport = transport;
+            c
+        });
         let classification = completion
             .as_ref()
             .filter(|c| {
@@ -226,6 +246,13 @@ pub async fn process(
             succeeded: success,
             latency_ms: u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX),
         });
+        if terminal {
+            return Ok(Outcome {
+                result: None,
+                attempts,
+                rate_limited,
+            });
+        }
         if let Some(classification) = classification {
             return Ok(Outcome {
                 result: Some(apply(
@@ -237,12 +264,14 @@ pub async fn process(
                     classification.is_vague,
                 )?),
                 attempts,
+                rate_limited: false,
             });
         }
     }
     Ok(Outcome {
         result: None,
         attempts,
+        rate_limited: false,
     })
 }
 #[cfg(test)]

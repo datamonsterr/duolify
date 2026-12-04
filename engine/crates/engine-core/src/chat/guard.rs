@@ -1,7 +1,10 @@
 //! Bounded buffering for tutor turns addressing an unanswered graded question.
 
 use super::{Context, Plan, plan_with_policy, stream};
-use crate::{Completion, LlmProvider, ProviderRouter, Route, StreamEvent, credits, eval};
+use crate::{
+    Completion, GatewayError, GatewayReason, LlmProvider, LlmTransport, ProviderRouter, Route,
+    StreamEvent, credits, eval,
+};
 use anyhow::{Context as _, Result, ensure};
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -166,6 +169,7 @@ struct Buffered {
     text: String,
     usage: Option<Completion>,
     failure: Option<stream::Failure>,
+    gateway_failure: Option<GatewayReason>,
 }
 
 fn timeout_failure(
@@ -198,10 +202,12 @@ async fn buffer_attempt(
     let (mut stream, mut event) = match initial {
         Ok(Ok(result)) => result,
         Ok(Err(err)) => {
+            buffered.gateway_failure = GatewayError::reason(&err);
             buffered.failure = Some(stream::failure_of(&err));
             return buffered;
         }
         Err(_) => {
+            buffered.gateway_failure = Some(GatewayReason::Timeout);
             buffered.failure = Some(timeout_failure(
                 deadline,
                 first_deadline,
@@ -224,6 +230,7 @@ async fn buffer_attempt(
             }
             Ok(StreamEvent::Usage(usage)) => buffered.usage = Some(usage),
             Err(err) => {
+                buffered.gateway_failure = GatewayError::reason(&err);
                 buffered.failure = Some(stream::failure_of(&err));
                 break;
             }
@@ -232,6 +239,7 @@ async fn buffer_attempt(
         match timeout_at(deadline.min(idle_deadline), stream.next()).await {
             Ok(next) => event = next,
             Err(_) => {
+                buffered.gateway_failure = Some(GatewayReason::Timeout);
                 buffered.failure = Some(timeout_failure(
                     deadline,
                     idle_deadline,
@@ -292,6 +300,7 @@ pub async fn run(
     let mut spent = 0_u64;
     let mut delivered = false;
     let mut visible_text = None;
+    let mut gateway_failure = None;
     let mut failure = Some(Failure {
         code: "deadline_exceeded",
         retryable: false,
@@ -308,7 +317,7 @@ pub async fn run(
             break;
         }
         if let Some(index) = terminal_usage.take()
-            && let Part::GuardedUsage { terminal, .. } = &mut frames[index]
+            && let Part::AttemptUsage { terminal, .. } = &mut frames[index]
         {
             *terminal = false;
         }
@@ -316,14 +325,25 @@ pub async fn run(
         let mut route = model.attempt_route(fallback);
         route.system = plan.system;
         route.stream_output_tokens = Some(limits.output_tokens);
+        route.direct = gateway_failure.is_some();
         let provider = if fallback {
             &router.fallback
         } else {
             &router.primary
         };
+        let transport = LlmTransport::for_attempt(provider.as_ref(), gateway_failure);
         let started = Instant::now();
         let buffered =
             buffer_attempt(provider.as_ref(), &route, &plan.user, deadline, timeouts).await;
+        gateway_failure = if transport == Some(LlmTransport::Gateway) && buffered.text.is_empty() {
+            buffered.gateway_failure
+        } else {
+            None
+        };
+        let terminal = buffered
+            .failure
+            .as_ref()
+            .is_some_and(|failure| !failure.retryable);
         let latency_ms = started
             .elapsed()
             .as_millis()
@@ -375,7 +395,7 @@ pub async fn run(
             visible_text = Some(buffered.text);
         }
         terminal_usage = Some(frames.len());
-        frames.push(Part::GuardedUsage {
+        frames.push(Part::AttemptUsage {
             attempt: credits::Attempt {
                 provider: provider.name().into(),
                 model: if usage.model.is_empty() {
@@ -393,6 +413,7 @@ pub async fn run(
                 delivered,
                 usage_unavailable: usage.usage_unavailable,
                 worst_case_nanos: worst,
+                transport,
                 error_code: if leak {
                     Some("answer_guard_hit".into())
                 } else {
@@ -402,13 +423,18 @@ pub async fn run(
             estimated,
             terminal: true,
         });
-        if delivered {
+        if delivered || terminal {
             break;
         }
     }
 
     crate::router::note_engine_spend(spent).await;
-    if !delivered && hit {
+    if !delivered
+        && hit
+        && failure
+            .as_ref()
+            .is_none_or(|error| error.code != "rate_limited")
+    {
         frames.push(Part::Delta(
             fallback_hint(&ctx.profile.locale, turn, questions).into(),
         ));

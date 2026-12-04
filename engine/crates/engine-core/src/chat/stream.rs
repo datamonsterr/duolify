@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use futures::{Stream, StreamExt};
 
 use crate::eval::{StreamFailure, StreamRoute};
-use crate::{Completion, CompletionStream, StreamEvent};
+use crate::{Completion, CompletionStream, GatewayError, StreamEvent};
 
 /// A typed streaming failure; the stream ends after it (preceded by one usage frame).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,8 +26,8 @@ pub enum Part {
         completion: Completion,
         estimated: bool,
     },
-    /// Guarded replies can consume two quoted attempts and only one can deliver model content.
-    GuardedUsage {
+    /// Usage for one quoted attempt, including attempts that delivered no model content.
+    AttemptUsage {
         attempt: crate::credits::Attempt,
         estimated: bool,
         terminal: bool,
@@ -48,6 +48,21 @@ fn tokens(bytes: usize) -> u32 {
 }
 
 pub fn failure_of(error: &anyhow::Error) -> Failure {
+    match GatewayError::of(error) {
+        Some(GatewayError::RateLimited) => {
+            return Failure {
+                code: "rate_limited",
+                retryable: false,
+            };
+        }
+        Some(GatewayError::Status(400..=499)) => {
+            return Failure {
+                code: "provider_error",
+                retryable: false,
+            };
+        }
+        _ => {}
+    }
     match error.downcast_ref::<StreamFailure>() {
         Some(StreamFailure::FirstTokenTimeout) => Failure {
             code: "first_token_timeout",
@@ -91,6 +106,7 @@ impl State {
                 model: self.route.model.clone(),
                 input_tokens: input,
                 output_tokens: output,
+                transport: self.route.transport,
                 ..Completion::default()
             },
             estimated: true,

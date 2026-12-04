@@ -62,6 +62,7 @@ func settlementUsage(q pricing.Quote, promptSize int, delivered string, reported
 		u.LatencyMs = min(reported.LatencyMs, u32(q.Bounds["timeout_ms"]))
 		u.UsageUnavailable = reported.UsageUnavailable
 		u.Estimated = reported.Estimated
+		u.LlmTransport = reported.GetLlmTransport()
 		// A same-model retry (Z.ai) is only identifiable by the engine's own flag.
 		u.FallbackUsed = reported.FallbackUsed || reported.Provider != q.Rate.Provider || reported.Model != q.Rate.Model
 	} else {
@@ -107,7 +108,7 @@ func boundedTutorUsage(q pricing.Quote, usage []*enginev1.Usage) []*enginev1.Usa
 	for i, u := range usage {
 		bounded = append(bounded, &enginev1.Usage{
 			Provider: q.Rate.Provider, Model: q.Rate.Model, Component: "content", Attempt: u32(int64(i + 1)),
-			Delivered: u.Delivered, UsageUnavailable: true, ErrorCode: u.ErrorCode,
+			Delivered: u.Delivered, UsageUnavailable: true, ErrorCode: u.ErrorCode, LlmTransport: u.GetLlmTransport(),
 		})
 	}
 	return bounded
@@ -524,7 +525,7 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, owner, course str
 			case *enginev1.ChatEvent_Usage:
 				reported = e.Usage
 			case *enginev1.ChatEvent_Attempt:
-				if len(req.GetGuardedQuestions()) > 0 && int64(len(rejected)) < q.Bounds["max_attempts"] {
+				if int64(len(rejected)) < q.Bounds["max_attempts"] {
 					rejected = append(rejected, e.Attempt)
 				}
 			case *enginev1.ChatEvent_AnswerGuardHit:
@@ -590,7 +591,7 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, owner, course str
 			switch finished.Reason {
 			case "stop", "disconnect":
 				code = "stopped"
-			case "first_token_timeout", "idle_timeout", "deadline_exceeded", "provider_error":
+			case "first_token_timeout", "idle_timeout", "deadline_exceeded", "provider_error", "rate_limited":
 				code = finished.Reason
 			}
 			writeEvent(w, "error", map[string]any{"code": code, "interrupted": false, "retryable": finished.Retryable})
@@ -599,6 +600,8 @@ func (s *Service) send(w http.ResponseWriter, r *http.Request, owner, course str
 		switch finished.Reason {
 		case "stop", "disconnect":
 			fail(w, http.StatusConflict, "stopped")
+		case "rate_limited":
+			respond(w, http.StatusTooManyRequests, map[string]any{"error": finished.Reason, "retryable": finished.Retryable})
 		case "first_token_timeout", "idle_timeout", "deadline_exceeded", "provider_error":
 			respond(w, http.StatusBadGateway, map[string]any{"error": finished.Reason, "retryable": finished.Retryable})
 		default:

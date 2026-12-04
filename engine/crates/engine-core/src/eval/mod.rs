@@ -8,6 +8,8 @@ use futures::StreamExt;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 #[cfg(test)]
+mod gateway_tests;
+#[cfg(test)]
 mod repair_tests;
 #[cfg(test)]
 mod tests;
@@ -293,6 +295,9 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
     // Launch policy: at most 2 attempts total (primary + at most 1 repair/fallback)
     let max_attempts = l.max_attempts.min(2);
     let mut repair: Option<crate::Repair> = None;
+    // Behind an AI Gateway each upstream request is one of these attempts; after a gateway-side
+    // failure the next one goes direct.
+    let mut gateway_failure: Option<crate::GatewayReason> = None;
 
     for index in 0..max_attempts {
         let fallback = index > 0;
@@ -349,6 +354,8 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
         } else {
             timeout_duration
         };
+        route_cfg.direct = gateway_failure.is_some();
+        let transport = crate::LlmTransport::for_attempt(provider.as_ref(), gateway_failure);
         let response = tokio::time::timeout(
             timeout_duration,
             provider.complete_route(&route_cfg, input, max_out),
@@ -388,7 +395,9 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
                     usage_unavailable: c.usage_unavailable,
                     worst_case_nanos: worst,
                     error_code: None,
+                    transport,
                 };
+                c.transport = transport;
 
                 let cost_res = check_usage(
                     l,
@@ -450,7 +459,14 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
                     usage_unavailable: true,
                     worst_case_nanos: worst,
                     error_code: Some(code.into()),
+                    transport,
                 });
+                if crate::GatewayError::is_terminal(&e) {
+                    break;
+                }
+                if transport == Some(crate::LlmTransport::Gateway) {
+                    gateway_failure = crate::GatewayError::reason(&e);
+                }
             }
             Err(_) => {
                 // Timeout
@@ -469,7 +485,11 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
                     usage_unavailable: true,
                     worst_case_nanos: worst,
                     error_code: Some("timeout".into()),
+                    transport,
                 });
+                if transport == Some(crate::LlmTransport::Gateway) {
+                    gateway_failure = Some(crate::GatewayReason::Timeout);
+                }
             }
         }
     }
@@ -506,6 +526,106 @@ pub struct StreamRoute {
     pub provider: String,
     pub model: String,
     pub fallback_used: bool,
+    pub transport: Option<crate::LlmTransport>,
+    /// A gateway attempt that failed before any delta: possibly billed, its usage unknown, and
+    /// settled ahead of the reply it fell back from.
+    pub failed: Option<crate::credits::Attempt>,
+}
+
+/// Accounting carried with a failure before any stream can be returned.
+#[derive(Debug)]
+pub struct FailedStreamAttempts {
+    pub attempts: Vec<Attempt>,
+    code: &'static str,
+}
+
+impl std::fmt::Display for FailedStreamAttempts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.code)
+    }
+}
+
+fn account_stream_failure(error: anyhow::Error, attempts: Vec<Attempt>) -> anyhow::Error {
+    if attempts.is_empty() {
+        return error;
+    }
+    let code = sanitize_error_code(&error.to_string());
+    error.context(FailedStreamAttempts { attempts, code })
+}
+
+impl StreamRoute {
+    fn failed_attempt(
+        &self,
+        error: &anyhow::Error,
+        started: Instant,
+        worst_case_nanos: u64,
+    ) -> Attempt {
+        Attempt {
+            provider: self.provider.clone(),
+            model: self.model.clone(),
+            latency_ms: u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX),
+            attempt: if self.fallback_used { 2 } else { 1 },
+            fallback_used: self.fallback_used,
+            usage_unavailable: true,
+            worst_case_nanos,
+            error_code: Some(sanitize_error_code(&error.to_string()).into()),
+            transport: self.transport,
+            ..Default::default()
+        }
+    }
+}
+
+// Preserve the plain route's typed streaming timeout and bounded final usage.
+fn failed_plain_stream_timed_out(route: &StreamRoute, error: &anyhow::Error) -> bool {
+    route.transport.is_none()
+        && route.failed.is_none()
+        && matches!(
+            error.downcast_ref::<StreamFailure>(),
+            Some(StreamFailure::FirstTokenTimeout | StreamFailure::DeadlineExceeded)
+        )
+}
+
+fn stream_timeout(cap: Duration, deadline_ms: u64) -> Result<Duration, StreamFailure> {
+    if deadline_ms == 0 {
+        return Ok(cap);
+    }
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| StreamFailure::DeadlineExceeded)?
+        .as_millis();
+    let remaining = u128::from(deadline_ms).saturating_sub(now);
+    if remaining == 0 {
+        return Err(StreamFailure::DeadlineExceeded);
+    }
+    Ok(cap.min(Duration::from_millis(remaining as u64)))
+}
+
+/// One first-token timer per attempt, including response headers and the first stream event.
+async fn open_stream(
+    provider: &dyn crate::LlmProvider,
+    route: &crate::Route,
+    input: &str,
+    transport: Option<crate::LlmTransport>,
+    first_token_timeout: Duration,
+    timeout: Duration,
+) -> Result<(CompletionStream, StreamEvent)> {
+    tokio::time::timeout(timeout, async {
+        let mut stream =
+            crate::with_transport(provider.stream_route(route, input).await?, transport);
+        let first = stream
+            .next()
+            .await
+            .ok_or(StreamFailure::FirstTokenTimeout)??;
+        Ok((stream, first))
+    })
+    .await
+    .map_err(|_| {
+        if timeout < first_token_timeout {
+            StreamFailure::DeadlineExceeded
+        } else {
+            StreamFailure::FirstTokenTimeout
+        }
+    })?
 }
 
 /// Stream with first-token timeout, idle timeout, and no post-delta fallback.
@@ -561,6 +681,7 @@ pub async fn stream_bounded_system(
     first_token_timeout: Duration,
     idle_timeout: Duration,
 ) -> Result<(CompletionStream, StreamRoute)> {
+    let mut worst_case_nanos = 0;
     if let Some(l) = limits {
         validate_limits(l)?;
         if input.len() + system.as_ref().map_or(0, String::len) > l.input_tokens as usize {
@@ -577,6 +698,7 @@ pub async fn stream_bounded_system(
         if worst > l.max_cost_nanos {
             bail!("worst-case cost exceeds USD cap");
         }
+        worst_case_nanos = worst;
         if l.deadline_unix_ms != 0 {
             let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
             if u128::from(l.deadline_unix_ms) <= now {
@@ -586,169 +708,130 @@ pub async fn stream_bounded_system(
     }
 
     let model = router.models.tasks.get(task).context("unknown task")?;
-    let route = |fallback: bool| {
+    let route = |fallback: bool, direct: bool| {
         let mut r = model.attempt_route(fallback);
         r.system = system.clone();
+        r.direct = direct;
         r
     };
     let deadline_unix_ms = limits.map(|l| l.deadline_unix_ms).unwrap_or(0);
 
-    let effective_first_to = if deadline_unix_ms != 0 {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
-        let remaining = u128::from(deadline_unix_ms).saturating_sub(now);
-        first_token_timeout.min(Duration::from_millis(remaining as u64))
-    } else {
-        first_token_timeout
-    };
-
-    let primary_res = router.primary.stream_route(&route(false), input).await;
-
+    let primary_transport = crate::LlmTransport::for_attempt(router.primary.as_ref(), None);
     let primary_route = StreamRoute {
         provider: router.primary.name().into(),
         model: model.model.clone(),
         fallback_used: false,
+        transport: primary_transport,
+        failed: None,
     };
-    let fallback_route = StreamRoute {
-        provider: router.fallback.name().into(),
-        model: model.fallback_model.clone(),
-        fallback_used: true,
-    };
-    let (underlying, first_event, route) = match primary_res {
-        Ok(mut primary_stream) => {
-            match tokio::time::timeout(effective_first_to, primary_stream.next()).await {
-                Ok(Some(Ok(event))) => (primary_stream, Some(Ok(event)), primary_route),
-                _ => {
-                    // First token timed out or failed before any delta; fall back to secondary stream
-                    let fallback_stream = router.fallback.stream_route(&route(true), input).await?;
-                    (fallback_stream, None, fallback_route)
-                }
-            }
-        }
-        Err(_) => {
-            let fallback_stream = router.fallback.stream_route(&route(true), input).await?;
-            (fallback_stream, None, fallback_route)
-        }
-    };
-
-    let stream = futures::stream::unfold(
-        (
-            underlying,
-            first_event,
-            false,
-            true,
-            first_token_timeout,
-            idle_timeout,
-            deadline_unix_ms,
-        ),
-        move |(
-            mut underlying,
-            buffered_first_event,
-            mut emitted_delta,
-            first_check,
-            first_to,
-            idle_to,
-            deadline,
-        )| async move {
-            if let Some(event) = buffered_first_event {
-                if let Ok(StreamEvent::Delta(_)) = &event {
-                    emitted_delta = true;
-                }
-                return Some((
-                    event,
-                    (
-                        underlying,
-                        None,
-                        emitted_delta,
-                        false,
-                        first_to,
-                        idle_to,
-                        deadline,
-                    ),
-                ));
+    let started = Instant::now();
+    let primary = open_stream(
+        router.primary.as_ref(),
+        &route(false, false),
+        input,
+        primary_transport,
+        first_token_timeout,
+        stream_timeout(first_token_timeout, deadline_unix_ms)?,
+    )
+    .await;
+    let (underlying, first_event, route) = match primary {
+        Ok((stream, event)) => (stream, event, primary_route),
+        Err(error) => {
+            let failed = primary_transport
+                .map(|_| primary_route.failed_attempt(&error, started, worst_case_nanos));
+            let quote_exhausted = limits.is_some_and(|l| {
+                failed.is_some()
+                    && (l.max_attempts < 2
+                        || worst_case_nanos > l.max_cost_nanos - worst_case_nanos)
+            });
+            if crate::GatewayError::is_terminal(&error)
+                || matches!(
+                    error.downcast_ref::<StreamFailure>(),
+                    Some(StreamFailure::DeadlineExceeded)
+                )
+                || quote_exhausted
+            {
+                let attempts = failed.filter(|_| limits.is_some()).into_iter().collect();
+                return Err(account_stream_failure(error, attempts));
             }
 
-            let mut timeout = if first_check { first_to } else { idle_to };
-
-            if deadline != 0 {
-                let now = match SystemTime::now().duration_since(UNIX_EPOCH) {
-                    Ok(d) => d.as_millis(),
-                    Err(_) => 0,
-                };
-                if u128::from(deadline) <= now {
-                    return Some((
-                        Err(anyhow::Error::new(StreamFailure::DeadlineExceeded)),
-                        (
-                            underlying,
-                            None,
-                            emitted_delta,
-                            false,
-                            first_to,
-                            idle_to,
-                            deadline,
-                        ),
+            let after = if primary_transport == Some(crate::LlmTransport::Gateway) {
+                crate::GatewayError::reason(&error).or_else(|| {
+                    matches!(
+                        error.downcast_ref::<StreamFailure>(),
+                        Some(StreamFailure::FirstTokenTimeout)
+                    )
+                    .then_some(crate::GatewayReason::Timeout)
+                })
+            } else {
+                None
+            };
+            let transport = crate::LlmTransport::for_attempt(router.fallback.as_ref(), after);
+            let fallback_route = StreamRoute {
+                provider: router.fallback.name().into(),
+                model: model.fallback_model.clone(),
+                fallback_used: true,
+                transport,
+                failed,
+            };
+            let timeout = match stream_timeout(first_token_timeout, deadline_unix_ms) {
+                Ok(timeout) => timeout,
+                Err(error) => {
+                    let attempts = fallback_route
+                        .failed
+                        .filter(|_| limits.is_some())
+                        .into_iter()
+                        .collect();
+                    return Err(account_stream_failure(error.into(), attempts));
+                }
+            };
+            let started = Instant::now();
+            match open_stream(
+                router.fallback.as_ref(),
+                &route(true, after.is_some()),
+                input,
+                transport,
+                first_token_timeout,
+                timeout,
+            )
+            .await
+            {
+                Ok((stream, event)) => (stream, event, fallback_route),
+                Err(error) if failed_plain_stream_timed_out(&fallback_route, &error) => {
+                    return Ok((
+                        Box::pin(futures::stream::once(async { Err(error) })),
+                        fallback_route,
                     ));
                 }
-                let remaining = u128::from(deadline).saturating_sub(now);
-                timeout = timeout.min(Duration::from_millis(remaining as u64));
-            }
-
-            match tokio::time::timeout(timeout, underlying.next()).await {
-                Ok(Some(Ok(event))) => {
-                    if let StreamEvent::Delta(_) = &event {
-                        emitted_delta = true;
-                    }
-                    Some((
-                        Ok(event),
-                        (
-                            underlying,
-                            None,
-                            emitted_delta,
-                            false,
-                            first_to,
-                            idle_to,
-                            deadline,
-                        ),
-                    ))
-                }
-                Ok(Some(Err(e))) => {
-                    // Post-delta error terminates stream without fallback
-                    Some((
-                        Err(e),
-                        (
-                            underlying,
-                            None,
-                            emitted_delta,
-                            false,
-                            first_to,
-                            idle_to,
-                            deadline,
-                        ),
-                    ))
-                }
-                Ok(None) => None,
-                Err(_) => {
-                    // Timeout: no token at all is a first-token timeout, otherwise the stream went idle.
-                    let failure = if first_check {
-                        StreamFailure::FirstTokenTimeout
-                    } else {
-                        StreamFailure::IdleTimeout
-                    };
-                    Some((
-                        Err(anyhow::Error::new(failure)),
-                        (
-                            underlying,
-                            None,
-                            emitted_delta,
-                            false,
-                            first_to,
-                            idle_to,
-                            deadline,
-                        ),
-                    ))
+                Err(error) => {
+                    let second = transport
+                        .filter(|_| limits.is_some())
+                        .map(|_| fallback_route.failed_attempt(&error, started, worst_case_nanos));
+                    let attempts = fallback_route
+                        .failed
+                        .filter(|_| limits.is_some())
+                        .into_iter()
+                        .chain(second)
+                        .collect();
+                    return Err(account_stream_failure(error, attempts));
                 }
             }
-        },
-    );
+        }
+    };
 
+    let remaining = futures::stream::unfold(Some(underlying), move |underlying| async move {
+        let mut underlying = underlying?;
+        let event = match stream_timeout(idle_timeout, deadline_unix_ms) {
+            Ok(timeout) => match tokio::time::timeout(timeout, underlying.next()).await {
+                Ok(event) => event?,
+                Err(_) if timeout < idle_timeout => Err(StreamFailure::DeadlineExceeded.into()),
+                Err(_) => Err(StreamFailure::IdleTimeout.into()),
+            },
+            Err(error) => Err(error.into()),
+        };
+        let next = event.is_ok().then_some(underlying);
+        Some((event, next))
+    });
+    let stream = futures::stream::iter([Ok(first_event)]).chain(remaining);
     Ok((Box::pin(stream), route))
 }

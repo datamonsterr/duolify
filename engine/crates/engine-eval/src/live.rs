@@ -1132,6 +1132,7 @@ fn attempt(
         usage_unavailable: c.is_none_or(|c| c.usage_unavailable),
         worst_case_nanos: 0,
         error_code: None,
+        transport: c.and_then(|c| c.transport),
     }
 }
 

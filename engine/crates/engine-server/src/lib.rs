@@ -176,6 +176,26 @@ type RpcStream<T> = Pin<Box<dyn Stream<Item = Result<T, Status>> + Send>>;
 fn usage(c: &Completion) -> Option<pb::Usage> {
     usage_estimated(c, false)
 }
+fn llm_transport(transport: Option<engine_core::LlmTransport>) -> Option<pb::LlmTransport> {
+    use engine_core::{GatewayReason, LlmTransport};
+    use pb::llm_transport::{CacheStatus, Reason, Route};
+    let (route, reason) = match transport? {
+        LlmTransport::Gateway => (Route::Gateway, None),
+        LlmTransport::Direct(reason) => (Route::Direct, Some(reason)),
+    };
+    Some(pb::LlmTransport {
+        route: route as i32,
+        // The gateway cache is off for every request (CF-01).
+        gateway_cache_status: CacheStatus::Bypass as i32,
+        gateway_fallback: reason.is_some(),
+        gateway_reason: match reason {
+            None => Reason::None,
+            Some(GatewayReason::Timeout) => Reason::Timeout,
+            Some(GatewayReason::Unavailable) => Reason::Unavailable,
+            Some(GatewayReason::TransportError) => Reason::TransportError,
+        } as i32,
+    })
+}
 fn usage_estimated(c: &Completion, estimated: bool) -> Option<pb::Usage> {
     Some(pb::Usage {
         estimated,
@@ -187,6 +207,7 @@ fn usage_estimated(c: &Completion, estimated: bool) -> Option<pb::Usage> {
         cache_write_tokens: c.cache_write_tokens,
         cache_read_tokens: c.cache_read_tokens,
         usage_unavailable: c.usage_unavailable,
+        llm_transport: llm_transport(c.transport),
         ..Default::default()
     })
 }
@@ -568,6 +589,7 @@ fn attempt_usage(a: &engine_core::credits::Attempt) -> pb::Usage {
         delivered: a.delivered,
         usage_unavailable: a.usage_unavailable,
         error_code: a.error_code.clone().unwrap_or_default(),
+        llm_transport: llm_transport(a.transport),
         ..Default::default()
     }
 }
@@ -1924,7 +1946,7 @@ impl EngineService for Service {
         let parts: RpcStream<Part> = if req.guarded_questions.is_empty() {
             let plan = chat::plan(&ctx);
             let sent_len = plan.user.len() + plan.system.as_ref().map_or(0, String::len);
-            let (stream, route) = engine_core::eval::stream_bounded_system(
+            let started = engine_core::eval::stream_bounded_system(
                 &self.router,
                 "chat",
                 plan.system,
@@ -1933,13 +1955,39 @@ impl EngineService for Service {
                 first_to,
                 idle_to,
             )
-            .await
-            .map_err(internal)?;
-            let bounds = limits.as_ref().map(|l| chat::stream::Bounds {
-                input_tokens: l.input_tokens,
-                output_tokens: l.output_tokens,
-            });
-            Box::pin(chat::stream::reconcile(stream, route, sent_len, bounds).map(Ok))
+            .await;
+            match started {
+                Ok((stream, mut route)) => {
+                    let bounds = limits.as_ref().map(|l| chat::stream::Bounds {
+                        input_tokens: l.input_tokens,
+                        output_tokens: l.output_tokens,
+                    });
+                    let failed = route.failed.take().map(|attempt| Part::AttemptUsage {
+                        attempt,
+                        estimated: false,
+                        terminal: false,
+                    });
+                    let parts = chat::stream::reconcile(stream, route, sent_len, bounds);
+                    Box::pin(futures::stream::iter(failed).chain(parts).map(Ok))
+                }
+                Err(error) => {
+                    let Some(failed) =
+                        error.downcast_ref::<engine_core::eval::FailedStreamAttempts>()
+                    else {
+                        return Err(internal(error));
+                    };
+                    let attempts = failed.attempts.clone().into_iter().map(|attempt| {
+                        Ok(Part::AttemptUsage {
+                            attempt,
+                            estimated: false,
+                            terminal: false,
+                        })
+                    });
+                    Box::pin(futures::stream::iter(
+                        attempts.chain(std::iter::once(Err(internal(error)))),
+                    ))
+                }
+            }
         } else {
             let limits = limits.ok_or_else(|| Status::invalid_argument("missing chat quote"))?;
             let questions: Vec<_> = req
@@ -1993,7 +2041,7 @@ impl EngineService for Service {
                         } => pb::chat_event::Event::Usage(
                             usage_estimated(&completion, estimated).expect("usage"),
                         ),
-                        Part::GuardedUsage {
+                        Part::AttemptUsage {
                             attempt,
                             estimated,
                             terminal,
@@ -2007,6 +2055,9 @@ impl EngineService for Service {
                             }
                         }
                         Part::AnswerGuardHit => pb::chat_event::Event::AnswerGuardHit(true),
+                        Part::Error(failure) if failure.code == "rate_limited" => {
+                            return Err(Status::resource_exhausted(failure.code));
+                        }
                         Part::Error(failure) => {
                             pb::chat_event::Event::StreamError(pb::ChatStreamError {
                                 code: failure.code.into(),
@@ -2253,6 +2304,14 @@ impl EngineService for Service {
         )
         .await
         .map_err(|_| Status::invalid_argument("invalid brief turn or bounds"))?;
+        if outcome.rate_limited {
+            tracing::warn!(
+                code = "rate_limited",
+                attempts = outcome.attempts.len(),
+                "course brief provider failed"
+            );
+            return Err(Status::resource_exhausted("rate_limited"));
+        }
         let attempts = outcome
             .attempts
             .into_iter()
@@ -2327,16 +2386,20 @@ impl EngineService for Service {
         self.live_model("SetupChat", "setup_chat")?;
         struct RouterModelAdapter<'a> {
             router: &'a ProviderRouter,
+            /// AI Gateway transport of the last call, for `$ai_generation`.
+            transport: std::sync::Mutex<Option<engine_core::LlmTransport>>,
         }
         #[tonic::async_trait]
         impl engine_core::accounts::ModelProvider for RouterModelAdapter<'_> {
             async fn complete(&self, prompt: &str) -> anyhow::Result<String> {
                 let c = self.router.complete("setup_chat", prompt).await?;
+                *self.transport.lock().expect("setup chat transport lock") = c.transport;
                 Ok(c.text)
             }
         }
         let adapter = RouterModelAdapter {
             router: &self.router,
+            transport: Default::default(),
         };
         let mut state = engine_core::accounts::SetupState::default();
         if let Some(p) = req.profile {
@@ -2407,6 +2470,12 @@ impl EngineService for Service {
                 input_tokens: 100,
                 output_tokens: 50,
                 latency_ms: 0,
+                llm_transport: llm_transport(
+                    adapter
+                        .transport
+                        .into_inner()
+                        .expect("setup chat transport lock"),
+                ),
                 ..Default::default()
             }),
         }))

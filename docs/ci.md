@@ -244,6 +244,8 @@ production (ADR 0030). The engine reads:
 | `LLM_BASE_URL` | `https://api.z.ai/api/paas/v4` (zai), `https://openrouter.ai/api/v1` (openrouter) | API root; chat completions are `<root>/chat/completions`. |
 | `LLM_MODEL` | `glm-5.3-flash` (zai), unset (openrouter) | When set, every text task runs this model and the per-task routes in `engine/config/models.toml` are ignored. |
 | `LLM_REASONING_EFFORT` | per task from `models.toml` | Overrides every text task. GLM accepts `low`, `high`, `max`; `none` is sent as `low`. |
+| `LLM_GATEWAY_URL` | unset (direct) | Optional Cloudflare AI Gateway root for the app's chat requests (CF-01): `.../v1/<account>/<gateway>/custom-<slug>` for Z.ai (a Custom Provider the owner registers, `base_url` `https://api.z.ai/api/paas/v4`) or `.../openrouter`. Only `https://gateway.ai.cloudflare.com` is accepted. Each upstream request is one quoted attempt: after a gateway failure the next attempt, if the quote has one, goes direct to `LLM_BASE_URL`; a 429 ends the call. The gateway cache is off. Rollback is unsetting this alone. Transport only: provenance stays `LLM_BASE_URL`, and eval and promotion runs never use it. |
+| `LLM_GATEWAY_TOKEN` | none | AI Gateway token, sent as `cf-aig-authorization`. Ignored with a warning while `LLM_GATEWAY_URL` is unset. |
 
 Flip back to OpenRouter by environment only, on both the API and the engine:
 `LLM_PROVIDER=openrouter`, `OPENROUTER_API_KEY` set, `LLM_MODEL` and `LLM_BASE_URL` unset. That

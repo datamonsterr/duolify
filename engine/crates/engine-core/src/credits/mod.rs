@@ -54,7 +54,7 @@ pub fn check_usage(l: &Limits, input: u32, output: u32, write: u32, read: u32) -
     }
     Ok(cost)
 }
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Attempt {
     pub provider: String,
     pub model: String,
@@ -72,6 +72,8 @@ pub struct Attempt {
     pub worst_case_nanos: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transport: Option<crate::LlmTransport>,
 }
 pub struct Outcome {
     pub completion: Option<Completion>,

@@ -731,6 +731,10 @@ pub const SOURCES: &[(&str, &str)] = &[
         include_str!("../../../engine-providers/src/lib.rs"),
     ),
     (
+        "engine-providers/src/llm_gateway/mod.rs",
+        include_str!("../../../engine-providers/src/llm_gateway/mod.rs"),
+    ),
+    (
         "engine-providers/src/elevenlabs.rs",
         include_str!("../../../engine-providers/src/elevenlabs.rs"),
     ),

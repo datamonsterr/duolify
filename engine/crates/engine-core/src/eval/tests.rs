@@ -41,6 +41,7 @@ impl LlmProvider for DelayedProvider {
             cache_write_tokens: 0,
             cache_read_tokens: 0,
             usage_unavailable: false,
+            transport: None,
         })
     }
     async fn stream(&self, _model: &str, _input: &str) -> anyhow::Result<crate::CompletionStream> {
@@ -66,6 +67,7 @@ impl LlmProvider for PartialStreamProvider {
             cache_write_tokens: 0,
             cache_read_tokens: 0,
             usage_unavailable: false,
+            transport: None,
         })
     }
     async fn stream(&self, _model: &str, _input: &str) -> anyhow::Result<crate::CompletionStream> {
@@ -307,6 +309,7 @@ impl LlmProvider for SlowFirstTokenProvider {
             cache_write_tokens: 0,
             cache_read_tokens: 0,
             usage_unavailable: false,
+            transport: None,
         })
     }
     async fn stream(&self, _model: &str, _input: &str) -> anyhow::Result<crate::CompletionStream> {
@@ -340,6 +343,7 @@ impl LlmProvider for InstantFallbackProvider {
             cache_write_tokens: 0,
             cache_read_tokens: 0,
             usage_unavailable: false,
+            transport: None,
         })
     }
     async fn stream(&self, _model: &str, _input: &str) -> anyhow::Result<crate::CompletionStream> {
@@ -707,6 +711,7 @@ impl LlmProvider for CaptureProvider {
             cache_write_tokens: 0,
             cache_read_tokens: 6,
             usage_unavailable: false,
+            transport: None,
         })
     }
     async fn complete_bounded(
@@ -794,4 +799,95 @@ fn routed_max_tokens_respects_the_usd_ceiling_and_the_minimum() {
     // Almost no room: the task minimum applies, bounded by the quote ceiling.
     l.max_cost_nanos = 1_000;
     assert_eq!(routed_max_tokens("lesson", &l, 1_000), ROUTED_OUTPUT_MIN);
+}
+
+struct StreamStartDelays {
+    headers: Option<Duration>,
+    delta: Option<Duration>,
+}
+
+#[async_trait]
+impl LlmProvider for StreamStartDelays {
+    fn name(&self) -> &'static str {
+        "plain"
+    }
+
+    async fn complete(&self, _: &str, _: &str) -> Result<Completion> {
+        unreachable!()
+    }
+
+    async fn stream(&self, _: &str, _: &str) -> Result<crate::CompletionStream> {
+        tokio::time::sleep(self.headers.unwrap_or(Duration::from_secs(60))).await;
+        let Some(delta) = self.delta else {
+            anyhow::bail!("503");
+        };
+        Ok(Box::pin(futures::stream::once(async move {
+            tokio::time::sleep(delta).await;
+            Ok(StreamEvent::Delta("late delta".into()))
+        })))
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn fallback_first_token_budget_includes_headers_and_first_delta() {
+    let router = ProviderRouter::new(
+        Arc::new(StreamStartDelays {
+            headers: Some(Duration::ZERO),
+            delta: None,
+        }),
+        Arc::new(StreamStartDelays {
+            headers: Some(Duration::from_millis(325)),
+            delta: Some(Duration::from_millis(325)),
+        }),
+    )
+    .unwrap();
+    let started = tokio::time::Instant::now();
+    let result = stream_bounded(
+        &router,
+        "chat",
+        "q",
+        None,
+        Duration::from_millis(500),
+        Duration::from_secs(2),
+    )
+    .await;
+    let error = match result {
+        Ok(mut stream) => stream.next().await.expect("timeout event").unwrap_err(),
+        Err(error) => error,
+    };
+    assert!(matches!(
+        error.downcast_ref::<StreamFailure>(),
+        Some(StreamFailure::FirstTokenTimeout)
+    ));
+    assert!(started.elapsed() <= Duration::from_millis(510));
+}
+
+#[tokio::test(start_paused = true)]
+async fn each_plain_stream_attempt_gets_its_own_first_token_budget() {
+    let stalling = Arc::new(StreamStartDelays {
+        headers: None,
+        delta: None,
+    });
+    let router = ProviderRouter::new(stalling.clone(), stalling).unwrap();
+    let started = tokio::time::Instant::now();
+    let result = stream_bounded(
+        &router,
+        "chat",
+        "q",
+        None,
+        Duration::from_millis(220),
+        Duration::from_secs(2),
+    )
+    .await;
+    let error = result
+        .unwrap()
+        .next()
+        .await
+        .expect("timeout event")
+        .unwrap_err();
+    assert!(matches!(
+        error.downcast_ref::<StreamFailure>(),
+        Some(StreamFailure::FirstTokenTimeout)
+    ));
+    assert!((Duration::from_millis(440)..=Duration::from_millis(450)).contains(&started.elapsed()));
 }

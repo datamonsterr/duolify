@@ -69,3 +69,28 @@ func TestSettlementAcceptsEveryModelOfALongerRouteAndIgnoresCycles(t *testing.T)
 		t.Fatalf("worst case: %+v %v", got, err)
 	}
 }
+
+func TestGatewayFailureIsOneQuotedAttemptAndTheDirectRetryAnother(t *testing.T) {
+	q := routeQuote()
+	// A failed gateway leg reports unknown usage: it reserves a whole worst-case attempt.
+	failed := &enginev1.Usage{
+		Provider: "openrouter", Model: "tencent/hy4-flash", Attempt: 1, Component: "content", UsageUnavailable: true,
+		LlmTransport: &enginev1.LlmTransport{Route: enginev1.LlmTransport_ROUTE_GATEWAY, GatewayReason: enginev1.LlmTransport_REASON_NONE},
+	}
+	direct := contentUsage("z-ai/glm-5.3-flash", true, 1000, 400)
+	direct.Attempt = 2
+	direct.LlmTransport = &enginev1.LlmTransport{
+		Route: enginev1.LlmTransport_ROUTE_DIRECT, GatewayFallback: true, GatewayReason: enginev1.LlmTransport_REASON_TIMEOUT,
+	}
+	worst := q.WorstRate()
+	possible := q.Bounds["input_tokens"]*max(worst.Input, worst.CacheWrite, worst.CacheRead) + q.Bounds["output_tokens"]*worst.Output
+	got, err := credits.CalculateSettlement(q, []*enginev1.Usage{failed, direct})
+	if err != nil || got.CostNanos != possible+1000*40+400*79 {
+		t.Fatalf("gateway then direct: %+v, %v", got, err)
+	}
+	// A one-attempt quote has no room for the direct retry.
+	q.Bounds["max_attempts"] = 1
+	if _, err := credits.CalculateSettlement(q, []*enginev1.Usage{failed, direct}); err == nil {
+		t.Fatal("expected the direct retry beyond max_attempts to be rejected")
+	}
+}
