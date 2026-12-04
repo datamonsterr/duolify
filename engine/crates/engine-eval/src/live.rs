@@ -959,7 +959,7 @@ async fn skill_router(input: &Value) -> Result<Live> {
     let timeout = if fault == "timeout" {
         Duration::from_millis(50)
     } else {
-        router::TIMEOUT
+        model.map_or(router::TIMEOUT, SkillRouter::timeout)
     };
     let rule_managed: &[&str] = match task {
         "lesson_slides" => engine_core::lessontest::RULE_SKILLS,

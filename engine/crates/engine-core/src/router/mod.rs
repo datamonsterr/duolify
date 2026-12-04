@@ -80,6 +80,11 @@ pub trait SkillRouter: Send + Sync {
     ) -> anyhow::Result<BTreeMap<String, f64>> {
         anyhow::bail!("choice not supported")
     }
+
+    /// Maximum wait for a single router call before falling back to defaults.
+    fn timeout(&self) -> Duration {
+        TIMEOUT
+    }
 }
 
 /// Disposable decision cache keyed by `cache_key`; the production backend is Redis.
