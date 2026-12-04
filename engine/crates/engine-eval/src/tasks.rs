@@ -12,7 +12,7 @@ pub const CANONICAL_TASKS: [&str; 6] = [
 pub fn canonical_task_name(task: &str) -> String {
     match task {
         "preview" | "course_preview" => "course_preview".to_string(),
-        "outline" | "course_outline" | "course_plan" => "course_outline".to_string(),
+        "outline" | "course_outline" => "course_outline".to_string(),
         "lesson" | "slides" | "lesson_slides" => "lesson_slides".to_string(),
         "test" | "lesson_test" => "lesson_test".to_string(),
         "chat" | "tutor_chat" => "tutor_chat".to_string(),
@@ -134,6 +134,7 @@ mod tests {
     fn test_canonical_mapping() {
         assert_eq!(canonical_task_name("preview"), "course_preview");
         assert_eq!(canonical_task_name("outline"), "course_outline");
+        assert_eq!(canonical_task_name("course_plan"), "course_plan");
         assert_eq!(canonical_task_name("lesson"), "lesson_slides");
         assert_eq!(canonical_task_name("slides"), "lesson_slides");
         assert_eq!(canonical_task_name("test"), "lesson_test");

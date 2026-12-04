@@ -149,7 +149,6 @@ pub fn response_format(task: &str) -> Option<Value> {
         | "published_copy_lesson"
         | "outline"
         | "outline_chat_change"
-        | "course_plan"
         | "outline_replan" => json!({"type":"json_object"}),
         "character_create" => schema(
             "character_spec",

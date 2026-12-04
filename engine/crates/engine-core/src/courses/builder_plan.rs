@@ -281,11 +281,24 @@ pub async fn run_observed(
 ) -> Result<credits::Outcome> {
     check_limits(limits)?;
     let input = prompt(brief)?;
-    credits::run_validated_checked(router, "course_plan", &input, limits, |t| {
-        let verdict = parse(brief, t).map(|_| ());
-        observe(t, &verdict);
-        verdict
-    })
+    // The shared route defaults to the immutable Lesson-plan schema.
+    let shape = crate::eval::Shape {
+        format: Some(serde_json::json!({"type":"json_object"})),
+        ..Default::default()
+    };
+    crate::eval::run_bounded_formatted(
+        router,
+        "course_plan",
+        &[&input],
+        limits,
+        shape,
+        |t| {
+            let verdict = parse(brief, t).map(|_| ());
+            observe(t, &verdict);
+            verdict
+        },
+        true,
+    )
     .await
 }
 

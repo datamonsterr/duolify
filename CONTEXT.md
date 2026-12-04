@@ -12,7 +12,7 @@ One term, one meaning. Use these words in code, specs and UI copy.
 | **Lesson length** | Per-course setting `short`, `medium` or `long` that sets slides and test questions per generated lesson. |
 | **Review question** | A stored question from an earlier lesson added to a lesson test. Non-gating: it never blocks a pass. |
 | **Unit** | An ordered group of lessons inside a course. |
-| **Lesson** | One short learning session. Content is a deck of slides plus a lesson test. Generated when the learner reaches it under Gated generation, except builder previews and approved builder prebuilds (ADR 0026); access still requires the preceding test pass. |
+| **Lesson** | One short learning session. Content is a deck of slides plus a lesson test. Generated when the learner reaches it under Gated generation, except builder previews and approved builder prebuilds (ADR 0031); access still requires the preceding test pass. |
 | **Slide** | One small, self-contained Motion HTML document that plays an animation of a few seconds and can pause, replay and step. A lesson has many slides. |
 | **Motion HTML** | HTML + CSS + JS animation content, rendered live in a sandboxed webview. Never rendered to MP4. |
 | **Slide manifest** | JSON that lists a lesson's slides, durations, assets and checkpoints. It never carries assignments. |
@@ -22,9 +22,9 @@ One term, one meaning. Use these words in code, specs and UI copy.
 | **Interaction card** | Native, skippable card at a slide checkpoint: Guess first, Explain why or Free recall. Never gating. |
 | **Motion timeline** | Declarative per-slide list of animation steps (closed effects, element ids, narration cues) played by the trusted player runtime. |
 | **Retry variant** | A paraphrased question on the same topic as a missed question, with paraphrased answer choices. Asked later in the same lesson test; it must be answered correctly to pass. |
-| **Gated generation** | The engine generates lesson N+1 only after the learner passes lesson N's test. Approved Course builder Courses may prebuild remaining Lessons (ADR 0026); access to N+1 still requires passing N. |
+| **Gated generation** | The engine generates lesson N+1 only after the learner passes lesson N's test. Approved Course builder Courses may prebuild remaining Lessons (ADR 0031); access to N+1 still requires passing N. |
 | **Course preview** | Example slides and a sample outline shown before the learner commits to generating a course. |
-| **Course builder** | The four-stage Course creation flow: Guided questions, Details, Plan & create, Preview & refine. Plans, Create and bounded Lesson 1 previews/revisions are intended to be free until explicit Approve; Approve prebuilds the remaining Lessons with test-pass-gated access (ADR 0026; E12 sign-off open). |
+| **Course builder** | The four-stage Course creation flow: Guided questions, Details, Plan & create, Preview & refine. Plans, Create and bounded Lesson 1 previews/revisions are intended to be free until explicit Approve; Approve prebuilds the remaining Lessons with test-pass-gated access (ADR 0031; E12 sign-off open). |
 | **Builder session** | A learner-owned, server-authoritative record of builder answers, typed turns, Checkpoints, plan/job/Course references and selected preview version, resumable across devices. Unapproved sessions and their created Courses/previews expire after 30 days of Learner inactivity. |
 | **Lesson preview version** | An immutable complete Lesson 1 deck, test, retry pool, manifest and Cast snapshot bound to a builder plan revision, optionally derived from an explicit base version with a structured diff. Preview playback grants no completion or XP; Approve binds the explicitly selected nonstale version. |
 | **Checkpoint** | An editable builder input or milestone with authoritative answer revision, done/now/next state and dependency status. Upstream edits retain valid later answers and mark dependent outputs for re-check. |

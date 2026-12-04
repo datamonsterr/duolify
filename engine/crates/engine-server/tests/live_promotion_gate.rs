@@ -412,6 +412,7 @@ async fn revise_lesson_stays_closed_until_builder_revision_passes() {
                 lesson_id: "l-1".into(),
                 title: "Stars".into(),
                 goal: "explain why stars shine".into(),
+                plan: None,
             }),
             limits: Some(limits()),
             base: Some(pb::Lesson::default()),

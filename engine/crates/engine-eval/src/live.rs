@@ -186,17 +186,34 @@ pub(crate) async fn revise(router: &ProviderRouter, input: &Value) -> Result<Liv
             lesson_id: input["lesson"]["id"].as_str().unwrap_or_default().into(),
             title: input["lesson"]["title"].as_str().unwrap_or_default().into(),
             goal: input["lesson"]["goal"].as_str().unwrap_or_default().into(),
+            ..Default::default()
         }),
         ..Default::default()
     };
+    use engine_core::lessontest;
     let context = format!(
         "{} {context}",
-        engine_core::lessontest::render_context(&request)
+        lessontest::lesson_context(&serde_json::to_value(&request)?, None)
     );
-    let prompt = engine_core::steering::hardened_prompt(
-        &engine_core::lessontest::lesson_prompt(&context),
-        &[],
-    )?;
+    let (prompt, system) = if engine_core::skills::bundled().mode("lesson_slides")
+        == engine_core::skills::PromptMode::Routed
+    {
+        let lesson = request.lesson.as_ref();
+        let selection = lessontest::select_lesson_skills(
+            input["learner"]["locale"].as_str().unwrap_or_default(),
+            !cast.is_empty(),
+            input["learner"]["level"].as_str().unwrap_or_default(),
+            lesson.map_or("", |l| l.title.as_str()),
+            lesson.map_or("", |l| l.goal.as_str()),
+            input["learner"]["topic"].as_str().unwrap_or_default(),
+        )
+        .await;
+        let routed = lessontest::routed_lesson_prompt(&context, &selection.ids)?;
+        (routed.user, Some(routed.system))
+    } else {
+        (lessontest::lesson_prompt(&context), None)
+    };
+    let prompt = engine_core::steering::hardened_prompt(&prompt, &[])?;
     let outcome = engine_core::eval::run_bounded_formatted(
         router,
         "lesson",
@@ -205,7 +222,7 @@ pub(crate) async fn revise(router: &ProviderRouter, input: &Value) -> Result<Liv
         engine_core::eval::Shape {
             format: cast.is_empty().then(engine_core::structured::lesson_format),
             prepare: Some(engine_core::lessontest::prepare_lesson),
-            system: None,
+            system,
         },
         |text| {
             engine_core::lessontest::check_generated(text, &[], &cast)?;

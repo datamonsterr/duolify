@@ -32,7 +32,7 @@ fn service(primary_down: bool, fallback_down: bool) -> Service {
         if down {
             Arc::new(Down)
         } else {
-            Arc::new(engine_providers::RouteMock)
+            Arc::new(engine_providers::RouteMock("zai"))
         }
     };
     Service {
@@ -130,6 +130,7 @@ fn lesson_ref() -> pb::LessonRef {
         lesson_id: "l-1".into(),
         title: "Stars".into(),
         goal: "explain why stars shine".into(),
+        plan: None,
     }
 }
 

@@ -35,6 +35,7 @@ fn lesson_ref() -> pb::LessonRef {
         lesson_id: "l-1".into(),
         title: "Stars".into(),
         goal: "explain why stars shine".into(),
+        plan: None,
     }
 }
 

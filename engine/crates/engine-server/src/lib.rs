@@ -1593,6 +1593,7 @@ impl EngineService for Service {
                                 lesson_id: l.id,
                                 title: l.title,
                                 goal: l.goal,
+                                plan: None,
                             })
                             .collect(),
                     })

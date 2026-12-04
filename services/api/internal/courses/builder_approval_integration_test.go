@@ -489,14 +489,18 @@ func TestBuilderApprovalReleaseExpiryAndSettlement(t *testing.T) {
 	if status, _ := h.approve(h.token, b.SessionID, "set-1", b.Revision, "action-set-1", *b.PlanID, *b.HeadPreviewVersionID); status != 200 {
 		t.Fatal("approve", status)
 	}
-	var second string
-	if err := h.pool.QueryRow(ctx, `SELECT id::text FROM builder_approvals WHERE session_id=$1::uuid`, b.SessionID).Scan(&second); err != nil {
+	var second, quoteID string
+	if err := h.pool.QueryRow(ctx, `SELECT id::text, quote_id::text FROM builder_approvals WHERE session_id=$1::uuid`, b.SessionID).Scan(&second, &quoteID); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.service.ReleaseBuilderApproval(ctx, h.learner, second, ""); err == nil {
 		t.Fatal("release without a reason accepted")
 	}
-	usage := []*enginev1.Usage{{Provider: "openrouter", Model: "tencent/hy4-flash", Attempt: 1, Component: "content", Delivered: true, ArtifactId: "remaining-build", InputTokens: 10, OutputTokens: 10}}
+	quote, err := pricing.ReadQuote(ctx, h.pool, h.learner, quoteID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	usage := []*enginev1.Usage{{Provider: quote.Rate.Provider, Model: quote.Rate.Model, Attempt: 1, Component: "content", Delivered: true, ArtifactId: "remaining-build", InputTokens: 10, OutputTokens: 10}}
 	first, err := h.service.SettleBuilderApproval(ctx, h.learner, second, usage)
 	if err != nil {
 		t.Fatal(err)

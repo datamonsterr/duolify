@@ -1,4 +1,4 @@
-# ADR 0026: Course builder funding and prebuild after approval
+# ADR 0031: Course builder funding and prebuild after approval
 
 - Status: Accepted (owner accepted the recorded E12 defaults on 2026-12-03)
 - Date: 2026-11-30

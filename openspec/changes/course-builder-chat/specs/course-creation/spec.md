@@ -12,7 +12,7 @@ For Courses explicitly created through a Builder session, the `course-builder-ch
 - **THEN** generation is allowed by the approved snapshot, while learner access remains refused until that pass
 
 ### Requirement: Builder exception to scripted guided chat assumptions
-For the Course builder only, server-owned typed turns and dedicated persisted Builder sessions SHALL supersede conflicting client-only script/existing-endpoint, no-counter, draft-cap and paid free-text assumptions in `conversational-flows-and-mascot` requirements Scripted guided chat replaces form filling, Script definition format, Implicit progress, resume and offline, Credits, quotes, rate limits and guardrails for free text, and Server validation and API contract unchanged. ADR 0024 SHALL be narrowed accordingly by ADR 0026. Guardrails, native accessibility and explicit confirmation for paid actions SHALL remain required.
+For the Course builder only, server-owned typed turns and dedicated persisted Builder sessions SHALL supersede conflicting client-only script/existing-endpoint, no-counter, draft-cap and paid free-text assumptions in `conversational-flows-and-mascot` requirements Scripted guided chat replaces form filling, Script definition format, Implicit progress, resume and offline, Credits, quotes, rate limits and guardrails for free text, and Server validation and API contract unchanged. ADR 0024 SHALL be narrowed accordingly by ADR 0031. Guardrails, native accessibility and explicit confirmation for paid actions SHALL remain required.
 
 #### Scenario: Resume large builder history
 - **WHEN** a builder contains several immutable preview versions and a long transcript

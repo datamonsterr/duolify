@@ -38,7 +38,6 @@ fn config_has_all_tasks() {
         ("outline", "low"),
         (crate::courses::outline::PLAN_ROUTE, "low"),
         ("outline_replan", "low"),
-        ("course_plan", "low"),
         ("character_create", "low"),
         // ADR 0018: screens answer a two-field schema under a 200-300 token cap, and Hy4 reasoning
         // at `low` spent that cap before answering.

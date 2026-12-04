@@ -1,6 +1,6 @@
 # Course builder implementation DAG
 
-CB01 is documentation only. CB02–CB20 are subsequent implementation tasks, not completed by this change. Each `depends_on` list is authoritative. Within every implementation task write the named e2e test first, then integration tests, then unit tests, then implement until they pass. Run checks through `mise run`. Privacy/export/anonymization/restore registration accompanies each new table or artifact. The owner accepted the E12 funding defaults on 2026-12-03 (ADR 0026).
+CB01 is documentation only. CB02–CB20 are subsequent implementation tasks, not completed by this change. Each `depends_on` list is authoritative. Within every implementation task write the named e2e test first, then integration tests, then unit tests, then implement until they pass. Run checks through `mise run`. Privacy/export/anonymization/restore registration accompanies each new table or artifact. The owner accepted the E12 funding defaults on 2026-12-03 (ADR 0031).
 
 ## CB01 — Specify the course builder lifecycle
 
