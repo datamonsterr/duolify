@@ -605,6 +605,10 @@ pub const SOURCES: &[(&str, &str)] = &[
         "engine-providers/src/decisions.rs",
         include_str!("../../../engine-providers/src/decisions.rs"),
     ),
+    (
+        "engine-providers/src/zai_skill_router.rs",
+        include_str!("../../../engine-providers/src/zai_skill_router.rs"),
+    ),
     // Prompt skills (ADR 0025): the loader and every skill file shape what the model is asked.
     (
         "engine-core/src/skills/mod.rs",

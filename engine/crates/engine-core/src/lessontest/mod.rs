@@ -398,6 +398,8 @@ pub async fn select_lesson_skills(
             vec![]
         },
     };
+    let installed = crate::router::installed();
+    let timeout = installed.map_or(crate::router::TIMEOUT, |r| r.timeout());
     crate::router::select(
         crate::skills::bundled(),
         "lesson_slides",
@@ -405,10 +407,10 @@ pub async fn select_lesson_skills(
         RULE_SKILLS,
         &Default::default(),
         &input,
-        crate::router::installed(),
+        installed,
         crate::router::shared_cache(),
         crate::router::shared_breaker(),
-        crate::router::TIMEOUT,
+        timeout,
     )
     .await
 }

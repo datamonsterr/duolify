@@ -4,7 +4,10 @@
 //! use the default skill set). Generation never waits on or fails because of this module.
 use anyhow::Result;
 use async_trait::async_trait;
-use engine_core::router::{Breaker, DecisionCache, breaker_open};
+use engine_core::{
+    LlmProviderKind,
+    router::{Breaker, DecisionCache, breaker_open},
+};
 use std::{sync::Arc, time::Duration};
 
 /// Decision cache TTL (spec: 30 days).
@@ -83,22 +86,34 @@ impl Kv for RedisKv {
 /// Decision cache and breaker over any `Kv`.
 pub struct SharedState<K: Kv> {
     kv: K,
+    namespace: &'static str,
     /// Unix seconds, replaceable in tests.
     now: fn() -> u64,
 }
 
 impl<K: Kv> SharedState<K> {
-    pub fn new(kv: K) -> Self {
-        Self { kv, now: unix_now }
+    pub fn new(kv: K, provider: LlmProviderKind) -> Self {
+        let namespace = match provider {
+            LlmProviderKind::OpenRouter => "",
+            LlmProviderKind::Zai => "zai:",
+        };
+        Self {
+            kv,
+            namespace,
+            now: unix_now,
+        }
     }
     fn day(&self) -> u64 {
         (self.now)() / 86_400
     }
     fn router_key(&self) -> String {
-        format!("duolify:router:spend:{}", self.day())
+        format!("duolify:{}router:spend:{}", self.namespace, self.day())
     }
     fn engine_key(&self) -> String {
-        format!("duolify:engine:spend:{}", self.day())
+        format!("duolify:{}engine:spend:{}", self.namespace, self.day())
+    }
+    fn decision_key(&self, key: &str) -> String {
+        format!("duolify:{}router:decision:{key}", self.namespace)
     }
 }
 
@@ -111,22 +126,14 @@ fn unix_now() -> u64 {
 #[async_trait]
 impl<K: Kv> DecisionCache for SharedState<K> {
     async fn get(&self, key: &str) -> Option<Vec<String>> {
-        let raw = self
-            .kv
-            .get(&format!("duolify:router:decision:{key}"))
-            .await
-            .ok()??;
+        let raw = self.kv.get(&self.decision_key(key)).await.ok()??;
         serde_json::from_str(&raw).ok()
     }
     async fn put(&self, key: String, ids: Vec<String>) {
         if let Ok(raw) = serde_json::to_string(&ids) {
             let _ = self
                 .kv
-                .set_ex(
-                    &format!("duolify:router:decision:{key}"),
-                    &raw,
-                    DECISION_TTL_SECS,
-                )
+                .set_ex(&self.decision_key(&key), &raw, DECISION_TTL_SECS)
                 .await;
         }
     }
@@ -163,13 +170,13 @@ impl<K: Kv> Breaker for SharedState<K> {
 
 /// Installs the Redis-backed cache and breaker when `REDIS_URL` is set; otherwise the process keeps
 /// its local memory cache and no breaker.
-pub fn install_from_env() {
+pub fn install_from_env(provider: LlmProviderKind) {
     let Some(url) = std::env::var("REDIS_URL").ok().filter(|u| !u.is_empty()) else {
         return;
     };
     match RedisKv::open(&url) {
         Ok(kv) => {
-            let state = Arc::new(SharedState::new(kv));
+            let state = Arc::new(SharedState::new(kv, provider));
             engine_core::router::install_state(state.clone(), state);
             tracing::info!("router cache and breaker use redis");
         }
@@ -220,7 +227,7 @@ mod tests {
 
     #[tokio::test]
     async fn decisions_round_trip_with_a_thirty_day_ttl() {
-        let s = SharedState::new(Fake::default());
+        let s = SharedState::new(Fake::default(), LlmProviderKind::OpenRouter);
         assert_eq!(s.get("k").await, None);
         s.put("k".into(), vec!["a".into(), "b".into()]).await;
         assert_eq!(s.get("k").await, Some(vec!["a".into(), "b".into()]));
@@ -231,8 +238,21 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn zai_uses_separate_decision_and_spend_keys() {
+        let s = SharedState::new(Fake::default(), LlmProviderKind::Zai);
+        s.put("k".into(), vec!["a".into()]).await;
+        s.record_router(1).await;
+        s.record_engine(2).await;
+        assert_eq!(s.get("k").await, Some(vec!["a".into()]));
+        let keys = s.kv.1.lock().unwrap();
+        assert_eq!(keys[0].0, "duolify:zai:router:decision:k");
+        assert!(keys[1].0.starts_with("duolify:zai:router:spend:"));
+        assert!(keys[2].0.starts_with("duolify:zai:engine:spend:"));
+    }
+
+    #[tokio::test]
     async fn breaker_counts_per_utc_day_and_opens_past_one_percent() {
-        let mut s = SharedState::new(Fake::default());
+        let mut s = SharedState::new(Fake::default(), LlmProviderKind::OpenRouter);
         s.now = || 86_400 * 10 + 5;
         assert!(!s.open().await);
         s.record_router(1_500_000).await;
@@ -255,7 +275,7 @@ mod tests {
 
     #[tokio::test]
     async fn redis_down_is_a_cache_miss_and_an_open_breaker() {
-        let s = SharedState::new(Down);
+        let s = SharedState::new(Down, LlmProviderKind::OpenRouter);
         assert_eq!(s.get("k").await, None);
         s.put("k".into(), vec![]).await;
         s.record_router(1).await;

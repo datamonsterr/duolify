@@ -38,6 +38,21 @@ fn limits(output_tokens: u32) -> pb::UsageLimits {
 
 #[tokio::test]
 async fn generate_lesson_delivers_a_lesson_that_passes_production_validation() {
+    use pb::generate_lesson_event::Event;
+    use wiremock::{Mock, MockServer, ResponseTemplate, matchers::path};
+
+    let zai = MockServer::start().await;
+    Mock::given(path("/chat/completions"))
+        .respond_with(ResponseTemplate::new(503))
+        .expect(1)
+        .mount(&zai)
+        .await;
+    engine_core::router::install(Arc::new(
+        engine_providers::zai_skill_router::ZaiSkillRouter::new(
+            "test-key".into(),
+            format!("{}/chat/completions", zai.uri()),
+        ),
+    ));
     // The lesson prompt names `variants` (LESSON_SHAPE); it must still get the lesson fixture.
     let mut stream = service()
         .generate_lesson(Request::new(pb::GenerateLessonRequest {
@@ -55,6 +70,7 @@ async fn generate_lesson_delivers_a_lesson_that_passes_production_validation() {
         .into_inner();
     let mut lesson = None;
     let mut events = Vec::new();
+    let mut saw_default = false;
     while let Some(event) = stream.next().await {
         let event = event.unwrap();
         events.push(
@@ -63,10 +79,16 @@ async fn generate_lesson_delivers_a_lesson_that_passes_production_validation() {
                 .take(80)
                 .collect::<String>(),
         );
-        if let Some(pb::generate_lesson_event::Event::Lesson(l)) = event.event {
-            lesson = Some(l);
+        match event.event {
+            Some(Event::Attempt(usage)) => {
+                assert_eq!(usage.router_source, "default");
+                saw_default = true;
+            }
+            Some(Event::Lesson(l)) => lesson = Some(l),
+            _ => {}
         }
     }
+    assert!(saw_default);
     let lesson = lesson.unwrap_or_else(|| panic!("no lesson delivered: {events:?}"));
     assert!(!lesson.slides.is_empty() && !lesson.test.is_empty());
     // Slide regions: every Slide declares them and its html pins each region to its slot.

@@ -3,6 +3,7 @@ pub mod elevenlabs;
 mod llm_gateway;
 pub mod openrouter_tts;
 pub mod state;
+pub mod zai_skill_router;
 use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
 use engine_core::{
@@ -859,17 +860,15 @@ pub fn router_with(
         }
         "live" => {
             let key = |k: &str| std::env::var(k).ok();
-            let built = router_live(
+            let (router, key) = router_live(
                 cfg,
                 key(cfg.provider.key_var()),
                 key("OPENROUTER_API_KEY"),
                 GatewayConfig::from_env(cfg.provider)?,
                 false,
             )?;
-            if cfg.provider == engine_core::LlmProviderKind::OpenRouter {
-                install_decisions(built.1.expect("openrouter key checked"));
-            }
-            Ok(built.0)
+            install_skill_router(cfg.provider, key);
+            Ok(router)
         }
         other => bail!("unknown provider mode: '{other}'"),
     }
@@ -877,28 +876,31 @@ pub fn router_with(
 
 /// Live router for a promotable eval run: the configured provider and model only (`LlmConfig`).
 /// Every text task retries its own model instead of falling back to another, a Z.ai route has
-/// no OpenRouter audio key, and redirects fail the attempt. The OpenRouter Decisions router and
-/// fast guard stay part of an OpenRouter route (ADR 0025).
+/// no OpenRouter audio key, and redirects fail the attempt. Both live providers install their
+/// skill router. The Decisions fast guard stays part of the OpenRouter route (ADR 0025).
 pub fn eval_router(cfg: &engine_core::LlmConfig) -> Result<engine_core::ProviderRouter> {
-    let router = eval_router_with(cfg, std::env::var(cfg.provider.key_var()).ok())?;
-    if cfg.provider == engine_core::LlmProviderKind::OpenRouter
-        && let Ok(key) = std::env::var(cfg.provider.key_var())
-    {
-        install_decisions(key);
-    }
+    // Eval runs never use the AI Gateway: the evidence covers the configured route itself.
+    let (router, key) = router_live(
+        cfg,
+        std::env::var(cfg.provider.key_var()).ok(),
+        None,
+        None,
+        true,
+    )?;
+    install_skill_router(cfg.provider, key);
     Ok(router)
 }
 
+#[cfg(test)]
 fn eval_router_with(
     cfg: &engine_core::LlmConfig,
     key: Option<String>,
 ) -> Result<engine_core::ProviderRouter> {
-    // Eval runs never use the AI Gateway: the evidence covers the configured route itself.
     Ok(router_live(cfg, key, None, None, true)?.0)
 }
 
 /// The app's live router from explicit keys and gateway (`router_with("live")` reads them from
-/// the environment and also installs the OpenRouter Decisions router).
+/// the environment and also installs the configured skill router).
 pub fn router_from(
     cfg: &engine_core::LlmConfig,
     key: Option<String>,
@@ -911,27 +913,25 @@ pub fn router_from(
 /// Live router from explicit keys: `key` is the selected provider's key, `openrouter` the
 /// OpenRouter key (transcription on a Z.ai engine; optional there), `gateway` the optional AI
 /// Gateway for chat completions. `pinned` builds the eval route (`eval_router`), which never
-/// uses a gateway. Returns the router and, for the OpenRouter provider, its key.
+/// uses a gateway. Returns the router and the validated provider key.
 fn router_live(
     cfg: &engine_core::LlmConfig,
     key: Option<String>,
     openrouter: Option<String>,
     gateway: Option<GatewayConfig>,
     pinned: bool,
-) -> Result<(engine_core::ProviderRouter, Option<String>)> {
+) -> Result<(engine_core::ProviderRouter, String)> {
     use std::sync::Arc;
     let nonempty = |v: Option<String>| v.filter(|v| !v.trim().is_empty());
     let var = cfg.provider.key_var();
     let key = nonempty(key).with_context(|| format!("{var} missing or empty"))?;
     let url = cfg.chat_url();
-    let (provider, decisions) = match cfg.provider {
+    let provider = match cfg.provider {
         engine_core::LlmProviderKind::Zai => {
             let audio = nonempty(openrouter).map(|k| (k, OPENROUTER_CHAT_URL.to_string()));
-            (HttpProvider::zai(key, url, audio), None)
+            HttpProvider::zai(key.clone(), url, audio)
         }
-        engine_core::LlmProviderKind::OpenRouter => {
-            (HttpProvider::openrouter(key.clone(), url), Some(key))
-        }
+        engine_core::LlmProviderKind::OpenRouter => HttpProvider::openrouter(key.clone(), url),
     };
     let provider: Arc<dyn engine_core::LlmProvider> = Arc::new(if pinned {
         anyhow::ensure!(gateway.is_none(), "eval routes never use the AI Gateway");
@@ -944,14 +944,24 @@ fn router_live(
     if pinned {
         router.models = router.models.without_model_fallbacks();
     }
-    Ok((router, decisions))
+    Ok((router, key))
 }
 
-/// The OpenRouter Decisions skill router and fast input guard (ADR 0025). Only an OpenRouter
-/// text route installs them; on Z.ai the default skill sets and the chat classifier serve.
+fn install_skill_router(provider: engine_core::LlmProviderKind, key: String) {
+    state::install_from_env(provider);
+    match provider {
+        engine_core::LlmProviderKind::Zai => {
+            engine_core::router::install(std::sync::Arc::new(
+                zai_skill_router::ZaiSkillRouter::new(key, zai_skill_router::ENDPOINT.into()),
+            ));
+        }
+        engine_core::LlmProviderKind::OpenRouter => install_decisions(key),
+    }
+}
+
+/// The OpenRouter Decisions skill router and fast input guard (ADR 0025).
 fn install_decisions(openrouter: String) {
     use std::sync::Arc;
-    state::install_from_env();
     engine_core::router::install(Arc::new(decisions::DecisionsRouter::new(
         openrouter.clone(),
         decisions::ENDPOINT.into(),
@@ -1206,8 +1216,8 @@ mod zai_tests {
         .err()
         .unwrap();
         assert!(err.to_string().contains("OPENROUTER_API_KEY"), "{err}");
-        let (live, decisions) = router_live(&cfg, Some("z".into()), None, None, false).unwrap();
-        assert!(decisions.is_none());
+        let (live, key) = router_live(&cfg, Some("z".into()), None, None, false).unwrap();
+        assert_eq!(key, "z");
         assert_eq!(live.primary.name(), "zai");
         assert_eq!(live.models.tasks["chat"].model, "glm-5.3-flash");
     }
