@@ -96,6 +96,26 @@ fn shorter_japanese_narration_counts_even_without_word_spaces() {
 }
 
 #[test]
+fn simpler_revision_rejects_longer_narration_per_slide() {
+    let original = base();
+    let mut verbose = original.clone();
+    verbose["slides"][0]["narration"] = json!(
+        "This introduction adds many extra words to the original narration without simplifying the lesson at all."
+    );
+    let chips = strings(&["simple"]);
+    assert!(check_revision(&original.to_string(), &original, &chips, "").is_ok());
+    let err = check_revision(&verbose.to_string(), &original, &chips, "").unwrap_err();
+    assert!(
+        err.contains("at most 12 narration units across 2 slides"),
+        "{err}"
+    );
+    assert_eq!(
+        adherence(&original, Some(&verbose), &chips, "")["simple_adhered"],
+        false
+    );
+}
+
+#[test]
 fn mock_revision_rewords_the_base_and_keeps_the_test() {
     let generic = json!({"title": "Sample", "slides": [{"slide_id": "g", "html": "<p>x</p>", "narration": "x"}], "test": [{"question_id": "q9"}]}).to_string();
     let chips = strings(&["short", "ex"]);
