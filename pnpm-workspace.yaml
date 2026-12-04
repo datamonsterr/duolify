@@ -1,8 +1,12 @@
 packages:
   - apps/*
   - edge
-# Both postinstalls only print banners/funding notices; nothing the client needs.
 allowBuilds:
+  # Postinstalls only print banners/funding notices; nothing the workspace needs.
   browser-tabs-lock: false
   core-js: false
+  core-js-pure: false
+  # Native binaries arrive via optionalDependencies; build, dev, and tests run without postinstall.
+  esbuild: false
+  workerd: false
 strictDepBuilds: false
