@@ -1078,7 +1078,7 @@ async fn evaluate_course_plan(input: &serde_json::Value) -> Result<String> {
     let provider = Arc::new(RecordedCredits(Mutex::new(recorded.into())));
     let router = engine_core::ProviderRouter::new(provider.clone(), provider)?;
     let limits: engine_core::credits::Limits = serde_json::from_value(input["limits"].clone())?;
-    let Ok(outcome) = plan::run(&router, &brief, &limits).await else {
+    let Ok(outcome) = plan::replay_whole_plan(&router, &brief, &limits).await else {
         // Bounds outside the platform policy fail before any provider call.
         let mut report = crate::live::plan_report(&brief, &scope, None, false);
         let map = report.as_object_mut().context("report")?;
