@@ -11,7 +11,7 @@ pub mod scoring;
 pub mod tasks;
 pub mod transcribe;
 
-pub use analytics::{SYSTEM_OPERATIONAL_UUID, emit_eval_run_completed};
+pub use analytics::{SYSTEM_OPERATIONAL_UUID, emit_ai_cost_budget_alert, emit_eval_run_completed};
 pub use judge::parse_judge_verdict;
 pub use report::{generate_json_report, generate_markdown_report};
 pub use runner::{

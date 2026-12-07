@@ -14,6 +14,10 @@ on:
         required: false
       HF_TOKEN:
         required: false
+      POSTHOG_API_KEY:
+        required: false
+      POSTHOG_HOST:
+        required: false
       ELEVENLABS_API_KEY:
         required: false
       ELEVENLABS_VOICE_ID:
@@ -843,6 +847,10 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           EVAL_PRICING_URL: http://127.0.0.1:4721/v1/pricing
           EVAL_BUDGET_USD: ${{ vars.EVAL_BUDGET_USD || '0.50' }}
+          # eval_run_completed and ai_cost_budget_alert delivery (ready runs only; the draft mock run stays offline).
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_HOST: ${{ secrets.POSTHOG_HOST }}
+          APP_VERSION: ${{ github.sha }}
       # With ZAI_API_KEY present a report without evaluated LLM cases fails here.
       - name: mise run engine:gate
         if: always()

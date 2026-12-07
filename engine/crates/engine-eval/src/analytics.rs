@@ -18,6 +18,8 @@ pub fn validate_structural_privacy(properties: &serde_json::Value) -> Result<()>
         "source",
         "platform",
         "app_version",
+        "scope",
+        "actual_usd",
     ];
 
     let obj = properties
@@ -116,6 +118,53 @@ pub async fn emit_eval_run_completed(
         bail!("failed to emit eval_run_completed: status {}", res.status());
     }
 
+    Ok(true)
+}
+
+/// Cost alert for a live eval run that stopped at its budget. Same opt-out, key and privacy rules
+/// as `eval_run_completed`; carries only scope and USD amounts.
+pub async fn emit_ai_cost_budget_alert(
+    host: &str,
+    api_key: &str,
+    scope: &str,
+    actual_usd: f64,
+    budget_usd: f64,
+) -> Result<bool> {
+    let opt_out = std::env::var("ANALYTICS_OPT_OUT")
+        .map(|v| v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    if opt_out || api_key.is_empty() || host.is_empty() {
+        return Ok(false);
+    }
+    let app_version = std::env::var("APP_VERSION").unwrap_or_else(|_| "development".to_string());
+    let properties = json!({
+        "scope": scope,
+        "actual_usd": actual_usd,
+        "budget_usd": budget_usd,
+        "source": "engine",
+        "platform": "web",
+        "app_version": app_version
+    });
+    validate_structural_privacy(&properties)?;
+    let batch = json!({
+        "api_key": api_key,
+        "batch": [{
+            "distinct_id": SYSTEM_OPERATIONAL_UUID,
+            "event": "ai_cost_budget_alert",
+            "properties": properties
+        }]
+    });
+    let endpoint = format!("{}/batch", host.trim_end_matches('/'));
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()?;
+    let res = client.post(&endpoint).json(&batch).send().await?;
+    if !res.status().is_success() {
+        bail!(
+            "failed to emit ai_cost_budget_alert: status {}",
+            res.status()
+        );
+    }
     Ok(true)
 }
 
@@ -236,5 +285,38 @@ mod tests {
         assert!(!sent_opted_out);
         assert_eq!(mock_server.received_requests().await.unwrap().len(), 1);
         unsafe { std::env::remove_var("ANALYTICS_OPT_OUT") };
+    }
+
+    #[tokio::test]
+    async fn ai_cost_budget_alert_delivers_scope_actual_and_budget_without_private_text() {
+        let mock_server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/batch"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&mock_server)
+            .await;
+
+        let sent = emit_ai_cost_budget_alert(&mock_server.uri(), "test-key", "eval_run", 0.61, 0.5)
+            .await
+            .unwrap();
+        assert!(sent);
+
+        let received = mock_server.received_requests().await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&received[0].body).unwrap();
+        let event = &body["batch"][0];
+        assert_eq!(event["event"], "ai_cost_budget_alert");
+        assert_eq!(event["distinct_id"], SYSTEM_OPERATIONAL_UUID);
+        let props = &event["properties"];
+        assert_eq!(props["scope"], "eval_run");
+        assert_eq!(props["actual_usd"], 0.61);
+        assert_eq!(props["budget_usd"], 0.5);
+        assert_eq!(props["source"], "engine");
+        assert_eq!(props["platform"], "web");
+        assert!(props["app_version"].is_string());
+        let raw = event.to_string();
+        for forbidden in ["prompt", "learner_text", "completion", "email", "chat"] {
+            assert!(!raw.contains(forbidden), "alert leaks {forbidden}");
+        }
     }
 }
