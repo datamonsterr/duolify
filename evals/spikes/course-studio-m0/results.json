@@ -1983,7 +1983,7 @@
     "R4": true,
     "R5": true,
     "R6": false,
-    "R7": true
+    "R7": false
    },
    "b_duo__routing-c11": {
     "R2": false,
@@ -2086,7 +2086,7 @@
    "c_tools__routing-c07": {
     "R2": true,
     "R4": true,
-    "R5": true,
+    "R5": false,
     "R6": false,
     "R7": true
    },
@@ -2114,7 +2114,7 @@
    "c_tools__routing-c12": {
     "R2": true,
     "R4": true,
-    "R5": true,
+    "R5": false,
     "R6": false,
     "R7": true
    },
@@ -2123,7 +2123,7 @@
     "R4": true,
     "R5": true,
     "R6": false,
-    "R7": false
+    "R7": true
    }
   },
   "summary": {
@@ -2141,30 +2141,30 @@
    },
    "b_duo": {
     "judged": 11,
-    "score_valid": 0.655,
-    "score_all": 0.36,
+    "score_valid": 0.636,
+    "score_all": 0.35,
     "per_criterion": {
      "R2": 0.818,
      "R4": 1.0,
      "R5": 0.636,
      "R6": 0.0,
-     "R7": 0.818
+     "R7": 0.727
     }
    },
    "c_tools": {
     "judged": 19,
-    "score_valid": 0.779,
-    "score_all": 0.74,
+    "score_valid": 0.768,
+    "score_all": 0.73,
     "per_criterion": {
      "R2": 0.947,
      "R4": 1.0,
-     "R5": 1.0,
+     "R5": 0.895,
      "R6": 0.0,
-     "R7": 0.947
+     "R7": 1.0
     }
    }
   },
-  "note": "reply parsing per rubric.rs parse_verdict; unparseable or missing replies count as FAIL; only lessons that passed the contract are judged (score_all counts the others as 0)",
+  "note": "reply parsing per rubric.rs parse_verdict; unparseable or missing replies count as FAIL; only lessons that passed the contract are judged (score_all counts the others as 0); headline pass: lessons recompiled with the escaping fix, changed lessons rejudged blind",
   "superseded": {
    "note": "original verdicts replaced by a rejudge (files in out/judge/verdicts-superseded/)",
    "per_lesson": {
@@ -2217,26 +2217,26 @@
     },
     "b_duo": {
      "judged": 11,
-     "score_valid": 0.473,
-     "score_all": 0.26,
+     "score_valid": 0.455,
+     "score_all": 0.25,
      "per_criterion": {
       "R2": 0.818,
       "R4": 0.091,
       "R5": 0.636,
       "R6": 0.0,
-      "R7": 0.818
+      "R7": 0.727
      }
     },
     "c_tools": {
      "judged": 19,
-     "score_valid": 0.779,
-     "score_all": 0.74,
+     "score_valid": 0.768,
+     "score_all": 0.73,
      "per_criterion": {
       "R2": 0.947,
       "R4": 1.0,
-      "R5": 1.0,
+      "R5": 0.895,
       "R6": 0.0,
-      "R7": 0.947
+      "R7": 1.0
      }
     }
    }
@@ -2740,6 +2740,912 @@
     "R4_b": "first slide of all 11 judged (b) lessons is a title_hook scene with a hook (10/11 contain a question); no ordering bug. The original R4 verdicts for b (1/11 PASS, 10/11 quoted the last Summary slide) were superseded by a blind rejudge (prompts renamed item01..item11, original verdicts kept in out/judge/verdicts-superseded/R4/): 11/11 PASS. Procedure difference: the rejudge instruction added 'base your verdict and evidence on the first slide of the slides array'. a and c R4 were not rejudged blind (original verdicts: 15/15 and 19/19 PASS)",
     "variants": "variants are model-written in b and c (test_set args / doc); the compiler never changes them (answer_index rewritten by prepare(): b 0/33, c 0/60). The 7 variant keys flagged by the R7 judge were verified: the model rewrote the prompt to ask something else (other data, 'why green', 'inputs' instead of 'products', 3 pm instead of morning) and kept the source's correct text as the key, which the same-correct-text rule accepts"
    }
+  },
+  "claude-code-subagent:esc-fix": {
+   "source": "claude-code-subagent",
+   "model": "claude-haiku-5-5",
+   "criteria": [
+    "R2",
+    "R4",
+    "R5",
+    "R6",
+    "R7"
+   ],
+   "unparseable": 0,
+   "missing": 0,
+   "usd": 0.0,
+   "per_lesson": {
+    "a_html__celestial-coordinates": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": false
+    },
+    "a_html__compound-interest": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__diagram-water-cycle": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__go-slices-beginner": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__photo-exposure-intermediate": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__question-fractions": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "a_html__routing-c01": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c03": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c05": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c06": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c07": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c09": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c11": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c12": {
+     "R2": false,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__spanish-ser-estar-a2": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "b_duo__code-python-comprehension": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__compound-interest": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__diagram-water-cycle": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": false
+    },
+    "b_duo__routing-c01": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c03": {
+     "R2": false,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c04": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c05": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c07": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": false
+    },
+    "b_duo__routing-c08": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c10": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": false
+    },
+    "b_duo__routing-c11": {
+     "R2": false,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__celestial-coordinates": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__code-python-comprehension": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__compound-interest": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__diagram-water-cycle": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__go-slices-beginner": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__photo-exposure-intermediate": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__question-fractions": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c01": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c02": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c03": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c04": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c05": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c06": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c07": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c08": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c10": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c11": {
+     "R2": false,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c12": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__spanish-ser-estar-a2": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    }
+   },
+   "summary": {
+    "a_html": {
+     "judged": 15,
+     "score_valid": 0.933,
+     "score_all": 0.7,
+     "per_criterion": {
+      "R2": 0.933,
+      "R4": 1.0,
+      "R5": 0.867,
+      "R6": 0.933,
+      "R7": 0.933
+     }
+    },
+    "b_duo": {
+     "judged": 11,
+     "score_valid": 0.636,
+     "score_all": 0.35,
+     "per_criterion": {
+      "R2": 0.818,
+      "R4": 1.0,
+      "R5": 0.636,
+      "R6": 0.0,
+      "R7": 0.727
+     }
+    },
+    "c_tools": {
+     "judged": 19,
+     "score_valid": 0.768,
+     "score_all": 0.73,
+     "per_criterion": {
+      "R2": 0.947,
+      "R4": 1.0,
+      "R5": 0.895,
+      "R6": 0.0,
+      "R7": 1.0
+     }
+    }
+   },
+   "note": "reply parsing per rubric.rs parse_verdict; unparseable or missing replies count as FAIL; only lessons that passed the contract are judged (score_all counts the others as 0); headline pass: lessons recompiled with the escaping fix, changed lessons rejudged blind",
+   "superseded": {
+    "note": "original verdicts replaced by a rejudge (files in out/judge/verdicts-superseded/)",
+    "per_lesson": {
+     "b_duo__code-python-comprehension": {
+      "R4": false
+     },
+     "b_duo__compound-interest": {
+      "R4": true
+     },
+     "b_duo__diagram-water-cycle": {
+      "R4": false
+     },
+     "b_duo__routing-c01": {
+      "R4": false
+     },
+     "b_duo__routing-c03": {
+      "R4": false
+     },
+     "b_duo__routing-c04": {
+      "R4": false
+     },
+     "b_duo__routing-c05": {
+      "R4": false
+     },
+     "b_duo__routing-c07": {
+      "R4": false
+     },
+     "b_duo__routing-c08": {
+      "R4": false
+     },
+     "b_duo__routing-c10": {
+      "R4": false
+     },
+     "b_duo__routing-c11": {
+      "R4": false
+     }
+    },
+    "summary": {
+     "a_html": {
+      "judged": 15,
+      "score_valid": 0.933,
+      "score_all": 0.7,
+      "per_criterion": {
+       "R2": 0.933,
+       "R4": 1.0,
+       "R5": 0.867,
+       "R6": 0.933,
+       "R7": 0.933
+      }
+     },
+     "b_duo": {
+      "judged": 11,
+      "score_valid": 0.455,
+      "score_all": 0.25,
+      "per_criterion": {
+       "R2": 0.818,
+       "R4": 0.091,
+       "R5": 0.636,
+       "R6": 0.0,
+       "R7": 0.727
+      }
+     },
+     "c_tools": {
+      "judged": 19,
+      "score_valid": 0.768,
+      "score_all": 0.73,
+      "per_criterion": {
+       "R2": 0.947,
+       "R4": 1.0,
+       "R5": 0.895,
+       "R6": 0.0,
+       "R7": 1.0
+      }
+     }
+    }
+   },
+   "observations": {
+    "judge_route": "Claude Code subagents on claude-haiku-5-5, one subagent per criterion x mode; filenames exposed the mode to the judge (bias risk)",
+    "scope": "only contract-valid run-1 lessons were judged (a 15, b 11, c 19); judge scores are conditional on validity",
+    "R6": "explanation words per test item: a 25.9, b 15.0, c 16.3. All three modes have one `explanation` field; the .duo prompt and 400-char cap did not elicit per-wrong-answer feedback. Same in b and c, so not a mode effect",
+    "R4_b": "first slide of all 11 judged (b) lessons is a title_hook scene with a hook (10/11 contain a question); no ordering bug. The original R4 verdicts for b (1/11 PASS, 10/11 quoted the last Summary slide) were superseded by a blind rejudge (prompts renamed item01..item11, original verdicts kept in out/judge/verdicts-superseded/R4/): 11/11 PASS. Procedure difference: the rejudge instruction added 'base your verdict and evidence on the first slide of the slides array'. a and c R4 were not rejudged blind (original verdicts: 15/15 and 19/19 PASS)",
+    "variants": "variants are model-written in b and c (test_set args / doc); the compiler never changes them (answer_index rewritten by prepare(): b 0/33, c 0/60). The 7 variant keys flagged by the R7 judge were verified: the model rewrote the prompt to ask something else (other data, 'why green', 'inputs' instead of 'products', 3 pm instead of morning) and kept the source's correct text as the key, which the same-correct-text rule accepts"
+   }
+  }
+ },
+ "judge_pre_esc_fix": {
+  "source": "claude-code-subagent",
+  "model": "claude-haiku-5-5",
+  "criteria": [
+   "R2",
+   "R4",
+   "R5",
+   "R6",
+   "R7"
+  ],
+  "unparseable": 0,
+  "missing": 0,
+  "usd": 0.0,
+  "per_lesson": {
+   "a_html__celestial-coordinates": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": false
+   },
+   "a_html__compound-interest": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__diagram-water-cycle": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__go-slices-beginner": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__photo-exposure-intermediate": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__question-fractions": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "a_html__routing-c01": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c03": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c05": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c06": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c07": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c09": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c11": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c12": {
+    "R2": false,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__spanish-ser-estar-a2": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "b_duo__code-python-comprehension": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__compound-interest": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__diagram-water-cycle": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": false
+   },
+   "b_duo__routing-c01": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c03": {
+    "R2": false,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c04": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c05": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c07": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": false
+   },
+   "b_duo__routing-c08": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c10": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c11": {
+    "R2": false,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__celestial-coordinates": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__code-python-comprehension": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__compound-interest": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__diagram-water-cycle": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__go-slices-beginner": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__photo-exposure-intermediate": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__question-fractions": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c01": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c02": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c03": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c04": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c05": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c06": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c07": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c08": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c10": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c11": {
+    "R2": false,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c12": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__spanish-ser-estar-a2": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": false
+   }
+  },
+  "summary": {
+   "a_html": {
+    "judged": 15,
+    "score_valid": 0.933,
+    "score_all": 0.7,
+    "per_criterion": {
+     "R2": 0.933,
+     "R4": 1.0,
+     "R5": 0.867,
+     "R6": 0.933,
+     "R7": 0.933
+    }
+   },
+   "b_duo": {
+    "judged": 11,
+    "score_valid": 0.655,
+    "score_all": 0.36,
+    "per_criterion": {
+     "R2": 0.818,
+     "R4": 1.0,
+     "R5": 0.636,
+     "R6": 0.0,
+     "R7": 0.818
+    }
+   },
+   "c_tools": {
+    "judged": 19,
+    "score_valid": 0.779,
+    "score_all": 0.74,
+    "per_criterion": {
+     "R2": 0.947,
+     "R4": 1.0,
+     "R5": 1.0,
+     "R6": 0.0,
+     "R7": 0.947
+    }
+   }
+  },
+  "note": "reply parsing per rubric.rs parse_verdict; unparseable or missing replies count as FAIL; only lessons that passed the contract are judged (score_all counts the others as 0)",
+  "superseded": {
+   "note": "original verdicts replaced by a rejudge (files in out/judge/verdicts-superseded/)",
+   "per_lesson": {
+    "b_duo__code-python-comprehension": {
+     "R4": false
+    },
+    "b_duo__compound-interest": {
+     "R4": true
+    },
+    "b_duo__diagram-water-cycle": {
+     "R4": false
+    },
+    "b_duo__routing-c01": {
+     "R4": false
+    },
+    "b_duo__routing-c03": {
+     "R4": false
+    },
+    "b_duo__routing-c04": {
+     "R4": false
+    },
+    "b_duo__routing-c05": {
+     "R4": false
+    },
+    "b_duo__routing-c07": {
+     "R4": false
+    },
+    "b_duo__routing-c08": {
+     "R4": false
+    },
+    "b_duo__routing-c10": {
+     "R4": false
+    },
+    "b_duo__routing-c11": {
+     "R4": false
+    }
+   },
+   "summary": {
+    "a_html": {
+     "judged": 15,
+     "score_valid": 0.933,
+     "score_all": 0.7,
+     "per_criterion": {
+      "R2": 0.933,
+      "R4": 1.0,
+      "R5": 0.867,
+      "R6": 0.933,
+      "R7": 0.933
+     }
+    },
+    "b_duo": {
+     "judged": 11,
+     "score_valid": 0.473,
+     "score_all": 0.26,
+     "per_criterion": {
+      "R2": 0.818,
+      "R4": 0.091,
+      "R5": 0.636,
+      "R6": 0.0,
+      "R7": 0.818
+     }
+    },
+    "c_tools": {
+     "judged": 19,
+     "score_valid": 0.779,
+     "score_all": 0.74,
+     "per_criterion": {
+      "R2": 0.947,
+      "R4": 1.0,
+      "R5": 1.0,
+      "R6": 0.0,
+      "R7": 0.947
+     }
+    }
+   }
+  },
+  "observations": {
+   "judge_route": "Claude Code subagents on claude-haiku-5-5, one subagent per criterion x mode; filenames exposed the mode to the judge (bias risk)",
+   "scope": "only contract-valid run-1 lessons were judged (a 15, b 11, c 19); judge scores are conditional on validity",
+   "R6": "explanation words per test item: a 25.9, b 15.0, c 16.3. All three modes have one `explanation` field; the .duo prompt and 400-char cap did not elicit per-wrong-answer feedback. Same in b and c, so not a mode effect",
+   "R4_b": "first slide of all 11 judged (b) lessons is a title_hook scene with a hook (10/11 contain a question); no ordering bug. The original R4 verdicts for b (1/11 PASS, 10/11 quoted the last Summary slide) were superseded by a blind rejudge (prompts renamed item01..item11, original verdicts kept in out/judge/verdicts-superseded/R4/): 11/11 PASS. Procedure difference: the rejudge instruction added 'base your verdict and evidence on the first slide of the slides array'. a and c R4 were not rejudged blind (original verdicts: 15/15 and 19/19 PASS)",
+   "variants": "variants are model-written in b and c (test_set args / doc); the compiler never changes them (answer_index rewritten by prepare(): b 0/33, c 0/60). The 7 variant keys flagged by the R7 judge were verified: the model rewrote the prompt to ask something else (other data, 'why green', 'inputs' instead of 'products', 3 pm instead of morning) and kept the source's correct text as the key, which the same-correct-text rule accepts"
   }
  }
 }

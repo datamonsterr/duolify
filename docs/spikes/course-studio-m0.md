@@ -21,13 +21,13 @@ Can GLM (`glm-5.3-flash` on Z.ai, ADR 0030, `reasoning_effort: low`) author a le
 
 ## Results
 
-Run 1 (`results.json`), n=20 per mode. The judge score is the mean pass fraction over R2, R4, R5, R6, R7 and covers only lessons that passed the contract, so it is conditional on validity (counting an invalid lesson as 0 gives a 0.70, b 0.36, c 0.74).
+Run 1 (`results.json`), n=20 per mode. The judge score is the mean pass fraction over R2, R4, R5, R6, R7 and covers only lessons that passed the contract, so it is conditional on validity (counting an invalid lesson as 0 gives a 0.70, b 0.35, c 0.73). The judge column is the headline pass on the escaping-fixed lessons (see Judge); the earlier pass is disclosed there.
 
 | mode | valid first pass | valid after self-correct | judge (ADR 0027, R2 R4 R5 R6 R7) | USD / lesson | latency p50 / p95 (s) | tool calls mean / p50 / p95 |
 |---|---|---|---|---|---|---|
 | (a) HTML, today | 45% | 75% | 0.93 (n=15) | 0.0026 | 37.0 / 131.6 | n/a |
-| (b) `.duo` single-shot | 0% | 55% | 0.66 (n=11; 0.47 before the blind R4 rejudge) | 0.0025 | 36.1 / 45.3 | n/a |
-| (c) `.duo` tool loop | 95% | 95% | 0.78 (n=19) | 0.0165 | 88.8 / 117.6 | 51.6 / 53 / 60 |
+| (b) `.duo` single-shot | 0% | 55% | 0.64 (n=11; 0.66 before the escaping fix, 0.47 before the blind R4 rejudge) | 0.0025 | 36.1 / 45.3 | n/a |
+| (c) `.duo` tool loop | 95% | 95% | 0.77 (n=19; 0.78 before the escaping fix) | 0.0165 | 88.8 / 117.6 | 51.6 / 53 / 60 |
 
 Run 2 (`results-run2.json`, repeat):
 
@@ -74,15 +74,15 @@ Compiled samples are in `evals/spikes/course-studio-m0/samples/` (`a_html__go-sl
 
 ## Judge
 
-ADR 0027 criteria R2, R4, R5, R6, R7 (R8 is not applicable to one lesson), exact `rubric.rs` prompt and strict `parse_verdict` (JSON, evidence is a quote of the output, PASS or FAIL). The judge ran as Claude Haiku (`claude-haiku-5-5`) inside Claude Code subagents, not through the API, so scores may differ slightly from production judging. One subagent judged each criterion x mode, and the filenames exposed the mode to the judge (a possible bias; none of the prompt text names it). It judged only the 45 run-1 lessons that passed the contract (a 15, b 11, c 19), 225 verdicts, 0 unparseable. The prompts and lesson strings are saved (`out/judge/prompts/`) for an API rerun: `run.py judge --judge-provider anthropic --judge-model claude-haiku-5-5`.
+ADR 0027 criteria R2, R4, R5, R6, R7 (R8 is not applicable to one lesson), exact `rubric.rs` prompt and strict `parse_verdict` (JSON, evidence is a quote of the output, PASS or FAIL). The judge ran as Claude Haiku (`claude-haiku-5-5`) inside Claude Code subagents, not through the API, so scores may differ slightly from production judging. One subagent judged each criterion x mode, and the filenames exposed the mode to the judge (a possible bias; none of the prompt text names it). It judged only the 45 run-1 lessons that passed the contract (a 15, b 11, c 19), 225 verdicts, 0 unparseable. This was the **earlier pass**, on lessons compiled before the escaping fix (below). After that fix, 19 of the 30 (b) and (c) lessons had a different judge input; those 19 were rejudged (95 prompts, blind: renamed item01 to item19 per criterion, exact rubric prompt, no extra instruction), the other 26 keep their earlier verdicts. That is the **headline pass** used in the tables and the recommendation (`results.json` `judge`; the earlier pass is `judge_pre_esc_fix`). Scores moved by at most 0.02 per mode. The prompts and lesson strings are saved (`out/judge/prompts/`) for an API rerun: `run.py judge --judge-provider anthropic --judge-model claude-haiku-5-5`.
 
-Pass rate per criterion (judged lessons only):
+Pass rate per criterion (headline pass, judged lessons only; (a) is the same in both passes):
 
 | mode | n | R2 prerequisites | R4 hook first | R5 worked example | R6 wrong-answer feedback | R7 distractors | mean |
 |---|---|---|---|---|---|---|---|
 | (a) | 15 | 0.93 | 1.00 | 0.87 | 0.93 | 0.93 | 0.93 |
-| (b) | 11 | 0.82 | 1.00 (original verdicts 0.09) | 0.64 | 0.00 | 0.82 | 0.66 (original 0.47) |
-| (c) | 19 | 0.95 | 1.00 | 1.00 | 0.00 | 0.95 | 0.78 |
+| (b) | 11 | 0.82 | 1.00 (original verdicts 0.09) | 0.64 | 0.00 | 0.73 (earlier pass 0.82) | 0.64 (earlier pass 0.66; 0.47 before the blind R4 rejudge) |
+| (c) | 19 | 0.95 | 1.00 | 0.90 (earlier pass 1.00) | 0.00 | 1.00 (earlier pass 0.95) | 0.77 (earlier pass 0.78) |
 
 Observations, each checked against the saved outputs:
 
@@ -93,11 +93,11 @@ Observations, each checked against the saved outputs:
 
 ## Recommendation
 
-**Recommend (c), the tool loop: it is the only `.duo` mode that is valid (95% and 90% on the two runs against 55% and 45%) and it judges best of the `.duo` modes and at or above today's HTML on R2, R4, R5 and R7 (0.95, 1.00, 1.00, 0.95 against 0.93, 1.00, 0.87, 0.93), for about 6 times today's cost and 2.4 times its latency.**
+**Recommend (c), the tool loop: it is the only `.duo` mode that is valid (95% and 90% on the two runs against 55% and 45%) and it judges best of the `.duo` modes and at or above today's HTML on R2, R4, R5 and R7 (0.95, 1.00, 0.90, 1.00 against 0.93, 1.00, 0.87, 0.93), for about 6 times today's cost and 2.4 times its latency.**
 
-The blind R4 rejudge lifted (b) from 0.47 to 0.66 and removes the hook problem, but not the case for (c):
+The blind R4 rejudge lifted (b) from 0.47 to 0.66 and removes the hook problem; the escaping-fix pass moves it to 0.64 and (c) from 0.78 to 0.77, which changes nothing in the ranking:
 
-- Quality (conditional on validity): (c) 0.78 mean, (b) 0.66, (a) 0.93. Without R6 (a schema gap shared by both `.duo` modes, see above) the means are (a) 0.93, (c) 0.97, (b) 0.82. What is left against (b) is R5 (worked example before the check: 0.64 against 1.00 for (c)) and R2 (0.82 against 0.95), measured on only the 11 (b) lessons that were valid.
+- Quality (conditional on validity): (c) 0.77 mean, (b) 0.64, (a) 0.93. Without R6 (a schema gap shared by both `.duo` modes, see above) the means are (a) 0.93, (c) 0.96, (b) 0.80. What is left against (b) is R5 (worked example before the check: 0.64 against 0.90 for (c)), R7 (0.73 against 1.00) and R2 (0.82 against 0.95), measured on only the 11 (b) lessons that were valid.
 - Validity: (b)'s 9 failed briefs all have a `variant_pool` error, and 8 of them have nothing else; deriving variants in the compiler would fix those 8 but not the one with a 16-word dialog line, and does not close the R5 and R2 gap.
 - Gates (spec section 12): (c) misses cost (about $0.0165 per lesson against $0.0026 today, gate 1.2 times) and p50 latency (80 to 89 s against 60 s), and its tool calls reach the 60 cap (p95 60; 1 to 2 lessons in 20 capped). (b) meets cost and latency but not validity. No mode reaches 99% after self-correct. The cost and calls are an M2 design problem: typed shortcuts that add a whole scene in one call would cut the mean of 51.6 calls and the cap hits a lot, but this was not tested.
 - If the owner weighs cost and latency above quality, (b) is the cheap path: with the R4 question closed, it needs the variants moved into the compiler and a better worked-example prompt, and it should then be re-measured.
@@ -105,8 +105,8 @@ The blind R4 rejudge lifted (b) from 0.47 to 0.66 and removes the hook problem, 
 Caveats:
 
 - n=20 per mode and two generation runs. Run to run, valid-after-correct moved by 5 to 10 points. The judge covered run 1 only, one verdict per criterion and lesson, on 11 to 19 lessons per mode, so differences of 0.1 are within noise.
-- The judge was Claude Haiku through Claude Code subagents (not the production API route), with the mode visible in the filenames. Only (b) R4 was rejudged blind, with an added instruction; every other verdict is from the original, non-blind pass.
-- The prompts for (b) and (c) are untuned (one pass each). The (a) repair message is paraphrased. The compiler is only good enough to judge (the judged lessons were compiled before the escaping fix described below), and its HTML was not rendered, so look and motion are unjudged (the judge read the HTML and the text, not a screenshot).
+- The judge was Claude Haiku through Claude Code subagents (not the production API route), with the mode visible in the filenames. Only (b) R4 (with an added instruction) and the 19 escaping-changed lessons (exact prompt, mode hidden) were rejudged blind; every other verdict, including all of (a), is from the original non-blind pass.
+- The prompts for (b) and (c) are untuned (one pass each). The (a) repair message is paraphrased. The compiler is only good enough to judge (the headline judge pass is on lessons recompiled with the escaping fix described below), and its HTML was not rendered, so look and motion are unjudged (the judge read the HTML and the text, not a screenshot).
 - Z.ai documents only `json_object` and `tool_choice: auto`, so schema adherence is by prompt plus validation in both (b) and (c).
 - The (c) "valid first" figure is taken at the first `finish`, after the model's own `validate` calls.
 
@@ -114,7 +114,7 @@ Caveats:
 
 A GLM review of the spike code found 12 issues; all were checked against the code and fixed (tests first, no new GLM calls). Effects on reported numbers:
 
-- **Text escaping in the compiler (the one that touches judged lessons).** The judged (b) and (c) lessons were compiled with an `esc()` that rewrote straight quotes to curly quotes in all text (code and math included) and inserted zero-width spaces into words such as `fetch`, and it also rewrote the narration. Now `esc()` changes only what the lesson contract forbids (entities, tag openers, backslashes), prose still gets the zero-width and scheme workarounds, code and math text is never rewritten that way (a code sample containing `fetch` now fails the contract, as freehand HTML (a) does), and narration and region descriptions are no longer touched. I recompiled all saved run-1 (b) and (c) docs offline: **19 of the 30 judged lessons have a different judge input** (b: 6, c: 13; 26 slides differ in narration, 11 in html, almost all straight against curly quotes). Contract validity is unchanged on recompile (b 11/20, c 19/20 valid, as before), and also unchanged for the run-2 docs. The judge verdicts above are on the old output; the 19 changed lessons (95 prompts) were exported to `out/judge/rejudge-esc/prompts/<criterion>/` for a rejudge, whose result is not in this report yet. The original lessons stay in `out/lessons/` (what was judged) and the recompiled ones are in `out/lessons-esc/`. The committed samples are the lessons as judged.
+- **Text escaping in the compiler (the one that touches judged lessons).** The judged (b) and (c) lessons were compiled with an `esc()` that rewrote straight quotes to curly quotes in all text (code and math included) and inserted zero-width spaces into words such as `fetch`, and it also rewrote the narration. Now `esc()` changes only what the lesson contract forbids (entities, tag openers, backslashes), prose still gets the zero-width and scheme workarounds, code and math text is never rewritten that way (a code sample containing `fetch` now fails the contract, as freehand HTML (a) does), and narration and region descriptions are no longer touched. I recompiled all saved run-1 (b) and (c) docs offline: **19 of the 30 judged lessons have a different judge input** (b: 6, c: 13; 26 slides differ in narration, 11 in html, almost all straight against curly quotes). Contract validity is unchanged on recompile (b 11/20, c 19/20 valid, as before), and also unchanged for the run-2 docs. The 19 changed lessons (95 prompts) were rejudged blind and the result is the headline judge pass (see Judge). The earlier-pass lessons stay in `out/lessons/` and the recompiled ones are in `out/lessons-esc/`. The committed samples are the lessons as first judged.
 - **Quiz text lint.** `test` and `variant_pool` prompt, choices and explanation are now linted like element text (no URL, entity, backslash or tag opener; a bare `<` or `>` stays allowed because math needs it). No saved lesson in either run fails (a first, stricter rule flagged one valid math prompt, `b2 - 4ac < 0`, and was loosened).
 - **Failure counts** in `RESULTS.md` are now failed briefs by category, deduped per brief from the full validator output. Before, the .duo count was validator error entries truncated at 3 per lesson, and not comparable with (a) and (c). The failure tables and the (b) claim above were checked and qualified against these counts (8 of the 9 failed (b) briefs fail only on `variant_pool`).
 - **Fix-up counts.** The deterministic fix-ups of `prepare` (duration raise, variant `answer_index`) are now counted and malformed payloads are flagged instead of silently skipped: 0 duration raises, 0 index fixes, 0 malformed on the saved (b) and (c) docs, which confirms the earlier "0 of 33 and 0 of 60" statement.

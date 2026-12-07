@@ -230,6 +230,9 @@ def render_md(res):
         L += ["", f"Judge: {j['source']}, model `{j['model']}`. Unparseable replies counted FAIL: {j['unparseable']}; missing: {j['missing']}.", "", "| mode | " + " | ".join(judge.CRITERIA) + " |", "|---|" + "---|" * len(judge.CRITERIA)]
         for m, v in j["summary"].items(): L.append(f"| {m} | " + " | ".join(f"{v['per_criterion'][c]:.2f}" for c in judge.CRITERIA) + " |")
     if res.get("doc_errors"): L += ["", "Scene-only validity of final .duo docs (test and variant_pool excluded): " + json.dumps({m: v["scene_valid_rate"] for m, v in res["doc_errors"].items()})]
+    if res.get("judge_pre_esc_fix"):
+        p = res["judge_pre_esc_fix"]["summary"]
+        L += ["", "Earlier pass (lessons compiled before the escaping fix; the headline numbers above rejudge the 19 changed lessons): " + "; ".join(f"{m} {v['score_valid']:.2f} (R2 {v['per_criterion']['R2']:.2f}, R4 {v['per_criterion']['R4']:.2f}, R5 {v['per_criterion']['R5']:.2f}, R6 {v['per_criterion']['R6']:.2f}, R7 {v['per_criterion']['R7']:.2f})" for m, v in p.items())]
     L += ["", "Failed briefs after self-correct, by category (a brief counts once per category, from the full validator output; a brief with several categories appears under each): " + json.dumps({m: v["failed_briefs_by_category"] for m, v in s.items()})]
     return "\n".join(L) + "\n"
 
@@ -286,7 +289,9 @@ def merge_judge(a, source, model, cost=0.0, esc=False):
     if old: block["observations"] = old
     label = source + (":esc-fix" if esc else "")
     res.setdefault("judges", {})[label] = block
-    if source == "claude-code-subagent" and not esc: res["judge"] = block
+    if source == "claude-code-subagent":   # headline = the escaping-fixed lessons once judged; the earlier pass stays disclosed
+        if esc: block["note"] += "; headline pass: lessons recompiled with the escaping fix, changed lessons rejudged blind"; res["judge"] = block; res["judge_pre_esc_fix"] = res["judges"]["claude-code-subagent"]
+        elif "claude-code-subagent:esc-fix" not in res["judges"]: res["judge"] = block
     save_results(resp, res); print(json.dumps(block["summary"], indent=1)); print("unparseable", unp, "missing", mis)
 
 def cmd_recompile(a):
