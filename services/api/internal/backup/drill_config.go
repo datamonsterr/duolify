@@ -37,7 +37,7 @@ func LoadDrill(getenv func(string) string) (DrillConfig, error) {
 			return DrillConfig{}, ErrDrillDisabled
 		}
 	}
-	identity, err := age.ParseX25519Identity(secret)
+	identity, err := parseIdentity(secret)
 	if err != nil {
 		return DrillConfig{}, errors.New("invalid BACKUP_AGE_IDENTITY")
 	}
@@ -55,4 +55,13 @@ func LoadDrill(getenv func(string) string) (DrillConfig, error) {
 		return DrillConfig{}, errors.New("restore drill must not use the backup writer credentials")
 	}
 	return cfg, nil
+}
+
+// parseIdentity accepts post-quantum hybrid identities (AGE-SECRET-KEY-PQ-1...)
+// and legacy X25519 identities (AGE-SECRET-KEY-1...).
+func parseIdentity(raw string) (age.Identity, error) {
+	if identity, err := age.ParseHybridIdentity(raw); err == nil {
+		return identity, nil
+	}
+	return age.ParseX25519Identity(raw)
 }
