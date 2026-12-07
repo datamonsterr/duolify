@@ -256,12 +256,19 @@ test("E16-01 real API: pass, generate with Go once, preserve existing test", asy
     // answers them like any other question, then reaches the Lesson's own.
     const shadows = page.getByLabel("Shadows", { exact: true });
     await expect(page.getByRole("radio").first()).toBeVisible();
-    while (!(await shadows.isVisible())) {
-      await expect(page.getByText("Review", { exact: true })).toBeVisible();
+    const reviewLabel = page.locator("[data-review-label]");
+    const check = page.getByRole("button", { name: "Check", exact: true });
+    while ((await reviewLabel.count()) > 0) {
+      await expect(reviewLabel).toBeVisible();
       await page.getByRole("radio").first().check();
-      await page.getByRole("button", { name: "Check", exact: true }).click();
-      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      await check.click();
+      const next = page.getByRole("button", { name: "Continue", exact: true });
+      await next.click();
+      // Next question is up once feedback is gone and Check is disabled again.
+      await expect(next).toHaveCount(0);
+      await expect(check).toBeDisabled();
     }
+    await expect(shadows).toBeVisible();
     await shadows.check();
     const answerRequest = page.waitForRequest(
       (r) => new URL(r.url()).pathname === `/v1/lessons/${id}/test/answer`,
