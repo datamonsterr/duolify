@@ -85,6 +85,54 @@ pub fn dedupe_alert_key(scope: &str, window_id: &str) -> String {
     format!("{}:{}", scope, window_id)
 }
 
+fn ends_with_word(s: &str, word: &str) -> bool {
+    let Some(prefix) = s.strip_suffix(word) else {
+        return false;
+    };
+    prefix
+        .as_bytes()
+        .last()
+        .is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_')
+}
+
+fn is_http_5xx_context(s: &str, start: usize, end: usize) -> bool {
+    let bytes = s.as_bytes();
+    if start > 0 && (bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'.') {
+        return false;
+    }
+    if end < bytes.len()
+        && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'.' || bytes[end] == b'_')
+    {
+        return false;
+    }
+
+    let before = &s[..start];
+    let before_trimmed = before.trim_end();
+
+    if before_trimmed.is_empty() {
+        return end == bytes.len() || matches!(bytes[end], b':' | b' ' | b'\t');
+    }
+
+    if before_trimmed.ends_with('(') {
+        return end == bytes.len() || matches!(bytes[end], b' ' | b')');
+    }
+
+    let marker = before.trim_end_matches([' ', '\t', ':', '=']);
+    [
+        "http",
+        "http/1.0",
+        "http/1.1",
+        "http/2",
+        "http/2.0",
+        "http/3",
+        "status",
+        "status code",
+        "status_code",
+    ]
+    .iter()
+    .any(|word| ends_with_word(marker, word))
+}
+
 fn has_http_5xx(s: &str) -> bool {
     let bytes = s.as_bytes();
     let mut i = 0;
@@ -94,7 +142,7 @@ fn has_http_5xx(s: &str) -> bool {
             while i < bytes.len() && bytes[i].is_ascii_digit() {
                 i += 1;
             }
-            if i - start == 3 && bytes[start] == b'5' {
+            if i - start == 3 && bytes[start] == b'5' && is_http_5xx_context(s, start, i) {
                 return true;
             }
         } else {
