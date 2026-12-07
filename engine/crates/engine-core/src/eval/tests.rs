@@ -898,6 +898,7 @@ fn sanitize_error_code_classifies_all_5xx_as_provider_outage() {
         "500: Internal Server Error",
         "502 Bad Gateway",
         "503 Service Unavailable",
+        "503",
         "504 Gateway Timeout",
         "HTTP status server error (501 Not Implemented)",
         "HTTP status server error (505 HTTP Version Not Supported)",
@@ -906,6 +907,12 @@ fn sanitize_error_code_classifies_all_5xx_as_provider_outage() {
         "provider answered HTTP 501",
         "provider answered HTTP 505",
         "provider answered HTTP 599",
+        "HTTP/1.1 502 Bad Gateway",
+        "status 503",
+        "status: 502",
+        "status code 520",
+        "status_code=599",
+        "upstream failed (503 Service Unavailable)",
         "gateway service unavailable",
     ] {
         assert_eq!(
@@ -935,6 +942,33 @@ fn sanitize_error_code_classifies_all_5xx_as_provider_outage() {
             sanitize_error_code(non_5xx),
             "provider_failure",
             "expected provider_failure for {non_5xx:?}"
+        );
+    }
+}
+
+#[test]
+fn sanitize_error_code_ignores_non_http_5xx_numbers() {
+    assert_eq!(
+        sanitize_error_code("timed out after 500ms"),
+        "timeout",
+        "millisecond duration 500ms must not match HTTP 500"
+    );
+    assert_eq!(
+        sanitize_error_code("invalid json at line 1, column 512"),
+        "invalid_schema",
+        "JSON column number 512 must not match HTTP 512"
+    );
+    for non_http in [
+        "request failed at 2026-12-07T12:00:00.503Z",
+        "trace id abc504def failed",
+        "score 0.512 below threshold",
+        "connect error on 127.0.0.1:500",
+        "HTTP status client error (400 Bad Request): max_tokens 512 exceeded",
+    ] {
+        assert_eq!(
+            sanitize_error_code(non_http),
+            "provider_failure",
+            "non-HTTP 5xx number must not classify as provider_outage for {non_http:?}"
         );
     }
 }
