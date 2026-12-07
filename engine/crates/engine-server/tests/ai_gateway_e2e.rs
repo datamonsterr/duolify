@@ -409,6 +409,32 @@ async fn gateway_disabled_attempts_and_usage_equal_main() {
 }
 
 #[tokio::test]
+async fn gateway_disabled_uncommon_5xx_classifies_as_provider_outage() {
+    for status in [501u16, 505, 599] {
+        let direct = MockServer::start().await;
+        Mock::given(path(format!("{ZAI_BASE}{CHAT}")))
+            .respond_with(ResponseTemplate::new(status))
+            .up_to_n_times(1)
+            .mount(&direct)
+            .await;
+        Mock::given(path(format!("{ZAI_BASE}{CHAT}")))
+            .respond_with(note("Recovered note"))
+            .mount(&direct)
+            .await;
+        let (mut client, task) = serve(&ZAI, &direct, None).await;
+        let reply = enrich(&mut client, 2).await;
+        assert_eq!(reply.summary, "Recovered note", "status {status}");
+        assert_eq!(reply.attempts.len(), 2, "status {status}");
+        assert_eq!(
+            reply.attempts[0].error_code, "provider_outage",
+            "direct HTTP {status} should classify as provider_outage"
+        );
+        assert!(reply.attempts[1].delivered, "status {status}");
+        task.abort();
+    }
+}
+
+#[tokio::test]
 async fn unset_gateway_calls_the_configured_route_directly_and_reports_no_transport() {
     for route in [&ZAI, &OPENROUTER] {
         let direct = MockServer::start().await;
