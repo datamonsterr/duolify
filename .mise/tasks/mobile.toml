@@ -38,7 +38,9 @@ cargo clean --manifest-path src-tauri/Cargo.toml -p tauri-plugin-deep-link
 work=$(mktemp -d)
 ents="$work/simulator.entitlements"
 /usr/libexec/PlistBuddy -c 'Add :application-identifier string app.duolify.client' -c 'Add :keychain-access-groups array' -c 'Add :keychain-access-groups:0 string app.duolify.client' "$ents"
-printf 'OTHER_LDFLAGS = $(inherited) -Wl,-sectcreate,__TEXT,__entitlements,%s\n' "$ents" > "$work/ents.xcconfig"
+# Debug builds split the code into a stub plus Duolify.debug.dylib; link one executable so the
+# section lands in the binary the simulator checks.
+printf 'ENABLE_DEBUG_DYLIB = NO\nENABLE_PREVIEWS = NO\nOTHER_LDFLAGS = $(inherited) -Wl,-sectcreate,__TEXT,__entitlements,%s\n' "$ents" > "$work/ents.xcconfig"
 cat "$work/ents.xcconfig"
 export XCODE_XCCONFIG_FILE="$work/ents.xcconfig"
 pnpm tauri ios build --ci --debug --no-sign --target aarch64-sim
@@ -52,7 +54,7 @@ if ! /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes' "$app/Info.plist" 2>/d
 fi
 /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes' "$app/Info.plist" | grep -q duolify
 # Evidence for the keychain entitlements the simulator app actually carries.
-otool -l "$app/Duolify" | grep -B2 -A6 __entitlements || echo "no __entitlements section"
+find "$app" -type f -perm -u+x | while read -r f; do echo "== $f"; otool -l "$f" 2>/dev/null | grep -A4 __entitlements || echo "no __entitlements section"; done
 codesign -d --entitlements :- "$app" || true
 '''
 
