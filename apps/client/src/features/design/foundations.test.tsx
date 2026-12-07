@@ -83,3 +83,20 @@ it("has no stray tokens after a var() value", () => {
   );
   expect(stray).toEqual([]);
 });
+
+it("keeps the setup fallback banner warning fill", () => {
+  const css = readFileSync(
+    resolve("src/features/accounts/setup-chat.css"),
+    "utf8",
+  );
+  const block = css.match(/\.setup-fallback-banner\s*\{[^}]*\}/)?.[0] ?? "";
+  expect(block).toMatch(/background:\s*var\(--warning-bg\);/);
+});
+
+it("keeps the disabled cursor default low specificity so component cursors win", () => {
+  const css = readFileSync(resolve("src/styles.css"), "utf8");
+  const rule = css.match(/[^{}]*\{[^}]*cursor:\s*default;[^}]*\}/g) ?? [];
+  const disabledRule = rule.find((block) => /aria-disabled="true"/.test(block));
+  expect(disabledRule).toBeDefined();
+  expect(disabledRule).toMatch(/^\s*button:where\(/);
+});

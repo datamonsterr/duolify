@@ -970,7 +970,7 @@ export function LessonTest({
                   backgroundColor: "var(--info-bg)",
                   color: "var(--info)",
                   fontWeight: 800,
-                  fontSize: "12px",
+                  fontSize: "var(--font-size-small)",
                   textTransform: "uppercase",
                   letterSpacing: "0.6px",
                 }}
@@ -1134,7 +1134,7 @@ export function LessonTest({
                     style={{
                       width: "28px",
                       height: "28px",
-                      borderRadius: "8px",
+                      borderRadius: "var(--radius-sm)",
                       border: "2px solid #D3D3D3",
                       display: "flex",
                       alignItems: "center",
@@ -1324,7 +1324,7 @@ export function LessonTest({
                       background: "#1F7A0D",
                       color: "#fff",
                       fontWeight: 900,
-                      fontSize: "14px",
+                      fontSize: "var(--font-size-caption)",
                       cursor: "pointer",
                       textTransform: "uppercase",
                       letterSpacing: "0.8px",
@@ -1364,7 +1364,7 @@ export function LessonTest({
                       padding: "10px 14px",
                       backgroundColor: "#DDF1FF",
                       color: "#0D5592",
-                      fontSize: "13px",
+                      fontSize: "var(--font-size-caption)",
                       fontWeight: 700,
                     }}
                   >

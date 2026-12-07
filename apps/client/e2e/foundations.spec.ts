@@ -124,6 +124,7 @@ for (const width of [390, 1440]) {
           name: "Check answer",
         });
         await expect(unavailable).toHaveCSS("border-top-style", "dashed");
+        await expect(unavailable).toHaveCSS("cursor", "not-allowed");
         await expect(unavailable).toHaveAccessibleDescription(
           "Select an answer first",
         );

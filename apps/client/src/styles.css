@@ -31,9 +31,11 @@ button {
   overflow-wrap: normal;
   hyphens: manual;
 }
+button:where(:disabled, [aria-disabled="true"]) {
+  cursor: default;
+}
 :root body button:disabled,
 :root body button[aria-disabled="true"] {
-  cursor: default;
   opacity: 1;
 }
 :root
