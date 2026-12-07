@@ -801,7 +801,7 @@ jobs:
     needs: changes
     if: inputs.tier == 'full' && needs.changes.outputs.engine == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -841,7 +841,7 @@ jobs:
           exit 1
       - name: mise run engine:eval-live
         run: mise run engine:eval-live
-        timeout-minutes: 15
+        timeout-minutes: 22
         env:
           LLM_PROVIDER: zai
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
