@@ -18,7 +18,7 @@ GLM 5.3 flash (ADR 0030) writes each Slide as freehand HTML, CSS and JS (ADR 000
 - **Validator order:** schema, then lint, then coverage, then judge (offline gate, sampled in production); human review last. Blockers stop publish.
 - **Exams stay in the ADR 0029 assignment documents.** `.duo` holds checkpoint anchors only; keys never enter a scene or the client before submit. Course mid and final exams are assignment documents too.
 - **Timeline** extends ADR 0028 and KR-1 (#444): the same WAAPI runtime gains narration-relative cues `d2.start`, `d2.end`, `d2.word:<w>`.
-- **Authoring mode: (b) single-shot structured output or (c) tool loop — decided by M0, see docs/spikes/course-studio-m0.md**
+- **Authoring mode: M0 recommends (c) tool loop; owner decision pending.** On 20 golden briefs with `glm-5.3-flash`, (c) reached 95% schema-valid after self-correct (vs 55% for (b) single-shot and 75% for today's HTML pipeline) and matched or beat today's HTML on judge criteria R2, R4, R5 and R7, at about 6x the cost per Lesson and 2.4x the p50 latency. Those miss the §12 gates, so M2 must cut tool calls. Both `.duo` modes need a per-choice rationale on test items (R6). See `docs/spikes/course-studio-m0.md` (PR #510).
 
 ## Options considered
 
