@@ -51,3 +51,35 @@ it("renders the shared replacements without overriding the parent accessible nam
     expect(icon?.querySelector("path")?.getAttribute("d")).toBeTruthy();
   }
 });
+
+function stylesheets() {
+  const source = resolve("src");
+  return readdirSync(source, { encoding: "utf8", recursive: true })
+    .filter((file) => file.endsWith(".css"))
+    .map(
+      (file) => [file, readFileSync(resolve(source, file), "utf8")] as const,
+    );
+}
+
+it("keeps recovery surfaces on tokens without literal fallbacks", () => {
+  const styles = readFileSync(resolve("src/styles.css"), "utf8");
+  const blocks = styles.match(
+    /\.(?:stage-recovery|recovery-actions)[^{]*\{[^}]*\}/g,
+  );
+  expect(blocks?.length).toBeGreaterThan(0);
+  for (const block of blocks ?? []) {
+    expect(block).not.toMatch(/var\(\s*--[\w-]+\s*,/);
+    expect(block).not.toMatch(/min-height:\s*\d/);
+  }
+});
+
+it("has no stray tokens after a var() value", () => {
+  const stray = stylesheets().flatMap(([file, css]) =>
+    [
+      ...css.matchAll(
+        /^\s*(?:background(?:-color)?|color):\s*(var\([^)]*\)\s+[0-9a-z]+);/gim,
+      ),
+    ].map((match) => `${file}: ${match[1]}`),
+  );
+  expect(stray).toEqual([]);
+});

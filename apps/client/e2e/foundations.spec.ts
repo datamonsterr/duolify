@@ -135,6 +135,53 @@ for (const width of [390, 1440]) {
         await expect(range).toHaveCSS("appearance", "none");
         await range.press("ArrowRight");
         await expect(range).toHaveValue("41");
+
+        // Focus-visible: keyboard focus draws the token outline on real controls.
+        const primary = states.getByRole("button", { name: "Continue" });
+        for (const control of [primary, secondary]) {
+          await control.focus();
+          await page.keyboard.press("Shift+Tab");
+          await page.keyboard.press("Tab");
+          await expect(control).toBeFocused();
+          const outline = await control.evaluate((element) => {
+            const probe = document.createElement("span");
+            element.append(probe);
+            probe.style.color = "var(--focus)";
+            const focus = getComputedStyle(probe).color;
+            probe.remove();
+            const style = getComputedStyle(element);
+            return {
+              style: style.outlineStyle,
+              width: style.outlineWidth,
+              offset: style.outlineOffset,
+              color: style.outlineColor,
+              focus,
+            };
+          });
+          expect(outline).toMatchObject({
+            style: "solid",
+            width: "3px",
+            offset: "3px",
+          });
+          expect(outline.color).toBe(outline.focus);
+        }
+        await primary.evaluate((element) => element.blur());
+        await expect(primary).toHaveCSS("outline-style", "none");
+
+        // Pressed: holding the pointer on an enabled button moves it down by the press offset.
+        await page.emulateMedia({
+          colorScheme,
+          reducedMotion: "no-preference",
+        });
+        const box = (await primary.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await expect(primary).toHaveCSS(
+          "transform",
+          "matrix(1, 0, 0, 1, 0, 3)",
+        );
+        await page.mouse.up();
+        await expect(primary).toHaveCSS("transform", "none");
       },
     );
   }

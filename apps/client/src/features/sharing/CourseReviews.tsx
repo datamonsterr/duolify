@@ -184,7 +184,14 @@ export function CourseReviews({
             {data.rating_average !== null && (
               <>
                 {" · "}
-                <Icon name="star" /> {number(data.rating_average)}
+                <span
+                  role="img"
+                  aria-label={t("review.average", {
+                    rating: number(data.rating_average),
+                  })}
+                >
+                  <Icon name="star" /> {number(data.rating_average)}
+                </span>
               </>
             )}
           </p>

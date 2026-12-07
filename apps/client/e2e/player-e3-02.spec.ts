@@ -96,10 +96,25 @@ for (const width of [1280, 390]) {
     await expect
       .poll(async () => Number(await time.inputValue()))
       .toBeLessThan(1500);
+    // Freeze the clock so enabled and disabled timelines render the same value.
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    const frozen = await time.inputValue();
+    const enabledShot = await time.screenshot({ animations: "disabled" });
+    expect(await time.evaluate((el) => getComputedStyle(el).cursor)).toBe(
+      "pointer",
+    );
     await page.getByRole("button", { name: "Transcript", exact: true }).click();
     await expect(
       page.locator(".player-controls button").filter({ hasText: /^Play$/ }),
     ).toBeDisabled();
+    // The lesson timeline keeps a visible disabled state in light (1280) and dark (390).
+    await expect(time).toBeDisabled();
+    await expect(time).toHaveValue(frozen);
+    const disabledShot = await time.screenshot({ animations: "disabled" });
+    expect(disabledShot.equals(enabledShot)).toBe(false);
+    expect(await time.evaluate((el) => getComputedStyle(el).cursor)).toBe(
+      "not-allowed",
+    );
     const paused = await page
       .locator('input[aria-label="Slide time"]')
       .inputValue();

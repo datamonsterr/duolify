@@ -56,6 +56,41 @@ it("rejects new colors, font sizes, radii and shadows in CSS and JSX", () => {
   }
 });
 
+it("rejects literal fallbacks, Tailwind arbitrary values and local custom properties", () => {
+  const root = fixture({
+    "src/Fallback.tsx": `export const A = ({ color, size }: { color?: string; size?: number }) => <i style={{ color: color || "#ff0000", fontSize: size ?? 13, borderRadius: (size && "7px") || "var(--radius-sm)" }} />;`,
+    "src/Tailwind.tsx": `export const B = () => <i className="p-2 bg-[#ff0000] text-[13px] rounded-[7px] shadow-[0_2px_4px_#000] hover:border-[rgb(1,2,3)]" />;`,
+    "src/local.css": `.card {
+  --local-size: 13px;
+  --local-radius: 7px;
+  --local-shadow: 0 2px 4px var(--line);
+  --local-gap: 13px;
+  --indirect: var(--local-size);
+  font-size: var(--indirect);
+  border-radius: var(--local-radius);
+  box-shadow: var(--local-shadow);
+  padding: var(--local-gap);
+}`,
+    "src/Local.tsx": `export const C = () => <i style={{ "--inline-radius": "9px" } as never} className="inline" />;`,
+    "src/inline.css": ".inline { border-radius: var(--inline-radius); }",
+  });
+  const errors = lintStyles(root, {}).join("\n");
+  expect(errors).toMatch(/src\/Fallback\.tsx:1.*color: #ff0000/);
+  expect(errors).toMatch(/src\/Fallback\.tsx:1.*font-size: 13px/);
+  expect(errors).toMatch(/src\/Fallback\.tsx:1.*border-radius: 7px/);
+  expect(errors).toMatch(/src\/Tailwind\.tsx:1.*#ff0000/);
+  expect(errors).toMatch(/src\/Tailwind\.tsx:1.*13px/);
+  expect(errors).toMatch(/src\/Tailwind\.tsx:1.*7px/);
+  expect(errors).toMatch(/src\/Tailwind\.tsx:1.*2px/);
+  expect(errors).toMatch(/src\/Tailwind\.tsx:1.*rgb\(1,2,3\)/);
+  expect(errors).toMatch(/src\/local\.css:2.*--local-size: 13px/);
+  expect(errors).toMatch(/src\/local\.css:3.*--local-radius: 7px/);
+  expect(errors).toMatch(/src\/local\.css:4.*--local-shadow/);
+  expect(errors).not.toMatch(/--local-gap/);
+  expect(errors).not.toMatch(/p-2/);
+  expect(errors).toMatch(/src\/Local\.tsx:1.*--inline-radius: 9px/);
+});
+
 it("allows tokens, ignores test fixtures, and does not grow existing exceptions", () => {
   const root = fixture({
     "src/view.css": `.first { color: #fff; }

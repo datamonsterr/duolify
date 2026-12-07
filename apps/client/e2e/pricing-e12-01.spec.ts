@@ -53,9 +53,14 @@ for (const width of [1280, 390, 320]) {
     await page.getByLabel("Yearly", { exact: true }).check();
     await expect(page.getByText("$384.00", { exact: true })).toBeVisible();
     await page.getByLabel("Plus · yearly", { exact: true }).check();
-    await expect(
-      page.getByRole("button", { name: "Checkout unavailable" }),
-    ).toBeDisabled();
+    const unavailable = page.getByRole("button", {
+      name: "Checkout unavailable",
+    });
+    await expect(unavailable).toBeDisabled();
+    await expect(unavailable).toHaveCSS("border-top-style", "dashed");
+    await expect(unavailable).toHaveAccessibleDescription(
+      /Live sales require verified payment products and launch approval/,
+    );
     await page.getByRole("button", { name: "Course creation costs" }).click();
     await expect(page.getByText("190 credits", { exact: true })).toBeVisible();
     await expect(page.getByText(/140 content \+ 50 narration/)).toBeVisible();

@@ -336,7 +336,6 @@
   margin-bottom: 20px;
   padding: 14px 18px;
   border-radius: var(--radius-md);
-  background: var(--on-secondary) 1d1;
   color: var(--warning);
   border: 2px solid var(--warning);
 }
