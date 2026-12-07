@@ -85,6 +85,25 @@ pub fn dedupe_alert_key(scope: &str, window_id: &str) -> String {
     format!("{}:{}", scope, window_id)
 }
 
+fn has_http_5xx(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_digit() {
+            let start = i;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+            if i - start == 3 && bytes[start] == b'5' {
+                return true;
+            }
+        } else {
+            i += 1;
+        }
+    }
+    false
+}
+
 pub fn sanitize_error_code(err_str: &str) -> &'static str {
     let lower = err_str.to_lowercase();
     if lower.contains("429")
@@ -92,13 +111,11 @@ pub fn sanitize_error_code(err_str: &str) -> &'static str {
         || lower.contains("too many requests")
     {
         "rate_limited"
-    } else if lower.contains("500")
-        || lower.contains("502")
-        || lower.contains("503")
-        || lower.contains("504")
+    } else if has_http_5xx(&lower)
         || lower.contains("provider_outage")
         || lower.contains("internal server error")
         || lower.contains("service unavailable")
+        || lower.contains("http status server error")
     {
         "provider_outage"
     } else if lower.contains("timeout") || lower.contains("deadline") || lower.contains("timed out")

@@ -891,3 +891,50 @@ async fn each_plain_stream_attempt_gets_its_own_first_token_budget() {
     ));
     assert!((Duration::from_millis(440)..=Duration::from_millis(450)).contains(&started.elapsed()));
 }
+
+#[test]
+fn sanitize_error_code_classifies_all_5xx_as_provider_outage() {
+    for case in [
+        "500: Internal Server Error",
+        "502 Bad Gateway",
+        "503 Service Unavailable",
+        "504 Gateway Timeout",
+        "HTTP status server error (501 Not Implemented)",
+        "HTTP status server error (505 HTTP Version Not Supported)",
+        "HTTP status server error (520 <unknown status code>)",
+        "HTTP status server error (599 <unknown status code>)",
+        "provider answered HTTP 501",
+        "provider answered HTTP 505",
+        "provider answered HTTP 599",
+        "gateway service unavailable",
+    ] {
+        assert_eq!(
+            sanitize_error_code(case),
+            "provider_outage",
+            "expected provider_outage for {case:?}"
+        );
+    }
+
+    assert_eq!(
+        sanitize_error_code("HTTP status client error (429 Too Many Requests)"),
+        "rate_limited"
+    );
+    assert_eq!(
+        sanitize_error_code("timed out after 5000ms"),
+        "timeout",
+        "four-digit numbers containing 500 must not match HTTP 500"
+    );
+    for non_5xx in [
+        "HTTP status client error (400 Bad Request)",
+        "HTTP status client error (499 <unknown status code>)",
+        "provider answered HTTP 600",
+        "response exceeded 1502 bytes",
+        "error code 5012",
+    ] {
+        assert_eq!(
+            sanitize_error_code(non_5xx),
+            "provider_failure",
+            "expected provider_failure for {non_5xx:?}"
+        );
+    }
+}
