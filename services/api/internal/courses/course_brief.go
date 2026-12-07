@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -310,4 +311,30 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, owner, id string) 
 		return
 	}
 	respond(w, 200, map[string]any{"id": result.ID, "brief": json.RawMessage(result.Brief), "content_hash": result.ContentHash, "created_at": result.CreatedAt.Time, "expires_at": result.ExpiresAt.Time})
+}
+
+// LessonLengthFromBrief maps the brief's free-text lesson length to a Course lesson length
+// (short, medium or long). Unknown or empty text gives medium.
+func LessonLengthFromBrief(text string) string {
+	text = strings.ToLower(strings.TrimSpace(text))
+	switch text {
+	case "short", "medium", "long":
+		return text
+	}
+	digits := strings.TrimLeft(text, " ")
+	end := 0
+	for end < len(digits) && digits[end] >= '0' && digits[end] <= '9' {
+		end++
+	}
+	if end == 0 || end > 3 {
+		return "medium"
+	}
+	minutes, _ := strconv.Atoi(digits[:end])
+	switch {
+	case minutes <= 5:
+		return "short"
+	case minutes <= 10:
+		return "medium"
+	}
+	return "long"
 }

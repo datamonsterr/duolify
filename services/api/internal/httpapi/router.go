@@ -146,6 +146,7 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			ServeCoursesListHTTP(http.ResponseWriter, *http.Request)
 			ServeCourseSelectHTTP(http.ResponseWriter, *http.Request)
 			ServeCourseLevelHTTP(http.ResponseWriter, *http.Request)
+			ServeCourseLessonLengthHTTP(http.ResponseWriter, *http.Request)
 		}); ok {
 			h := deps.Accounts.Protect(http.HandlerFunc(creation.ServeCreationHTTP))
 			mux.Handle("/v1/course-creations", h)
@@ -156,6 +157,7 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			mux.Handle("POST /v1/courses/{id}/select", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseSelectHTTP)))
 			mux.Handle("POST /v1/courses/{id}/level", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLevelHTTP)))
 			mux.Handle("PUT /v1/courses/{id}/level", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLevelHTTP)))
+			mux.Handle("PUT /v1/courses/{id}/lesson-length", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLessonLengthHTTP)))
 		}
 		if outlines, ok := deps.CourseBrief.(interface {
 			ServeOutlineHTTP(http.ResponseWriter, *http.Request)
@@ -176,6 +178,8 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 		mux.Handle("POST /v1/quotes", deps.Quotes)
 		mux.Handle("GET /v1/quotes/{id}", deps.Quotes)
 		mux.Handle("POST /v1/quotes/{id}/accept", deps.Quotes)
+		mux.Handle("GET /v1/lesson-estimate", deps.Quotes)
+		mux.Handle("GET /v1/courses/{id}/lesson-estimate", deps.Quotes)
 	}
 	if deps.Credits != nil && deps.Accounts != nil {
 		mux.Handle("POST /v1/payments/stripe/webhook", deps.Credits)

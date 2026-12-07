@@ -1,3 +1,5 @@
+import { LessonEstimateChip } from "./LessonEstimateChip";
+import type { LessonLength } from "./lessonLength";
 import { useEffect, useState } from "react";
 import { Button } from "../design/Button";
 import { OutlineChat } from "./OutlineChat";
@@ -21,6 +23,7 @@ import {
 
 export function CourseOutline({
   briefRevision,
+  lessonLength,
   initialValue,
   initialDraft,
   onBack,
@@ -29,6 +32,8 @@ export function CourseOutline({
   service = outlineApi,
 }: {
   briefRevision: string;
+  /** The brief's lesson length, for the Credit estimate shown before confirming. */
+  lessonLength?: LessonLength;
   initialValue: Outline;
   initialDraft?: OutlineDraft;
   onBack: () => void;
@@ -149,6 +154,10 @@ export function CourseOutline({
         Your saved outline and the last 50 edits are available after reload.
         Confirming here saves your selection; it creates no course.
       </p>
+      <LessonEstimateChip
+        lessonLength={lessonLength ?? "medium"}
+        surface="outline_confirm"
+      />
       {error && <p role="alert">{error}</p>}
       {conflict && (
         <div aria-label="Recover outline drafts">

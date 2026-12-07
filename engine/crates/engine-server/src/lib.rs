@@ -1757,7 +1757,13 @@ impl EngineService for Service {
         engine_core::steering::prompt_section(&instructions)
             .map_err(|_| Status::invalid_argument("instruction bounds exceeded"))?;
         let context_json = serde_json::to_value(&context).map_err(|e| internal(e.into()))?;
-        let context_text = engine_core::lessontest::lesson_context(&context_json, None).to_string();
+        let context_text = engine_core::lessontest::lesson_context(
+            &context_json,
+            Some(engine_core::lessontest::request_lesson_length(
+                &req.lesson_length,
+            )),
+        )
+        .to_string();
         let routed = engine_core::skills::bundled().mode("lesson_slides")
             == engine_core::skills::PromptMode::Routed;
         let personas = if cast.is_empty() {

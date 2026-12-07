@@ -66,6 +66,27 @@ fn lesson_context_is_allowlisted_and_caps_history() {
 }
 
 #[test]
+fn request_lesson_length_reaches_the_prompt_targets() {
+    for (raw, want) in [
+        ("short", "short"),
+        ("medium", "medium"),
+        ("long", "long"),
+        ("", "medium"),
+        ("epic", "medium"),
+        ("LONG", "medium"),
+    ] {
+        assert_eq!(request_lesson_length(raw), want, "{raw:?}");
+    }
+    let value = serde_json::json!({"outline": {}, "lesson": {}, "learner": {}, "history": []});
+    let context = lesson_context(&value, Some(request_lesson_length("long"))).to_string();
+    assert!(context.contains(r#""lesson_length":"long""#));
+    let prompt = lesson_prompt(&context);
+    assert!(prompt.contains("short 3 slides, 2 questions"));
+    assert!(prompt.contains("long 8 slides, 5 questions"));
+    assert!(prompt.contains(r#""lesson_length":"long""#));
+}
+
+#[test]
 fn static_quality_checks_warn_without_rejecting() {
     let lesson = serde_json::json!({"slides": [{"html": format!("<div id='root'>{}</div>", "word ".repeat(41)), "narration": "word word word", "duration_ms": 10000}]});
     let warnings = quality_warnings(&lesson);

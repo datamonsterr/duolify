@@ -22,6 +22,7 @@ import (
 	"github.com/datamonsterr/duolify/services/api/internal/credits"
 	"github.com/datamonsterr/duolify/services/api/internal/gamification"
 	"github.com/datamonsterr/duolify/services/api/internal/player"
+	"github.com/datamonsterr/duolify/services/api/internal/pricing"
 	"github.com/datamonsterr/duolify/services/api/internal/steering"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -665,8 +666,20 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 			hRows.Close()
 		}
 
+		// The length the quote was priced for, so content and price always agree even if the
+		// Course length changed after the Lesson was prepared.
+		quoted, quoteErr := pricing.ReadQuote(ctx, s.opts.Pool, owner, quoteID)
+		if quoteErr != nil {
+			return fail("quote_unavailable", fmt.Errorf("lesson quote: %w", quoteErr))
+		}
+		lessonLength := quoted.Input.LessonLength
+		if lessonLength == "" {
+			lessonLength = "medium"
+		}
+
 		req := &enginev1.GenerateLessonRequest{
-			Outline: outline,
+			LessonLength: lessonLength,
+			Outline:      outline,
 			Lesson: &enginev1.LessonRef{
 				LessonId: authoredID,
 				Title:    title,

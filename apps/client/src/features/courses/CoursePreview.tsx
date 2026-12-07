@@ -1,3 +1,5 @@
+import { LessonEstimateChip } from "./LessonEstimateChip";
+import { lengthFromBrief } from "./lessonLength";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../design/Button";
 import { session } from "../accounts/session";
@@ -284,6 +286,7 @@ export function CoursePreview({
         <div hidden={!outline} className="outline-surface">
           <CourseOutline
             briefRevision={revision.id}
+            lessonLength={lengthFromBrief(revision.brief.lesson_length)}
             initialValue={editor.value}
             initialDraft={editor.draft}
             onConfirmed={(snapshot) => {
@@ -405,6 +408,10 @@ export function CoursePreview({
                       </div>
                     ))}
                 </dl>
+                <LessonEstimateChip
+                  lessonLength={lengthFromBrief(revision.brief.lesson_length)}
+                  surface="preview"
+                />
                 <p>
                   Up to {number(quote.content_ceiling)} credits · Original terms{" "}
                   {quote.pricing_version}

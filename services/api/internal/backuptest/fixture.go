@@ -521,7 +521,7 @@ SELECT gen_random_uuid(),'a1111111-1111-4111-8111-111111111111',encode(sha256(co
 	if _, err = f.DB.Pool.Exec(t.Context(), `INSERT INTO course_creations(id,learner_id,draft_id,revision,quote_id,request,state,course_id) VALUES('e1111111-1111-4111-8111-111111111111','a1111111-1111-4111-8111-111111111111','c7222222-2222-4222-8222-222222222222',3,$1,'{"draft_id":"c7222222-2222-4222-8222-222222222222"}','enrolled','f1111111-1111-4111-8111-111111111111')`, outlineQuote.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.DB.Pool.Exec(t.Context(), `INSERT INTO courses(id,learner_id,creation_id,title,description) VALUES('f1111111-1111-4111-8111-111111111111','a1111111-1111-4111-8111-111111111111','e1111111-1111-4111-8111-111111111111','Synthetic sky','')`); err != nil {
+	if _, err = f.DB.Pool.Exec(t.Context(), `INSERT INTO courses(id,learner_id,creation_id,title,description,lesson_length) VALUES('f1111111-1111-4111-8111-111111111111','a1111111-1111-4111-8111-111111111111','e1111111-1111-4111-8111-111111111111','Synthetic sky','','long')`); err != nil {
 		t.Fatal(err)
 	}
 

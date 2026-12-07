@@ -13,12 +13,15 @@ const GuidedQuoteConsent = lazy(() =>
   })),
 );
 export function QuotePanel({
+  courseId,
   narrationCharacters,
   recoveryQuoteId,
   onInsufficient,
   onQuoteRecovered,
   consent,
 }: {
+  /** Course whose lesson length prices a lesson_content quote. */
+  courseId?: string;
   narrationCharacters?: number;
   recoveryQuoteId?: string;
   onInsufficient?: (quote: ActionQuote) => void;
@@ -77,6 +80,8 @@ export function QuotePanel({
       const next = await quoteAPI.create(
         action,
         audio && action === "lesson_content" ? narrationCharacters : undefined,
+        undefined,
+        courseId,
       );
       setQuote(next);
       exposePricing(next.pricing_version, "quote");

@@ -21,12 +21,12 @@ Each group is one ticket and one PR. TDD order inside each: e2e, integration, un
 
 ## 3. Lesson length and Credit estimate (proto, api, engine, client; ticket LQ-3)
 
-- [ ] 3.1 E2E: set `short` in the brief, then Course settings shows "About N Credits per Lesson"; change to `long`, the estimate updates and the next Lesson has 8 Slides (mock engine).
-- [ ] 3.2 Integration: `courses.lesson_length` seeded from the brief, default `medium`; change applies to ungenerated Lessons only; estimate endpoint uses the active pricing version and narration setting; no reservation.
-- [ ] 3.3 Proto `lesson_length` on `GenerateLessonRequest`; engine passes it into 1.2.
-- [ ] 3.4 Pricing: optional `lesson_content_by_length` in the schema and resolver; quotes use the Course length (pricing-config delta). No price values change.
-- [ ] 3.5 Client: estimate chip on preview, outline confirm and Course settings; length control in Course settings; copy in all locales.
-- [ ] 3.6 Analytics `lesson_length_changed`, `lesson_estimate_shown`.
+- [x] 3.1 E2E: set `short` in the brief, then Course settings shows "About N Credits per Lesson"; change to `long`, the estimate updates and the next Lesson has 8 Slides (mock engine).
+- [x] 3.2 Integration: `courses.lesson_length` seeded from the brief, default `medium`; change applies to ungenerated Lessons only; estimate endpoint uses the active pricing version and narration setting; no reservation.
+- [x] 3.3 Proto `lesson_length` on `GenerateLessonRequest`; engine passes it into 1.2.
+- [x] 3.4 Pricing: optional `lesson_content_by_length` in the schema and resolver; quotes use the Course length (pricing-config delta). No price values change.
+- [x] 3.5 Client: estimate chip on preview, outline confirm and Course settings; length control in Course settings; copy in all locales.
+- [x] 3.6 Analytics `lesson_length_changed`, `lesson_estimate_shown`.
 
 ## 4. Outline clarifying questions (engine, proto, api, client; ticket LQ-4, after PR #427)
 

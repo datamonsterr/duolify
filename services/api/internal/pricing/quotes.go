@@ -11,11 +11,14 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/datamonsterr/duolify/services/api/internal/accounts"
 	"github.com/datamonsterr/duolify/services/api/internal/analytics"
 	"github.com/datamonsterr/duolify/services/api/internal/store/db"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -128,10 +131,12 @@ type QuoteInput struct {
 	BriefRevision   string `json:"brief_revision,omitempty"`
 	Action          string `json:"action"`
 	Model           string `json:"model,omitempty"`
-	Voice           string `json:"voice,omitempty"`
-	InputTokens     int64  `json:"input_tokens,omitempty"`
-	OutputTokens    int64  `json:"output_tokens,omitempty"`
-	ContextTokens   int64  `json:"context_tokens,omitempty"`
+	// LessonLength is resolved by the API from the Course for lesson_content; callers never set it.
+	LessonLength  string `json:"lesson_length,omitempty"`
+	Voice         string `json:"voice,omitempty"`
+	InputTokens   int64  `json:"input_tokens,omitempty"`
+	OutputTokens  int64  `json:"output_tokens,omitempty"`
+	ContextTokens int64  `json:"context_tokens,omitempty"`
 	// LargeContext records the Learner's explicit approval of a tutor context above the standard
 	// cached-context bound; the input bound then follows the quoted context, never more than prompt_tokens.
 	LargeContext        bool  `json:"large_context,omitempty"`
@@ -268,8 +273,15 @@ func CalculateQuote(c Config, p QuotePolicy, in QuoteInput, now time.Time) (Quot
 	} else if in.Voice != "" || in.Action == "narration" {
 		return q, errQuote
 	}
-	q.ContentCeiling = int64(action.Credits)
-	q.ContentMinimum = int64(action.Credits)
+	credits := int64(action.Credits)
+	if in.LessonLength != "" {
+		if in.Action != "lesson_content" || !ValidLessonLength(in.LessonLength) {
+			return q, errQuote
+		}
+		credits = int64(c.LessonContentCredits(in.LessonLength))
+	}
+	q.ContentCeiling = credits
+	q.ContentMinimum = credits
 	if in.Action == "narration" {
 		q.ContentCeiling = 0
 	}
@@ -437,8 +449,18 @@ func (s *Quotes) createVersion(ctx context.Context, owner string, in QuoteInput,
 		if in.OutlineDraftID != "" || len(in.RequestHash) != 64 || in.OutlineRevision < 1 || s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM courses c JOIN course_enrollments e ON e.course_id=c.id AND e.learner_id=c.learner_id WHERE c.id=$1::uuid AND c.learner_id=$2::uuid AND c.outline_version=$3 AND c.deleted_at IS NULL AND c.visibility='private' AND NOT EXISTS(SELECT 1 FROM course_copies cc WHERE cc.copy_course_id=c.id AND cc.forked_at IS NULL))`, in.CourseID, owner, in.OutlineRevision).Scan(&exists) != nil || !exists {
 			return Quote{}, errQuote
 		}
-	} else if in.OutlineDraftID != "" || in.OutlineRevision != 0 || in.RequestHash != "" || in.CourseID != "" {
+	} else if in.OutlineDraftID != "" || in.OutlineRevision != 0 || in.RequestHash != "" || (in.CourseID != "" && in.Action != "lesson_content") {
 		return Quote{}, errQuote
+	}
+	// The lesson length is never client supplied: a lesson_content quote for a Course takes the
+	// Course's own length, so the quote and the ledger match what the Engine is asked to generate.
+	if in.LessonLength != "" {
+		return Quote{}, errQuote
+	}
+	if in.Action == "lesson_content" && in.CourseID != "" {
+		if s.pool.QueryRow(ctx, `SELECT c.lesson_length FROM courses c JOIN course_enrollments e ON e.course_id=c.id WHERE c.id=$1::uuid AND c.learner_id=$2::uuid AND e.learner_id=$2::uuid AND c.deleted_at IS NULL`, in.CourseID, owner).Scan(&in.LessonLength) != nil {
+			return Quote{}, errQuote
+		}
 	}
 	if in.BriefRevision != "" {
 		if in.Action != "preview" {
@@ -558,6 +580,70 @@ func (s *Quotes) LessonCredits(ctx context.Context) (int64, error) {
 	return q.ContentCeiling + q.AudioCeiling, nil
 }
 
+// LessonEstimate is the Credit estimate for one Lesson. It is not a quote: nothing is stored,
+// accepted or reserved.
+type LessonEstimate struct {
+	CourseID         string `json:"course_id,omitempty"`
+	LessonLength     string `json:"lesson_length"`
+	Narration        bool   `json:"narration"`
+	Credits          int64  `json:"credits"`
+	ContentCredits   int64  `json:"content_credits"`
+	NarrationCredits int64  `json:"narration_credits"`
+	PricingVersion   string `json:"pricing_version"`
+}
+
+// LessonEstimate prices one Lesson at the active Pricing config: the lesson_content price for the
+// lesson length plus the narration price when narration is on. A course id supplies the length
+// (the lesson length argument is used otherwise, defaulting to medium); narration overrides the
+// learner's narration setting when non-nil.
+func (s *Quotes) LessonEstimate(ctx context.Context, owner, courseID, length string, narration *bool) (LessonEstimate, error) {
+	var out LessonEstimate
+	if courseID != "" {
+		if s.pool.QueryRow(ctx, `SELECT c.lesson_length FROM courses c JOIN course_enrollments e ON e.course_id=c.id WHERE c.id=$1::uuid AND c.learner_id=$2::uuid AND e.learner_id=$2::uuid AND c.deleted_at IS NULL`, courseID, owner).Scan(&length) != nil {
+			return out, errQuote
+		}
+		out.CourseID = courseID
+	}
+	if length == "" {
+		length = "medium"
+	}
+	if !ValidLessonLength(length) {
+		return out, errQuote
+	}
+	on := true
+	if narration != nil {
+		on = *narration
+	} else if err := s.pool.QueryRow(ctx, `SELECT narration FROM learner_profiles WHERE learner_id=$1::uuid`, owner).Scan(&on); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return out, err
+	} else if err != nil {
+		on = true
+	}
+	row, err := db.New(s.pool).ActiveQuoteConfig(ctx)
+	if err != nil {
+		return out, err
+	}
+	c, err := Parse(row.Config)
+	if err != nil {
+		return out, err
+	}
+	out.LessonLength, out.Narration, out.PricingVersion = length, on, c.Version
+	out.ContentCredits = int64(c.LessonContentCredits(length))
+	if on && c.Narration.Characters > 0 {
+		var limits map[string]json.RawMessage
+		var lesson map[string]int64
+		if json.Unmarshal(c.Limits, &limits) == nil {
+			_ = json.Unmarshal(limits["lesson_content"], &lesson)
+		}
+		amount := lesson["narration_characters"] * int64(c.Narration.Credits)
+		out.NarrationCredits = amount / int64(c.Narration.Characters)
+		if amount%int64(c.Narration.Characters) != 0 {
+			out.NarrationCredits++
+		}
+	}
+	out.Credits = out.ContentCredits + out.NarrationCredits
+	return out, nil
+}
+
 // Get reads original terms for the authenticated owner.
 func (s *Quotes) Get(ctx context.Context, owner, id string) (Quote, error) {
 	return ReadQuote(ctx, s.pool, owner, id)
@@ -610,6 +696,21 @@ func (s *Quotes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var result any
 	var err error
 	switch {
+	case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/lesson-estimate"):
+		var narration *bool
+		if v := r.URL.Query().Get("narration"); v != "" {
+			on, parseErr := strconv.ParseBool(v)
+			if parseErr != nil {
+				http.Error(w, `{"error":"invalid narration"}`, 400)
+				return
+			}
+			narration = &on
+		}
+		result, err = s.LessonEstimate(r.Context(), owner, r.PathValue("id"), r.URL.Query().Get("lesson_length"), narration)
+		if errors.Is(err, errQuote) {
+			http.Error(w, `{"error":"Lesson estimate unavailable."}`, 404)
+			return
+		}
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/quotes":
 		var in QuoteInput
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))

@@ -4283,10 +4283,13 @@ type GenerateLessonRequest struct {
 	History []string     `protobuf:"bytes,4,rep,name=history,proto3" json:"history,omitempty"`
 	Limits  *UsageLimits `protobuf:"bytes,5,opt,name=limits,proto3" json:"limits,omitempty"`
 	// Immutable validated JSON, data only, below trusted lesson/Course policy.
-	CharacterPersonasJson string               `protobuf:"bytes,6,opt,name=character_personas_json,json=characterPersonasJson,proto3" json:"character_personas_json,omitempty"`
-	Instructions          []*CourseInstruction `protobuf:"bytes,20,rep,name=instructions,proto3" json:"instructions,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	CharacterPersonasJson string `protobuf:"bytes,6,opt,name=character_personas_json,json=characterPersonasJson,proto3" json:"character_personas_json,omitempty"`
+	// Course lesson length: short (3 Slides, 2 questions), medium (5, 3) or long (8, 5).
+	// Empty means medium.
+	LessonLength  string               `protobuf:"bytes,7,opt,name=lesson_length,json=lessonLength,proto3" json:"lesson_length,omitempty"`
+	Instructions  []*CourseInstruction `protobuf:"bytes,20,rep,name=instructions,proto3" json:"instructions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GenerateLessonRequest) Reset() {
@@ -4357,6 +4360,13 @@ func (x *GenerateLessonRequest) GetLimits() *UsageLimits {
 func (x *GenerateLessonRequest) GetCharacterPersonasJson() string {
 	if x != nil {
 		return x.CharacterPersonasJson
+	}
+	return ""
+}
+
+func (x *GenerateLessonRequest) GetLessonLength() string {
+	if x != nil {
+		return x.LessonLength
 	}
 	return ""
 }
@@ -7331,14 +7341,15 @@ const file_duolify_engine_v1_engine_proto_rawDesc = "" +
 	"\x15ReplanOutlineResponse\x12:\n" +
 	"\aoutline\x18\x01 \x01(\v2 .duolify.engine.v1.CourseOutlineR\aoutline\x124\n" +
 	"\battempts\x18\x02 \x03(\v2\x18.duolify.engine.v1.UsageR\battempts\x12 \n" +
-	"\vunavailable\x18\x03 \x01(\bR\vunavailable\"\x9a\x03\n" +
+	"\vunavailable\x18\x03 \x01(\bR\vunavailable\"\xbf\x03\n" +
 	"\x15GenerateLessonRequest\x12:\n" +
 	"\aoutline\x18\x01 \x01(\v2 .duolify.engine.v1.CourseOutlineR\aoutline\x124\n" +
 	"\x06lesson\x18\x02 \x01(\v2\x1c.duolify.engine.v1.LessonRefR\x06lesson\x12;\n" +
 	"\alearner\x18\x03 \x01(\v2!.duolify.engine.v1.LearnerProfileR\alearner\x12\x18\n" +
 	"\ahistory\x18\x04 \x03(\tR\ahistory\x126\n" +
 	"\x06limits\x18\x05 \x01(\v2\x1e.duolify.engine.v1.UsageLimitsR\x06limits\x126\n" +
-	"\x17character_personas_json\x18\x06 \x01(\tR\x15characterPersonasJson\x12H\n" +
+	"\x17character_personas_json\x18\x06 \x01(\tR\x15characterPersonasJson\x12#\n" +
+	"\rlesson_length\x18\a \x01(\tR\flessonLength\x12H\n" +
 	"\finstructions\x18\x14 \x03(\v2$.duolify.engine.v1.CourseInstructionR\finstructions\"\xaf\x02\n" +
 	"\x13GenerateLessonEvent\x12\x1c\n" +
 	"\bprogress\x18\x01 \x01(\tH\x00R\bprogress\x120\n" +

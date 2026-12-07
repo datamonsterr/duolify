@@ -80,6 +80,8 @@ func allowlisted(event string) bool {
 	switch event {
 	case "course_replan_quoted", "course_replan_proposed", "course_replan_confirmed", "course_replan_discarded", "course_replan_failed":
 		return true
+	case "lesson_length_changed", "lesson_estimate_shown":
+		return true
 	case "course_instruction_added", "course_instruction_edited", "course_instruction_deleted", "course_instruction_rejected", "course_instruction_applied", "course_instruction_output_flagged", "course_forked_from_published":
 		return true
 	case "xp_earned", "daily_goal_met", "lesson_completed", "streak_extended", "streak_broken", "streak_freeze_earned", "streak_freeze_used", "league_promoted", "league_demoted", "friend_streak_started", "friend_streak_extended", "friend_streak_broken", "friend_nudge_sent":
@@ -263,6 +265,18 @@ func safeProperties(event string, input map[string]any) map[string]any {
 		numeric("credits", "lessons_added", "lessons_removed", "lessons_changed", "outline_version")
 		if value, ok := input["reason"].(string); ok && slices.Contains([]string{"quote_invalid", "insufficient_credits", "protected_lesson_changed", "invalid_proposal", "replan_unavailable", "generation_failed"}, value) {
 			out["reason"] = value
+		}
+	case "lesson_length_changed", "lesson_estimate_shown":
+		ids("course_id")
+		lengths := []string{"short", "medium", "long"}
+		for _, key := range []string{"from", "to", "lesson_length"} {
+			if value, ok := input[key].(string); ok && slices.Contains(lengths, value) {
+				out[key] = value
+			}
+		}
+		numeric("credits")
+		if value, ok := input["surface"].(string); ok && slices.Contains([]string{"preview", "outline_confirm", "course_settings"}, value) {
+			out["surface"] = value
 		}
 	case "example_courses_viewed", "example_course_enrolled":
 		if event == "example_course_enrolled" {

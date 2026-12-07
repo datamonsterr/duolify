@@ -22,6 +22,8 @@ export type Course = {
   title: string;
   description: string;
   level_override?: string;
+  /** Slides and questions per generated Lesson; the API defaults to medium. */
+  lesson_length?: "short" | "medium" | "long";
   /** Published version a copy is pinned to. */
   pinned_version?: number | null;
   /** A severe takedown blocked this copy; the path shows a notice instead of lessons. */

@@ -59,6 +59,18 @@ func (s *Service) Prepare(ctx context.Context, owner, lessonID, quoteID string, 
 	if status != "ready_to_generate" {
 		return "", ErrNotReadyToGenerate
 	}
+	// The quote must be for the Course lesson length as it stands now; an older quote is renewed.
+	var courseLength string
+	if err = tx.QueryRow(ctx, `SELECT lesson_length FROM courses WHERE id=$1::uuid`, courseID).Scan(&courseLength); err != nil {
+		return "", errors.Join(ErrPrepareUnavailable, err)
+	}
+	quoted := quote.Input.LessonLength
+	if quoted == "" {
+		quoted = "medium"
+	}
+	if quoted != courseLength {
+		return "", ErrQuoteInvalid
+	}
 
 	// Eligibility rule: First lesson (unit 0, pos 0) or predecessor has authoritative pass in outbox
 	if unitPos != 0 || lessonPos != 0 {

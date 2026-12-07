@@ -578,6 +578,15 @@ pub fn compact_context(request: &serde_json::Value) -> String {
     v.to_string()
 }
 
+/// The Course lesson length a request carries, `medium` when empty or unknown.
+pub fn request_lesson_length(raw: &str) -> &'static str {
+    match raw {
+        "short" => "short",
+        "long" => "long",
+        _ => "medium",
+    }
+}
+
 /// The allowlisted lesson prompt context, with only recent history.
 pub fn lesson_context(
     request: &serde_json::Value,
