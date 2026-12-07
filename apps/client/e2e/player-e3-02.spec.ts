@@ -105,7 +105,10 @@ for (const width of [1280, 390]) {
     );
     await page.getByRole("button", { name: "Transcript", exact: true }).click();
     await expect(
-      page.locator(".player-controls button").filter({ hasText: /^Play$/ }),
+      page.getByRole("group", { name: "Audio controls" }).getByRole("button", {
+        name: "Play",
+        exact: true,
+      }),
     ).toBeDisabled();
     // The lesson timeline keeps a visible disabled state in light (1280) and dark (390).
     await expect(time).toBeDisabled();

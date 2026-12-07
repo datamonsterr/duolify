@@ -14,6 +14,13 @@
   pointer-events: none;
   z-index: 60;
 }
+.ui-toast-host[data-placement="bottom"] {
+  inset-block-start: auto;
+  /* T2: clear of the sticky footer, never over the controls. */
+  inset-block-end: calc(
+    var(--size-toast-offset) + env(safe-area-inset-bottom, 0px)
+  );
+}
 .ui-toast {
   display: flex;
   align-items: center;

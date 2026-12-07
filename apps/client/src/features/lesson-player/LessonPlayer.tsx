@@ -1,5 +1,7 @@
 import { Icon } from "../design/Icon";
+import { ToastHost, dismissToast, showToast } from "../../components/toast";
 import "./lesson-player.css";
+import "./player-shell.css";
 import { PlayerCompanion } from "../../components/mascot";
 import { invalidateCourseProgress } from "../../lib/courseQueries";
 import { NarrationControl } from "../narration/NarrationControl";
@@ -70,7 +72,11 @@ import {
 import { PlaybackClock } from "../player/playback";
 import { isSlideMessage, nextSlide, sendCommand } from "./bridge";
 import { alignedTimelineTimes, motionTimelineEnabled } from "./timeline";
-import { PanelLayout, ResponsivePanel } from "../shell/AdaptiveLayouts";
+import {
+  PanelLayout,
+  ResponsivePanel,
+  sheetBelow75rem,
+} from "../shell/AdaptiveLayouts";
 import {
   exitStageFullscreen,
   requestStageFullscreen,
@@ -949,7 +955,7 @@ function SlidePlayback({
   const navigate = useNavigate();
   const owner = session.current()?.id ?? "current";
   const shell = useShellSession();
-  const { reducedMotion } = useUiPreferences();
+  const { reducedMotion, t } = useUiPreferences();
   const frame = useRef<HTMLIFrameElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const effectiveDuration = Math.max(
@@ -1046,8 +1052,6 @@ function SlidePlayback({
   const reached = useRef(new Set<string>());
   const saveRevision = useRef(0);
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [toastVisible, setToastVisible] = useState(false);
   const [bookmarkVersion, setBookmarkVersion] = useState(0);
 
   useEffect(() => {
@@ -1073,7 +1077,7 @@ function SlidePlayback({
         slideId: index,
       });
       setBookmarkVersion((v) => v + 1);
-      setToastVisible(false);
+      dismissToast("bookmark");
       trackBookmarkRemoved({
         targetType: "slide",
         courseId: manifest.course_id,
@@ -1102,8 +1106,12 @@ function SlidePlayback({
         targetType: "slide",
       });
       setBookmarkVersion((v) => v + 1);
-      setToastMessage("Slide bookmarked");
-      setToastVisible(true);
+      showToast({
+        id: "bookmark",
+        message: "Slide bookmarked",
+        action: { label: "Undo", onAction: () => void handleUndoBookmark() },
+        ttlMs: 6000,
+      });
       trackBookmarkAdded({
         targetType: "slide",
         courseId: manifest.course_id,
@@ -1136,7 +1144,6 @@ function SlidePlayback({
       slideId: index,
     });
     setBookmarkVersion((v) => v + 1);
-    setToastVisible(false);
     trackBookmarkRemoved({
       targetType: "slide",
       courseId: manifest.course_id,
@@ -1197,6 +1204,16 @@ function SlidePlayback({
     networkMode: "always",
   });
   const queryClient = useQueryClient();
+  const courseTitle = useMemo(() => {
+    for (const [, list] of queryClient.getQueriesData<
+      { id: string; title: string }[]
+    >({ queryKey: ["courses"] }))
+      if (Array.isArray(list)) {
+        const found = list.find((c) => c.id === manifest.course_id);
+        if (found?.title) return found.title;
+      }
+    return "";
+  }, [queryClient, manifest.course_id]);
   useEffect(() => {
     const nextSlide = manifest.slides[index + 1];
     if (nextSlide) {
@@ -1641,30 +1658,44 @@ function SlidePlayback({
         }
       }}
     >
-      <header className="focused-context">
-        <Link className="shell-link" to={exit} onClick={pause}>
-          Exit lesson
+      <header className="player-top">
+        <Link
+          className="duo-button quiet player-exit"
+          to={exit}
+          onClick={pause}
+          aria-label="Exit lesson"
+        >
+          <Icon name="close" />
+          <span>{t("player.exit")}</span>
         </Link>
-        <span>Course · Lesson</span>
+        <div className="player-crumb">
+          {courseTitle && (
+            <span className="player-crumb-course">{courseTitle}</span>
+          )}
+          <h1>{manifest.title}</h1>
+        </div>
+        <div className="player-progress">
+          <div
+            className="progress"
+            role="progressbar"
+            aria-label="Lesson slides"
+            aria-valuemin={0}
+            aria-valuemax={manifest.slides.length}
+            aria-valuenow={index + 1}
+          >
+            <span
+              style={{
+                width: `${((index + 1) / manifest.slides.length) * 100}%`,
+              }}
+            />
+          </div>
+          <p className="player-count">
+            Slide {index + 1} of {manifest.slides.length}
+          </p>
+        </div>
         <PlayerCompanion immersive={immersive} />
       </header>
-      <h1>{manifest.title}</h1>
-      <div
-        className="progress"
-        role="progressbar"
-        aria-label="Lesson slides"
-        aria-valuemin={0}
-        aria-valuemax={manifest.slides.length}
-        aria-valuenow={index + 1}
-      >
-        <span
-          style={{ width: `${((index + 1) / manifest.slides.length) * 100}%` }}
-        />
-      </div>
-      <p>
-        Slide {index + 1} of {manifest.slides.length}
-      </p>
-      <p role="status">
+      <p role="status" className="player-offline">
         {availableOffline(manifest.lesson_id)
           ? "Available offline"
           : "Offline download unavailable. Keep this lesson open or retry online."}
@@ -1700,6 +1731,7 @@ function SlidePlayback({
             <QuickNotePanel
               open={true}
               onClose={closePanel}
+              sheetQuery={sheetBelow75rem}
               context={{
                 source: "slide",
                 courseId: manifest.course_id,
@@ -1717,6 +1749,7 @@ function SlidePlayback({
               title={panel ?? "Transcript"}
               open={panel !== null}
               onClose={closePanel}
+              sheetQuery={sheetBelow75rem}
             >
               <p className="feedback badge-warning" role="status">
                 Lesson paused
@@ -1957,7 +1990,7 @@ function SlidePlayback({
             {slide.explanation || slide.narration_text}
           </p>
         )}
-        <p role="status">
+        <p role="status" className="player-state">
           {slideFailed
             ? "Slide paused"
             : playback.ended
@@ -1968,26 +2001,33 @@ function SlidePlayback({
                   ? "Playing"
                   : "Paused"}
         </p>
-        <div className="controls player-controls">
+        <div
+          className="player-audio"
+          role="group"
+          aria-label={t("player.audio_controls")}
+        >
           <button
-            onClick={() => {
-              pause();
-              onNavigate(index - 1);
-            }}
-            disabled={index === 0 || panel !== null}
-          >
-            Previous
-          </button>
-          <button
+            type="button"
+            className="duo-button quiet player-icon-btn"
             aria-label="Replay slide"
+            title="Replay slide"
             disabled={disabled}
             onClick={replay}
           >
-            Replay
+            <Icon name="replay" />
           </button>
-          <button disabled={disabled || playback.ended} onClick={toggle}>
-            {playback.playing ? "Pause" : "Play"}
-          </button>
+          {!playback.ended && (
+            <button
+              type="button"
+              className="duo-button primary player-play"
+              aria-label={playback.playing ? "Pause" : "Play"}
+              title={playback.playing ? "Pause" : "Play"}
+              disabled={disabled}
+              onClick={toggle}
+            >
+              <Icon name={playback.playing ? "pause" : "play"} />
+            </button>
+          )}
           <div className="audio-timeline">
             <input
               className="audio-timeline-slider"
@@ -2012,86 +2052,123 @@ function SlidePlayback({
             </span>
           </div>
           <button
+            type="button"
+            className="duo-button quiet player-icon-btn player-speed"
             aria-label={`Speed ${rate}x`}
+            title={t("player.speed_tip")}
             disabled={disabled}
             onClick={cycleSpeed}
           >
             {rate}×
           </button>
           <button
+            type="button"
+            className="duo-button quiet player-icon-btn"
             aria-label={muted ? "Unmute narration" : "Mute narration"}
+            title={muted ? "Unmute narration" : "Mute narration"}
             aria-pressed={muted}
             disabled={slideFailed}
             onClick={toggleMute}
           >
-            {muted ? "Unmute" : "Mute"}
+            <Icon name={muted ? "mute" : "volume"} />
           </button>
-          {slideFailed ? (
-            <button disabled className="duo-button disabled">
-              Next · unavailable
-            </button>
-          ) : index === manifest.slides.length - 1 ? (
-            <Link
-              className="duo-button primary"
-              to="/lesson/$lessonId/test"
-              params={{ lessonId }}
-              onClick={pause}
-            >
-              Take lesson test
-            </Link>
-          ) : (
-            <button
-              className="primary"
-              onClick={() => {
-                pause();
-                onNavigate(index + 1);
-              }}
-              disabled={panel !== null}
-            >
-              Next
-            </button>
-          )}
         </div>
-        <div className="panel-tools" aria-label="Lesson tools">
+        <div className="player-actions" aria-label="Lesson tools" role="group">
           <button
-            className={`duo-button quiet ${isBookmarked ? "on" : ""}`}
-            type="button"
-            aria-pressed={isBookmarked}
-            onClick={handleToggleBookmark}
-          >
-            {isBookmarked ? "Saved" : "Bookmark"}
-          </button>
-          <button
-            className={`duo-button quiet tool-captions ${captionsVisible ? "on" : ""}`}
+            className={`duo-button quiet player-action tool-captions ${captionsVisible ? "on" : ""}`}
             type="button"
             aria-pressed={captionsVisible}
             onClick={toggleCaptions}
           >
-            Captions
+            <Icon name="captions" />
+            <span>{t("player.captions")}</span>
+          </button>
+          <button
+            className={`duo-button quiet player-action ${panel === "Transcript" ? "on" : ""}`}
+            type="button"
+            aria-expanded={panel === "Transcript"}
+            onClick={() => openPanel("Transcript")}
+          >
+            <Icon name="transcript" />
+            <span>{t("player.transcript")}</span>
+          </button>
+          <button
+            className={`duo-button quiet player-action ${isBookmarked ? "on" : ""}`}
+            type="button"
+            aria-pressed={isBookmarked}
+            onClick={handleToggleBookmark}
+          >
+            <Icon name="bookmark" />
+            <span>{isBookmarked ? "Saved" : "Bookmark"}</span>
           </button>
           {(
             [
-              "Transcript",
-              "Ask tutor",
-              "Quick note",
+              ["Ask tutor", "ask"],
+              ["Quick note", "note"],
               ...(manifest.slides.some(
                 (s) => s.narration_status !== "disabled" || s.narration_reason,
               )
-                ? (["Voice"] as const)
+                ? ([["Voice", "microphone"]] as const)
                 : []),
             ] as const
-          ).map((name) => (
+          ).map(([name, icon]) => (
             <button
-              className={`duo-button quiet ${panel === name ? "on" : ""}`}
+              className={`duo-button quiet player-action ${panel === name ? "on" : ""}`}
+              type="button"
               key={name}
               aria-expanded={panel === name}
               onClick={() => openPanel(name)}
             >
-              {name}
+              <Icon name={icon} />
+              <span>{name}</span>
             </button>
           ))}
         </div>
       </PanelLayout>
+      <footer className="player-footer">
+        <button
+          type="button"
+          className="duo-button secondary player-prev"
+          onClick={() => {
+            pause();
+            onNavigate(index - 1);
+          }}
+          disabled={index === 0 || panel !== null}
+        >
+          <Icon name="back" />
+          <span>Previous</span>
+        </button>
+        {slideFailed ? (
+          <button
+            type="button"
+            disabled
+            className="duo-button primary player-next"
+          >
+            Next · unavailable
+          </button>
+        ) : index === manifest.slides.length - 1 ? (
+          <Link
+            className="duo-button primary player-next"
+            to="/lesson/$lessonId/test"
+            params={{ lessonId }}
+            onClick={pause}
+          >
+            Take lesson test
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className="duo-button primary player-next"
+            onClick={() => {
+              pause();
+              onNavigate(index + 1);
+            }}
+            disabled={panel !== null}
+          >
+            Next
+          </button>
+        )}
+      </footer>
       {immersive && (
         <Suspense fallback={null}>
           <ImmersiveNotes
@@ -2120,44 +2197,7 @@ function SlidePlayback({
           returnFocus={cardReturnFocus}
         />
       )}
-      {toastVisible && (
-        <div
-          className="toast"
-          role="status"
-          style={{
-            position: "fixed",
-            bottom: 24,
-            left: "50%",
-            transform: "translateX(-50%)",
-            background: "#2B2B2B",
-            color: "#fff",
-            padding: "12px 20px",
-            borderRadius: 14,
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            zIndex: 1000,
-            boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
-          }}
-        >
-          <Icon name="bookmark" />
-          <span style={{ flex: 1, fontWeight: 700 }}>{toastMessage}</span>
-          <button
-            type="button"
-            onClick={handleUndoBookmark}
-            style={{
-              color: "#9FD3FF",
-              background: "none",
-              border: "none",
-              fontWeight: 800,
-              cursor: "pointer",
-              padding: 0,
-            }}
-          >
-            Undo
-          </button>
-        </div>
-      )}
+      {!immersive && <ToastHost placement="bottom" />}
     </div>
   );
 }

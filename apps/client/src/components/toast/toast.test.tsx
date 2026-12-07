@@ -77,3 +77,30 @@ describe("toast", () => {
     expect(screen.getByText("Two")).toBeTruthy();
   });
 });
+
+describe("toast placement", () => {
+  it("sits at the top by default and above a sticky footer when bottom", () => {
+    const { rerender } = render(<ToastHost />);
+    expect(screen.getByTestId("toast-host").dataset.placement).toBe("top");
+    rerender(<ToastHost placement="bottom" />);
+    expect(screen.getByTestId("toast-host").dataset.placement).toBe("bottom");
+  });
+
+  it("queues a second bottom toast behind the first, undo still reachable", () => {
+    const onAction = vi.fn();
+    render(<ToastHost placement="bottom" />);
+    act(() => {
+      showToast({
+        id: "bookmark",
+        message: "Slide bookmarked",
+        action: { label: "Undo", onAction },
+      });
+      showToast({ message: "Other" });
+    });
+    expect(screen.getByText("Slide bookmarked")).toBeTruthy();
+    expect(screen.queryByText("Other")).toBeNull();
+    fireEvent.click(screen.getByTestId("toast-action"));
+    expect(onAction).toHaveBeenCalledOnce();
+    expect(screen.getByText("Other")).toBeTruthy();
+  });
+});

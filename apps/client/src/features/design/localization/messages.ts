@@ -202,6 +202,11 @@ export const en = {
   "outline.create_back": "Back to outline",
   "outline.create_default_failure": "Your edits are saved.",
   "player.more_controls": "More controls",
+  "player.exit": "Exit",
+  "player.audio_controls": "Audio controls",
+  "player.speed_tip": "Playback speed",
+  "player.captions": "Captions",
+  "player.transcript": "Transcript",
   "lesson.estimate": {
     one: "About {count} credit per Lesson",
     other: "About {count} credits per Lesson",

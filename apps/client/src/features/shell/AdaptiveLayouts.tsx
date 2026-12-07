@@ -10,6 +10,8 @@ import {
 const query = "(width < 48rem)";
 // The support rail (N2) needs 224px sidebar + 280px rail + a readable main column.
 const railQuery = "(width >= 75rem)";
+/** The lesson player keeps a docked side panel only from 75rem. */
+export const sheetBelow75rem = "(width < 75rem)";
 function useMedia(media: string) {
   return useSyncExternalStore(
     (callback) => {
@@ -21,7 +23,7 @@ function useMedia(media: string) {
     () => false,
   );
 }
-export const useMobileLayout = () => useMedia(query);
+export const useMobileLayout = (layoutQuery = query) => useMedia(layoutQuery);
 export const useRailLayout = () => useMedia(railQuery);
 
 // Children remain in one DOM tree. Feature owners retain business/draft state.
@@ -31,14 +33,17 @@ export function ResponsivePanel({
   onClose,
   children,
   mobilePresentation = "sheet",
+  sheetQuery,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   mobilePresentation?: "sheet" | "step";
+  /** Media query under which the panel is a modal sheet; defaults to phone widths. */
+  sheetQuery?: string;
 }) {
-  const mobile = useMobileLayout();
+  const mobile = useMobileLayout(sheetQuery);
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLElement | null>(null);

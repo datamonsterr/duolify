@@ -24,6 +24,8 @@ export type QuickNotePanelProps = {
   isOffline?: boolean;
   /** "bubble": a round mic icon; the dictated-note confirmation is a toast with Undo. */
   voiceVariant?: "default" | "bubble";
+  /** Media query under which the panel is a modal sheet (see ResponsivePanel). */
+  sheetQuery?: string;
 };
 
 const ENRICH_LABEL = "Enrich with AI · 2 credits (daily free)"; // @noncommercial-number
@@ -45,6 +47,7 @@ export function QuickNotePanel({
   onSync,
   isOffline = false,
   voiceVariant = "default",
+  sheetQuery,
 }: QuickNotePanelProps) {
   const { t } = useUiPreferences();
   const draftKey = getDraftKey(context);
@@ -243,7 +246,12 @@ export function QuickNotePanel({
   };
 
   return (
-    <ResponsivePanel title="Quick note" open={open} onClose={onClose}>
+    <ResponsivePanel
+      title="Quick note"
+      open={open}
+      onClose={onClose}
+      sheetQuery={sheetQuery}
+    >
       <div
         className="quick-note-content"
         style={{
