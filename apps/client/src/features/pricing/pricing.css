@@ -44,7 +44,6 @@
 }
 .pricing button:disabled {
   color: var(--muted);
-  border-style: dashed;
   cursor: default;
 }
 .pricing :focus-visible {

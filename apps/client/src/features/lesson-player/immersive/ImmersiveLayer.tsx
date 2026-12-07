@@ -314,7 +314,7 @@ export default function ImmersiveLayer({
                   onFocus={remember("exit")}
                   onClick={() => actions.exit()}
                 >
-                  ✕
+                  <Icon name="close" />
                 </Btn>
                 <span className="imm-title" data-testid="immersive-title">
                   {view.title}
@@ -328,7 +328,7 @@ export default function ImmersiveLayer({
                   onFocus={remember("bookmark")}
                   onClick={act("bookmark", actions.toggleBookmark)}
                 >
-                  {view.bookmarked ? "★" : "☆"}
+                  <Icon name="bookmark" />
                 </Btn>
               </div>
               <div className="imm-centre">
@@ -339,7 +339,7 @@ export default function ImmersiveLayer({
                   onFocus={remember("previous")}
                   onClick={act("previous", actions.previous)}
                 >
-                  ⏮
+                  <Icon name="previous" />
                 </Btn>
                 <Btn
                   id="play"
@@ -353,7 +353,7 @@ export default function ImmersiveLayer({
                     actions.toggle();
                   }}
                 >
-                  {view.playing ? "⏸" : "▶"}
+                  <Icon name={view.playing ? "pause" : "play"} />
                 </Btn>
                 {lastSlide ? (
                   <Link
@@ -364,7 +364,7 @@ export default function ImmersiveLayer({
                     data-testid="immersive-take-test"
                     onClick={actions.pause}
                   >
-                    <span aria-hidden="true">🏁</span>
+                    <Icon name="flag" />
                     <span className="imm-sr">Take lesson test</span>
                   </Link>
                 ) : (
@@ -374,7 +374,7 @@ export default function ImmersiveLayer({
                     onFocus={remember("next")}
                     onClick={act("next", actions.next)}
                   >
-                    ⏭
+                    <Icon name="next" />
                   </Btn>
                 )}
               </div>
@@ -471,7 +471,7 @@ export default function ImmersiveLayer({
                       aria-expanded={moreOpen}
                       onClick={() => setMoreOpen(!moreOpen)}
                     >
-                      ⋯
+                      <Icon name="more" />
                     </button>
                     <div
                       className="imm-overflow"
@@ -506,7 +506,7 @@ export default function ImmersiveLayer({
                           }),
                         )}
                       >
-                        ☰
+                        <Icon name="menu" />
                       </Btn>
                       <Btn
                         id="rotate"

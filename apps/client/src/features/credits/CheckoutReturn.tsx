@@ -1,3 +1,4 @@
+import { Icon } from "../design/Icon";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUiPreferences } from "../design/localization/Preferences";
@@ -37,7 +38,7 @@ export function CheckoutReturn({
     >
       {paid && (
         <div className="checkout-verified-mark" aria-hidden="true">
-          ✓
+          <Icon name="check" />
         </div>
       )}
       <h2 ref={heading} tabIndex={-1}>

@@ -37,6 +37,7 @@ export const reviewMessages = {
   "review.list": "Course reviews",
   "review.item": "{author} · {stars} · on v{version}",
   "review.hidden_text": "Review text is hidden.",
+  "review.average": "{rating} out of 5 stars",
   "review.count": { one: "{count} review", other: "{count} reviews" },
   "review.confirm_title": "Delete your review?",
   "review.confirm_body": "This removes your stars and review from this course.",

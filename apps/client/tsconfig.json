@@ -21,6 +21,11 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "scripts/copy-lint", "scripts/copy-lint.ts"],
+  "include": [
+    "src",
+    "scripts/copy-lint",
+    "scripts/copy-lint.ts",
+    "scripts/style-lint*.ts"
+  ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

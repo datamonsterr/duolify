@@ -168,3 +168,15 @@ it("confirms deletion and updates the aggregate after removing one review", asyn
 
 // The old forms stay reachable behind `duolify.guided.rest` until 8.3 removes them.
 keepOldForms(() => localStorage.setItem("duolify.guided.rest", "off"));
+
+it("exposes the average rating as a localized phrase, not a bare number", async () => {
+  request.mockResolvedValueOnce({
+    ...ready,
+    rating_count: 5,
+    rating_average: 4.2,
+  });
+  render(<CourseReviews courseId="course" />);
+  expect(
+    await screen.findByRole("img", { name: "4.2 out of 5 stars" }),
+  ).toHaveTextContent("4.2");
+});

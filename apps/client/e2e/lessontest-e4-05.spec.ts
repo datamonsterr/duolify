@@ -151,6 +151,8 @@ for (const mobile of [false, true]) {
     // Keyboard selection test (press '1' then Enter)
     if (!mobile) {
       await page.keyboard.press("1");
+      // Enter submits the rendered selection; wait for it so the keypress cannot outrun React.
+      await expect(page.getByLabel("The horizon")).toBeChecked();
       await page.keyboard.press("Enter");
     } else {
       await page.getByLabel("The horizon").check();

@@ -23,7 +23,7 @@ The [Tailwind v4 theme snippet](theme.css) uses `@theme inline` aliases for runt
 | primary-hover | #1A6B0A | #86E05A | Action hover |
 | primary-edge | #145208 | #3E8F1B | Decorative solid button depth, no text |
 | on-primary | #FFFFFF | #0E2606 | Primary action labels only |
-| secondary / on-secondary | #1677C9 / #FFFFFF | #4DA6F0 / #0A1F33 | Secondary filled actions (Ask tutor, Copy link) |
+| secondary / on-secondary | #1667AB / #FFFFFF | #4DA6F0 / #0A1F33 | Secondary action text and fill |
 | secondary-edge | #0F5A99 | #2B78BC | Depth for secondary buttons, no text |
 | info / info-bg | #0D5592 / #DDF1FF | #9FD3FF / #173247 | Selected tab, retry-queued, job status, freeze notice |
 | accent / on-accent | #FFC233 / #4A2E00 | same | Completed node, XP, daily goal, current badge |
@@ -39,7 +39,9 @@ The [Tailwind v4 theme snippet](theme.css) uses `@theme inline` aliases for runt
 | border-decorative | #E3E3E3 | #2E4148 | Decorative card edges, dividers and sheet grabbers; never a control boundary or focus indicator (E22 T1) |
 | focus | #1677C9 | #7CC4FF | 3px focus ring, 3px surface-colored offset |
 
-Use only the foreground/background pairs in the contrast table below. A feedback banner has its matching semantic foreground; its secondary body uses that same foreground. Primary-filled cards use on-primary for every label. The bright lime green is decoration only: it never carries text, and white text always sits on `primary`, not lime. Do not put muted text or status colors on arbitrary surfaces. Decorative card and divider borders use `border-decorative` (#E3E3E3 light, #2E4148 dark) because the `line` role marks meaningful control edges; do not write the literal. Decorative diagrams use no essential color-only encoding. Disabled controls keep readable text and add an unavailable label and dashed outline rather than fading opacity.
+Use only the foreground/background pairs in the contrast table below. A feedback banner has its matching semantic foreground; its secondary body uses that same foreground. Primary-filled cards use on-primary for every label. The bright lime green is decoration only: it never carries text, and white text always sits on `primary`, not lime. Do not put muted text or status colors on arbitrary surfaces. Decorative card and divider borders use `border-decorative` (#E3E3E3 light, #2E4148 dark) because the `line` role marks meaningful control edges; do not write the literal. Decorative diagrams use no essential color-only encoding. Disabled controls keep readable text. A disabled control with a visible explanation uses a dashed border. Set `data-unavailable` and point `aria-describedby` at that explanation. Pending controls use the busy state.
+
+`mise run client:style-lint` checks client CSS and static TypeScript styles for literal colors, font sizes, radii and shadows. Use the shared values in `theme.css` and `tokens.json`. The [allowlist](../../apps/client/scripts/style-literals.allowlist.json) records exact legacy declarations by file, once per occurrence. It also records fixed provider branding and original Character artwork colors. A new or changed literal fails even in an allowlisted file. Entries match by file and declaration text, not by selector, so an identical literal in another selector of the same file consumes one remaining entry of that text; an extra occurrence beyond the recorded count still fails. The scanner also reads fallbacks in TSX style objects (`color || "#f00"`, `size ?? 13`), Tailwind arbitrary values (`bg-[#f00]`, `text-[13px]`, `rounded-[7px]`, `shadow-[...]`) and local custom properties (`--local-size: 13px`) that feed font-size, color, radius or shadow through `var()`. Remove entries as their declarations migrate to tokens. The check permits context-dependent CSS values such as `currentColor`, `transparent`, and zero-length geometry.
 
 ## Contrast evidence
 
@@ -68,7 +70,9 @@ Ratios are computed from linearized sRGB relative luminance with `(Llighter + .0
 | light | success / success-bg | #1E6E0C / #E3F8D3 | 5.66:1 | 4.5:1 |
 | light | danger / danger-bg | #B3261E / #FDECEC | 5.72:1 | 4.5:1 |
 | light | warning / warning-bg | #704400 / #FFF1D1 | 7.45:1 | 4.5:1 |
-| light | on-secondary / secondary | #FFFFFF / #1677C9 | 4.65:1 | 4.5:1 |
+| light | on-secondary / secondary | #FFFFFF / #1667AB | 5.90:1 | 4.5:1 |
+| light | secondary / surface | #1667AB / #FFFFFF | 5.90:1 | 4.5:1 |
+| light | secondary / raised | #1667AB / #DDF1FF | 5.08:1 | 4.5:1 |
 | light | info / info-bg | #0D5592 / #DDF1FF | 6.63:1 | 4.5:1 |
 | light | credit / credit-bg | #5B2BB5 / #F0E7FF | 7.15:1 | 4.5:1 |
 | light | streak / streak-bg | #A44E00 / #FFF1D1 | 5.11:1 | 4.5:1 |
@@ -94,6 +98,8 @@ Ratios are computed from linearized sRGB relative luminance with `(Llighter + .0
 | dark | danger / danger-bg | #FF9B95 / #4A1E1E | 6.94:1 | 4.5:1 |
 | dark | warning / warning-bg | #F5CF8A / #3E2F12 | 8.75:1 | 4.5:1 |
 | dark | on-secondary / secondary | #0A1F33 / #4DA6F0 | 6.39:1 | 4.5:1 |
+| dark | secondary / surface | #4DA6F0 / #1C2B31 | 5.58:1 | 4.5:1 |
+| dark | secondary / raised | #4DA6F0 / #26383F | 4.67:1 | 4.5:1 |
 | dark | info / info-bg | #9FD3FF / #173247 | 8.36:1 | 4.5:1 |
 | dark | credit / credit-bg | #D2BEFF / #2E2347 | 8.67:1 | 4.5:1 |
 | dark | streak / streak-bg | #FFB56B / #3E2F12 | 7.45:1 | 4.5:1 |

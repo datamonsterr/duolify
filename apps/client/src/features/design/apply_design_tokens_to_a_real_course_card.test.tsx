@@ -39,6 +39,8 @@ for (const mode of ["light", "dark"] as const) {
       ["on-primary", "primary", 4.5],
       ["on-primary", "primary-hover", 4.5],
       ["on-secondary", "secondary", 4.5],
+      ["secondary", "surface", 4.5],
+      ["secondary", "raised", 4.5],
       ["on-accent", "accent", 4.5],
       ...["success", "danger", "warning", "info", "credit", "streak"].map(
         (role) => [role, `${role}-bg`, 4.5] as const,

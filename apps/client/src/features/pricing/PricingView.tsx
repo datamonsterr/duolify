@@ -525,6 +525,7 @@ export function PricingView() {
                 <Button
                   variant="quiet"
                   disabled
+                  data-unavailable
                   aria-describedby="sale-requirements"
                 >
                   {messages.checkout}

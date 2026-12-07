@@ -2,7 +2,7 @@ import { useHotkeys } from "../hotkeys/useHotkeys";
 import { shortcutAria } from "../hotkeys/registry";
 import { invalidateCourseProgress } from "../../lib/courseQueries";
 import { CompletionXP } from "../gamification/DailyGoal";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useId } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { triggerFeedbackCue } from "../design/feedback/feedbackBridge";
 import { useShellSession } from "../shell/ShellSession";
@@ -181,6 +181,7 @@ export function LessonTest({
 }: LessonTestProps) {
   const session = useShellSession();
   const { t } = useUiPreferences();
+  const noAnswerId = useId();
   const effectiveCourseId = courseId || session.courseId() || "astronomy";
   const effectiveLessonId = lessonId || "sky";
 
@@ -555,11 +556,10 @@ export function LessonTest({
         >
           <button
             type="button"
-            className="btn"
+            className="btn test-wide-action"
             disabled={isSubmitting}
             onClick={handleReplaySync}
             style={{
-              width: "100%",
               minHeight: "50px",
               borderRadius: "16px",
               backgroundColor: "#1F7A0D",
@@ -576,21 +576,10 @@ export function LessonTest({
           </button>
           <button
             type="button"
-            className="btn sec"
+            className="btn sec test-wide-action"
             onClick={() => {
               if (onExit) onExit();
               else navigateTo(`/course/${effectiveCourseId}`);
-            }}
-            style={{
-              width: "100%",
-              minHeight: "44px",
-              borderRadius: "14px",
-              backgroundColor: "#fff",
-              color: "#1667AB",
-              border: "2px solid #D3D3D3",
-              fontWeight: 800,
-              fontSize: "14px",
-              cursor: "pointer",
             }}
           >
             Back to learn path
@@ -676,12 +665,11 @@ export function LessonTest({
             </div>
             <AppLink
               href="/credits"
-              className="btn vio"
+              className="btn vio test-wide-action"
               style={{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: "100%",
                 minHeight: "50px",
                 padding: "0 16px",
                 border: "none",
@@ -735,28 +723,7 @@ export function LessonTest({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              className="btn sec"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "100%",
-                minHeight: "50px",
-                padding: "0 16px",
-                border: "2px solid #D3D3D3",
-                borderRadius: "16px",
-                background: "#fff",
-                boxShadow: "0 4px 0 #D3D3D3",
-                color: "#1667AB",
-                fontWeight: 900,
-                fontSize: "15px",
-                letterSpacing: ".8px",
-                textTransform: "uppercase",
-                cursor: "pointer",
-              }}
-            >
+            <button type="button" className="btn sec test-wide-action">
               Try again · new estimate
             </button>
           </>
@@ -765,10 +732,9 @@ export function LessonTest({
         <div style={{ width: "100%", marginTop: "12px" }}>
           <AppLink
             href={`/course/${effectiveCourseId}`}
-            className="btn"
+            className="btn test-wide-action"
             data-action-level="primary"
             aria-label="Back to your path — Back to learn path"
-            style={{ width: "100%" }}
           >
             Back to your path
           </AppLink>
@@ -1004,7 +970,7 @@ export function LessonTest({
                   backgroundColor: "var(--info-bg)",
                   color: "var(--info)",
                   fontWeight: 800,
-                  fontSize: "12px",
+                  fontSize: "var(--font-size-small)",
                   textTransform: "uppercase",
                   letterSpacing: "0.6px",
                 }}
@@ -1168,7 +1134,7 @@ export function LessonTest({
                     style={{
                       width: "28px",
                       height: "28px",
-                      borderRadius: "8px",
+                      borderRadius: "var(--radius-sm)",
                       border: "2px solid #D3D3D3",
                       display: "flex",
                       alignItems: "center",
@@ -1274,7 +1240,7 @@ export function LessonTest({
                   feedback.recap_slides.length > 0 && (
                     <button
                       type="button"
-                      className="btn sec"
+                      className="btn sec test-wide-action"
                       onClick={() => {
                         setShowRecap(true);
                         track("lesson_test_recap_shown", {
@@ -1282,18 +1248,7 @@ export function LessonTest({
                           topic_id: currentQuestion.topic_id,
                         });
                       }}
-                      style={{
-                        marginTop: "12px",
-                        width: "100%",
-                        minHeight: "44px",
-                        borderRadius: "14px",
-                        backgroundColor: "#fff",
-                        color: "#1667AB",
-                        border: "2px solid #8CCBF7",
-                        fontWeight: 800,
-                        fontSize: "14px",
-                        cursor: "pointer",
-                      }}
+                      style={{ marginBlockStart: "var(--space-3)" }}
                     >
                       Review topic recap
                     </button>
@@ -1301,22 +1256,11 @@ export function LessonTest({
                 {feedback.offer_leave_resume && (
                   <button
                     type="button"
-                    className="btn sec"
+                    className="btn sec test-wide-action"
                     onClick={() => {
                       if (onExit) onExit();
                     }}
-                    style={{
-                      marginTop: "12px",
-                      width: "100%",
-                      minHeight: "44px",
-                      borderRadius: "14px",
-                      backgroundColor: "#fff",
-                      color: "#555",
-                      border: "2px solid #D3D3D3",
-                      fontWeight: 800,
-                      fontSize: "14px",
-                      cursor: "pointer",
-                    }}
+                    style={{ marginBlockStart: "var(--space-3)" }}
                   >
                     Leave and resume later
                   </button>
@@ -1380,7 +1324,7 @@ export function LessonTest({
                       background: "#1F7A0D",
                       color: "#fff",
                       fontWeight: 900,
-                      fontSize: "14px",
+                      fontSize: "var(--font-size-caption)",
                       cursor: "pointer",
                       textTransform: "uppercase",
                       letterSpacing: "0.8px",
@@ -1393,22 +1337,6 @@ export function LessonTest({
                     className="btn sec"
                     onClick={() => {
                       if (onExit) onExit();
-                    }}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      minHeight: "44px",
-                      padding: "0 18px",
-                      borderRadius: "14px",
-                      border: "2px solid #D3D3D3",
-                      background: "#fff",
-                      color: "#1667AB",
-                      fontWeight: 900,
-                      fontSize: "14px",
-                      cursor: "pointer",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.8px",
                     }}
                   >
                     Return to lesson
@@ -1436,7 +1364,7 @@ export function LessonTest({
                       padding: "10px 14px",
                       backgroundColor: "#DDF1FF",
                       color: "#0D5592",
-                      fontSize: "13px",
+                      fontSize: "var(--font-size-caption)",
                       fontWeight: 700,
                     }}
                   >
@@ -1446,39 +1374,20 @@ export function LessonTest({
                 )}
                 <button
                   type="button"
-                  className="btn primary"
+                  className="btn primary test-wide-action"
                   disabled={selectedChoice === null || isSubmitting}
+                  data-unavailable={selectedChoice === null || undefined}
+                  aria-describedby={
+                    selectedChoice === null ? noAnswerId : undefined
+                  }
+                  aria-busy={isSubmitting || undefined}
                   aria-keyshortcuts={shortcutAria("lesson_test_submit")}
                   onClick={handleCheck}
-                  style={{
-                    width: "100%",
-                    minHeight: "50px",
-                    borderRadius: "16px",
-                    backgroundColor:
-                      selectedChoice === null ? "var(--surface)" : "#1F7A0D",
-                    color: selectedChoice === null ? "var(--muted)" : "#fff",
-                    border:
-                      selectedChoice === null
-                        ? "2px dashed var(--line)"
-                        : "none",
-                    fontWeight: 900,
-                    fontSize: "15px",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.8px",
-                    cursor: selectedChoice === null ? "not-allowed" : "pointer",
-                  }}
                 >
                   Check
                 </button>
                 {selectedChoice === null && (
-                  <span
-                    style={{
-                      textAlign: "center",
-                      fontSize: "13px",
-                      fontWeight: 600,
-                      color: "var(--muted)",
-                    }}
-                  >
+                  <span id={noAnswerId} className="test-unavailable-reason">
                     Select an answer to check it
                   </span>
                 )}
@@ -1486,11 +1395,10 @@ export function LessonTest({
             ) : (
               <button
                 type="button"
-                className="btn"
+                className="btn test-wide-action"
                 aria-keyshortcuts={shortcutAria("lesson_test_submit")}
                 onClick={handleContinue}
                 style={{
-                  width: "100%",
                   minHeight: "50px",
                   borderRadius: "16px",
                   backgroundColor: feedback.correct ? "#1F7A0D" : "#C62828",

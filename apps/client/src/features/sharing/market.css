@@ -129,6 +129,9 @@
   justify-content: center;
   text-decoration: none;
 }
+.market-search .duo-button {
+  flex-shrink: 0;
+}
 .market-back {
   color: var(--text);
   font-weight: 700;
@@ -217,6 +220,13 @@
 .review-stars label:has(:checked) {
   border-color: var(--primary);
   background: var(--raised);
+}
+.market-meta .nav-icon,
+.review-stars .nav-icon {
+  display: inline-block;
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  vertical-align: text-bottom;
 }
 .review-editor textarea {
   box-sizing: border-box;

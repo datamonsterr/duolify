@@ -1,3 +1,4 @@
+import { Icon } from "../design/Icon";
 import { useEffect, useState } from "react";
 import { session } from "../accounts/session";
 import { useMobileLayout } from "../shell/AdaptiveLayouts";
@@ -641,7 +642,7 @@ export function NotesPage() {
                   fontSize: "32px",
                 }}
               >
-                📝
+                <Icon name="note" />
               </div>
               <h2
                 style={{
