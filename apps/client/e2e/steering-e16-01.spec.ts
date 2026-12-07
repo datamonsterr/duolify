@@ -252,7 +252,17 @@ test("E16-01 real API: pass, generate with Go once, preserve existing test", asy
       expect((await r.allHeaders()).authorization).toBe(headers.Authorization);
       expect(r.method()).toBe("GET");
     }
-    await page.getByLabel("Shadows", { exact: true }).check();
+    // A later Lesson test serves non-gating review questions first. A learner
+    // answers them like any other question, then reaches the Lesson's own.
+    const shadows = page.getByLabel("Shadows", { exact: true });
+    await expect(page.getByRole("radio").first()).toBeVisible();
+    while (!(await shadows.isVisible())) {
+      await expect(page.getByText("Review", { exact: true })).toBeVisible();
+      await page.getByRole("radio").first().check();
+      await page.getByRole("button", { name: "Check", exact: true }).click();
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+    }
+    await shadows.check();
     const answerRequest = page.waitForRequest(
       (r) => new URL(r.url()).pathname === `/v1/lessons/${id}/test/answer`,
     );
