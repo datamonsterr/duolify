@@ -63,9 +63,9 @@ test.describe("desktop 1280 by 800", () => {
     const streak = rail.getByRole("link", { name: "3 day streak" });
     const xp = rail.getByRole("link", { name: /Daily goal/ });
     const credits = rail.getByRole("link", { name: "120 credits" });
-    await expect(streak).toHaveText("3");
+    await expect(streak).toHaveText("3 day streak");
     await expect(xp).toContainText("23 / 46");
-    await expect(credits).toHaveText("120");
+    await expect(credits).toHaveText("120 credits");
     await expect(streak).toHaveAttribute("href", "/streak");
     await expect(xp).toHaveAttribute("href", "/streak");
     await expect(credits).toHaveAttribute("href", "/credits");

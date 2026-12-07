@@ -37,6 +37,11 @@ it("maps the same destination set and marks descendant pages without matching un
   expect(currentDestination("/notes/n_42")).toBe("notes");
   expect(currentDestination("/course/astronomy")).toBe("learn");
   expect(currentDestination("/credits/shop", true)).toBe("more");
+  // Phone: Marketplace and Moderation notices live under More, so the More tab is current there.
+  expect(currentDestination("/marketplace", true)).toBe("more");
+  expect(currentDestination("/marketplace/course-1", true)).toBe("more");
+  expect(currentDestination("/moderation/notices", true)).toBe("more");
+  expect(currentDestination("/marketplace")).toBeUndefined();
   expect(currentDestination("/courses/new")).toBe("courses");
   expect(currentDestination("/notes-other")).toBeUndefined();
   expect(screenForPath("/lesson/private-topic/test")).toBe("lesson_test");

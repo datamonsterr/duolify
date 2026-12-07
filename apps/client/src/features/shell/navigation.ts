@@ -56,6 +56,9 @@ export function currentDestination(
 ): Destination | undefined {
   if (path === "/" || at(path, "/course")) return "learn";
   if (path === "/more") return "more";
+  // Marketplace and Moderation notices are listed under More, so on a phone More is current there.
+  if (mobile && (at(path, "/marketplace") || at(path, "/moderation/notices")))
+    return "more";
   const destination = navigation.find((d) => d.to !== "/" && at(path, d.to));
   if (
     mobile &&

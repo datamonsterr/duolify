@@ -258,7 +258,7 @@ test("breakpoints and safe area reserve the full tab height at 200% text", async
     await expect(
       page.getByRole("group", { name: "Your progress" }),
     ).toBeVisible();
-    await expect(page.getByRole("complementary")).toHaveCount(
+    await expect(page.locator(".support-rail")).toHaveCount(
       width >= 1200 ? 1 : 0,
     );
   }

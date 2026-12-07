@@ -112,20 +112,24 @@ function useInputModality() {
 }
 
 /** Header, left: the active course and a way to change it; the brand until there is a course. */
-function CourseSwitcher() {
+function CourseSwitcher({ mobile }: { mobile: boolean }) {
   const { t } = useUiPreferences();
   const shell = useShellSession();
+  const path = useRouterState({ select: (state) => state.location.pathname });
   const { data } = useQuery({
     queryKey: ["courses"],
     queryFn: () => api.courses(),
     retry: false,
   });
-  const remembered = shell.courseId();
+  // The route is the source of truth; ShellSession remembers the course only after this render.
+  const routed = /^\/course\/([^/]+)\/?$/.exec(path)?.[1];
+  const remembered = routed ? decodeURIComponent(routed) : shell.courseId();
   const active =
     data?.find((course) => course.id === remembered) ??
     data?.find((course) => course.id === data.active_course_id) ??
     data?.[0];
-  if (!active) return <Brand to="/" />;
+  // The sidebar already carries the brand wherever it is visible (from 48rem).
+  if (!active) return mobile ? <Brand to="/" /> : null;
   return (
     <Link
       className="course-switcher"
@@ -133,9 +137,11 @@ function CourseSwitcher() {
       aria-label={`${active.title}, ${t("shell.switch_course")}`}
       onClick={() => trackNavigation("courses")}
     >
-      <Icon name="star" />
+      <span className="course-tile" aria-hidden="true">
+        <Icon name="courses" />
+      </span>
       <span>{active.title}</span>
-      <Icon name="chevron" />
+      <Icon name="chevron" className="switcher-chevron" />
     </Link>
   );
 }
@@ -211,7 +217,7 @@ export function AppShell() {
             <aside className="sidebar">
               <Brand to="/" />
               {!mobile && (
-                <nav aria-label={t("shell.main")}>
+                <nav className="sidebar-nav" aria-label={t("shell.main")}>
                   <div role="group" aria-label={t("shell.learning")}>
                     {learningNavigation.map((item) => (
                       <Fragment key={item.id}>
@@ -240,7 +246,7 @@ export function AppShell() {
               <SupportRail revision={path} />
             ) : (
               <header className="shell-header">
-                <CourseSwitcher />
+                <CourseSwitcher mobile={mobile} />
                 <HeaderStats revision={path} />
               </header>
             )}

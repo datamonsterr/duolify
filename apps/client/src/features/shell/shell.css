@@ -76,16 +76,16 @@
 .more-links a .badge {
   margin-inline-start: auto;
 }
-.sidebar nav[aria-label="Main"] {
+.sidebar nav.sidebar-nav {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
-.sidebar nav[aria-label="Main"] [role="group"] {
+.sidebar nav.sidebar-nav [role="group"] {
   display: grid;
   gap: var(--space-1);
 }
-.sidebar nav[aria-label="Main"] hr {
+.sidebar nav.sidebar-nav hr {
   inline-size: 100%;
   border: 0;
   border-block-start: 1px solid var(--line);
@@ -203,6 +203,33 @@ html:not([data-input="keyboard"]) .app-main h1:focus-visible {
 .row-chevron {
   margin-inline-start: auto;
 }
+/* The chevron points along the reading direction, so it mirrors in right-to-left. */
+:dir(rtl) .row-chevron,
+:dir(rtl) .switcher-chevron {
+  transform: scaleX(-1);
+}
+.course-tile {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: var(--space-8);
+  block-size: var(--space-8);
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.course-tile .nav-icon {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+}
+.header-stats.labelled {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+.header-stats.labelled .stat {
+  padding-inline: var(--space-1);
+  font-weight: var(--weight-heavy);
+}
 .shell-link,
 .shell-links a {
   display: inline-flex;
@@ -217,13 +244,21 @@ html:not([data-input="keyboard"]) .app-main h1:focus-visible {
   display: grid;
   gap: var(--space-3);
 }
+/* Phone More: one bordered list, rows split by dividers (board E22-UI01). */
 .more-links {
   display: grid;
-  gap: var(--space-1);
+  border: 1px solid var(--border-decorative);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 .more-links a {
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-width: 0;
+  border-radius: 0;
   color: var(--text);
+}
+.more-links a + a {
+  border-block-start: 1px solid var(--line);
 }
 .focused-frame {
   grid-template-columns: minmax(0, 1fr);
