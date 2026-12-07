@@ -453,11 +453,15 @@ async fn main() -> Result<()> {
     }
 
     // Emit analytics for each evaluated task
-    let posthog_host =
-        std::env::var("POSTHOG_HOST").unwrap_or_else(|_| "https://us.i.posthog.com".to_string());
-    let posthog_key = std::env::var("POSTHOG_API_KEY")
-        .or_else(|_| std::env::var("POSTHOG_KEY"))
-        .unwrap_or_default();
+    let (posthog_host, posthog_key) = resolve_posthog_config(
+        std::env::var("POSTHOG_HOST").ok(),
+        std::env::var("POSTHOG_API_KEY")
+            .or_else(|_| std::env::var("POSTHOG_KEY"))
+            .ok(),
+    );
+    if posthog_key.is_empty() {
+        eprintln!("warning: eval analytics disabled: PostHog API key is empty or unset");
+    }
 
     for (task, tr) in &report.task_reports {
         if let Err(err) = emit_eval_run_completed(
@@ -574,6 +578,17 @@ fn evidence_status(args: &[String]) -> Result<()> {
     Ok(())
 }
 
+const DEFAULT_POSTHOG_HOST: &str = "https://us.i.posthog.com";
+
+/// Empty or whitespace-only values (e.g. unset GitHub secrets) count as unset.
+fn resolve_posthog_config(host: Option<String>, key: Option<String>) -> (String, String) {
+    let clean = |v: Option<String>| v.map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+    (
+        clean(host).unwrap_or_else(|| DEFAULT_POSTHOG_HOST.to_string()),
+        clean(key).unwrap_or_default(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -594,6 +609,20 @@ mod tests {
                 checks: Vec::new(),
             })
             .collect()
+    }
+
+    #[test]
+    fn posthog_config_treats_empty_values_as_unset() {
+        let (h, k) = resolve_posthog_config(Some("  ".into()), Some("".into()));
+        assert_eq!(h, DEFAULT_POSTHOG_HOST);
+        assert_eq!(k, "");
+        let (h, k) = resolve_posthog_config(Some("".into()), Some(" key ".into()));
+        assert_eq!(h, DEFAULT_POSTHOG_HOST);
+        assert_eq!(k, "key");
+        let (h, _) = resolve_posthog_config(Some(" https://eu.i.posthog.com ".into()), None);
+        assert_eq!(h, "https://eu.i.posthog.com");
+        let (h, _) = resolve_posthog_config(None, None);
+        assert_eq!(h, DEFAULT_POSTHOG_HOST);
     }
 
     #[test]
