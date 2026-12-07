@@ -96,7 +96,7 @@ var standardActions = []string{"preview", "outline", "outline_replan", "lesson_c
 // tokens). course_outline has no skills, so it adds nothing. A test keeps the table in step with
 // the skills files.
 var routedPrefixTokens = map[string]int64{
-	"preview":        360,
+	"preview":        500,
 	"outline":        0,
 	"outline_replan": 200,
 	"lesson_content": 600,

@@ -96,6 +96,8 @@ type OutlineDraft struct {
 	Outline       Outline           `json:"outline"`
 	History       []OutlineSnapshot `json:"history"`
 	Confirmed     *ConfirmedOutline `json:"confirmed"`
+	// Clarifications are the Learner's answers to the preview's clarifying questions (LQ-4).
+	Clarifications []Clarification `json:"clarifications"`
 }
 
 type outlineInput struct {
@@ -195,6 +197,8 @@ func (s *Service) ServeOutlineHTTP(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case parts[1] == "confirm" && r.Method == "POST":
 			s.confirmOutline(w, r, owner, id)
+		case parts[1] == "clarifications" && r.Method == "POST":
+			s.answerClarification(w, r, owner, id)
 		case parts[1] == "confirmed" && r.Method == "GET":
 			rev, err := strconv.ParseInt(r.URL.Query().Get("expected_revision"), 10, 64)
 			if err != nil {
@@ -238,12 +242,12 @@ func (s *Service) ServeOutlineHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-const outlineColumns = `d.id::text,d.brief_revision::text,d.revision,d.outline,d.history,d.confirmed`
+const outlineColumns = `d.id::text,d.brief_revision::text,d.revision,d.outline,d.history,d.confirmed,d.clarifications`
 
 func scanOutline(row pgx.Row) (OutlineDraft, error) {
 	var d OutlineDraft
-	var raw, history, confirmed []byte
-	err := row.Scan(&d.ID, &d.BriefRevision, &d.Revision, &raw, &history, &confirmed)
+	var raw, history, confirmed, clarifications []byte
+	err := row.Scan(&d.ID, &d.BriefRevision, &d.Revision, &raw, &history, &confirmed, &clarifications)
 	if err != nil {
 		return d, err
 	}
@@ -252,6 +256,12 @@ func scanOutline(row pgx.Row) (OutlineDraft, error) {
 	}
 	if err = json.Unmarshal(history, &d.History); err != nil {
 		return d, err
+	}
+	if err = json.Unmarshal(clarifications, &d.Clarifications); err != nil {
+		return d, err
+	}
+	if d.Clarifications == nil {
+		d.Clarifications = []Clarification{}
 	}
 	if len(confirmed) > 0 {
 		err = json.Unmarshal(confirmed, &d.Confirmed)
@@ -325,7 +335,8 @@ func (s *Service) saveOutline(w http.ResponseWriter, r *http.Request, owner, id 
 	}
 	history, _ := json.Marshal(in.History)
 	if current.Revision != in.ExpectedRevision {
-		recovery, err := scanOutline(tx.QueryRow(ctx, `INSERT INTO outline_drafts AS d(learner_id,brief_revision,outline,history,is_recovery) VALUES($1::uuid,$2::uuid,$3,$4,true) RETURNING `+outlineColumns, owner, current.BriefRevision, raw, history))
+		kept, _ := json.Marshal(current.Clarifications)
+		recovery, err := scanOutline(tx.QueryRow(ctx, `INSERT INTO outline_drafts AS d(learner_id,brief_revision,outline,history,is_recovery,clarifications) VALUES($1::uuid,$2::uuid,$3,$4,true,$5) RETURNING `+outlineColumns, owner, current.BriefRevision, raw, history, kept))
 		if err != nil {
 			outlineError(w, 503)
 			return

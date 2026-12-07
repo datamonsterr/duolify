@@ -4,7 +4,12 @@ import { Button } from "../design/Button";
 import { ProposalDiff, type OutlineChange } from "../design/chat/ProposalDiff";
 import { quoteAPI, type ActionQuote } from "../pricing/quotes";
 import { trackGuidedUi, trackQuoteShown } from "../../lib/analytics";
-import type { OutlineDraft } from "./outline";
+import { useUiPreferences } from "../design/localization/Preferences";
+import type {
+  Clarification,
+  ClarifyingQuestion,
+  OutlineDraft,
+} from "./outline";
 
 type Operation = {
   kind: OutlineChange["kind"];
@@ -46,6 +51,23 @@ export interface ProposalService {
     action: "apply" | "discard" | "undo",
   ): Promise<{ proposal: Proposal; draft: OutlineDraft }>;
 }
+// Answers to the preview's clarifying questions (LQ-4). They are stored on the draft; they never
+// change the outline. The structure changes only through the quoted proposal an answer requests.
+export interface ClarifyService {
+  answer(draft: OutlineDraft, answer: Clarification): Promise<OutlineDraft>;
+  skip(draft: OutlineDraft, questionId: string): Promise<OutlineDraft>;
+}
+const clarifyPath = (draft: OutlineDraft) =>
+  `/v1/outline-drafts/${encodeURIComponent(draft.id)}/clarifications`;
+const clarifyApi: ClarifyService = {
+  answer: (draft, answer) =>
+    session.request(clarifyPath(draft), "POST", answer),
+  skip: (draft, questionId) =>
+    session.request(clarifyPath(draft), "POST", {
+      question_id: questionId,
+      skipped: true,
+    }),
+};
 const input = (draft: OutlineDraft, request: string) => ({
   draft_id: draft.id,
   expected_revision: draft.revision,
@@ -103,13 +125,19 @@ export function OutlineChat({
   onDraft,
   onReload,
   service = api,
+  questions = [],
+  clarify = clarifyApi,
 }: {
   draft: OutlineDraft;
   dirty: boolean;
   onDraft: (draft: OutlineDraft) => void;
   onReload?: () => Promise<void>;
   service?: ProposalService;
+  questions?: ClarifyingQuestion[];
+  clarify?: ClarifyService;
 }) {
+  const { t } = useUiPreferences();
+  const [open, setOpen] = useState(questions);
   const key = recoveryKey(draft.id);
   const [saved] = useState(() => restore(key));
   const [request, setRequest] = useState(saved.request ?? "");
@@ -189,6 +217,39 @@ export function OutlineChat({
       remember(key, { request, proposalId: proposal.id });
     });
   }
+  async function answer(question: ClarifyingQuestion, option: string) {
+    if (dirty) return;
+    await run(async () => {
+      try {
+        await clarify.answer(draft, {
+          question_id: question.question_id,
+          question: question.text,
+          answer: option,
+        });
+      } catch {
+        setError(t("outline.clarify.error"));
+        return;
+      }
+      setOpen((current) =>
+        current.filter((q) => q.question_id !== question.question_id),
+      );
+      // The answer becomes an ordinary outline-chat request: quote, consent, proposal, Apply.
+      const text = `${question.text} ${option}`.slice(0, 1000);
+      setRequest(text);
+      setProposal(undefined);
+      setQuote(undefined);
+      remember(key, { request: text });
+      setQuote(await service.quote(draft, text));
+      setQuoteRevision(draft.revision);
+    });
+  }
+  async function skipAll() {
+    await run(async () => {
+      for (const question of open)
+        await clarify.skip(draft, question.question_id);
+      setOpen([]);
+    });
+  }
   const names = new Map(
     (proposal?.base_outline ?? draft.outline).flatMap(
       (u) =>
@@ -205,6 +266,38 @@ export function OutlineChat({
         Ask for a suggestion, then review its diff. Apply, Discard and Undo are
         free.
       </p>
+      {open.length > 0 && (
+        <section aria-label={t("outline.clarify.title")}>
+          <h4>{t("outline.clarify.title")}</h4>
+          <p>{t("outline.clarify.help")}</p>
+          {open.map((question) => (
+            <div
+              key={question.question_id}
+              role="group"
+              aria-label={question.text}
+            >
+              <p>{question.text}</p>
+              {question.options.map((option) => (
+                <Button
+                  key={option}
+                  variant="quiet"
+                  disabled={busy || dirty}
+                  onClick={() => void answer(question, option)}
+                >
+                  {option}
+                </Button>
+              ))}
+            </div>
+          ))}
+          <Button
+            variant="quiet"
+            disabled={busy || dirty}
+            onClick={() => void skipAll()}
+          >
+            {t("outline.clarify.skip")}
+          </Button>
+        </section>
+      )}
       <label>
         Ask for an outline change
         <textarea

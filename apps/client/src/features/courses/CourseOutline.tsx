@@ -1,6 +1,6 @@
 import { LessonEstimateChip } from "./LessonEstimateChip";
 import type { LessonLength } from "./lessonLength";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../design/Button";
 import { OutlineChat } from "./OutlineChat";
 import { ResponsivePanel } from "../design/sheet/ResponsivePanel";
@@ -15,6 +15,7 @@ import {
   validOutline,
   readWorkingOutline,
   writeWorkingOutline,
+  type ClarifyingQuestion,
   type ConfirmedOutline,
   type OutlineConflict,
   type OutlineDraft,
@@ -30,6 +31,7 @@ export function CourseOutline({
   onSaved,
   onConfirmed,
   service = outlineApi,
+  questions = [],
 }: {
   briefRevision: string;
   /** The brief's lesson length, for the Credit estimate shown before confirming. */
@@ -40,6 +42,8 @@ export function CourseOutline({
   onSaved?: (draft: OutlineDraft) => void;
   onConfirmed?: (snapshot: ConfirmedOutline) => void;
   service?: OutlineService;
+  // The preview's clarifying questions (LQ-4), shown in the outline chat.
+  questions?: ClarifyingQuestion[];
 }) {
   const [working] = useState(() => readWorkingOutline(briefRevision));
   const [draft, setDraft] = useState(working ? working.draft : initialDraft);
@@ -123,6 +127,14 @@ export function CourseOutline({
       setBusy(false);
     }
   }
+  // The questions are answered in the outline chat, which needs a saved draft. Saving the
+  // untouched sample is free, so it happens once when there is something to ask.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    if (questions.length > 0 && !draft) setTimeout(() => void persist(), 0);
+  });
   async function recover(next: OutlineDraft) {
     if (busy) return;
     setBusy(true);
@@ -250,6 +262,7 @@ export function CourseOutline({
               key={draft.id}
               draft={draft}
               dirty={dirty || busy || !!conflict}
+              questions={questions}
               onDraft={loadDraft}
               onReload={async () => {
                 const latest = await service.latest(briefRevision);

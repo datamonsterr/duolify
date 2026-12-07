@@ -8,7 +8,7 @@ import { sendCommand } from "../lesson-player/bridge";
 import { briefFields, type BriefRevision } from "./brief";
 import { useUiPreferences } from "../design/localization/Preferences";
 import { CourseCreate } from "./CourseCreate";
-import type { ConfirmedOutline } from "./outline";
+import type { ClarifyingQuestion, ConfirmedOutline } from "./outline";
 import { CourseOutline } from "./CourseOutline";
 import {
   outlineApi,
@@ -36,6 +36,8 @@ export type Preview = {
     narration: string;
     duration_ms: number;
   }[];
+  // 0 to 3 questions; absent when the brief settles the outline (LQ-4).
+  clarifying_questions?: ClarifyingQuestion[];
 };
 interface PreviewService {
   wallet?(): Promise<{
@@ -287,6 +289,7 @@ export function CoursePreview({
           <CourseOutline
             briefRevision={revision.id}
             lessonLength={lengthFromBrief(revision.brief.lesson_length)}
+            questions={preview?.clarifying_questions ?? []}
             initialValue={editor.value}
             initialDraft={editor.draft}
             onConfirmed={(snapshot) => {

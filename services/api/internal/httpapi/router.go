@@ -554,6 +554,11 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			return
 		}
 		preparer.PreviewEvent(finishCtx, owner, "course_preview_viewed", request, job.ID, time.Since(started).Milliseconds())
+		if shown, ok := deps.CourseBrief.(interface {
+			ClarifyShown(context.Context, string, int)
+		}); ok {
+			shown.ClarifyShown(finishCtx, owner, len(response.GetClarifyingQuestions()))
+		}
 		body, err := (protojson.MarshalOptions{UseProtoNames: true}).Marshal(response)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "invalid engine response"})

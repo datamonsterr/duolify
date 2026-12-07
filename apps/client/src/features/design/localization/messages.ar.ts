@@ -576,4 +576,9 @@ export const ar: Record<MessageId, Message> = {
   "lt.review_label": "مراجعة",
   "lt.review_note": "من درس سابق. لا تُحتسب ضمن النجاح.",
   "lt.review_no_effect": "لا تأثير على النجاح.",
+  "outline.clarify.title": "بضعة أسئلة سريعة",
+  "outline.clarify.help": "اضغط على إجابة. لا يتغير مخططك إلا عند تطبيقه.",
+  "outline.clarify.skip": "تخطَّ الأسئلة",
+  "outline.clarify.save_first": "احفظ مخططك لتتمكن من الإجابة.",
+  "outline.clarify.error": "تعذّر حفظ إجابتك. مخططك محفوظ؛ حاول مرة أخرى.",
 };

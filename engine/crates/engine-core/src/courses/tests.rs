@@ -184,6 +184,74 @@ fn preview_slides_follow_the_structured_output_schema_without_topic_ids() {
     assert_eq!(super::check_preview(&sample.to_string()), Ok(()));
 }
 
+fn preview_with(questions: serde_json::Value) -> String {
+    serde_json::json!({"title":"Sample","description":"d","units":[{"title":"Unit","lessons":[{"title":"Lesson","goal":"Learn"}]}],
+        "slides":[{"html":"<div id=\"root\">Example</div>","narration":"Example","duration_ms":5000}],
+        "clarifying_questions": questions})
+    .to_string()
+}
+
+#[test]
+fn preview_schema_requires_clarifying_questions_capped_at_three_with_four_options() {
+    let schema = &crate::structured::response_format("preview").unwrap()["json_schema"]["schema"];
+    assert_eq!(schema["additionalProperties"], false);
+    assert!(
+        schema["required"]
+            .as_array()
+            .unwrap()
+            .contains(&serde_json::json!("clarifying_questions"))
+    );
+    let q = &schema["properties"]["clarifying_questions"];
+    assert_eq!(q["type"], "array");
+    let item = &q["items"];
+    assert_eq!(item["additionalProperties"], false);
+    for field in ["question_id", "text", "options"] {
+        assert!(
+            item["required"]
+                .as_array()
+                .unwrap()
+                .contains(&serde_json::json!(field))
+        );
+    }
+    assert_eq!(item["properties"]["options"]["type"], "array");
+}
+
+#[test]
+fn preview_clarifying_questions_are_optional_and_bounded() {
+    // Omitted or empty when the brief settles the outline.
+    let none = serde_json::json!({"title":"Sample","description":"d","units":[{"title":"Unit","lessons":[{"title":"Lesson","goal":"Learn"}]}],
+        "slides":[{"html":"<div id=\"root\">Example</div>","narration":"Example","duration_ms":5000}]});
+    assert_eq!(super::check_preview(&none.to_string()), Ok(()));
+    assert_eq!(
+        super::check_preview(&preview_with(serde_json::json!([]))),
+        Ok(())
+    );
+    let q = |id: &str, n: usize| {
+        serde_json::json!({"question_id": id, "text": "How much do you know?",
+            "options": (0..n).map(|i| format!("option {i}")).collect::<Vec<_>>()})
+    };
+    let three = serde_json::json!([q("a", 2), q("b", 4), q("c", 3)]);
+    assert_eq!(super::check_preview(&preview_with(three)), Ok(()));
+    let four = serde_json::json!([q("a", 2), q("b", 2), q("c", 2), q("d", 2)]);
+    assert!(
+        super::check_preview(&preview_with(four))
+            .unwrap_err()
+            .contains("clarifying_questions")
+    );
+    let five_options = serde_json::json!([q("a", 5)]);
+    assert!(super::check_preview(&preview_with(five_options)).is_err());
+    let one_option = serde_json::json!([q("a", 1)]);
+    assert!(super::check_preview(&preview_with(one_option)).is_err());
+    let dup = serde_json::json!([q("a", 2), q("a", 2)]);
+    assert!(super::check_preview(&preview_with(dup)).is_err());
+    let blank = serde_json::json!([{"question_id":"a","text":" ","options":["x","y"]}]);
+    assert!(super::check_preview(&preview_with(blank)).is_err());
+    let blank_option = serde_json::json!([{"question_id":"a","text":"Q?","options":["x",""]}]);
+    assert!(super::check_preview(&preview_with(blank_option)).is_err());
+    let not_array = serde_json::json!("ask me");
+    assert!(super::check_preview(&preview_with(not_array)).is_err());
+}
+
 struct PreviewFixture(bool);
 #[async_trait::async_trait]
 impl crate::LlmProvider for PreviewFixture {

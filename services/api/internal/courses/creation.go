@@ -204,7 +204,15 @@ func (s *Service) ServeCreationHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		outline.Units = append(outline.Units, unit)
 	}
-	request := &enginev1.GenerateCourseOutlineRequest{Topic: brief.Topic, Learner: profile, Brief: brief.proto(), EditedOutline: outline, OutlineRevision: snapshot.Revision, DraftId: snapshot.DraftID}
+	// The Learner's answers to the preview's clarifying questions go to the planner as data; a
+	// Learner who skipped every question sends none.
+	var answers []byte
+	var clarified []Clarification
+	if tx.QueryRow(ctx, `SELECT clarifications FROM outline_drafts WHERE id=$1::uuid`, in.DraftID).Scan(&answers) != nil || json.Unmarshal(answers, &clarified) != nil {
+		outlineError(w, 503)
+		return
+	}
+	request := &enginev1.GenerateCourseOutlineRequest{Topic: brief.Topic, Learner: profile, Brief: brief.proto(), EditedOutline: outline, OutlineRevision: snapshot.Revision, DraftId: snapshot.DraftID, Clarifications: clarificationsProto(clarified)}
 	raw, err := protojson.Marshal(request)
 	if err != nil {
 		outlineError(w, 400)

@@ -14,6 +14,18 @@ export type OutlineDraft = {
   outline: Outline;
   history: OutlineSnapshot[];
   confirmed: ConfirmedOutline | null;
+  // The Learner's answers to the preview's clarifying questions (LQ-4).
+  clarifications?: Clarification[];
+};
+export type Clarification = {
+  question_id: string;
+  question: string;
+  answer: string;
+};
+export type ClarifyingQuestion = {
+  question_id: string;
+  text: string;
+  options: string[];
 };
 export type OutlineConflict = { current: OutlineDraft; recovery: OutlineDraft };
 type WorkingOutline = {

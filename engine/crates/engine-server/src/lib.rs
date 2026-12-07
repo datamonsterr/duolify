@@ -445,6 +445,25 @@ fn outline(c: &Completion) -> Result<pb::CourseOutline, Status> {
             .collect(),
     })
 }
+/// The preview's clarifying questions (LQ-4), already bounded by `courses::check_preview`.
+fn clarifying_questions(c: &Completion) -> Vec<pb::ClarifyingQuestion> {
+    content(c)
+        .ok()
+        .and_then(|v| v["clarifying_questions"].as_array().cloned())
+        .into_iter()
+        .flatten()
+        .map(|q| pb::ClarifyingQuestion {
+            question_id: q["question_id"].as_str().unwrap_or_default().into(),
+            text: q["text"].as_str().unwrap_or_default().into(),
+            options: q["options"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|o| o.as_str().map(str::to_owned))
+                .collect(),
+        })
+        .collect()
+}
 /// `require_topics`: lesson Slides must teach a Topic; Course preview samples are standalone
 /// examples (the `course_preview` schema has no `topic_ids`).
 fn slides(c: &Completion, require_topics: bool) -> Result<Vec<pb::Slide>, Status> {
@@ -1578,6 +1597,11 @@ impl EngineService for Service {
             unavailable: sample_outline.is_none(),
             sample_outline,
             example_slides,
+            clarifying_questions: outcome
+                .completion
+                .as_ref()
+                .map(clarifying_questions)
+                .unwrap_or_default(),
             usage: outcome.completion.as_ref().and_then(usage),
             attempts,
         }))

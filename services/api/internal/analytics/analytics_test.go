@@ -1420,3 +1420,73 @@ func TestReviewQuestionAnsweredCarriesIdsAndFlagOnly(t *testing.T) {
 		t.Fatalf("closed projection mismatch: %v", p)
 	}
 }
+
+func TestOutlineClarifyEventsReachPostHogWithoutPrivateText(t *testing.T) {
+	var mu sync.Mutex
+	var received []map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Batch []map[string]any `json:"batch"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		mu.Lock()
+		received = append(received, body.Batch...)
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	id := "11111111-1111-4111-8111-111111111111"
+	events, err := NewWithOptions("fixture-only", server.URL, Options{Consent: allowConsent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	private := map[string]any{"question": "private question text", "answer": "private answer", "text": "private clarification", "clarifications": []any{"private"}}
+	shown := map[string]any{"question_count": 2}
+	answered := map[string]any{"question_id": "prior", "skipped": false}
+	skipped := map[string]any{"question_id": "result", "skipped": true}
+	for _, in := range []struct {
+		event string
+		props map[string]any
+	}{{"outline_clarify_shown", shown}, {"outline_clarify_answered", answered}, {"outline_clarify_answered", skipped}} {
+		if !allowlisted(in.event) {
+			t.Fatal("event missing from catalogue", in.event)
+		}
+		props := map[string]any{"source": "api", "platform": "web", "app_version": "development"}
+		for k, v := range in.props {
+			props[k] = v
+		}
+		for k, v := range private {
+			props[k] = v
+		}
+		if err = events.Capture(id, in.event, props); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = events.Close(); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(received) != 3 {
+		t.Fatalf("PostHog delivery %v", received)
+	}
+	for _, event := range received {
+		raw, _ := json.Marshal(event)
+		if strings.Contains(string(raw), "private") {
+			t.Fatal("private text leaked", string(raw))
+		}
+		p := event["properties"].(map[string]any)
+		switch event["event"] {
+		case "outline_clarify_shown":
+			if p["question_count"] != float64(2) || p["question_id"] != nil {
+				t.Fatal("shown properties", p)
+			}
+		case "outline_clarify_answered":
+			if p["question_id"] == nil || p["skipped"] == nil || p["question_count"] != nil {
+				t.Fatal("answered properties", p)
+			}
+		}
+	}
+}

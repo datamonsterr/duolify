@@ -594,11 +594,16 @@ async fn evaluate_preview(input: &serde_json::Value) -> Result<String> {
         engine_core::courses::validate_preview,
     )
     .await?;
+    let preview = outcome
+        .completion
+        .as_ref()
+        .and_then(|c| serde_json::from_str::<serde_json::Value>(&c.text).ok());
     Ok(serde_json::json!({
         "delivered": outcome.completion.is_some(),
         "attempt_count": outcome.attempts.len(),
         "fallback_used": outcome.attempts.iter().any(|a| a.fallback_used),
-        "preview": outcome.completion.and_then(|c| serde_json::from_str::<serde_json::Value>(&c.text).ok())
+        "clarifying_question_count": preview.as_ref().and_then(|p| p["clarifying_questions"].as_array()).map_or(0, Vec::len),
+        "preview": preview
     })
     .to_string())
 }
