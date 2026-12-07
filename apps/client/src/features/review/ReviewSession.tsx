@@ -109,7 +109,7 @@ export function ReviewSession() {
 
   if (!resolved) {
     return (
-      <p role="status" className="review-complete">
+      <p role="status" aria-busy="true" className="review-complete">
         {t("daily_review.loading")}
       </p>
     );
@@ -121,7 +121,7 @@ export function ReviewSession() {
 
   if (loading) {
     return (
-      <p role="status" className="review-complete">
+      <p role="status" aria-busy="true" className="review-complete">
         {t("daily_review.loading")}
       </p>
     );
@@ -130,7 +130,9 @@ export function ReviewSession() {
   if (loadError) {
     return (
       <div className="review-complete">
-        <p role="alert">{t("daily_review.error")}</p>
+        <p role="alert" className="review-error">
+          {t("daily_review.error")}
+        </p>
         <AppLink href="/" className="btn">
           {t("daily_review.back_home")}
         </AppLink>
@@ -142,7 +144,7 @@ export function ReviewSession() {
     return (
       <div className="review-complete">
         <Mascot state="celebrate" size={140} appearance={appearance} labelled />
-        <h2>{t("daily_review.complete_title")}</h2>
+        <h1>{t("daily_review.complete_title")}</h1>
         <p>
           {t("daily_review.complete_summary", {
             correct: correctCount,
@@ -165,7 +167,7 @@ export function ReviewSession() {
   if (!sessionId || !currentQuestion) {
     return (
       <div className="review-complete">
-        <h2>{t("daily_review.empty_title")}</h2>
+        <h1>{t("daily_review.empty_title")}</h1>
         <p>{t("daily_review.empty_body")}</p>
         <AppLink href="/" className="btn">
           {t("daily_review.back_home")}
@@ -272,6 +274,10 @@ export function ReviewSession() {
         aria-valuemin={0}
         aria-valuemax={Math.max(total, 1)}
         aria-valuenow={answeredCount}
+        aria-valuetext={t("daily_review.progress", {
+          answered: answeredCount,
+          total,
+        })}
       >
         <div
           className="review-progress-fill"
@@ -322,7 +328,7 @@ export function ReviewSession() {
               .filter(Boolean)
               .join(" ");
             return (
-              <label key={choice} className={cls}>
+              <label key={`${idx}-${choice}`} className={cls}>
                 <input
                   type="radio"
                   name="review-choice"

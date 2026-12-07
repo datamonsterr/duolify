@@ -180,6 +180,31 @@ describe("ReviewSession landmarks", () => {
   });
 });
 
+describe("ReviewSession semantics", () => {
+  it("uses h1 for the empty state and marks loading as busy", async () => {
+    setRetentionReviewEnabledForTest(true);
+    vi.spyOn(session, "request").mockResolvedValue({
+      session_id: null,
+      due_count: 0,
+      total: 0,
+      answered: 0,
+      correct: 0,
+      completed: false,
+      questions: [],
+    });
+    render(withQuery(<ReviewSession />));
+    expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+    expect(await screen.findByRole("heading", { level: 1 })).toBeVisible();
+  });
+
+  it("styles the load error alert", async () => {
+    setRetentionReviewEnabledForTest(true);
+    vi.spyOn(session, "request").mockRejectedValue(new Error("boom"));
+    render(withQuery(<ReviewSession />));
+    expect(await screen.findByRole("alert")).toHaveClass("review-error");
+  });
+});
+
 describe("ReviewSession safety", () => {
   it("does not start a session while the flag is off", async () => {
     setRetentionReviewEnabledForTest(false);

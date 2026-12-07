@@ -21,14 +21,25 @@
   min-block-size: var(--size-target);
   padding: 0 var(--space-4);
   border-radius: var(--radius-md);
-  border: 2px solid var(--border-decorative);
+  border: 2px solid var(--line);
   background: var(--surface);
   color: var(--text);
+  cursor: pointer;
   font-size: var(--font-size-caption);
   font-weight: var(--weight-strong);
   transition:
     background-color var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard);
+}
+
+.confidence-btn:hover:not(:disabled),
+.confidence-btn:active:not(:disabled) {
+  background: var(--info-bg);
+  border-color: var(--focus);
+}
+
+.confidence-btn:disabled {
+  cursor: default;
 }
 
 .confidence-btn.active {
@@ -68,9 +79,9 @@
   justify-content: space-between;
   gap: var(--space-4);
   flex-wrap: wrap;
-  padding: var(--space-4);
+  padding: var(--space-6);
   margin-block: var(--space-4);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   border: 2px solid var(--border-decorative);
   background: var(--surface);
 }
@@ -161,7 +172,7 @@
   gap: var(--space-3);
   min-block-size: var(--size-target);
   padding: var(--space-3) var(--space-4);
-  border: 2px solid var(--border-decorative);
+  border: 2px solid var(--line);
   border-block-end-width: var(--size-card-depth);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -169,6 +180,31 @@
   font-size: var(--font-size-body);
   font-weight: var(--weight-strong);
   cursor: pointer;
+}
+
+.review-choice:has(input:focus-visible) {
+  outline: var(--size-focus-width) solid var(--focus);
+  outline-offset: var(--size-focus-offset);
+}
+
+.review-choice:has(input:disabled),
+.review-choice:has(input:disabled) input {
+  cursor: default;
+}
+
+.review-choice.selected .review-choice-num {
+  border-color: var(--focus);
+  color: var(--info);
+}
+
+.review-choice.good .review-choice-num {
+  border-color: var(--lime-edge);
+  color: var(--success);
+}
+
+.review-choice.wrong .review-choice-num {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .review-choice.selected {
@@ -224,6 +260,19 @@
 .review-feedback.bad {
   background: var(--danger-bg);
   color: var(--danger);
+}
+
+.review-feedback p {
+  color: inherit;
+}
+
+.review-error {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: var(--weight-strong);
 }
 
 .review-footer {
