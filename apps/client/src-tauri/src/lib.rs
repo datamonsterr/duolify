@@ -15,7 +15,31 @@ pub fn secure_store_error() -> String {
     "Secure credential store is locked or unavailable".to_string()
 }
 
-pub fn map_mobile_keyring_store_error<E: std::fmt::Display>(_err: E) -> String {
+/// Tag that makes the underlying keychain failure greppable in the device log.
+pub const SECURE_STORE_LOG_TAG: &str = "duolify-secure-store:";
+
+/// Diagnostic line for the device log. Never returned to the webview.
+pub fn secure_store_diagnostic<E: std::fmt::Display>(err: E) -> String {
+    format!("{SECURE_STORE_LOG_TAG} {err}")
+}
+
+#[cfg(target_os = "ios")]
+fn log_secure_store_diagnostic(line: &str) {
+    eprintln!("{line}");
+    if let Ok(msg) = std::ffi::CString::new(line.replace('\0', "")) {
+        // SAFETY: both pointers are valid NUL-terminated strings for the call.
+        unsafe { libc::syslog(libc::LOG_ERR, c"%s".as_ptr(), msg.as_ptr()) };
+    }
+}
+
+#[cfg(not(target_os = "ios"))]
+fn log_secure_store_diagnostic(line: &str) {
+    eprintln!("{line}");
+}
+
+/// Maps a mobile keyring failure to the generic user-facing string, logging the cause.
+pub fn map_mobile_keyring_store_error<E: std::fmt::Display>(err: E) -> String {
+    log_secure_store_diagnostic(&secure_store_diagnostic(err));
     secure_store_error()
 }
 
@@ -355,6 +379,18 @@ mod tests {
             "keystore failure",
         ));
         assert_eq!(err_fmt, secure_store_error());
+    }
+
+    #[test]
+    fn mobile_keyring_store_error_diagnostic_keeps_underlying_cause() {
+        let detail = secure_store_diagnostic("errSecMissingEntitlement (-34018)");
+        assert!(detail.starts_with(SECURE_STORE_LOG_TAG));
+        assert!(detail.contains("-34018"));
+        // The user-facing string stays generic.
+        assert_eq!(
+            map_mobile_keyring_store_error("errSecMissingEntitlement (-34018)"),
+            secure_store_error()
+        );
     }
 
     #[test]

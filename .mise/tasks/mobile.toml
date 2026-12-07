@@ -30,7 +30,15 @@ export VITE_MOBILE_PLATFORM=ios
 pnpm tauri ios init --ci
 # Regeneration with a warm Cargo cache can otherwise omit CFBundleURLTypes.
 cargo clean --manifest-path src-tauri/Cargo.toml -p tauri-plugin-deep-link
-pnpm tauri ios build --ci --debug --no-sign --target aarch64-sim
+# A simulator app with no signature has no entitlements, so every keychain call fails with
+# errSecMissingEntitlement (-34018). Declare a keychain group and ad-hoc sign at build time
+# ("Sign to Run Locally"); re-signing the finished .app is refused by SpringBoard.
+ents=$(find src-tauri/gen/apple -name '*.entitlements' -not -path '*/build/*' -print -quit)
+test -n "$ents"
+/usr/libexec/PlistBuddy -c 'Delete :keychain-access-groups' "$ents" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c 'Add :keychain-access-groups array' -c 'Add :keychain-access-groups:0 string $(AppIdentifierPrefix)app.duolify.client' "$ents"
+cat "$ents"
+pnpm tauri ios build --ci --debug --no-sign --target aarch64-sim -- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS="$PWD/$ents"
 app=$(find src-tauri/gen/apple/build -name 'Duolify.app' -type d -print -quit)
 test -n "$app"
 if ! /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes' "$app/Info.plist" 2>/dev/null | grep -q duolify; then
@@ -39,6 +47,8 @@ if ! /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes' "$app/Info.plist" 2>/d
   /usr/libexec/PlistBuddy -c 'Add :CFBundleURLTypes array' -c 'Add :CFBundleURLTypes:0 dict' -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes array' -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string duolify' "$app/Info.plist"
 fi
 /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes' "$app/Info.plist" | grep -q duolify
+# Evidence for the keychain entitlements the simulator app actually carries.
+codesign -d --entitlements :- "$app" || true
 '''
 
 ["client:mobile-test"]
@@ -139,7 +149,13 @@ app=$(find src-tauri/gen/apple/build -name 'Duolify.app' -type d -print -quit)
 test -n "$app"
 xcrun simctl install "$udid" "$app"
 # The XCTest driver occasionally fails to start on a cold runner; retry once.
-mise run client:mobile-test -- maestro/ios-launch.yaml || { sleep 20; exec mise run client:mobile-test -- maestro/ios-launch.yaml; }
+status=0
+mise run client:mobile-test -- maestro/ios-launch.yaml || { sleep 20; mise run client:mobile-test -- maestro/ios-launch.yaml; } || status=$?
+# Keychain failures are logged by the app under a fixed tag; keep them with the screenshots.
+mkdir -p mobile-screens
+xcrun simctl spawn "$udid" log show --last 10m --predicate 'eventMessage CONTAINS "duolify-secure-store"' > mobile-screens/ios-secure-store.log 2>&1 || true
+cat mobile-screens/ios-secure-store.log
+exit "$status"
 '''
 
 ["client:android-free-disk"]

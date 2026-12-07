@@ -1,10 +1,10 @@
 appId: app.duolify.client
 ---
-# The unsigned simulator build cannot open a session yet (the account check shows
-# "Could not open your account"), so this flow records the launch screen only.
 - launchApp:
     clearState: true
+# The status bar text matches any regex, so wait for the welcome page itself.
 - extendedWaitUntil:
-    visible: ".+"
-    timeout: 30000
+    visible: "Learn any topic.*"
+    timeout: 60000
+- assertNotVisible: "Could not open your account.*"
 - takeScreenshot: ios-launch
