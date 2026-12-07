@@ -208,7 +208,6 @@ export function LessonTest({
   const [submittedConfidence, setSubmittedConfidence] =
     useState<ConfidenceLevel>("none");
   const confidenceTapEnabled = useConfidenceTapEnabled();
-  const { t } = useUiPreferences();
   const [feedback, setFeedback] = useState<AnswerResult | null>(null);
   const [pendingOffline, setPendingOffline] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
