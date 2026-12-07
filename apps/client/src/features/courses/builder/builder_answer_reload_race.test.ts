@@ -249,4 +249,40 @@ describe("builder answers survive a reload during queued saves (#528)", () => {
     await reload(server);
     expect(server.head().answers.character_id).toBe("a");
   });
+
+  it("a step that drains queued edits leaves nothing for the saves behind it to resend", async () => {
+    const server = fakeServer();
+    const page = server.page();
+    const live = store(page.request);
+    await live.load();
+    server.hold(true);
+    void live.save({ notes: "slow" }).catch(() => {});
+    await tick();
+    const step = live.step("confirm-details");
+    const a = live.save({ character_id: "a" });
+    const b = live.save({ character_id: "b" });
+    server.hold(false);
+    server.puts[0].release();
+    await step;
+    const afterStep = server.puts.length;
+    await Promise.all([a, b]);
+    expect(server.puts.length, "no write after the step").toBe(afterStep);
+    expect(server.head().answers.character_id).toBe("b");
+  });
+
+  it("forgets edits made before a load the server refuses", async () => {
+    const server = fakeServer();
+    let refuse = true;
+    const page = server.page();
+    const live = store(async <T>(...args: Parameters<typeof page.request>) => {
+      if (refuse && args[1] === "GET") throw { status: 401 };
+      return page.request<T>(...args);
+    });
+    await expect(live.save({ notes: "draft" })).rejects.toThrow();
+    refuse = false;
+    await live.load();
+    await live.flush();
+    expect(server.head().answers.notes).toBeUndefined();
+    expect(live.pendingAnswers()).toEqual({});
+  });
 });

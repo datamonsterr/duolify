@@ -136,6 +136,8 @@ export function createBuilderSessionStore({
   // Which save last journaled each queued field: a write takes over only the fields it owns.
   const owners = new Map<string, number>();
   let saves = 0;
+  // Saves up to this number were sent by a drain; they need not write again when their turn comes.
+  let drained = 0;
   // Edits made before the first snapshot loads; journaled with it.
   let early: Record<string, unknown> | undefined;
   const remember = (
@@ -156,6 +158,11 @@ export function createBuilderSessionStore({
     write(key, cached);
     return structuredClone(session);
   };
+  const forget = () => {
+    cached = null;
+    early = undefined;
+    owners.clear();
+  };
   // Journal an edit before it waits for its turn in the queue (#528).
   const enqueue = (answers: Record<string, unknown>) => {
     const id = ++saves;
@@ -174,7 +181,7 @@ export function createBuilderSessionStore({
     } catch (error) {
       const status = statusOf(error);
       if (status === 404 || status === 401 || status === 403) {
-        cached = null;
+        forget();
         write(key, null);
         return null;
       }
@@ -213,7 +220,7 @@ export function createBuilderSessionStore({
           if (canonical) remember(canonical, { ...pending, conflicted: true });
         }
       } else if ([401, 403, 404].includes(statusOf(error))) {
-        cached = null;
+        forget();
         write(key, null);
       }
       throw error;
@@ -260,11 +267,13 @@ export function createBuilderSessionStore({
       conflict = error;
     }
     const queued = cached?.queued;
-    if (queued && (!cached?.pending || cached.pending.conflicted))
+    if (queued && (!cached?.pending || cached.pending.conflicted)) {
+      drained = saves;
       head = await writeAnswers(
         queued,
         new Map(Object.keys(queued).map((field) => [field, owners.get(field)])),
       );
+    }
     if (conflict) throw conflict;
     return head;
   }
@@ -314,7 +323,7 @@ export function createBuilderSessionStore({
       return serialize(async () => {
         if (!cached) await load();
         if (!cached) throw new Error("Builder session unavailable");
-        if (!isLatest()) return cached.session;
+        if (!isLatest() || id <= drained) return cached.session;
         if (cached.pending && !cached.pending.conflicted) {
           try {
             await flush();
