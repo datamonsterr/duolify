@@ -48,9 +48,7 @@ test(
     await expect(streak.getByText("day streak")).toBeVisible();
     await expect(streak.getByText("Today is done")).toBeVisible();
     // The sidebar block shows the same streak, not an example.
-    const stats = page
-      .locator(".sidebar")
-      .getByRole("group", { name: "Your progress" });
+    const stats = page.getByRole("group", { name: "Your progress" });
     await expect(
       stats.getByRole("link", { name: "1 day streak" }),
     ).toBeVisible();

@@ -89,7 +89,8 @@ for (const { name, width, height } of viewports) {
             return Math.round(r.top + r.height / 2);
           }),
       );
-      expect(centers.length).toBeGreaterThanOrEqual(4);
+      // Stats live in the shell header now, not as toolbar chips.
+      expect(centers.length).toBeGreaterThanOrEqual(3);
       expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(
         2,
       );
@@ -100,7 +101,7 @@ for (const { name, width, height } of viewports) {
       expect(box.y + box.height).toBeLessThanOrEqual(height);
     });
 
-    test("streak and credits show once: sidebar on desktop, toolbar chips on phone", async ({
+    test("streak and credits show once: support rail from 1200, header below, never toolbar chips", async ({
       page,
     }) => {
       await seed(page, [course("a")]);
@@ -108,18 +109,15 @@ for (const { name, width, height } of viewports) {
       const toolbar = page.getByRole("toolbar", { name: "Courses" });
       await expect(toolbar).toBeVisible();
       const chips = toolbar.getByRole("link", { name: /streak|credits/i });
-      if (width >= 768) {
-        await expect(chips).toHaveCount(0);
-        const stats = page.getByRole("group", { name: "Your progress" });
-        await expect(
-          stats.getByRole("link", { name: /streak/i }),
-        ).toBeVisible();
-        await expect(
-          stats.getByRole("link", { name: /credits/i }),
-        ).toBeVisible();
-      } else {
-        await expect(chips).toHaveCount(2);
-      }
+      await expect(chips).toHaveCount(0);
+      const stats = page.getByRole("group", { name: "Your progress" });
+      await expect(stats.getByRole("link", { name: /streak/i })).toBeVisible();
+      await expect(stats.getByRole("link", { name: /credits/i })).toHaveCount(
+        1,
+      );
+      await expect(
+        page.getByRole("link", { name: /^\d[\d,]* credits$/ }),
+      ).toHaveCount(1);
     });
 
     test("empty courses show one line and the primary action", async ({

@@ -43,8 +43,9 @@ for (const width of [1280, 390]) {
         [".badge-credit", "credit", "credit-bg"],
         [".badge-streak", "streak", "streak-bg"],
       ]) {
-        // From 768 px the sidebar stats replace the streak and credit chips.
-        if (width >= 768 && selector !== ".badge-info") continue;
+        // Streak and credit now live in the shell header and rail, not as Courses chips;
+        // check each badge colour pair wherever the page still renders it.
+        if ((await page.locator(selector).count()) === 0) continue;
         const colors = await page
           .locator(selector)
           .first()

@@ -3,6 +3,7 @@ import { SidebarTools } from "./SidebarTools";
 import { useUiPreferences } from "../design/localization/Preferences";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
+  Fragment,
   lazy,
   Suspense,
   useEffect,
@@ -11,7 +12,11 @@ import {
   useState,
 } from "react";
 import { trackNavigation, trackScreen } from "../../lib/analytics";
-import { SidebarStats, useBalanceLabel, useWallet } from "./SidebarStats";
+import { HeaderStats, SupportRail } from "./SupportRail";
+import { Icon, type IconName } from "../design/Icon";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../../lib/api";
+import { useShellSession } from "./ShellSession";
 import {
   accountNavigation,
   currentDestination,
@@ -21,7 +26,7 @@ import {
   screenForPath,
   type Destination,
 } from "./navigation";
-import { useMobileLayout } from "./AdaptiveLayouts";
+import { useMobileLayout, useRailLayout } from "./AdaptiveLayouts";
 import { ShellSession } from "./ShellSession";
 import { useMarketplaceEnabled } from "../../lib/features";
 import { ModerationNoticesLink } from "../sharing/ModerationNoticesLink";
@@ -30,45 +35,14 @@ import { useHelpShortcut } from "../hotkeys/escape";
 
 const ShellHotkeys = lazy(() => import("../hotkeys/ShellHotkeys"));
 
-const icons: Record<string, string> = {
-  home: "M3 11 12 4l9 7v9h-6v-6H9v6H3z",
-  courses: "m2 8 10-5 10 5-10 5z M2 13l10 5 10-5 M2 18l10 5 10-5",
-  friends:
-    "M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21c0-8 12-8 12 0 M17 4a4 4 0 0 1 0 8 M17 15c4 0 5 3 5 6",
-  flag: "M5 21V3h13l-3 5 3 5H5",
-  note: "M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5",
-  bookmark: "M6 3h12v18l-6-4-6 4z",
-  gem: "M7 4h10l4 5-9 11L3 9z M3 9h18 M10 4 8 9l4 11 4-11-2-5",
-  profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21c0-9 16-9 16 0",
-  settings: "M4 7h16 M4 17h16 M8 4v6 M16 14v6",
-  more: "M4 6h16 M4 12h16 M4 18h16",
-};
-const iconAccents: Record<string, string> = {
-  home: "primary",
-  courses: "secondary",
-  note: "secondary",
-  gem: "credit-icon",
-  profile: "muted",
-  settings: "muted",
-  flag: "warning",
-};
-function NavIcon({ name }: { name: string }) {
-  return (
-    <svg
-      className={`nav-icon nav-icon-${iconAccents[name] ?? "secondary"}`}
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-    >
-      <path d={icons[name]} />
-    </svg>
-  );
-}
 function DestinationLink({
   item,
   mobile = false,
+  row = false,
 }: {
-  item: { id: Destination; label: string; to: string; icon: string };
+  item: { id: Destination; label: string; to: string; icon: IconName };
   mobile?: boolean;
+  row?: boolean;
 }) {
   const { t } = useUiPreferences();
   const path = useRouterState({ select: (state) => state.location.pathname });
@@ -82,17 +56,18 @@ function DestinationLink({
       }
       onClick={() => trackNavigation(item.id)}
     >
-      <NavIcon name={item.icon} />
+      <Icon name={item.icon} />
       <span>
         {t(
           item.id === "notes" && mobile ? "nav.notes_short" : `nav.${item.id}`,
         )}
       </span>
+      {row && <Icon name="chevron" className="row-chevron" />}
     </Link>
   );
 }
 /** The Marketplace entry exists only while the release flag is on (E15-07). */
-function MarketplaceLink() {
+function MarketplaceLink({ row = false }: { row?: boolean }) {
   const { t } = useUiPreferences();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const enabled = useMarketplaceEnabled();
@@ -106,11 +81,71 @@ function MarketplaceLink() {
           : undefined
       }
     >
-      <NavIcon name="courses" />
+      <Icon name="globe" />
       <span>{t("nav.marketplace")}</span>
+      {row && <Icon name="chevron" className="row-chevron" />}
     </Link>
   );
 }
+/**
+ * Keyboard-versus-pointer modality for the programmatic H1 focus: the ring shows only after a key
+ * press (see shell.css), so a mouse or touch navigation leaves no 3px box on the heading.
+ */
+function useInputModality() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const keyboard = (event: KeyboardEvent) => {
+      if (!["Shift", "Control", "Alt", "Meta"].includes(event.key))
+        root.dataset.input = "keyboard";
+    };
+    const pointer = () => {
+      root.dataset.input = "pointer";
+    };
+    document.addEventListener("keydown", keyboard, true);
+    document.addEventListener("pointerdown", pointer, true);
+    return () => {
+      document.removeEventListener("keydown", keyboard, true);
+      document.removeEventListener("pointerdown", pointer, true);
+      delete root.dataset.input;
+    };
+  }, []);
+}
+
+/** Header, left: the active course and a way to change it; the brand until there is a course. */
+function CourseSwitcher({ mobile }: { mobile: boolean }) {
+  const { t } = useUiPreferences();
+  const shell = useShellSession();
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  const { data } = useQuery({
+    queryKey: ["courses"],
+    queryFn: () => api.courses(),
+    retry: false,
+  });
+  // The route is the source of truth; ShellSession remembers the course only after this render.
+  const routed = /^\/course\/([^/]+)\/?$/.exec(path)?.[1];
+  const remembered = routed ? decodeURIComponent(routed) : shell.courseId();
+  const active =
+    data?.find((course) => course.id === remembered) ??
+    data?.find((course) => course.id === data.active_course_id) ??
+    data?.[0];
+  // The sidebar already carries the brand wherever it is visible (from 48rem).
+  if (!active) return mobile ? <Brand to="/" /> : null;
+  return (
+    <Link
+      className="course-switcher"
+      to="/courses"
+      aria-label={`${active.title}, ${t("shell.switch_course")}`}
+      onClick={() => trackNavigation("courses")}
+    >
+      <span className="course-tile" aria-hidden="true">
+        <Icon name="courses" />
+      </span>
+      <span>{active.title}</span>
+      <Icon name="chevron" className="switcher-chevron" />
+    </Link>
+  );
+}
+
 export function MorePage() {
   const { t } = useUiPreferences();
   return (
@@ -118,10 +153,10 @@ export function MorePage() {
       <h1 tabIndex={-1}>{t("nav.more")}</h1>
       <nav className="more-links" aria-label={t("shell.more")}>
         {moreDestinations.map((item) => (
-          <DestinationLink key={item.id} item={item} />
+          <DestinationLink key={item.id} item={item} row />
         ))}
-        <MarketplaceLink />
-        <ModerationNoticesLink />
+        <MarketplaceLink row />
+        <ModerationNoticesLink row />
       </nav>
     </>
   );
@@ -132,10 +167,10 @@ export function AppShell() {
   const path = useRouterState({ select: (state) => state.location.pathname });
   const status = useRouterState({ select: (state) => state.status });
   const mobile = useMobileLayout();
+  // Lessons, lesson tests and the daily Review (KR-3) are full-page, shell-free routes.
   const focused = /^\/(?:lesson\/[^/]+(?:\/test)?|review)\/?$/.test(path);
-  // Refreshed on every navigation so spends and purchases show up in the sidebar.
-  const { data: wallet } = useWallet(path);
-  const balance = useBalanceLabel(wallet);
+  const rail = useRailLayout();
+  useInputModality();
   const main = useRef<HTMLElement>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   useHelpShortcut(helpOpen, () => setHelpOpen(true), screenForPath(path));
@@ -171,7 +206,9 @@ export function AppShell() {
   }, [path, status]);
   return (
     <ShellSession>
-      <div className={`app-frame${focused ? " focused-frame" : ""}`}>
+      <div
+        className={`app-frame${focused ? " focused-frame" : ""}${rail && !focused ? " has-rail" : ""}`}
+      >
         <a href="#main-content" className="skip-link">
           {t("shell.skip")}
         </a>
@@ -180,12 +217,14 @@ export function AppShell() {
             <aside className="sidebar">
               <Brand to="/" />
               {!mobile && (
-                <nav aria-label={t("shell.main")}>
+                <nav className="sidebar-nav" aria-label={t("shell.main")}>
                   <div role="group" aria-label={t("shell.learning")}>
                     {learningNavigation.map((item) => (
-                      <DestinationLink key={item.id} item={item} />
+                      <Fragment key={item.id}>
+                        <DestinationLink item={item} />
+                        {item.id === "courses" && <MarketplaceLink />}
+                      </Fragment>
                     ))}
-                    <MarketplaceLink />
                   </div>
                   <hr role="separator" />
                   <div role="group" aria-label={t("shell.account")}>
@@ -196,7 +235,6 @@ export function AppShell() {
                   </div>
                 </nav>
               )}
-              {!mobile && <SidebarStats wallet={wallet} revision={path} />}
               {!mobile && (
                 <SidebarTools
                   surface={screenForPath(path)}
@@ -204,17 +242,14 @@ export function AppShell() {
                 />
               )}
             </aside>
-            <header className="mobile-header">
-              <Brand to="/" />
-              <Link
-                data-tour="credits"
-                className="credit-shortcut"
-                to="/credits"
-                onClick={() => trackNavigation("credits")}
-              >
-                {t("nav.credits")} <span className="muted">{balance}</span>
-              </Link>
-            </header>
+            {rail ? (
+              <SupportRail revision={path} />
+            ) : (
+              <header className="shell-header">
+                <CourseSwitcher mobile={mobile} />
+                <HeaderStats revision={path} goal={!mobile} />
+              </header>
+            )}
           </>
         )}
         <main className="app-main" id="main-content" tabIndex={-1} ref={main}>

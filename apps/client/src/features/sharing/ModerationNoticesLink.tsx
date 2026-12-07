@@ -1,12 +1,16 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Badge } from "../design/Badge";
+import { Icon } from "../design/Icon";
 import { useUiPreferences } from "../design/localization/Preferences";
 import { useModerationNotices } from "./moderation";
 
 export function ModerationNoticesLink({
   className = "",
+  row = false,
 }: {
   className?: string;
+  /** A More row: ends in the same chevron as the other rows. */
+  row?: boolean;
 }) {
   const { t } = useUiPreferences();
   const notices = useModerationNotices();
@@ -40,6 +44,7 @@ export function ModerationNoticesLink({
       </svg>
       <span>{label}</span>
       {attentionCount > 0 && <Badge role="warning">{attentionCount}</Badge>}
+      {row && <Icon name="chevron" className="row-chevron" />}
     </Link>
   );
 }

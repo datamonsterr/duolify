@@ -10,7 +10,9 @@ export const navigation = [
   { id: "settings", label: "Settings", to: "/settings", icon: "settings" },
 ] as const;
 export const learningNavigation = navigation.filter((item) =>
-  ["learn", "courses", "notes"].includes(item.id),
+  ["learn", "courses", "friends", "leagues", "notes", "bookmarks"].includes(
+    item.id,
+  ),
 );
 export const accountNavigation = navigation.filter((item) =>
   ["credits", "profile", "settings"].includes(item.id),
@@ -54,6 +56,9 @@ export function currentDestination(
 ): Destination | undefined {
   if (path === "/" || at(path, "/course")) return "learn";
   if (path === "/more") return "more";
+  // Marketplace and Moderation notices are listed under More, so on a phone More is current there.
+  if (mobile && (at(path, "/marketplace") || at(path, "/moderation/notices")))
+    return "more";
   const destination = navigation.find((d) => d.to !== "/" && at(path, d.to));
   if (
     mobile &&

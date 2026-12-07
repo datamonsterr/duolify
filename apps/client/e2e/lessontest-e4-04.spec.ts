@@ -239,7 +239,10 @@ for (const mobile of [false, true]) {
     // Learner decides to leave mid-test (e.g. exit to course)
     sessionState = "mid_test_resumed";
     await page.goto(`/course/${courseId}`);
-    await expect(page.getByText("Planetary Astronomy")).toBeVisible();
+    // The phone header switcher shows the course title as well; assert the page heading.
+    await expect(
+      page.getByRole("main").getByText("Planetary Astronomy"),
+    ).toBeVisible();
 
     // --- PHASE 2: Return next day (resumed queue) ---
     await page.goto(`/lesson/${lessonId}/test`);
