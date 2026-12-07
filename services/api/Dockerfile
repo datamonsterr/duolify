@@ -11,8 +11,8 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 
 # The public recipient is runtime config; recovery private keys never enter images.
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOBIN=/out go install filippo.io/age/cmd/age@v1.3.2 && \
-    CGO_ENABLED=0 GOBIN=/out go install filippo.io/age/cmd/age-keygen@v1.3.2
+    CGO_ENABLED=0 GOBIN=/out go install filippo.io/age/cmd/age@v1.4.0 && \
+    CGO_ENABLED=0 GOBIN=/out go install filippo.io/age/cmd/age-keygen@v1.4.0
 
 # Pin pg_dump/pg_restore 18.6 and their runtime libraries together by digest.
 FROM postgres:18@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42 AS worker

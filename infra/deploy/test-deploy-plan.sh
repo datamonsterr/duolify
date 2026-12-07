@@ -95,8 +95,17 @@ expect_reject replication-lag-alert DuolifyReplicationLag sh -c "printf '      -
 expect_reject same-backup-key "separate credentials" sed -i 's#^BACKUP_S3_ACCESS_KEY_ID=.*#BACKUP_S3_ACCESS_KEY_ID=app-key-id#' env
 expect_reject same-backup-key-by-default "separate credentials" sh -c "sed -i -e '/^S3_ACCESS_KEY_ID=/d' -e 's#^BACKUP_S3_ACCESS_KEY_ID=.*#BACKUP_S3_ACCESS_KEY_ID=duolify-app#' env"
 # deploy.sh never generates a private key: the recipient must already be in the environment file.
+# Both legacy X25519 (age1 + 58 bech32 chars = 62) and post-quantum hybrid ML-KEM-768+X25519
+# (age1pq1 + 1952 bech32 chars = 1959) recipients are accepted; malformed ones are rejected.
+pq_recipient="age1pq1$(printf 'q%.0s' {1..1952})"
+expect_accept legacy-age-recipient sed -i 's#^BACKUP_AGE_RECIPIENT=.*#BACKUP_AGE_RECIPIENT=age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p#' env
+expect_accept pq-age-recipient sed -i "s#^BACKUP_AGE_RECIPIENT=.*#BACKUP_AGE_RECIPIENT=${pq_recipient}#" env
 expect_reject missing-age-recipient BACKUP_AGE_RECIPIENT sed -i '/^BACKUP_AGE_RECIPIENT=/d' env
 expect_reject malformed-age-recipient "age recipient" sed -i 's#^BACKUP_AGE_RECIPIENT=.*#BACKUP_AGE_RECIPIENT=not-an-age-key#' env
+expect_reject short-legacy-age-recipient "age recipient" sed -i 's#^BACKUP_AGE_RECIPIENT=.*#BACKUP_AGE_RECIPIENT=age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8#' env
+expect_reject truncated-pq-age-recipient "age recipient" sed -i "s#^BACKUP_AGE_RECIPIENT=.*#BACKUP_AGE_RECIPIENT=${pq_recipient%?}#" env
+expect_reject overlong-pq-age-recipient "age recipient" sed -i "s#^BACKUP_AGE_RECIPIENT=.*#BACKUP_AGE_RECIPIENT=${pq_recipient}q#" env
+expect_reject non-bech32-pq-age-recipient "age recipient" sed -i "s#^BACKUP_AGE_RECIPIENT=.*#BACKUP_AGE_RECIPIENT=${pq_recipient%?}b#" env
 expect_reject age-recipient-placeholder "age recipient" sed -i 's#^BACKUP_AGE_RECIPIENT=.*#BACKUP_AGE_RECIPIENT=GENERATED#' env
 # The lesson iframe CSP only allows the asset origin; a localhost origin cannot work on a real environment.
 expect_reject localhost-asset-origin LESSON_ASSET_ORIGIN sed -i 's#^LESSON_ASSET_ORIGIN=.*#LESSON_ASSET_ORIGIN=http://localhost:9000#' env
