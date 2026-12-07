@@ -34,15 +34,15 @@ func (s *Service) assessment(ctx context.Context, owner, course string, lesson *
 			ORDER BY (s.lesson_stub_id=NULLIF($3,'')::uuid) DESC,s.updated_at DESC,s.id DESC LIMIT 1
 		), queued AS (
 			SELECT a.id,a.lesson_stub_id, q.value->>'question_id' AS question_id,
-				CASE WHEN q.value->>'is_variant'='true' THEN v.topic_id ELSE b.topic_id END AS topic_id,
-				CASE WHEN q.value->>'is_variant'='true' THEN v.prompt ELSE b.prompt END AS prompt,
-				CASE WHEN q.value->>'is_variant'='true' THEN v.choices->>v.answer_index ELSE b.choices->>b.answer_index END AS answer,
+				CASE WHEN q.value->>'is_variant'='true' OR q.value->>'kind'='review' THEN v.topic_id ELSE b.topic_id END AS topic_id,
+				CASE WHEN q.value->>'is_variant'='true' OR q.value->>'kind'='review' THEN v.prompt ELSE b.prompt END AS prompt,
+				CASE WHEN q.value->>'is_variant'='true' OR q.value->>'kind'='review' THEN v.choices->>v.answer_index ELSE b.choices->>b.answer_index END AS answer,
 				b.id AS source_question_id, q.ordinality AS ordering
 			FROM active a CROSS JOIN LATERAL jsonb_array_elements(
 				CASE WHEN jsonb_typeof(a.question_queue)='array' THEN a.question_queue ELSE '[]'::jsonb END
 			) WITH ORDINALITY AS q(value, ordinality)
 			LEFT JOIN lesson_questions b ON b.id=CASE
-				WHEN q.value->>'is_variant' IS DISTINCT FROM 'true' AND pg_input_is_valid(COALESCE(q.value->>'source_id',q.value->>'question_id'),'uuid')
+				WHEN q.value->>'is_variant' IS DISTINCT FROM 'true' AND q.value->>'kind' IS DISTINCT FROM 'review' AND pg_input_is_valid(COALESCE(q.value->>'source_id',q.value->>'question_id'),'uuid')
 				THEN COALESCE(q.value->>'source_id',q.value->>'question_id')::uuid END
 				AND b.lesson_stub_id=a.lesson_stub_id AND b.learner_id=$1::uuid
 			LEFT JOIN lesson_test_variant_snapshots v ON v.session_id=a.id AND v.lesson_stub_id=a.lesson_stub_id

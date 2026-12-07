@@ -1325,3 +1325,49 @@ func TestLearningAnalyticsEventsKeepOnlyCatalogueProperties(t *testing.T) {
 		t.Fatalf("unexpected properties: %s", raw)
 	}
 }
+
+func TestReviewQuestionAnsweredCarriesIdsAndFlagOnly(t *testing.T) {
+	var mu sync.Mutex
+	var received []map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Batch []map[string]any `json:"batch"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		mu.Lock()
+		received = append(received, body.Batch...)
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	events, err := NewWithOptions("fixture-only", server.URL, Options{Consent: allowConsent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = events.Capture("22222222-2222-4222-8222-222222222222", "review_question_answered", map[string]any{
+		"source": "api", "platform": "web", "app_version": "1.0.0",
+		"lesson_id": "lesson-3", "source_lesson_id": "lesson-1", "correct": false,
+		"topic_id": "top-1", "prompt": "forbidden question text", "explanation": "forbidden explanation", "choices": []string{"forbidden choice"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := events.Close(); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(received) != 1 {
+		t.Fatalf("want 1 event, got %d", len(received))
+	}
+	raw, _ := json.Marshal(received[0])
+	if strings.Contains(string(raw), "forbidden") {
+		t.Fatalf("private text leaked: %s", raw)
+	}
+	p := received[0]["properties"].(map[string]any)
+	if p["lesson_id"] != "lesson-3" || p["source_lesson_id"] != "lesson-1" || p["correct"] != false || p["topic_id"] != nil {
+		t.Fatalf("closed projection mismatch: %v", p)
+	}
+}

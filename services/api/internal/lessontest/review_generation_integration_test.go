@@ -18,6 +18,7 @@ import (
 
 	enginev1 "github.com/datamonsterr/duolify/services/api/gen/duolify/engine/v1"
 	"github.com/datamonsterr/duolify/services/api/internal/accounts"
+	"github.com/datamonsterr/duolify/services/api/internal/analytics"
 	"github.com/datamonsterr/duolify/services/api/internal/courses"
 	"github.com/datamonsterr/duolify/services/api/internal/credits"
 	"github.com/datamonsterr/duolify/services/api/internal/httpapi"
@@ -43,6 +44,11 @@ type reviewFixture struct {
 }
 
 func newReviewFixture(t *testing.T) *reviewFixture {
+	t.Helper()
+	return newReviewFixtureWithEvents(t, nil)
+}
+
+func newReviewFixtureWithEvents(t *testing.T, events analytics.Events) *reviewFixture {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	t.Cleanup(cancel)
@@ -155,6 +161,7 @@ func newReviewFixture(t *testing.T) *reviewFixture {
 		Pool:      db.Pool,
 		Engine:    mockEngine,
 		Financial: financial,
+		Events:    events,
 	})
 
 	lessonQueue, err := lessonService.LessonQueue(logger)

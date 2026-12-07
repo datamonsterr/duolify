@@ -16,6 +16,7 @@ import type { LessonCastSnapshot } from "../characters/types";
 import { AppLink, navigateTo } from "../../lib/navigation";
 import { TutorChat } from "../chat/TutorChat";
 import { TeachBack } from "./TeachBack";
+import { useUiPreferences } from "../design/localization/Preferences";
 import {
   Mascot,
   emitMascotCue,
@@ -27,6 +28,8 @@ export interface QuestionItem {
   topic_id: string;
   variant_of?: string;
   is_variant?: boolean;
+  /** "review": a non-gating question from an earlier Lesson. */
+  kind?: "review";
   prompt: string;
   choices: string[];
 }
@@ -163,12 +166,17 @@ export function LessonTest({
   onAnswer,
 }: LessonTestProps) {
   const session = useShellSession();
+  const { t } = useUiPreferences();
   const effectiveCourseId = courseId || session.courseId() || "astronomy";
   const effectiveLessonId = lessonId || "sky";
 
   const defaultTotalTopics =
     initialTotalTopics ??
-    (new Set(initialQuestions.map((q) => q.topic_id || q.question_id)).size ||
+    (new Set(
+      initialQuestions
+        .filter((q) => q.kind !== "review")
+        .map((q) => q.topic_id || q.question_id),
+    ).size ||
       1);
 
   const [queue, setQueue] = useState<QuestionItem[]>(initialQuestions);
@@ -351,7 +359,8 @@ export function LessonTest({
         }
       } else {
         // Fallback local grading if onAnswer not provided
-        setResolvedTopics((prev) => Math.min(prev + 1, totalTopics));
+        if (currentQuestion.kind !== "review")
+          setResolvedTopics((prev) => Math.min(prev + 1, totalTopics));
         setFeedback({
           correct: true,
           passed: queueIndex + 1 >= queue.length,
@@ -960,6 +969,35 @@ export function LessonTest({
         </main>
       ) : (
         <main>
+          {currentQuestion.kind === "review" && (
+            <div style={{ marginBottom: "12px" }}>
+              <span
+                data-review-label
+                title={t("lt.review_note")}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  padding: "6px 10px",
+                  borderRadius: "12px",
+                  backgroundColor: "#E6F4FF",
+                  color: "#0B5A94",
+                  fontWeight: 900,
+                  fontSize: "13px",
+                }}
+              >
+                {t("lt.review_label")}
+              </span>
+              <span
+                style={{
+                  marginInlineStart: "8px",
+                  fontSize: "13px",
+                  color: "var(--muted)",
+                }}
+              >
+                {t("lt.review_note")}
+              </span>
+            </div>
+          )}
           {(currentQuestion.is_variant ||
             Boolean(currentQuestion.variant_of)) && (
             <div style={{ marginBottom: "12px" }}>

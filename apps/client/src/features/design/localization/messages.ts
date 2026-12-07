@@ -557,6 +557,8 @@ export const en = {
   "imm.answering": "Answering",
   "imm.ready": "Answer ready",
   "imm.swipe_close": "Swipe to close",
+  "lt.review_label": "Review",
+  "lt.review_note": "From an earlier lesson. It doesn't count toward passing.",
 } satisfies Record<string, Message>;
 export type MessageId = keyof typeof en;
 // The Arabic catalogue is its own chunk: English readers never download it.

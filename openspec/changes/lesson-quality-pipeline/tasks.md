@@ -38,10 +38,10 @@ Each group is one ticket and one PR. TDD order inside each: e2e, integration, un
 
 ## 5. Review questions (api, client; ticket LQ-5)
 
-- [ ] 5.1 E2E: Lesson 3 test shows a review question from Lesson 1; answering it wrong does not block the pass.
-- [ ] 5.2 Integration: selection uses plan review targets, weakest topic first, at most 2; non-gating; no retry variants or recap; results recorded.
-- [ ] 5.3 Client: "Review" label; result not counted in the pass progress.
-- [ ] 5.4 Analytics `review_question_answered`.
+- [x] 5.1 E2E: Lesson 3 test shows a review question from Lesson 1; answering it wrong does not block the pass.
+- [x] 5.2 Integration: selection uses plan review targets, weakest topic first, at most 2; non-gating; no retry variants or recap; results recorded.
+- [x] 5.3 Client: "Review" label; result not counted in the pass progress.
+- [x] 5.4 Analytics `review_question_answered`.
 
 ## 6. Quality evals (engine-eval, evals; ticket LQ-6)
 
