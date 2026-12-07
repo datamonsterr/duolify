@@ -30,6 +30,8 @@ export VITE_MOBILE_PLATFORM=ios
 pnpm tauri ios init --ci
 # Regeneration with a warm Cargo cache can otherwise omit CFBundleURLTypes.
 cargo clean --manifest-path src-tauri/Cargo.toml -p tauri-plugin-deep-link
+# The unsigned simulator app has no keychain entitlement, so it keeps the session in memory
+# (see ADR 0023); device builds use the keychain.
 pnpm tauri ios build --ci --debug --no-sign --target aarch64-sim
 app=$(find src-tauri/gen/apple/build -name 'Duolify.app' -type d -print -quit)
 test -n "$app"
@@ -139,7 +141,13 @@ app=$(find src-tauri/gen/apple/build -name 'Duolify.app' -type d -print -quit)
 test -n "$app"
 xcrun simctl install "$udid" "$app"
 # The XCTest driver occasionally fails to start on a cold runner; retry once.
-mise run client:mobile-test -- maestro/ios-launch.yaml || { sleep 20; exec mise run client:mobile-test -- maestro/ios-launch.yaml; }
+status=0
+mise run client:mobile-test -- maestro/ios-launch.yaml || { sleep 20; mise run client:mobile-test -- maestro/ios-launch.yaml; } || status=$?
+# Keychain failures are logged by the app under a fixed tag; keep them with the screenshots.
+mkdir -p mobile-screens
+xcrun simctl spawn "$udid" log show --last 10m --predicate 'eventMessage CONTAINS "duolify-secure-store"' > mobile-screens/ios-secure-store.log 2>&1 || true
+cat mobile-screens/ios-secure-store.log
+exit "$status"
 '''
 
 ["client:android-free-disk"]

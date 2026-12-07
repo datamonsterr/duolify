@@ -1110,6 +1110,7 @@ version = "0.2.0"
 dependencies = [
  "keyring",
  "keyring-core",
+ "libc",
  "serde_json",
  "tauri",
  "tauri-build",
