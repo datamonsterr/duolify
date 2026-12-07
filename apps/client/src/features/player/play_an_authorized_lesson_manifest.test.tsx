@@ -77,6 +77,43 @@ describe("authorized lesson boundary", () => {
       sandboxDocument("<p>Hi</p>", "https://evil.test/' unsafe", false),
     ).toThrow();
   });
+  it("accepts bounded timeline data and escapes element IDs in the trusted frame script", () => {
+    const target = "</script><script>window.authored = true</script>";
+    const step = { at: { cue: 1 }, target, effect: "highlight", dur: 100 };
+    const withTimeline = (timeline: unknown) => ({
+      ...manifest,
+      slides: [{ ...manifest.slides[0], timeline }],
+    });
+    const valid = withTimeline([step]);
+    expect(isManifest(valid)).toBe(true);
+    for (const timeline of [
+      null,
+      new Array(25).fill(step),
+      [{ ...step, at: { cue: 2 } }],
+      [{ ...step, at: 3001 }],
+      [{ ...step, effect: "bounce" }],
+      [{ ...step, dur: 99 }],
+      [{ ...step, dur: 4001 }],
+    ])
+      expect(isManifest(withTimeline(timeline))).toBe(false);
+    if (!isManifest(valid)) throw new Error("invalid test fixture");
+    vi.stubEnv("VITE_FEATURE_MOTION_TIMELINE", "true");
+    try {
+      const doc = sandboxDocument(
+        "<p>Slide</p>",
+        manifest.asset_origin,
+        false,
+        valid.slides[0],
+      );
+      expect(doc).toContain('"effect":"highlight"');
+      expect(doc).not.toContain(target);
+      expect(doc.indexOf('"effect":"highlight"')).toBeLessThan(
+        doc.indexOf("<p>Slide</p>"),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it("rejects extra keys, wrong frame/origin, unknown checkpoint and malformed messages", () => {
     const source = {} as Window;
     const event = (data: unknown, origin = "null", from: unknown = source) =>

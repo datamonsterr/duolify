@@ -66,6 +66,7 @@ import {
 } from "../player/position";
 import { PlaybackClock } from "../player/playback";
 import { isSlideMessage, nextSlide, sendCommand } from "./bridge";
+import { alignedTimelineTimes, motionTimelineEnabled } from "./timeline";
 import { PanelLayout, ResponsivePanel } from "../shell/AdaptiveLayouts";
 import {
   exitStageFullscreen,
@@ -1149,6 +1150,29 @@ function SlidePlayback({
       sendCommand(frame.current?.contentWindow ?? null, value),
     [frame],
   );
+  const { data: timelineTimes } = useQuery({
+    queryKey: [
+      "lesson-timeline",
+      owner,
+      lessonId,
+      manifest.version,
+      slide.slide_id,
+      slide.narration,
+      slide.segments,
+    ],
+    queryFn: () => alignedTimelineTimes(slide),
+    enabled:
+      motionTimelineEnabled() &&
+      slide.narration_status === "ready" &&
+      !!slide.timeline?.some((step) => typeof step.at === "object"),
+    retry: false,
+    staleTime: Infinity,
+    networkMode: "always",
+  });
+  useEffect(() => {
+    if (ready && timelineTimes)
+      command({ type: "timeline_times", times: timelineTimes });
+  }, [command, ready, timelineTimes]);
   const persist = useCallback(() => {
     const revision = ++saveRevision.current;
     const timeMs = Math.round(clock.snapshot().time);
@@ -1743,6 +1767,8 @@ function SlidePlayback({
                   onStart();
                   command({ type: "set_motion", reduced: reducedMotion });
                   command({ type: "rate", rate });
+                  if (timelineTimes)
+                    command({ type: "timeline_times", times: timelineTimes });
                   command({ type: "seek", time: clock.snapshot().time });
                   if (autoplay && !document.hidden && !panel) {
                     clock.play(performance.now());

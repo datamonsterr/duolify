@@ -343,6 +343,69 @@ fn generated_lesson_regions_are_part_of_acceptance_and_name_the_slide_for_the_re
 }
 
 #[test]
+fn lesson_acceptance_checks_timeline_bounds_and_actual_html_targets() {
+    use serde_json::json;
+    let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot": "top", "role": "title", "description": "Stars", "start_ms": 0, "end_ms": 0}
+    ])))
+    .unwrap();
+    lesson["slides"][0]["html"] = json!(
+        r#"<div id="root"><h1 data-slot="top" id="title">Stars</h1>
+        <svg><path id=stroke d="M 0 0 L 5 5"/></svg><!-- <p id="comment"> -->
+        <p title=' id="attribute" '>Text</p><textarea><p id="raw">raw</p></textarea>
+        <template><p id="inert">Text</p></template></div>"#
+    );
+    let valid = json!({"at": {"cue": 1}, "target": "title", "effect": "highlight", "dur": 100});
+    for (field, bad) in [
+        ("at", json!(-1)),
+        ("at", json!(3001)),
+        ("at", json!({"cue": 2})),
+        ("at", json!({"cue": 0, "ms": 0})),
+        ("at", json!(null)),
+        ("dur", json!(99)),
+        ("dur", json!(4001)),
+        ("effect", json!("bounce")),
+        ("target", json!("missing")),
+        ("target", json!("comment")),
+        ("target", json!("raw")),
+        ("target", json!("attribute")),
+        ("target", json!("inert")),
+        ("extra", json!(true)),
+    ] {
+        let mut step = valid.clone();
+        step[field] = bad;
+        lesson["slides"][0]["timeline"] = json!([step]);
+        let error = check_generated(&lesson.to_string(), &[], "").unwrap_err();
+        assert!(
+            error.contains("s1") && error.contains("timeline"),
+            "{error}"
+        );
+    }
+    lesson["slides"][0]["timeline"] = json!(vec![valid.clone(); 25]);
+    assert!(
+        check_generated(&lesson.to_string(), &[], "")
+            .unwrap_err()
+            .contains("24")
+    );
+    lesson["slides"][0]["timeline"] = json!([
+        valid, {"at": 3000, "target": "stroke", "effect": "draw", "dur": 4000}
+    ]);
+    check_generated(&lesson.to_string(), &[], "").unwrap();
+    lesson["slides"][0]["html"] = json!(
+        "<div id='root'><h1 data-slot='top' id='title'>Stars</h1><script>window.a=1</script></div>"
+    );
+    lesson["slides"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("timeline");
+    assert!(
+        check_generated(&lesson.to_string(), &[], "")
+            .unwrap_err()
+            .contains("script")
+    );
+}
+
+#[test]
 fn lesson_prompt_carries_the_region_contract_while_emission_is_on() {
     let emit = crate::regions::config().emit;
     assert_eq!(lesson_prompt("{}").contains("data-slot"), emit);

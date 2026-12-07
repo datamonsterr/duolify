@@ -35,7 +35,7 @@ const GOLDEN: &str = include_str!("../../../../../evals/datasets/duolify-golden/
 /// promote. Update the revision when the golden copy is re-pinned.
 const PINNED_GOLDEN: &[(&str, &str, &str)] = &[(
     "datamonsterr/duolify-golden",
-    "d6d6c5ee6a386a954ee9a260a81f12b0476964a4",
+    "d7d5b4d85890bef9c0f61dace7a2ec8a60ecc7d4",
     GOLDEN,
 )];
 
@@ -705,6 +705,10 @@ pub const SOURCES: &[(&str, &str)] = &[
     (
         "engine-core/src/lessontest/retry.rs",
         include_str!("../lessontest/retry.rs"),
+    ),
+    (
+        "engine-core/src/lessontest/timeline.rs",
+        include_str!("../lessontest/timeline.rs"),
     ),
     (
         "engine-core/src/narration/mod.rs",

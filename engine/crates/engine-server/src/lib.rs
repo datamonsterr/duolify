@@ -423,6 +423,15 @@ fn slides(c: &Completion, require_topics: bool) -> Result<Vec<pb::Slide>, Status
                 slide_id: item["slide_id"].as_str().unwrap_or_default().into(),
                 html: engine_core::regions::layout(html, &regions),
                 regions: regions.into_iter().map(region_proto).collect(),
+                timeline: if require_topics {
+                    engine_core::lessontest::timeline::steps(item)
+                        .map_err(internal)?
+                        .into_iter()
+                        .map(motion_step_proto)
+                        .collect()
+                } else {
+                    Vec::new()
+                },
                 duration_ms: item["duration_ms"]
                     .as_u64()
                     .and_then(|n| u32::try_from(n).ok())
@@ -445,6 +454,32 @@ fn slides(c: &Completion, require_topics: bool) -> Result<Vec<pb::Slide>, Status
             })
         })
         .collect()
+}
+fn motion_step_proto(step: engine_core::lessontest::timeline::Step) -> pb::MotionStep {
+    use engine_core::lessontest::timeline::{At, Effect};
+    let at = match step.at {
+        At::Milliseconds(ms) => pb::motion_step::At::AtMs(ms),
+        At::Cue { cue } => pb::motion_step::At::CueWordIndex(cue),
+    };
+    let effect = match step.effect {
+        Effect::Reveal => pb::MotionEffect::Reveal,
+        Effect::FadeOut => pb::MotionEffect::FadeOut,
+        Effect::SlideIn => pb::MotionEffect::SlideIn,
+        Effect::Highlight => pb::MotionEffect::Highlight,
+        Effect::Underline => pb::MotionEffect::Underline,
+        Effect::Draw => pb::MotionEffect::Draw,
+        Effect::Pulse => pb::MotionEffect::Pulse,
+        Effect::CountUp => pb::MotionEffect::CountUp,
+        Effect::Typewriter => pb::MotionEffect::Typewriter,
+        Effect::MoveTo => pb::MotionEffect::MoveTo,
+        Effect::DimOthers => pb::MotionEffect::DimOthers,
+    };
+    pb::MotionStep {
+        at: Some(at),
+        target: step.target,
+        effect: effect as i32,
+        dur: step.dur,
+    }
 }
 fn region_proto(r: engine_core::regions::Region) -> pb::SlideRegion {
     let [x, y, w, h] = r.bbox;

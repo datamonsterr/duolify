@@ -1,9 +1,12 @@
+import { motionTimeline } from "./timeline";
+
 export type SlideCommand =
   | { type: "play" | "pause" }
   | { type: "seek"; time: number }
   | { type: "tick"; time: number }
   | { type: "rate"; rate: number }
   | { type: "set_motion"; reduced: boolean }
+  | { type: "timeline_times"; times: number[] }
   | { type: "set_expression"; speaker?: string; expression: string };
 export type SlideMessage =
   | { type: "ended" }
@@ -79,12 +82,18 @@ type BridgeConfig = {
 };
 // Installed ahead of generated markup. Only the host can control this frame;
 // its parent must still validate every incoming event against the active frame.
-function motionBridge(config: BridgeConfig) {
+function motionBridge(
+  config: BridgeConfig,
+  installTimeline?: () => ReturnType<typeof motionTimeline>,
+  times: number[] = [],
+) {
   let playing = false,
     rate = 1,
     time = 0,
     ended = false;
   const seen = new Set<string>();
+  let refreshTimeline: ReturnType<typeof motionTimeline> | undefined;
+  let reduced = false;
   const apply = () => {
     for (const animation of document.getAnimations()) {
       animation.pause();
@@ -110,7 +119,12 @@ function motionBridge(config: BridgeConfig) {
     },
     true,
   );
-  document.addEventListener("DOMContentLoaded", apply);
+  document.addEventListener("DOMContentLoaded", () => {
+    reduced = document.documentElement.dataset.motion === "reduce";
+    refreshTimeline = installTimeline?.();
+    refreshTimeline?.(reduced, times);
+    apply();
+  });
   window.addEventListener("message", (event) => {
     if (
       event.source !== parent ||
@@ -163,17 +177,41 @@ function motionBridge(config: BridgeConfig) {
       value.type === "set_motion" &&
       keys === 2 &&
       typeof value.reduced === "boolean"
-    )
+    ) {
       document.documentElement.dataset.motion = value.reduced
         ? "reduce"
         : "full";
-    else return;
+      if (reduced !== value.reduced) {
+        reduced = value.reduced;
+        refreshTimeline?.(reduced, times);
+      }
+    } else if (
+      value.type === "timeline_times" &&
+      keys === 2 &&
+      installTimeline &&
+      Array.isArray(value.times) &&
+      value.times.length === times.length &&
+      value.times.every(
+        (ms: number) =>
+          Number.isSafeInteger(ms) && ms >= 0 && ms <= config.duration,
+      )
+    ) {
+      times = value.times;
+      refreshTimeline?.(reduced, times);
+    } else return;
     apply();
     // Authored JS still receives the protocol. Reconcile CSS/Web Animations
     // after its handlers so a legacy seek handler cannot restart a paused slide.
     queueMicrotask(apply);
   });
 }
-export function bridgeScript(config: BridgeConfig) {
-  return `<script>(${motionBridge.toString()})(${JSON.stringify(config)})</script>`;
+export function bridgeScript(
+  config: BridgeConfig,
+  steps?: Parameters<typeof motionTimeline>[0],
+) {
+  // The JSON contains authored ids. Escape the HTML script delimiter before parsing.
+  const timeline = steps?.length
+    ? `,()=>(${motionTimeline.toString()})(${JSON.stringify(steps).replace(/</g, "\\u003c")}),${JSON.stringify(steps.map(({ at }) => at))}`
+    : "";
+  return `<script>(${motionBridge.toString()})(${JSON.stringify(config)}${timeline})</script>`;
 }

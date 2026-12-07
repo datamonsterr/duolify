@@ -18,7 +18,7 @@ run = "cargo run -p engine-eval --bin duolify-eval -- --offline --provider mock"
 ["engine:eval-live"]
 description = "CI live eval: engine:eval-golden in ready mode (pinned local golden copy, pinned LLM route); without the LLM_PROVIDER key it records missing_secrets and exits 0"
 dir = "engine"
-run = "cargo run -p engine-eval --bin duolify-eval -- --mode ready --provider live --data ../evals/datasets/duolify-golden/golden.jsonl --dataset datamonsterr/duolify-golden --revision d6d6c5ee6a386a954ee9a260a81f12b0476964a4 --limit 0"
+run = "cargo run -p engine-eval --bin duolify-eval -- --mode ready --provider live --data ../evals/datasets/duolify-golden/golden.jsonl --dataset datamonsterr/duolify-golden --revision d7d5b4d85890bef9c0f61dace7a2ec8a60ecc7d4 --limit 0"
 
 ["engine:gate"]
 description = "Verify promotion gate against an evaluation report"
@@ -33,7 +33,7 @@ run = "cargo fmt --all"
 ["engine:eval-golden"]
 description = "Live eval of the pinned local golden revision, no judge, pinned to the configured LLM route (LLM_PROVIDER/LLM_MODEL, default Z.ai glm-5.3-flash); needs only ZAI_API_KEY and the pricing server (EVAL_PRICING_URL)"
 dir = "engine"
-run = "cargo run -p engine-eval --bin duolify-eval -- --provider live --data ../evals/datasets/duolify-golden/golden.jsonl --dataset datamonsterr/duolify-golden --revision d6d6c5ee6a386a954ee9a260a81f12b0476964a4 --limit 0"
+run = "cargo run -p engine-eval --bin duolify-eval -- --provider live --data ../evals/datasets/duolify-golden/golden.jsonl --dataset datamonsterr/duolify-golden --revision d7d5b4d85890bef9c0f61dace7a2ec8a60ecc7d4 --limit 0"
 
 ["engine:promote"]
 description = "Record a passing live eval report of this build as the promotion evidence a deployed engine embeds (evals/promotion/live-report.json)"
