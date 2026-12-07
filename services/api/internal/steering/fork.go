@@ -53,9 +53,9 @@ type ForkInfo struct {
 	LessonCredits int64 `json:"lesson_credits,omitempty"`
 }
 
-// LessonPrice reads the active per-lesson price; it is never hard-coded here.
+// LessonPrice reads the active per-lesson price for a Course lesson length; it is never hard-coded here.
 type LessonPrice interface {
-	LessonCredits(context.Context) (int64, error)
+	LessonCredits(ctx context.Context, lessonLength string) (int64, error)
 }
 
 type querier interface {
@@ -92,7 +92,11 @@ func (s *Service) forkInfo(ctx context.Context, owner, course string) (*ForkInfo
 	}
 	info := &ForkInfo{Forked: forked, Required: !forked}
 	if s.opts.Price != nil && !forked {
-		if credits, perr := s.opts.Price.LessonCredits(ctx); perr == nil && credits > 0 {
+		var length string
+		if err = s.opts.Pool.QueryRow(ctx, `SELECT lesson_length FROM courses WHERE id=$1::uuid`, course).Scan(&length); err != nil {
+			return nil, err
+		}
+		if credits, perr := s.opts.Price.LessonCredits(ctx, length); perr == nil && credits > 0 {
 			info.LessonCredits = credits
 		}
 	}

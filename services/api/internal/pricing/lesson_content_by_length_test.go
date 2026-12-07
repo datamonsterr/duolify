@@ -96,3 +96,36 @@ func TestPerLengthPriceIntroductionAndRaiseAreAdverse(t *testing.T) {
 		}
 	}
 }
+
+func TestLessonContentQuoteWithoutALengthIsPricedAsMedium(t *testing.T) {
+	c := lengthConfig(t, map[string]any{"short": 90, "medium": 150, "long": 200})
+	policy := QuotePolicy{TTLSeconds: 600, USDNanosPerCredit: 1500000, Models: map[string]ModelRate{"sonnet": {Provider: "anthropic", Model: "m", ContextMax: 1000000, Input: 1, Output: 1, CacheWrite: 1, CacheRead: 1}}, ActionModels: map[string]string{"lesson_content": "sonnet"}}
+	q, err := CalculateQuote(c, policy, QuoteInput{Action: "lesson_content"}, time.Now())
+	if err != nil || q.ContentCeiling != 150 || q.ContentMinimum != 150 {
+		t.Fatalf("no length: %+v %v, want the medium price 150", q, err)
+	}
+}
+
+func TestQuoteCoversLessonLengthComparesPricesWhenTheQuoteHasNoLength(t *testing.T) {
+	distinct := lengthConfig(t, map[string]any{"short": 90, "medium": 150, "long": 200})
+	flat := lengthConfig(t, nil)
+	for name, tc := range map[string]struct {
+		cfg    Config
+		quote  Quote
+		course string
+		want   bool
+	}{
+		"label matches":                {distinct, Quote{Input: QuoteInput{LessonLength: "short"}, ContentCeiling: 999}, "short", true},
+		"label differs":                {distinct, Quote{Input: QuoteInput{LessonLength: "medium"}, ContentCeiling: 150}, "short", false},
+		"old quote at the short price": {distinct, Quote{ContentCeiling: 90}, "short", true},
+		"old quote at the plain price": {distinct, Quote{ContentCeiling: 140}, "short", false},
+		"medium quote on long course":  {distinct, Quote{ContentCeiling: 150}, "long", false},
+		"medium quote on medium":       {distinct, Quote{ContentCeiling: 150}, "medium", true},
+		"flat prices any length":       {flat, Quote{ContentCeiling: 140}, "long", true},
+		"unknown course length":        {flat, Quote{ContentCeiling: 140}, "epic", false},
+	} {
+		if got := QuoteCoversLessonLength(tc.cfg, tc.quote, tc.course); got != tc.want {
+			t.Fatalf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+}

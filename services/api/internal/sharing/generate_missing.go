@@ -241,7 +241,7 @@ func (s *Service) QuoteMissing(ctx context.Context, actor, courseID string) (Mis
 	if err != nil {
 		return MissingQuote{}, err
 	}
-	q, err := s.gen.Quotes.Create(ctx, actor, pricing.QuoteInput{Action: "lesson_content", NarrationCharacters: chars})
+	q, err := s.gen.Quotes.Create(ctx, actor, pricing.QuoteInput{Action: "lesson_content", CourseID: courseID, NarrationCharacters: chars})
 	if err != nil {
 		return MissingQuote{}, fmt.Errorf("create quote: %w", err)
 	}

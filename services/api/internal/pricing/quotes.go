@@ -279,6 +279,9 @@ func CalculateQuote(c Config, p QuotePolicy, in QuoteInput, now time.Time) (Quot
 			return q, errQuote
 		}
 		credits = int64(c.LessonContentCredits(in.LessonLength))
+	} else if in.Action == "lesson_content" {
+		// A quote that names no Course is generated at the default length, so it is priced there too.
+		credits = int64(c.LessonContentCredits("medium"))
 	}
 	q.ContentCeiling = credits
 	q.ContentMinimum = credits
@@ -554,8 +557,12 @@ func (s *Quotes) ActivePolicy(ctx context.Context) (QuotePolicy, error) {
 }
 
 // LessonCredits is the per-lesson price at the active config: the content and narration ceilings a
-// lesson_content quote shows, computed without persisting a quote.
-func (s *Quotes) LessonCredits(ctx context.Context) (int64, error) {
+// lesson_content quote shows for the Course lesson length (medium when empty), computed without
+// persisting a quote.
+func (s *Quotes) LessonCredits(ctx context.Context, lessonLength string) (int64, error) {
+	if lessonLength == "" {
+		lessonLength = "medium"
+	}
 	row, err := db.New(s.pool).ActiveQuoteConfig(ctx)
 	if err != nil {
 		return 0, err
@@ -573,7 +580,7 @@ func (s *Quotes) LessonCredits(ctx context.Context) (int64, error) {
 	if json.Unmarshal(c.Limits, &limits) == nil {
 		_ = json.Unmarshal(limits["lesson_content"], &lesson)
 	}
-	q, err := CalculateQuote(c, AllowVoices(policy, s.approvedVoices).ForProvider(LLMProvider()), QuoteInput{Action: "lesson_content", NarrationCharacters: lesson["narration_characters"]}, row.QuotedAt.Time)
+	q, err := CalculateQuote(c, AllowVoices(policy, s.approvedVoices).ForProvider(LLMProvider()), QuoteInput{Action: "lesson_content", LessonLength: lessonLength, NarrationCharacters: lesson["narration_characters"]}, row.QuotedAt.Time)
 	if err != nil {
 		return 0, err
 	}
@@ -748,3 +755,14 @@ func (s *Quotes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func quoteUUID(id string) pgtype.UUID { var value pgtype.UUID; _ = value.Scan(id); return value }
+
+// QuoteCoversLessonLength reports whether a lesson_content quote may generate a Lesson at the
+// Course length. A quote that carries a length must match it. A quote without one (an older app
+// build, or a quote taken before the Course was named) is accepted when its content ceiling equals
+// the price of the Course length at the quote's own Pricing config, so prices are compared, never labels.
+func QuoteCoversLessonLength(c Config, q Quote, courseLength string) bool {
+	if q.Input.LessonLength != "" {
+		return q.Input.LessonLength == courseLength
+	}
+	return ValidLessonLength(courseLength) && int64(c.LessonContentCredits(courseLength)) == q.ContentCeiling
+}

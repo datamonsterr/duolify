@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -190,12 +191,12 @@ func TestCourseLessonLengthAndEstimateIntegration(t *testing.T) {
 	// Changing the length: validated, owner only, event emitted once, estimate follows.
 	lengthPath := "/v1/courses/" + courseID + "/lesson-length"
 	for _, bad := range []any{map[string]string{"lesson_length": "epic"}, map[string]any{}, map[string]any{"lesson_length": "long", "x": 1}} {
-		if code, _ := call("PUT", lengthPath, bad, token); code != 400 {
-			t.Fatalf("bad body %v: %d", bad, code)
+		if code, out := call("PUT", lengthPath, bad, token); code != 400 || strings.Contains(fmt.Sprint(out["error"]), "Outline") {
+			t.Fatalf("bad body %v: %d %v", bad, code, out)
 		}
 	}
-	if code, _ := call("PUT", lengthPath, map[string]string{"lesson_length": "long"}, other); code != 404 {
-		t.Fatalf("another learner's change: %d", code)
+	if code, out := call("PUT", lengthPath, map[string]string{"lesson_length": "long"}, other); code != 404 || strings.Contains(fmt.Sprint(out["error"]), "Outline") {
+		t.Fatalf("another learner's change: %d %v", code, out)
 	}
 	if code, out := call("PUT", lengthPath, map[string]string{"lesson_length": "long"}, token); code != 200 || out["lesson_length"] != "long" {
 		t.Fatalf("change: %d %v", code, out)

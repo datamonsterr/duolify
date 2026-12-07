@@ -154,10 +154,6 @@ export function CourseOutline({
         Your saved outline and the last 50 edits are available after reload.
         Confirming here saves your selection; it creates no course.
       </p>
-      <LessonEstimateChip
-        lessonLength={lessonLength ?? "medium"}
-        surface="outline_confirm"
-      />
       {error && <p role="alert">{error}</p>}
       {conflict && (
         <div aria-label="Recover outline drafts">
@@ -234,6 +230,10 @@ export function CourseOutline({
               >
                 Confirm outline
               </Button>
+              <LessonEstimateChip
+                lessonLength={lessonLength ?? "medium"}
+                surface="outline_confirm"
+              />
               <Button variant="quiet" onClick={onBack}>
                 Back to preview
               </Button>

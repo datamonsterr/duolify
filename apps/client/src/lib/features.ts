@@ -340,3 +340,35 @@ export function useInteractionCardsEnabled(): boolean | null {
   }, []);
   return enabled;
 }
+let lessonLengthFlag: Promise<boolean> | null = null;
+
+/** The lesson length rollout flag. On unless the API says `false`; failures stay on. */
+export function fetchLessonLengthEnabled(): Promise<boolean> {
+  lessonLengthFlag ??= (async () => {
+    try {
+      const base = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
+      const res = await fetch(`${base}/v1/features`);
+      if (!res.ok) return true;
+      const data = (await res.json()) as { lesson_length_enabled?: unknown };
+      return data.lesson_length_enabled !== false;
+    } catch {
+      lessonLengthFlag = null;
+      return true;
+    }
+  })();
+  return lessonLengthFlag;
+}
+
+export function useLessonLengthEnabled(): boolean {
+  const [enabled, setEnabled] = useState(true);
+  useEffect(() => {
+    let active = true;
+    fetchLessonLengthEnabled().then((value) => {
+      if (active) setEnabled(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return enabled;
+}

@@ -482,6 +482,7 @@ func run(ctx context.Context, args []string) (result error) {
 		LessonTestTracerEnabled: cfg.LessonTestTracerEnabled,
 		RetentionReviewEnabled:  cfg.RetentionReviewEnabled,
 		ConfidenceTapEnabled:    cfg.ConfidenceTapEnabled,
+		LessonLengthDisabled:    !cfg.LessonLengthEnabled,
 		LessonTest:              lessonHandler,
 		Review:                  reviewHandler,
 		Postgres:                db.Ping,

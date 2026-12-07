@@ -64,11 +64,14 @@ func (s *Service) Prepare(ctx context.Context, owner, lessonID, quoteID string, 
 	if err = tx.QueryRow(ctx, `SELECT lesson_length FROM courses WHERE id=$1::uuid`, courseID).Scan(&courseLength); err != nil {
 		return "", errors.Join(ErrPrepareUnavailable, err)
 	}
-	quoted := quote.Input.LessonLength
-	if quoted == "" {
-		quoted = "medium"
+	var rawConfig []byte
+	if quote.Input.LessonLength == "" {
+		if err = tx.QueryRow(ctx, `SELECT config FROM pricing_versions WHERE version=$1`, quote.PricingVersion).Scan(&rawConfig); err != nil {
+			return "", ErrQuoteInvalid
+		}
 	}
-	if quoted != courseLength {
+	cfg, _ := pricing.Parse(rawConfig)
+	if !pricing.QuoteCoversLessonLength(cfg, quote, courseLength) {
 		return "", ErrQuoteInvalid
 	}
 

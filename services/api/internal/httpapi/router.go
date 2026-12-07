@@ -65,9 +65,11 @@ type Dependencies struct {
 	LessonTestTracerEnabled bool
 	RetentionReviewEnabled  bool
 	ConfidenceTapEnabled    bool
-	LessonTest              http.Handler
-	Review                  http.Handler
-	Accounts                interface {
+	// LessonLengthDisabled is the LESSON_LENGTH_ENABLED=false kill switch (zero value: enabled).
+	LessonLengthDisabled bool
+	LessonTest           http.Handler
+	Review               http.Handler
+	Accounts             interface {
 		http.Handler
 		Protect(http.Handler) http.Handler
 	}
@@ -157,7 +159,9 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			mux.Handle("POST /v1/courses/{id}/select", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseSelectHTTP)))
 			mux.Handle("POST /v1/courses/{id}/level", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLevelHTTP)))
 			mux.Handle("PUT /v1/courses/{id}/level", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLevelHTTP)))
-			mux.Handle("PUT /v1/courses/{id}/lesson-length", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLessonLengthHTTP)))
+			if !deps.LessonLengthDisabled {
+				mux.Handle("PUT /v1/courses/{id}/lesson-length", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLessonLengthHTTP)))
+			}
 		}
 		if outlines, ok := deps.CourseBrief.(interface {
 			ServeOutlineHTTP(http.ResponseWriter, *http.Request)
@@ -263,6 +267,7 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 		// Process-wide flags, identical for every caller: public and revalidated by ETag.
 		httpcache.WriteJSON(w, r, http.StatusOK, httpcache.Public, map[string]any{
 			"lesson_test_tracer_enabled": deps.LessonTestTracerEnabled,
+			"lesson_length_enabled":      !deps.LessonLengthDisabled,
 			// E15-07 release flag: the Marketplace stays hidden until moderation, takedown and legal approval.
 			"marketplace_enabled": marketplace,
 			"chat_edge_enabled":   deps.ChatEdge != nil && deps.Accounts != nil,

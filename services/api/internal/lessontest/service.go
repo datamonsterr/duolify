@@ -674,7 +674,10 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 		}
 		lessonLength := quoted.Input.LessonLength
 		if lessonLength == "" {
-			lessonLength = "medium"
+			// Prepare accepted this quote by price for the Course length, so generate at that length.
+			if err = s.opts.Pool.QueryRow(ctx, `SELECT lesson_length FROM courses WHERE id=$1::uuid`, courseID).Scan(&lessonLength); err != nil {
+				return fail("quote_unavailable", fmt.Errorf("course lesson length: %w", err))
+			}
 		}
 
 		req := &enginev1.GenerateLessonRequest{

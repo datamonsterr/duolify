@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureUiAnalytics } from "../../lib/analytics";
 import { CourseLessonLength } from "./CourseLessonLength";
 import { LessonEstimateChip } from "./LessonEstimateChip";
-import { lengthFromBrief } from "./lessonLength";
+import { lengthFromBrief, notifyNarrationChanged } from "./lessonLength";
 
 const posthog = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -15,6 +15,11 @@ const request = vi.hoisted(() => vi.fn());
 vi.mock("../accounts/session", async (original) => ({
   ...(await original<typeof import("../accounts/session")>()),
   session: { request, current: () => null },
+}));
+
+const flag = vi.hoisted(() => ({ lengthEnabled: true }));
+vi.mock("../../lib/features", () => ({
+  useLessonLengthEnabled: () => flag.lengthEnabled,
 }));
 
 const learner = "11111111-1111-4111-8111-111111111111";
@@ -43,6 +48,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  flag.lengthEnabled = true;
   configureUiAnalytics(null);
   vi.clearAllMocks();
 });
@@ -55,6 +61,25 @@ describe("lengthFromBrief", () => {
     expect(lengthFromBrief("")).toBe("medium");
     expect(lengthFromBrief("Long")).toBe("long");
   });
+
+  it.each([
+    ["about 5 minutes", "short"],
+    ["~5 min", "short"],
+    ["around 10 minutes", "medium"],
+    ["1 hour", "long"],
+    ["1.5 hours", "long"],
+    ["30 seconds", "short"],
+    ["7 minutes", "medium"],
+    ["12 min", "medium"],
+    ["13 minutes", "long"],
+    ["20", "long"],
+    ["whatever", "medium"],
+    ["٥ دقائق", "short"],
+    ["١٠ دقائق", "medium"],
+    ["١٥ دقيقة", "long"],
+  ])("reads units and leading text: %s", (text, want) => {
+    expect(lengthFromBrief(text)).toBe(want);
+  });
 });
 
 describe("LessonEstimateChip", () => {
@@ -63,7 +88,7 @@ describe("LessonEstimateChip", () => {
       <LessonEstimateChip courseId="c1" surface="course_settings" />,
     );
     expect(
-      await screen.findByText("About 140 Credits per Lesson"),
+      await screen.findByText("About 140 credits per Lesson"),
     ).toBeTruthy();
     expect(request).toHaveBeenCalledWith("/v1/courses/c1/lesson-estimate");
     rerender(<LessonEstimateChip courseId="c1" surface="course_settings" />);
@@ -88,24 +113,41 @@ describe("LessonEstimateChip", () => {
       <LessonEstimateChip lessonLength="short" surface="preview" />,
     );
     expect(
-      await screen.findByText("About 140 Credits per Lesson"),
+      await screen.findByText("About 140 credits per Lesson"),
     ).toBeTruthy();
     expect(request).toHaveBeenCalledWith(
       "/v1/lesson-estimate?lesson_length=short",
     );
     rerender(<LessonEstimateChip lessonLength="long" surface="preview" />);
     expect(
-      await screen.findByText("About 250 Credits per Lesson"),
+      await screen.findByText("About 250 credits per Lesson"),
     ).toBeTruthy();
     const surfaces = posthog.capture.mock.calls.map(([, p]) => p.surface);
     expect(surfaces).toEqual(["preview", "preview"]);
+  });
+
+  it("refetches when the narration setting changes", async () => {
+    render(<LessonEstimateChip courseId="c1" surface="course_settings" />);
+    await screen.findByText(/credits per Lesson/);
+    expect(request).toHaveBeenCalledTimes(1);
+    request.mockImplementation(async () => estimate("short", false));
+    notifyNarrationChanged();
+    expect(await screen.findByText("About 90 credits per Lesson")).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("is a credit badge that does not announce every refetch", async () => {
+    render(<LessonEstimateChip courseId="c1" surface="course_settings" />);
+    const chip = await screen.findByText(/credits per Lesson/);
+    expect(chip.className).toContain("badge-credit");
+    expect(chip.getAttribute("role")).toBeNull();
   });
 
   it("renders nothing when the estimate is unavailable", async () => {
     request.mockRejectedValueOnce(new Error("offline"));
     render(<LessonEstimateChip courseId="c1" surface="outline_confirm" />);
     await waitFor(() => expect(request).toHaveBeenCalled());
-    expect(screen.queryByText(/Credits per Lesson/)).toBeNull();
+    expect(screen.queryByText(/credits per Lesson/)).toBeNull();
     expect(posthog.capture).not.toHaveBeenCalled();
   });
 
@@ -117,7 +159,7 @@ describe("LessonEstimateChip", () => {
       enabled: false,
     });
     render(<LessonEstimateChip courseId="c1" surface="course_settings" />);
-    expect(await screen.findByText(/Credits per Lesson/)).toBeTruthy();
+    expect(await screen.findByText(/credits per Lesson/)).toBeTruthy();
     expect(posthog.capture).not.toHaveBeenCalled();
   });
 });
@@ -132,14 +174,15 @@ describe("CourseLessonLength", () => {
         onChanged={onChanged}
       />,
     );
-    const group = screen.getByRole("radiogroup", { name: "Lesson length" });
-    expect(group).toBeTruthy();
+    const group = screen.getByRole("group", { name: "Lesson length" });
+    expect(group.getAttribute("role")).toBeNull();
+    expect(group.getAttribute("aria-label")).toBeNull();
     const short = screen.getByRole("radio", {
       name: /Short/,
     }) as HTMLInputElement;
     expect(short.checked).toBe(true);
     expect(
-      await screen.findByText("About 140 Credits per Lesson"),
+      await screen.findByText("About 140 credits per Lesson"),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /Long/ }));
     await waitFor(() =>
@@ -153,6 +196,33 @@ describe("CourseLessonLength", () => {
     expect(
       (screen.getByRole("radio", { name: /Long/ }) as HTMLInputElement).checked,
     ).toBe(true);
+  });
+
+  it("moves the radio at once and shows the old one again with an error when saving fails", async () => {
+    let fail!: (e: Error) => void;
+    request.mockImplementation((_path: string, method?: string) =>
+      method === "PUT"
+        ? new Promise((_, reject) => (fail = reject))
+        : Promise.resolve(estimate("short")),
+    );
+    render(<CourseLessonLength courseId="c1" lessonLength="short" />);
+    fireEvent.click(screen.getByRole("radio", { name: /Long/ }));
+    expect(
+      (screen.getByRole("radio", { name: /Long/ }) as HTMLInputElement).checked,
+    ).toBe(true);
+    fail(new Error("nope"));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(
+      (screen.getByRole("radio", { name: /Short/ }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+  });
+
+  it("hides the length control but keeps the estimate when the rollout flag is off", async () => {
+    flag.lengthEnabled = false;
+    render(<CourseLessonLength courseId="c1" lessonLength="short" />);
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(await screen.findByText(/credits per Lesson/)).toBeTruthy();
   });
 
   it("keeps the previous length and says so when saving fails", async () => {

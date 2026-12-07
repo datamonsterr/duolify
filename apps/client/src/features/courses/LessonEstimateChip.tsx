@@ -1,14 +1,16 @@
+import "./course-brief.css";
 import { useEffect, useRef, useState } from "react";
 import { trackLessonEstimateShown } from "../../lib/analytics";
 import { useUiPreferences } from "../design/localization/Preferences";
 import {
   lessonLengthApi,
+  narrationChangedEvent,
   type EstimateSurface,
   type LessonEstimate,
   type LessonLength,
 } from "./lessonLength";
 
-/** "About N Credits per Lesson" for a Course (by id) or for a brief length before the Course exists. */
+/** "About N credits per Lesson" for a Course (by id) or for a brief length before the Course exists. */
 export function LessonEstimateChip({
   courseId,
   lessonLength,
@@ -21,6 +23,13 @@ export function LessonEstimateChip({
   const { t } = useUiPreferences();
   const [estimate, setEstimate] = useState<LessonEstimate | null>(null);
   const reported = useRef("");
+  // The estimate follows the narration setting (it prices the narration), so refetch when it changes.
+  const [narrationVersion, setNarrationVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setNarrationVersion((v) => v + 1);
+    window.addEventListener(narrationChangedEvent, bump);
+    return () => window.removeEventListener(narrationChangedEvent, bump);
+  }, []);
   useEffect(() => {
     let current = true;
     void lessonLengthApi
@@ -34,7 +43,7 @@ export function LessonEstimateChip({
     return () => {
       current = false;
     };
-  }, [courseId, lessonLength]);
+  }, [courseId, lessonLength, narrationVersion]);
   useEffect(() => {
     if (!estimate) return;
     const key = `${surface}|${courseId ?? ""}|${estimate.lesson_length}|${estimate.credits}`;
@@ -49,7 +58,7 @@ export function LessonEstimateChip({
   }, [estimate, courseId, surface]);
   if (!estimate) return null;
   return (
-    <p className="lesson-estimate badge" role="status" data-surface={surface}>
+    <p className="lesson-estimate badge badge-credit" data-surface={surface}>
       {t("lesson.estimate", { count: estimate.credits })}
     </p>
   );

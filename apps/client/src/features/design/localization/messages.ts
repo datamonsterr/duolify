@@ -72,8 +72,8 @@ export const en = {
   "outline.collapse": "Collapse {name}",
   "player.more_controls": "More controls",
   "lesson.estimate": {
-    one: "About {count} Credit per Lesson",
-    other: "About {count} Credits per Lesson",
+    one: "About {count} credit per Lesson",
+    other: "About {count} credits per Lesson",
   },
   "lesson.length.label": "Lesson length",
   "lesson.length.short": "Short · 3 Slides, 2 questions",
