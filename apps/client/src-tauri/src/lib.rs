@@ -70,6 +70,33 @@ pub fn write_credentials_with<A: SecureStoreAdapter + ?Sized>(
     }
 }
 
+/// Process-lifetime credential store, like the browser build. Used only where the OS keychain is
+/// unavailable by construction: the iOS simulator app is unsigned and has no keychain entitlement.
+#[cfg(any(test, all(target_os = "ios", target_abi = "sim")))]
+pub struct MemoryStoreAdapter(std::sync::Mutex<Option<String>>);
+
+#[cfg(any(test, all(target_os = "ios", target_abi = "sim")))]
+impl MemoryStoreAdapter {
+    pub const fn new() -> Self {
+        Self(std::sync::Mutex::new(None))
+    }
+}
+
+#[cfg(any(test, all(target_os = "ios", target_abi = "sim")))]
+impl SecureStoreAdapter for MemoryStoreAdapter {
+    fn get_password(&self, _service: &str, _account: &str) -> Result<Option<String>, String> {
+        Ok(self.0.lock().map_err(|_| secure_store_error())?.clone())
+    }
+    fn set_password(&self, _service: &str, _account: &str, password: &str) -> Result<(), String> {
+        *self.0.lock().map_err(|_| secure_store_error())? = Some(password.to_string());
+        Ok(())
+    }
+    fn delete_credential(&self, _service: &str, _account: &str) -> Result<(), String> {
+        *self.0.lock().map_err(|_| secure_store_error())? = None;
+        Ok(())
+    }
+}
+
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 pub fn keyring_core_get_password(entry: &keyring_core::Entry) -> Result<Option<String>, String> {
     match entry.get_password() {
@@ -144,7 +171,7 @@ fn read_credentials() -> Result<Option<String>, String> {
     )
 }
 
-#[cfg(mobile)]
+#[cfg(all(mobile, not(all(target_os = "ios", target_abi = "sim"))))]
 #[tauri::command]
 fn read_credentials(app: tauri::AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_keyring_store::KeyringExt;
@@ -166,7 +193,7 @@ fn write_credentials(value: Option<String>) -> Result<(), String> {
     )
 }
 
-#[cfg(mobile)]
+#[cfg(all(mobile, not(all(target_os = "ios", target_abi = "sim"))))]
 #[tauri::command]
 fn write_credentials(app: tauri::AppHandle, value: Option<String>) -> Result<(), String> {
     use tauri_plugin_keyring_store::KeyringExt;
@@ -183,6 +210,26 @@ fn write_credentials(app: tauri::AppHandle, value: Option<String>) -> Result<(),
             .delete(CREDENTIAL_ACCOUNT)
             .map_err(map_mobile_keyring_store_error),
     }
+}
+
+#[cfg(all(target_os = "ios", target_abi = "sim"))]
+static SIMULATOR_STORE: MemoryStoreAdapter = MemoryStoreAdapter::new();
+
+#[cfg(all(target_os = "ios", target_abi = "sim"))]
+#[tauri::command]
+fn read_credentials() -> Result<Option<String>, String> {
+    read_credentials_with(&SIMULATOR_STORE, CREDENTIAL_SERVICE, CREDENTIAL_ACCOUNT)
+}
+
+#[cfg(all(target_os = "ios", target_abi = "sim"))]
+#[tauri::command]
+fn write_credentials(value: Option<String>) -> Result<(), String> {
+    write_credentials_with(
+        &SIMULATOR_STORE,
+        CREDENTIAL_SERVICE,
+        CREDENTIAL_ACCOUNT,
+        value,
+    )
 }
 
 #[cfg(all(not(desktop), not(mobile)))]
@@ -206,7 +253,7 @@ fn write_credentials(value: Option<String>) -> Result<(), String> {
     )
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(all(target_os = "ios", not(target_abi = "sim")))]
 fn mobile_secure_store_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
     use tauri_plugin_keyring_store::{Builder, WriteAccessibility};
 
@@ -244,7 +291,7 @@ pub fn run() {
             write_credentials
         ]);
 
-    #[cfg(mobile)]
+    #[cfg(all(mobile, not(all(target_os = "ios", target_abi = "sim"))))]
     let builder = builder.plugin(mobile_secure_store_plugin());
 
     builder
@@ -365,6 +412,23 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn memory_adapter_round_trips_credentials() {
+        let adapter = MemoryStoreAdapter::new();
+        let read = || read_credentials_with(&adapter, CREDENTIAL_SERVICE, CREDENTIAL_ACCOUNT);
+        assert_eq!(read(), Ok(None));
+        write_credentials_with(
+            &adapter,
+            CREDENTIAL_SERVICE,
+            CREDENTIAL_ACCOUNT,
+            Some("tokens".to_string()),
+        )
+        .unwrap();
+        assert_eq!(read(), Ok(Some("tokens".to_string())));
+        write_credentials_with(&adapter, CREDENTIAL_SERVICE, CREDENTIAL_ACCOUNT, None).unwrap();
+        assert_eq!(read(), Ok(None));
     }
 
     #[test]

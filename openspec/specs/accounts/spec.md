@@ -27,7 +27,8 @@ The client SHALL present S01 welcome actions, email and code steps, age gate,
 pending/error/offline states, retry/resend/change-email/cancel actions, keyboard
 focus and equivalent desktop/mobile controls using theme tokens. Return paths
 MUST be internal and allowlisted. Desktop credentials MUST use OS keyring; web
-builds MAY use memory. Unsupported native storage MUST fail closed.
+builds and the unsigned iOS simulator build MAY use memory; device builds MUST use the platform
+keychain or keystore. Unsupported native storage MUST fail closed.
 
 #### Scenario: Session recovery
 - **WHEN** an access token expires and the refresh token is valid
