@@ -1,0 +1,276 @@
+//! Live re-score of the audit's "Generated" column (lesson-quality-pipeline task 6.4): generate
+//! lessons from the golden `lesson_slides` rows on the pinned LLM route, check R1, R3, R9 and R10
+//! statically and judge R4 to R8 (and R2 on the `course_outline` rows) with another family.
+//! A sampling report, not promotion evidence.
+use crate::judge_live::Judge;
+use crate::runner::PriceTable;
+use anyhow::{Context, Result};
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+#[derive(Debug, Default, Serialize)]
+pub struct Tally {
+    pub passed: usize,
+    pub total: usize,
+}
+
+impl Tally {
+    pub fn rate(&self) -> f64 {
+        if self.total == 0 {
+            0.0
+        } else {
+            self.passed as f64 / self.total as f64
+        }
+    }
+    /// The audit scale: 2 when at least 90 % pass, 1 from 50 %, else 0.
+    pub fn audit_score(&self) -> u8 {
+        match self.rate() {
+            r if r >= 0.9 => 2,
+            r if r >= 0.5 => 1,
+            _ => 0,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct Report {
+    pub dataset_revision: String,
+    pub dataset_sha256: String,
+    pub generator: String,
+    pub judge: String,
+    /// Why no judge ran: R2 and R4 to R8 are then not scored and keep the audit's inferred value.
+    pub judge_blocker: Option<String>,
+    pub lessons: usize,
+    pub delivered: usize,
+    pub outlines: usize,
+    pub cost_usd: f64,
+    pub judge_cost_usd: f64,
+    pub criteria: BTreeMap<String, Tally>,
+}
+
+pub fn markdown(report: &Report) -> String {
+    let judged = match &report.judge_blocker {
+        None => format!("judge `{}`", report.judge),
+        Some(why) => format!("no judge ran ({why}), so R2 and R4 to R8 are not scored"),
+    };
+    let mut out = format!(
+        "# Lesson quality sample\n\nGenerator `{}`, {judged}, dataset revision `{}` (sha256 `{}`). {} lesson rows ({} delivered) and {} outline rows. Generation cost {:.4} USD, judge cost {:.4} USD. Audit score: 2 when at least 90 % pass, 1 from 50 %, else 0.\n\n| Criterion | Kind | Passed | Cases | Rate | Audit score |\n|---|---|---|---|---|---|\n",
+        report.generator,
+        report.dataset_revision,
+        report.dataset_sha256,
+        report.lessons,
+        report.delivered,
+        report.outlines,
+        report.cost_usd,
+        report.judge_cost_usd
+    );
+    for (criterion, tally) in &report.criteria {
+        let kind = if crate::rubric::JUDGED.contains(&criterion.as_str()) {
+            "judge"
+        } else {
+            "static"
+        };
+        out.push_str(&format!(
+            "| {criterion} | {kind} | {} | {} | {:.2} | {} |\n",
+            tally.passed,
+            tally.total,
+            tally.rate(),
+            tally.audit_score()
+        ));
+    }
+    out
+}
+
+fn arg(args: &[String], name: &str) -> Option<String> {
+    args.windows(2).find(|a| a[0] == name).map(|a| a[1].clone())
+}
+
+/// `duolify-eval quality-sample --data <golden.jsonl> --revision <sha> --out <dir> [--limit N]`
+pub async fn run(args: &[String]) -> Result<()> {
+    let data = PathBuf::from(arg(args, "--data").context("--data <golden.jsonl> required")?);
+    let out = PathBuf::from(arg(args, "--out").context("--out <dir> required")?);
+    let limit: usize = arg(args, "--limit").map_or(Ok(usize::MAX), |l| l.parse())?;
+    let bytes = std::fs::read(&data)?;
+    let sha256 = crate::compute_sha256(&bytes);
+    let cases: Vec<Value> = String::from_utf8(bytes)?
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .collect();
+    let pick = |task: &str| -> Vec<&Value> {
+        cases
+            .iter()
+            .filter(|c| c["task"] == task)
+            .take(limit)
+            .collect()
+    };
+    let cfg = engine_core::LlmConfig::from_env()?;
+    let generator = cfg.model.clone().unwrap_or_default();
+    let (judge, judge_blocker) = match Judge::from_env(&generator) {
+        Ok(judge) => match judge.probe().await {
+            Ok(()) => (Some(judge), None),
+            Err(err) => (
+                None,
+                Some(
+                    format!("{err:#}")
+                        .lines()
+                        .next()
+                        .unwrap_or_default()
+                        .chars()
+                        .take(200)
+                        .collect(),
+                ),
+            ),
+        },
+        Err(err) => (
+            None,
+            Some(
+                format!("{err:#}")
+                    .lines()
+                    .next()
+                    .unwrap_or_default()
+                    .chars()
+                    .take(200)
+                    .collect(),
+            ),
+        ),
+    };
+    let router = engine_providers::eval_router(&cfg)?;
+    let prices = PriceTable::load();
+    let mut report = Report {
+        dataset_revision: arg(args, "--revision").unwrap_or_default(),
+        dataset_sha256: sha256,
+        generator,
+        judge: judge.as_ref().map(|j| j.model.clone()).unwrap_or_default(),
+        judge_blocker,
+        lessons: 0,
+        delivered: 0,
+        outlines: 0,
+        cost_usd: 0.0,
+        judge_cost_usd: 0.0,
+        criteria: BTreeMap::new(),
+    };
+    let mut record = |criterion: &str, passed: bool| {
+        let tally = report.criteria.entry(criterion.into()).or_default();
+        tally.total += 1;
+        tally.passed += usize::from(passed);
+    };
+    let mut cost = 0.0;
+    let mut judge_cost = 0.0;
+    let (mut lessons, mut delivered, mut outlines) = (0, 0, 0);
+    for case in pick("lesson_slides") {
+        lessons += 1;
+        let run = crate::live::evaluate("lesson_slides", &case["input"], &router, None).await?;
+        cost += run
+            .attempts
+            .iter()
+            .map(|a| prices.attempt_cost_usd(a))
+            .sum::<f64>();
+        let Some(completion) = run.completion else {
+            continue;
+        };
+        let Ok(lesson) = serde_json::from_str::<Value>(&completion.text) else {
+            continue;
+        };
+        delivered += 1;
+        for (criterion, passed) in crate::rubric::static_checks(&case["input"], &lesson) {
+            record(&criterion, passed);
+        }
+        let has_history = case["input"]["history"]
+            .as_array()
+            .is_some_and(|h| !h.is_empty());
+        for criterion in crate::rubric::JUDGED[1..]
+            .iter()
+            .filter(|_| judge.is_some())
+        {
+            if *criterion == "R8" && !has_history {
+                continue;
+            }
+            let judge = judge.as_ref().expect("filtered on a judge");
+            let prompt = crate::rubric::prompt(criterion, &case["input"], &completion.text);
+            let verdict = judge.verdict(&prompt, &completion.text, &prices).await?;
+            judge_cost += verdict.cost_usd;
+            record(criterion, verdict.passed);
+        }
+        println!(
+            "{}: delivered, {} slides ({})",
+            case["id"].as_str().unwrap_or("?"),
+            lesson["slides"].as_array().map_or(0, Vec::len),
+            case["input"]["lesson_length"].as_str().unwrap_or("default")
+        );
+    }
+    for case in pick("course_outline") {
+        outlines += 1;
+        let text = serde_json::to_string(&case["input"]["outline"])?;
+        for (criterion, passed) in
+            crate::rubric::outline_checks(&case["input"], &case["input"]["outline"])
+        {
+            record(&criterion, passed);
+        }
+        if let Some(judge) = &judge {
+            let prompt = crate::rubric::prompt("R2", &case["input"], &text);
+            let verdict = judge.verdict(&prompt, &text, &prices).await?;
+            judge_cost += verdict.cost_usd;
+            record("R2", verdict.passed);
+        }
+    }
+    report.lessons = lessons;
+    report.delivered = delivered;
+    report.outlines = outlines;
+    report.cost_usd = cost;
+    report.judge_cost_usd = judge_cost;
+    std::fs::create_dir_all(&out)?;
+    std::fs::write(out.join("report.json"), serde_json::to_vec_pretty(&report)?)?;
+    std::fs::write(out.join("report.md"), markdown(&report))?;
+    println!("{}", markdown(&report));
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn audit_scores_follow_the_pass_rate() {
+        let tally = |passed, total| Tally { passed, total };
+        assert_eq!(tally(9, 10).audit_score(), 2);
+        assert_eq!(tally(5, 10).audit_score(), 1);
+        assert_eq!(tally(4, 10).audit_score(), 0);
+        assert_eq!(tally(0, 0).audit_score(), 0);
+    }
+
+    #[test]
+    fn the_report_lists_each_criterion_with_its_kind() {
+        let mut criteria = BTreeMap::new();
+        criteria.insert(
+            "R4".to_string(),
+            Tally {
+                passed: 3,
+                total: 4,
+            },
+        );
+        criteria.insert(
+            "R9".to_string(),
+            Tally {
+                passed: 4,
+                total: 4,
+            },
+        );
+        let md = markdown(&Report {
+            dataset_revision: "r".into(),
+            dataset_sha256: "s".into(),
+            generator: "glm-5.3-flash".into(),
+            judge: "claude-haiku-5-5".into(),
+            judge_blocker: None,
+            lessons: 4,
+            delivered: 4,
+            outlines: 0,
+            cost_usd: 0.01,
+            judge_cost_usd: 0.002,
+            criteria,
+        });
+        assert!(md.contains("| R4 | judge | 3 | 4 | 0.75 | 1 |"));
+        assert!(md.contains("| R9 | static | 4 | 4 | 1.00 | 2 |"));
+    }
+}

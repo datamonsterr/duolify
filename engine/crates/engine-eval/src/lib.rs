@@ -51,4 +51,7 @@ pub fn launch_evidence(gate: &engine_core::promotion::Gate) -> Result<String, St
 }
 
 pub mod calibration;
+pub mod judge_live;
+pub mod planner_ab;
+pub mod quality_sample;
 pub mod rubric;

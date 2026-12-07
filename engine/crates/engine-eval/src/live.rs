@@ -188,6 +188,41 @@ fn arm_library() -> std::borrow::Cow<'static, engine_core::skills::Library> {
     }
 }
 
+/// The `LessonPlan` of a golden lesson row (`input.lesson.plan`), as the API sends it.
+fn lesson_plan(value: &Value) -> Option<engine_proto::LessonPlan> {
+    let list = |key: &str| -> Vec<String> {
+        value[key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect()
+    };
+    value.is_object().then(|| engine_proto::LessonPlan {
+        objective: value["objective"].as_str().unwrap_or_default().into(),
+        key_points: list("key_points"),
+        prerequisite_lesson_ids: list("prerequisite_lesson_ids"),
+        misconceptions: list("misconceptions"),
+        example_hint: value["example_hint"].as_str().unwrap_or_default().into(),
+        review_lesson_ids: list("review_lesson_ids"),
+    })
+}
+
+/// Use the production lesson context builder for length-bearing golden rows.
+fn lesson_context_text(
+    input: &Value,
+    context: &engine_proto::GenerateLessonRequest,
+) -> Result<String> {
+    match input["lesson_length"].as_str() {
+        Some(length) => Ok(engine_core::lessontest::lesson_context(
+            &serde_json::to_value(context)?,
+            Some(length),
+        )
+        .to_string()),
+        None => Ok(engine_core::lessontest::render_context(context)),
+    }
+}
+
 pub async fn evaluate(
     task: &str,
     input: &Value,
@@ -335,6 +370,7 @@ pub async fn evaluate(
                     .cloned()
                     .unwrap_or_else(|| json!([])),
             )?;
+            let rejected = Rejections::new();
             let outcome = engine_core::credits::run_validated_routed(
                 router,
                 outline::PLAN_ROUTE,
@@ -342,9 +378,19 @@ pub async fn evaluate(
                 &prompt_plan.user,
                 &limits(input, 12000, 4000, 60000),
                 |text| {
-                    outline::validate_created(&base, language, text)
-                        .then_some(())
-                        .ok_or_else(|| engine_core::eval::SCHEMA_MISMATCH.to_owned())
+                    // The production verdict; the reason is kept for the report only.
+                    let verdict = outline::parse_created(&base, language, text);
+                    let reason = verdict.as_ref().err().map(ToString::to_string);
+                    rejected
+                        .check(
+                            text,
+                            verdict.map(|_| ()).map_err(|_| {
+                                reason.unwrap_or_else(|| {
+                                    engine_core::eval::SCHEMA_MISMATCH.to_owned()
+                                })
+                            }),
+                        )
+                        .map_err(|_| engine_core::eval::SCHEMA_MISMATCH.to_owned())
                 },
             )
             .await?;
@@ -352,7 +398,7 @@ pub async fn evaluate(
             let adhered = outcome.completion.is_some();
             Ok(bounded(
                 outcome,
-                json!({"adhered": adhered, "units": adhered.then_some(base), "plans": plan["plans"], "arm": prompt_plan.mode}),
+                json!({"adhered": adhered, "units": adhered.then_some(base), "plans": plan["plans"], "arm": prompt_plan.mode, "rejected": rejected.into_value()}),
             ))
         }
         "lesson_slides" => {
@@ -364,7 +410,7 @@ pub async fn evaluate(
                     lesson_id: input["lesson"]["id"].as_str().unwrap_or_default().into(),
                     title: input["lesson"]["title"].as_str().unwrap_or_default().into(),
                     goal: input["lesson"]["goal"].as_str().unwrap_or_default().into(),
-                    plan: None,
+                    plan: lesson_plan(&input["lesson"]["plan"]),
                 }),
                 learner: Some(pb::LearnerProfile {
                     locale: input["learner"]["locale"]
@@ -387,14 +433,7 @@ pub async fn evaluate(
             // `PROMPT_ARM=routed` runs the skills prompt (rules, then the decision model, then
             // the default set); anything else is today's monolithic prompt.
             let routed = std::env::var("PROMPT_ARM").is_ok_and(|a| a == "routed");
-            let context_text = match input["lesson_length"].as_str() {
-                Some(length) => engine_core::lessontest::lesson_context(
-                    &serde_json::to_value(&context)?,
-                    Some(length),
-                )
-                .to_string(),
-                None => engine_core::lessontest::render_context(&context),
-            };
+            let context_text = lesson_context_text(input, &context)?;
             let (prompt, system, skills, router_source) = if routed {
                 let l = context.lesson.as_ref();
                 let sel = engine_core::lessontest::select_lesson_skills(
@@ -1394,5 +1433,35 @@ mod fallback_tests {
         for r in &rows {
             assert!(TASKS.contains(&r["task"].as_str().unwrap()), "{}", r["id"]);
         }
+    }
+}
+
+#[cfg(test)]
+mod lesson_row_tests {
+    use super::*;
+
+    #[test]
+    fn lesson_rows_carry_a_plan_and_a_length_into_the_prompt_context() {
+        let plan = lesson_plan(&json!({
+            "objective": "Explain slices", "key_points": ["a", "b"], "prerequisite_lesson_ids": ["l-0"],
+            "misconceptions": ["copy"], "example_hint": "append", "review_lesson_ids": ["l-0"]
+        }))
+        .unwrap();
+        assert_eq!(plan.objective, "Explain slices");
+        assert_eq!(plan.key_points, ["a", "b"]);
+        assert_eq!(plan.review_lesson_ids, ["l-0"]);
+        assert!(lesson_plan(&Value::Null).is_none());
+        let context = engine_proto::GenerateLessonRequest::default();
+        let plain = lesson_context_text(&json!({}), &context).unwrap();
+        assert_eq!(plain, engine_core::lessontest::render_context(&context));
+        let short = lesson_context_text(&json!({"lesson_length": "short"}), &context).unwrap();
+        assert_eq!(
+            short,
+            engine_core::lessontest::lesson_context(
+                &serde_json::to_value(&context).unwrap(),
+                Some("short")
+            )
+            .to_string()
+        );
     }
 }

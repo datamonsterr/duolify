@@ -253,6 +253,13 @@ Offline, `fixtures/golden.sample.jsonl` has three recorded `course-preview-clari
 none, and a malformed four-question set dropped on the first attempt while the valid preview is
 still delivered without questions).
 
+Pre-stage on local branch `work/lq6-prestage`: preserves these 246 LQ-4 rows byte-for-byte and
+appends the 34 LQ-6 rows from the original 233-row revision after its byte-identical 199-row base.
+The resulting 280-row candidate has 280 unique IDs and SHA-256
+`b95632d9d179442bd6dd312b6502c4b742a3341bf4932c44b9f7295f74450991`. This is a local staging
+snapshot, not a published or pinned revision; update the active pin only after the final combined
+bytes are published and verified.
+
 The 199-case v2 Character revision `922d07b12ee2d7f377df3ed6ae791adb8aa7e16c`
 extends PR #416's 93 unchanged cases with 66 `character_spec` attribute-mapping
 cases and 40 `character_screen` refusal cases. Attribute cases check the

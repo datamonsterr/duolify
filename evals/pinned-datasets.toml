@@ -31,3 +31,10 @@
 "c27b6e45370bcdb286066bd5e472b222b4bf7219" = "add11ae2647610452e72cbe924dcef2606a91b655876cc7008ac0fe78e36f4ea"
 # LQ-4: adds five course_preview clarify rows to the current 241-row main set; branch lq4-clarify-5c5a1630.
 "00bf216924a8d605d7d23206cb63a7891d240ae5" = "5c5a16308b82dfdee0b35287c629e60785217c001a5457f45f83e15cafe5b2e3"
+# Historical LQ-6 dataset revisions from the original branch; retained as published evidence.
+# Adds the 34 LQ-6 rows after the identical 199-row base.
+"dde6abc728ccea9173c4275536126df0d3e3c047" = "c4f0e528ea0c18ce614bca5fe02ffeb952f51a0257643fa85a660ebdb2609e19"
+# Intermediate German probability row before the final validator correction.
+"56db817b0d2e1e5770c5c936f9cbc3b904df09d1" = "b4dae395d4caa7912bb493135abd5358c6000dbe1620d18005be392396b01c24"
+# Final original LQ-6 published revision.
+"0254735d6493bd881be0c3157f41a215a7400ead" = "db5b7da3db983fe063cd24144468399aa1b1b29a48307c37051d1392b2ce94d1"

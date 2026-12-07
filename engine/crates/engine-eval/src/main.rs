@@ -13,6 +13,12 @@ async fn main() -> Result<()> {
     if args.len() >= 2 && args[1] == "judge-calibrate" {
         return engine_eval::calibration::run(args.iter().any(|a| a == "--mock")).await;
     }
+    if args.len() >= 2 && args[1] == "planner-ab" {
+        return engine_eval::planner_ab::run(&args).await;
+    }
+    if args.len() >= 2 && args[1] == "quality-sample" {
+        return engine_eval::quality_sample::run(&args).await;
+    }
     if args.len() >= 2 && args[1] == "gate" {
         let report_path = args
             .get(2)
