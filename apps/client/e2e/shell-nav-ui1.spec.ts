@@ -227,7 +227,7 @@ test.describe("tablet 1100", () => {
   }) => {
     await seed(page);
     await page.goto("/courses");
-    await expect(page.getByRole("complementary")).toHaveCount(0);
+    await expect(page.locator(".support-rail")).toHaveCount(0);
     const header = page.locator(".shell-header");
     await expect(header).toBeVisible();
     await expect(

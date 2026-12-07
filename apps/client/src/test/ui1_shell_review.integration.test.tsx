@@ -11,10 +11,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "./setup";
 import { AppShell, MorePage } from "../features/shell/AppShell";
+import { credentialStore, session } from "../features/accounts/session";
 
 vi.mock("../lib/features", async (original) => ({
   ...(await original<typeof import("../lib/features")>()),
   useMarketplaceEnabled: () => true,
+}));
+
+vi.mock("../features/sharing/moderation", async (original) => ({
+  ...(await original<typeof import("../features/sharing/moderation")>()),
+  useModerationNotices: () => [{ id: "n1", can_appeal: false }],
 }));
 
 type Layout = "phone" | "tablet" | "desktop";
@@ -74,7 +80,9 @@ function mount(path: string, client = new QueryClient()) {
 }
 
 beforeEach(() => localStorage.clear());
-afterEach(() => {
+afterEach(async () => {
+  await credentialStore.write(null);
+  session.clear();
   vi.unstubAllGlobals();
   delete document.documentElement.dataset.input;
 });
@@ -205,4 +213,59 @@ it("shows the H1 focus ring modality: keyboard sets it, a later mouse press clea
   expect(document.documentElement.dataset.input).toBe("keyboard");
   fireEvent.pointerDown(document.body);
   expect(document.documentElement.dataset.input).toBe("pointer");
+});
+
+it("gives the Moderation notices row in More the same chevron as the other rows", async () => {
+  layout("phone");
+  courses([]);
+  mount("/more");
+  const list = await screen.findByRole("navigation", {
+    name: "More destinations",
+  });
+  const row = await waitFor(() => {
+    const link = list.querySelector('a[href="/moderation/notices"]');
+    expect(link).not.toBeNull();
+    return link!;
+  });
+  expect(row.querySelector(".row-chevron")).not.toBeNull();
+});
+
+async function readsOn(kind: Layout) {
+  await credentialStore.write({
+    access_token: "shell-access",
+    refresh_token: "shell-refresh",
+    expires_in: 900,
+  });
+  const hits: string[] = [];
+  for (const path of [
+    "/v1/gamification",
+    "/v1/gamification/streak",
+    "/v1/me/credits",
+    "/v1/gamification/league",
+  ])
+    server.use(
+      http.get(`*${path}`, () => {
+        hits.push(path);
+        return HttpResponse.json({});
+      }),
+    );
+  layout(kind);
+  courses([]);
+  mount("/courses");
+  await screen.findByRole("heading", { name: "All courses" });
+  await waitFor(() => expect(hits).toContain("/v1/me/credits"));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  return hits;
+}
+
+it("does not read daily progress or mount the goal chip on a phone", async () => {
+  const hits = await readsOn("phone");
+  expect(hits).not.toContain("/v1/gamification");
+  expect(document.querySelector(".stat-goal")).toBeNull();
+});
+
+it("still reads daily progress for the tablet header goal chip", async () => {
+  const hits = await readsOn("tablet");
+  expect(hits.filter((h) => h === "/v1/gamification")).toHaveLength(1);
+  expect(document.querySelector(".stat-goal")).not.toBeNull();
 });

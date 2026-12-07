@@ -156,7 +156,7 @@ export function MorePage() {
           <DestinationLink key={item.id} item={item} row />
         ))}
         <MarketplaceLink row />
-        <ModerationNoticesLink />
+        <ModerationNoticesLink row />
       </nav>
     </>
   );
@@ -247,7 +247,7 @@ export function AppShell() {
             ) : (
               <header className="shell-header">
                 <CourseSwitcher mobile={mobile} />
-                <HeaderStats revision={path} />
+                <HeaderStats revision={path} goal={!mobile} />
               </header>
             )}
           </>
