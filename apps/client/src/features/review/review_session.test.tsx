@@ -143,6 +143,43 @@ describe("ReviewSession", () => {
   });
 });
 
+describe("ReviewSession landmarks", () => {
+  it("renders no main landmark of its own (the app shell owns it)", async () => {
+    setRetentionReviewEnabledForTest(true);
+    vi.spyOn(session, "request").mockResolvedValue({
+      session_id: "s1",
+      due_count: 1,
+      total: 1,
+      answered: 0,
+      correct: 0,
+      completed: false,
+      questions: [
+        {
+          question_id: "q1",
+          course_id: "c1",
+          course_title: "Astronomy",
+          lesson_id: "l1",
+          lesson_title: "Moon",
+          topic_id: "phases",
+          prompt: "Why does the Moon have phases?",
+          choices: ["Sun angle", "Earth shadow"],
+        },
+      ],
+    });
+    const { container } = render(
+      withQuery(
+        <main>
+          <ReviewSession />
+        </main>,
+      ),
+    );
+    expect(await screen.findByText("Astronomy · Moon")).toBeVisible();
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    const legend = container.querySelector("legend") as HTMLElement;
+    expect(legend.style.left).toBe("");
+  });
+});
+
 describe("ReviewSession safety", () => {
   it("does not start a session while the flag is off", async () => {
     setRetentionReviewEnabledForTest(false);

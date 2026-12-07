@@ -353,6 +353,24 @@ test("Review next day mixes Courses, guards tutor hints, handles Sure miss, and 
   await reviewLink.click();
 
   await expect(page.getByText("Everyday astronomy · Moon")).toBeVisible();
+  await expect(page.getByRole("main")).toHaveCount(1);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => {
+      document.documentElement.lang = "ar";
+      document.documentElement.dir = "rtl";
+    });
+    const overflow = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      inner: window.innerWidth,
+    }));
+    expect(overflow.scroll).toBeLessThanOrEqual(overflow.inner);
+  }
+  await page.evaluate(() => {
+    document.documentElement.lang = "en";
+    document.documentElement.dir = "ltr";
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole("button", { name: "Need a hint?" }).click();
   const message = page.getByRole("textbox", { name: "Message" });
   await message.fill("Hint please?");

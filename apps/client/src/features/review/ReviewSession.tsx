@@ -21,6 +21,7 @@ import {
   emitMascotCue,
   useMascotAppearance,
 } from "../../components/mascot";
+import "../design/chat/guided-chat.css";
 import "./review.css";
 
 interface ReviewQuestion {
@@ -289,7 +290,7 @@ export function ReviewSession() {
         </span>
       </div>
 
-      <main>
+      <div className="review-body">
         <h2>{currentQuestion.prompt}</h2>
         {!feedback && (
           <div data-assessment-tutor>
@@ -306,9 +307,7 @@ export function ReviewSession() {
         )}
 
         <fieldset className="review-choices">
-          <legend style={{ position: "absolute", left: "-9999px" }}>
-            {currentQuestion.prompt}
-          </legend>
+          <legend className="guided-sr-only">{currentQuestion.prompt}</legend>
           {currentQuestion.choices.map((choice, idx) => {
             const isSelected = selectedChoice === idx;
             const isGood = feedback !== null && feedback.correct && isSelected;
@@ -347,7 +346,7 @@ export function ReviewSession() {
             disabled={submitting}
           />
         )}
-      </main>
+      </div>
 
       <footer className="review-footer">
         {feedback && (
