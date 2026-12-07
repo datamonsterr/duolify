@@ -473,6 +473,10 @@ fn parse_section(
     Ok(plan)
 }
 
+/// Provider attempts per large-plan section (owner decision 2026-12-07): one more try for a
+/// failed section, inside the unchanged case budget, USD ceiling and Lesson validation.
+pub const SECTION_MAX_ATTEMPTS: u32 = 3;
+
 async fn run_sections(
     router: &ProviderRouter,
     brief: &Brief,
@@ -483,14 +487,15 @@ async fn run_sections(
     let sizes = unit_sizes(scope);
     let slots = plan_slots(scope, &sizes);
     let ranges = [0..sizes.len() / 2, sizes.len() / 2..sizes.len()];
-    // One provider attempt per section consumes the existing two-attempt envelope. Both
-    // calls share its absolute deadline, and each keeps the original per-attempt time slice.
+    // Each section gets half of the token and USD envelope and runs in parallel inside the
+    // same time budget. Its first attempt keeps the original per-attempt slice (half the
+    // budget); only a section whose answer fails or misses slots is retried, up to
+    // SECTION_MAX_ATTEMPTS, with the remaining time and USD of that section.
     let section_limits = credits::Limits {
         input_tokens: limits.input_tokens / 2,
         output_tokens: limits.output_tokens / 2,
-        timeout_ms: limits.timeout_ms / 2,
         max_cost_nanos: limits.max_cost_nanos / 2,
-        max_attempts: 1,
+        max_attempts: SECTION_MAX_ATTEMPTS,
         ..*limits
     };
     credits::validate_limits(&section_limits)?;
@@ -516,7 +521,7 @@ async fn run_sections(
         });
         let input = request.to_string();
         let parse = |text: &str| parse_section(text, &part_scope, slots);
-        let outcome = crate::eval::run_bounded_formatted(
+        let outcome = crate::eval::run_bounded_capped(
             router,
             "course_plan",
             &[&input],
@@ -531,6 +536,7 @@ async fn run_sections(
                 verdict
             },
             true,
+            SECTION_MAX_ATTEMPTS,
         )
         .await?;
         let delivered = outcome
@@ -541,8 +547,9 @@ async fn run_sections(
     let (left, right) = tokio::join!(section(0), section(1));
     let (first, mut attempts) = left?;
     let (second, second_attempts) = right?;
+    let offset = attempts.len() as u32;
     attempts.extend(second_attempts.into_iter().map(|mut a| {
-        a.attempt += 1;
+        a.attempt += offset;
         a
     }));
     let completion = first
@@ -726,8 +733,19 @@ mod tests {
                 .collect();
             assert_eq!(lessons.len() as u64, count);
             let mut units = units;
+            let section_calls = self
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|c| c.0 == section)
+                .count();
             if section == 2 {
                 match self.fault {
+                    // Fails the first two tries of the section, then answers every slot.
+                    "transient" if section_calls < SECTION_MAX_ATTEMPTS as usize => {
+                        lessons.remove("l76");
+                    }
                     "miscount" => {
                         lessons.remove("l39");
                     }
@@ -775,25 +793,55 @@ mod tests {
             cache_read_nanos: 10,
             deadline_unix_ms: 0,
         };
-        for fault in ["", "extra", "miscount", "malformed"] {
+        assert_eq!(SECTION_MAX_ATTEMPTS, 3);
+        for fault in ["", "extra", "transient", "miscount", "malformed"] {
             let provider = std::sync::Arc::new(SectionFixture {
                 fault,
                 calls: Default::default(),
             });
             let router = ProviderRouter::new(provider.clone(), provider.clone()).unwrap();
+            let started = std::time::Instant::now();
             let result = generate(&router, &b, &limits).await.unwrap();
+            assert!(started.elapsed().as_millis() < u128::from(limits.timeout_ms));
             let mut calls = provider.calls.lock().unwrap().clone();
             calls.sort_unstable();
-            assert_eq!(calls, [(1, 38, 4_000), (2, 38, 4_000)], "{fault}");
+            // Only the failing section is retried, up to three provider attempts in all.
+            let second_section_calls = if fault.is_empty() || fault == "extra" {
+                1
+            } else {
+                3
+            };
+            let mut expected = vec![(1, 38, 4_000)];
+            expected.extend(std::iter::repeat_n((2, 38, 4_000), second_section_calls));
+            assert_eq!(calls, expected, "{fault}");
             assert_eq!(
                 result
                     .attempts
                     .iter()
                     .map(|a| a.attempt)
                     .collect::<Vec<_>>(),
-                [1, 2]
+                (1..=1 + second_section_calls as u32).collect::<Vec<_>>(),
+                "{fault}"
             );
-            if fault.is_empty() || fault == "extra" {
+            assert!(
+                result.attempts[1..].iter().skip(1).all(|a| a.fallback_used),
+                "{fault}"
+            );
+            if fault == "transient" {
+                let plan = result.plan.unwrap();
+                assert_eq!(
+                    plan.units.iter().map(|u| u.lessons.len()).sum::<usize>(),
+                    76
+                );
+                assert_eq!(
+                    result
+                        .attempts
+                        .iter()
+                        .map(|a| a.delivered)
+                        .collect::<Vec<_>>(),
+                    [true, false, false, true]
+                );
+            } else if fault.is_empty() || fault == "extra" {
                 let plan = result.plan.unwrap();
                 assert_eq!(
                     plan.units
@@ -815,9 +863,11 @@ mod tests {
             } else {
                 assert!(result.plan.is_none(), "{fault}");
                 assert!(result.attempts.iter().all(|a| !a.delivered));
-                assert_eq!(
-                    result.attempts[1].error_code.as_deref(),
-                    Some("invalid_schema")
+                assert!(
+                    result.attempts[1..]
+                        .iter()
+                        .all(|a| a.error_code.as_deref() == Some("invalid_schema")),
+                    "{fault}"
                 );
             }
         }
