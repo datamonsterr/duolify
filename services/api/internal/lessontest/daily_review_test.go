@@ -124,3 +124,30 @@ func TestSelectReviewQuestions(t *testing.T) {
 		t.Fatalf("expected interleaved courses at start, got %q then %q", picked[0].CourseID, picked[1].CourseID)
 	}
 }
+
+func TestRotateReviewVariantsPrefersLeastRecentlyUsed(t *testing.T) {
+	base := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	variants := []StoredVariant{{PoolQuestionID: "v1"}, {PoolQuestionID: "v2"}, {PoolQuestionID: "v3"}}
+	usage := map[string]VariantUsage{
+		"v1": {Count: 2, LastAt: base.Add(time.Hour)},
+		"v2": {Count: 1, LastAt: base},
+	}
+	got := RotateVariants(variants, usage)
+	if got[0].PoolQuestionID != "v3" || got[1].PoolQuestionID != "v2" || got[2].PoolQuestionID != "v1" {
+		t.Fatalf("rotation=%v", got)
+	}
+	// Equal usage keeps stored order; the input slice is not mutated.
+	tie := RotateVariants(variants, nil)
+	if tie[0].PoolQuestionID != "v1" || variants[0].PoolQuestionID != "v1" {
+		t.Fatalf("tie=%v", tie)
+	}
+	// Oldest last use wins on equal counts.
+	older := RotateVariants(variants, map[string]VariantUsage{
+		"v1": {Count: 1, LastAt: base.Add(time.Hour)},
+		"v2": {Count: 1, LastAt: base},
+		"v3": {Count: 1, LastAt: base.Add(2 * time.Hour)},
+	})
+	if older[0].PoolQuestionID != "v2" {
+		t.Fatalf("older=%v", older)
+	}
+}

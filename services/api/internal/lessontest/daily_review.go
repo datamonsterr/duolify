@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -256,9 +257,9 @@ func (s *Service) learnerTimeZone(ctx context.Context, q interface {
 
 func createSchedulesOnPassTx(ctx context.Context, tx pgx.Tx, owner, courseID, lessonID, zone string, now time.Time) error {
 	rows, err := tx.Query(ctx, `
-		SELECT DISTINCT COALESCE(NULLIF(trim(topic_id), ''), 'topic_' || id::text) AS topic_id
+		SELECT DISTINCT topic_id
 		FROM lesson_questions
-		WHERE lesson_stub_id=$1::uuid AND learner_id=$2::uuid`, lessonID, owner)
+		WHERE lesson_stub_id=$1::uuid AND learner_id=$2::uuid AND trim(topic_id) <> ''`, lessonID, owner)
 	if err != nil {
 		return err
 	}
@@ -289,14 +290,23 @@ func createSchedulesOnPassTx(ctx context.Context, tx pgx.Tx, owner, courseID, le
 	return nil
 }
 
-func resetScheduleOnConfidentMissTx(ctx context.Context, tx pgx.Tx, owner, courseID, topicID, zone string, now time.Time) error {
+// upsertScheduleOnMissTx puts the topic back at step 1, due the next local day, creating the
+// schedule when none exists yet. It reports whether a schedule row exists afterwards.
+func upsertScheduleOnMissTx(ctx context.Context, tx pgx.Tx, owner, courseID, lessonID, topicID, zone string, now time.Time) (bool, error) {
+	if strings.TrimSpace(topicID) == "" {
+		return false, nil
+	}
 	_, _, dueAt, _ := NextReviewSchedule(now, zone, 1, 0, false)
-	_, err := tx.Exec(ctx, `
-		UPDATE topic_schedules
-		SET step=1, successes=0, retired_at=NULL, due_at=$4, updated_at=$5
-		WHERE learner_id=$1::uuid AND course_id=$2::uuid AND topic_id=$3`,
-		owner, courseID, topicID, dueAt, now)
-	return err
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO topic_schedules (learner_id, course_id, lesson_stub_id, topic_id, step, due_at, successes, retired_at, created_at, updated_at)
+		VALUES ($1::uuid, $2::uuid, NULLIF($3,'')::uuid, $4, 1, $5, 0, NULL, $6, $6)
+		ON CONFLICT (learner_id, course_id, topic_id) DO UPDATE
+		SET step=1, successes=0, retired_at=NULL, due_at=EXCLUDED.due_at, updated_at=EXCLUDED.updated_at`,
+		owner, courseID, lessonID, topicID, dueAt, now)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 // ServeReviewHTTP handles /v1/review and /v1/review/* endpoints.
@@ -364,6 +374,10 @@ func (s *Service) loadDueTopicsWithVariants(ctx context.Context, q interface {
 		return nil, err
 	}
 
+	usage, err := loadVariantUsage(ctx, q, owner)
+	if err != nil {
+		return nil, err
+	}
 	var out []DueTopicVariants
 	for _, sr := range scheds {
 		pRows, pErr := q.Query(ctx, `
@@ -430,20 +444,75 @@ func (s *Service) loadDueTopicsWithVariants(ctx context.Context, q interface {
 			LessonID: firstLessonID,
 			TopicID:  sr.topicID,
 			DueAt:    sr.dueAt,
-			Variants: variants,
+			Variants: RotateVariants(variants, usage[sr.courseID+"\x00"+sr.topicID]),
 		})
 	}
 	return out, nil
 }
 
+// loadVariantUsage returns past Review serves keyed by course+topic, then pool question id.
+func loadVariantUsage(ctx context.Context, q interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}, owner string) (map[string]map[string]VariantUsage, error) {
+	rows, err := q.Query(ctx, `
+		SELECT course_id::text, topic_id, pool_question_id, count(*), max(created_at)
+		FROM review_answers
+		WHERE learner_id=$1::uuid AND pool_question_id IS NOT NULL
+		GROUP BY course_id, topic_id, pool_question_id`, owner)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]map[string]VariantUsage{}
+	for rows.Next() {
+		var courseID, topicID, poolID string
+		var u VariantUsage
+		if err = rows.Scan(&courseID, &topicID, &poolID, &u.Count, &u.LastAt); err != nil {
+			return nil, err
+		}
+		key := courseID + "\x00" + topicID
+		if out[key] == nil {
+			out[key] = map[string]VariantUsage{}
+		}
+		out[key][poolID] = u
+	}
+	return out, rows.Err()
+}
+
+// completionLocalDate is the learner-local calendar day a session finished, which is the day its streak credits.
+func completionLocalDate(now time.Time, zone string) string {
+	if d, err := gamification.LocalDate(now, zone); err == nil {
+		return d
+	}
+	return now.UTC().Format(time.DateOnly)
+}
+
 func (s *Service) handleReviewDue(w http.ResponseWriter, r *http.Request, owner string) {
 	ctx := r.Context()
-	due, err := s.loadDueTopicsWithVariants(ctx, s.opts.Pool, owner, s.now())
-	if err != nil {
+	var dueCount int
+	if err := s.opts.Pool.QueryRow(ctx, `
+		SELECT count(*)
+		FROM topic_schedules ts
+		JOIN courses c ON c.id=ts.course_id AND c.learner_id=ts.learner_id
+		WHERE ts.learner_id=$1::uuid AND ts.retired_at IS NULL AND ts.due_at<=$2
+		  AND EXISTS (
+		    SELECT 1
+		    FROM lesson_retry_pools p
+		    JOIN course_lesson_stubs l ON l.id=p.lesson_stub_id AND l.learner_id=p.learner_id
+		    JOIN course_units u ON u.id=l.unit_id AND u.learner_id=p.learner_id
+		    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.variants)='array' THEN p.variants ELSE '[]'::jsonb END) v
+		    WHERE p.learner_id=ts.learner_id AND u.course_id=ts.course_id AND p.topic_id=ts.topic_id
+		      AND length(trim(COALESCE(v->>'prompt','')))>0
+		      AND CASE WHEN jsonb_typeof(v->'choices')='array' AND jsonb_typeof(v->'answer_index')='number'
+		               THEN jsonb_array_length(v->'choices')>=2
+		                AND (v->>'answer_index') ~ '^[0-9]+$'
+		                AND (v->>'answer_index')::int < jsonb_array_length(v->'choices')
+		               ELSE false END
+		  )`, owner, s.now()).Scan(&dueCount); err != nil {
 		http.Error(w, `{"error":"database error"}`, http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"due_count": len(due)})
+	writeJSON(w, http.StatusOK, map[string]any{"due_count": dueCount})
 }
 
 func (s *Service) handleStartReviewSession(w http.ResponseWriter, r *http.Request, owner string) {
@@ -713,6 +782,18 @@ func (s *Service) handleAnswerReview(w http.ResponseWriter, r *http.Request, own
 		http.Error(w, `{"error":"review session already finished"}`, http.StatusConflict)
 		return
 	}
+	if body.OperationKey != "" {
+		var usedBy string
+		opErr := tx.QueryRow(ctx, `SELECT question_id FROM review_answers WHERE learner_id=$1::uuid AND operation_key=$2`, owner, body.OperationKey).Scan(&usedBy)
+		if opErr == nil {
+			http.Error(w, `{"error":"operation key already used for another answer"}`, http.StatusConflict)
+			return
+		}
+		if !errors.Is(opErr, pgx.ErrNoRows) {
+			http.Error(w, `{"error":"database error"}`, http.StatusInternalServerError)
+			return
+		}
+	}
 
 	correct := body.ChoiceIndex == target.AnswerIndex
 	var opKeyVal *string
@@ -720,9 +801,9 @@ func (s *Service) handleAnswerReview(w http.ResponseWriter, r *http.Request, own
 		opKeyVal = &body.OperationKey
 	}
 	if _, err = tx.Exec(ctx, `
-		INSERT INTO review_answers (session_id, learner_id, course_id, lesson_stub_id, question_id, topic_id, selected_index, correct, confidence, operation_key, created_at)
-		VALUES ($1::uuid, $2::uuid, $3::uuid, NULLIF($4,'')::uuid, $5, $6, $7, $8, $9, $10, $11)`,
-		sessionID, owner, target.CourseID, target.LessonID, target.QuestionID, target.TopicID, body.ChoiceIndex, correct, confidence, opKeyVal, now); err != nil {
+		INSERT INTO review_answers (session_id, learner_id, course_id, lesson_stub_id, question_id, pool_question_id, topic_id, selected_index, correct, confidence, operation_key, created_at)
+		VALUES ($1::uuid, $2::uuid, $3::uuid, NULLIF($4,'')::uuid, $5, NULLIF($6,''), $7, $8, $9, $10, $11, $12)`,
+		sessionID, owner, target.CourseID, target.LessonID, target.QuestionID, target.PoolQuestionID, target.TopicID, body.ChoiceIndex, correct, confidence, opKeyVal, now); err != nil {
 		http.Error(w, `{"error":"database error"}`, http.StatusInternalServerError)
 		return
 	}
@@ -732,7 +813,7 @@ func (s *Service) handleAnswerReview(w http.ResponseWriter, r *http.Request, own
 	// - confident miss ("sure" + wrong) is due the next day
 	// - first-try correct advances one step (1->3->7->21) once all questions for this topic in this session are answered cleanly, and retires after 3 separate sessions
 	if !correct {
-		if err = resetScheduleOnConfidentMissTx(ctx, tx, owner, target.CourseID, target.TopicID, zone, now); err != nil {
+		if _, err = upsertScheduleOnMissTx(ctx, tx, owner, target.CourseID, "", target.TopicID, zone, now); err != nil {
 			http.Error(w, `{"error":"database error"}`, http.StatusInternalServerError)
 			return
 		}
@@ -793,8 +874,8 @@ func (s *Service) handleAnswerReview(w http.ResponseWriter, r *http.Request, own
 		streakQualified = answeredCount >= reviewStreakMin || answeredCount >= len(stored)
 		if _, err = tx.Exec(ctx, `
 			UPDATE review_sessions
-			SET state='completed', streak_qualified=$2, completed_at=$3, updated_at=$3
-			WHERE id=$1::uuid`, sessionID, streakQualified, now); err != nil {
+			SET state='completed', streak_qualified=$2, completed_at=$3, updated_at=$3, local_date=$4::date
+			WHERE id=$1::uuid`, sessionID, streakQualified, now, completionLocalDate(now, zone)); err != nil {
 			http.Error(w, `{"error":"database error"}`, http.StatusInternalServerError)
 			return
 		}
@@ -868,15 +949,15 @@ func (s *Service) handleCompleteReview(w http.ResponseWriter, r *http.Request, o
 		return
 	}
 
-	var state string
+	var state, zone string
 	var dueCount int
 	var questionsRaw []byte
 	var alreadyQualified bool
 	err = tx.QueryRow(ctx, `
-		SELECT state, due_count, questions, streak_qualified
+		SELECT state, COALESCE(NULLIF(time_zone,''), 'UTC'), due_count, questions, streak_qualified
 		FROM review_sessions
 		WHERE id=$1::uuid AND learner_id=$2::uuid
-		FOR UPDATE`, sessionID, owner).Scan(&state, &dueCount, &questionsRaw, &alreadyQualified)
+		FOR UPDATE`, sessionID, owner).Scan(&state, &zone, &dueCount, &questionsRaw, &alreadyQualified)
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, `{"error":"review session not found"}`, http.StatusNotFound)
 		return
@@ -922,8 +1003,8 @@ func (s *Service) handleCompleteReview(w http.ResponseWriter, r *http.Request, o
 	streakQualified := answeredCount >= reviewStreakMin || answeredCount >= len(stored)
 	if _, err = tx.Exec(ctx, `
 		UPDATE review_sessions
-		SET state='completed', streak_qualified=$2, completed_at=$3, updated_at=$3
-		WHERE id=$1::uuid`, sessionID, streakQualified, now); err != nil {
+		SET state='completed', streak_qualified=$2, completed_at=$3, updated_at=$3, local_date=$4::date
+		WHERE id=$1::uuid`, sessionID, streakQualified, now, completionLocalDate(now, zone)); err != nil {
 		http.Error(w, `{"error":"database error"}`, http.StatusInternalServerError)
 		return
 	}
@@ -956,4 +1037,24 @@ func (s *Service) handleCompleteReview(w http.ResponseWriter, r *http.Request, o
 		"completed":      true,
 		"streak_counted": streakQualified,
 	})
+}
+
+// VariantUsage records how often and when a pool variant was served in Review.
+type VariantUsage struct {
+	Count  int
+	LastAt time.Time
+}
+
+// RotateVariants orders variants least-recently-used first (fewest past serves, then oldest
+// last serve), keeping stored order on ties, so consecutive Reviews do not repeat questions.
+func RotateVariants(variants []StoredVariant, usage map[string]VariantUsage) []StoredVariant {
+	out := append([]StoredVariant(nil), variants...)
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := usage[out[i].PoolQuestionID], usage[out[j].PoolQuestionID]
+		if a.Count != b.Count {
+			return a.Count < b.Count
+		}
+		return a.LastAt.Before(b.LastAt)
+	})
+	return out
 }

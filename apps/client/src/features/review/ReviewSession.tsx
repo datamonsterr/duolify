@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AppLink } from "../../lib/navigation";
 import {
   useConfidenceTapEnabled,
-  useRetentionReviewEnabled,
+  useRetentionReviewFlag,
 } from "../../lib/features";
 import { session } from "../accounts/session";
 import { CharacterReaction } from "../characters/CharacterReaction";
@@ -57,7 +57,7 @@ interface ReviewAnswerResult {
 }
 
 export function ReviewSession() {
-  const enabled = useRetentionReviewEnabled();
+  const { enabled, resolved } = useRetentionReviewFlag();
   const confidenceEnabled = useConfidenceTapEnabled();
   const { t } = useUiPreferences();
   const queryClient = useQueryClient();
@@ -77,6 +77,7 @@ export function ReviewSession() {
     useState<ConfidenceLevel>("none");
   const [feedback, setFeedback] = useState<ReviewAnswerResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(false);
   const [finished, setFinished] = useState(false);
   const [streakCounted, setStreakCounted] = useState(false);
 
@@ -104,6 +105,14 @@ export function ReviewSession() {
       active = false;
     };
   }, [enabled]);
+
+  if (!resolved) {
+    return (
+      <p role="status" className="review-complete">
+        {t("daily_review.loading")}
+      </p>
+    );
+  }
 
   if (!enabled) {
     return <RouteUnavailable />;
@@ -173,6 +182,7 @@ export function ReviewSession() {
   const handleCheck = async () => {
     if (selectedChoice === null || submitting || feedback) return;
     setSubmitting(true);
+    setSubmitError(false);
     try {
       const level = confidenceEnabled ? confidence : "none";
       const result = await session.request<ReviewAnswerResult>(
@@ -196,6 +206,8 @@ export function ReviewSession() {
       if (result.completed) {
         invalidateProgress();
       }
+    } catch {
+      setSubmitError(true);
     } finally {
       setSubmitting(false);
     }
@@ -220,6 +232,7 @@ export function ReviewSession() {
   const handleFinishEarly = async () => {
     if (submitting || answeredCount < 5) return;
     setSubmitting(true);
+    setSubmitError(false);
     try {
       const res = await session.request<ReviewAnswerResult>(
         `/v1/review/sessions/${encodeURIComponent(sessionId)}/complete`,
@@ -232,6 +245,8 @@ export function ReviewSession() {
       triggerFeedbackCue("completion");
       emitMascotCue("celebrate");
       invalidateProgress();
+    } catch {
+      setSubmitError(true);
     } finally {
       setSubmitting(false);
     }
@@ -367,6 +382,12 @@ export function ReviewSession() {
           </div>
         )}
 
+        {submitError && (
+          <p role="alert" className="review-error">
+            {t("daily_review.answer_error")}
+          </p>
+        )}
+
         {feedback === null ? (
           <>
             <button
@@ -375,7 +396,7 @@ export function ReviewSession() {
               disabled={selectedChoice === null || submitting}
               onClick={handleCheck}
             >
-              {t("daily_review.check")}
+              {submitError ? t("daily_review.retry") : t("daily_review.check")}
             </button>
             {answeredCount >= 5 && (
               <button

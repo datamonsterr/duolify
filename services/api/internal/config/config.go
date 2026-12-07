@@ -55,10 +55,10 @@ func Load(getenv func(string) string) (Config, error) {
 		LessonTestSessionTTL:          7 * 24 * time.Hour,
 		// ADR 0017: the lesson test is on by default; LESSON_TEST_TRACER_ENABLED=false is the kill switch.
 		LessonTestTracerEnabled: true,
-		// design.md section 5: REVIEW_QUESTIONS_ENABLED=false stops adding review questions to lesson tests.
-		ReviewQuestionsEnabled: true,
-		RetentionReviewEnabled: true,
-		ConfidenceTapEnabled:   true,
+		ReviewQuestionsEnabled:  true,
+		// KR-3 release flags are off until explicitly enabled.
+		RetentionReviewEnabled: false,
+		ConfidenceTapEnabled:   false,
 	}
 	if value := getenv("LESSON_TEST_MIN_GAP"); value != "" {
 		if val, err := strconv.Atoi(value); err == nil && val > 0 {

@@ -1900,11 +1900,14 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 		}
 		if confidence == "sure" {
 			zone := s.learnerTimeZone(ctx, tx, owner)
-			if err = resetScheduleOnConfidentMissTx(ctx, tx, owner, courseID, topicID, zone, s.now()); err != nil {
+			scheduled, schedErr := upsertScheduleOnMissTx(ctx, tx, owner, courseID, lessonID, topicID, zone, s.now())
+			if schedErr != nil {
 				http.Error(w, `{"error":"database error"}`, 500)
 				return
 			}
-			resp["due_next_day"] = true
+			if scheduled {
+				resp["due_next_day"] = true
+			}
 		}
 		resp["reaction"] = characters.ReactionFor(false, false, true)
 		if offerRecap {

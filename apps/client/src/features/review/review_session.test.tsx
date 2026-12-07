@@ -9,6 +9,10 @@ import {
 import { ReviewEntry } from "./ReviewEntry";
 import { ReviewSession } from "./ReviewSession";
 
+vi.mock("../shell/RouteBoundary", () => ({
+  RouteUnavailable: () => <p>unavailable</p>,
+}));
+
 afterEach(() => {
   setRetentionReviewEnabledForTest(null);
   setConfidenceTapEnabledForTest(null);
@@ -136,5 +140,65 @@ describe("ReviewSession", () => {
 
     expect(await screen.findByText("Review complete!")).toBeVisible();
     expect(screen.getByText("Streak updated for today")).toBeVisible();
+  });
+});
+
+describe("ReviewSession safety", () => {
+  it("does not start a session while the flag is off", async () => {
+    setRetentionReviewEnabledForTest(false);
+    const req = vi.spyOn(session, "request").mockResolvedValue({});
+    render(withQuery(<ReviewSession />));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(req).not.toHaveBeenCalledWith("/v1/review/sessions", "POST");
+  });
+
+  it("shows a retryable error when submitting an answer fails", async () => {
+    setRetentionReviewEnabledForTest(true);
+    setConfidenceTapEnabledForTest(false);
+    let answerCalls = 0;
+    vi.spyOn(session, "request").mockImplementation(async (path) => {
+      if (path === "/v1/review/sessions") {
+        return {
+          session_id: "s1",
+          due_count: 1,
+          total: 1,
+          answered: 0,
+          correct: 0,
+          completed: false,
+          questions: [
+            {
+              question_id: "q1",
+              course_id: "c1",
+              course_title: "Astronomy",
+              lesson_id: "l1",
+              lesson_title: "Moon",
+              topic_id: "phases",
+              prompt: "Why crescent?",
+              choices: ["Sun angle", "Earth shadow"],
+            },
+          ],
+        };
+      }
+      answerCalls++;
+      if (answerCalls === 1) throw new Error("network");
+      return {
+        correct: true,
+        answer_index: 0,
+        answered: 1,
+        correct_count: 1,
+        total: 1,
+        completed: true,
+        streak_counted: false,
+      };
+    });
+    render(withQuery(<ReviewSession />));
+    fireEvent.click(await screen.findByLabelText("Sun angle"));
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(
+      await screen.findByText("Could not submit your answer."),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(answerCalls).toBe(2));
+    expect(screen.queryByText("Could not submit your answer.")).toBeNull();
   });
 });

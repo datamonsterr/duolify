@@ -371,6 +371,8 @@ export const en = {
   "daily_review.complete_summary": "{correct} of {answered} correct",
   "daily_review.streak_counted": "Streak updated for today",
   "daily_review.error": "Could not load review.",
+  "daily_review.answer_error": "Could not submit your answer.",
+  "daily_review.retry": "Try again",
   "tutor.you": "You",
   "tutor.tutor": "Tutor",
   "tutor.picker_prefix": "Tutor:",

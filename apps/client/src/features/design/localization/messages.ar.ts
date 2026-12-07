@@ -335,6 +335,8 @@ export const ar: Record<MessageId, Message> = {
   "daily_review.complete_summary": "{correct} من {answered} صحيحة",
   "daily_review.streak_counted": "تم تحديث السلسلة لليوم",
   "daily_review.error": "تعذر تحميل المراجعة.",
+  "daily_review.answer_error": "تعذر إرسال إجابتك.",
+  "daily_review.retry": "حاول مرة أخرى",
   "tutor.you": "أنت",
   "tutor.tutor": "المعلم",
   "tutor.picker_prefix": "المعلم:",

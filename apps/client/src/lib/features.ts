@@ -182,7 +182,8 @@ function readBooleanFlag(
     const winVal = (window as unknown as Record<string, unknown>)[windowKey];
     if (typeof winVal === "boolean") return winVal;
   }
-  return true;
+  // Release flags fail closed: off until the API says otherwise.
+  return false;
 }
 
 async function fetchRetentionFlags(): Promise<{
@@ -208,7 +209,7 @@ async function fetchRetentionFlags(): Promise<{
       }
     }
   } catch {
-    // network fallback
+    // Fetch failed: fall through to env or cached values, which default to off.
   }
   return {
     retentionReview: readBooleanFlag(
@@ -224,48 +225,76 @@ async function fetchRetentionFlags(): Promise<{
   };
 }
 
-export function useRetentionReviewEnabled(): boolean {
-  const [enabled, setEnabled] = useState(() =>
-    readBooleanFlag(
-      retentionReviewOverride,
-      import.meta.env.VITE_FEATURE_RETENTION_REVIEW,
-      "__RETENTION_REVIEW__",
-    ),
+function cachedFlag(
+  overrideVal: boolean | null,
+  windowKey: "__RETENTION_REVIEW__" | "__CONFIDENCE_TAP__",
+): boolean | null {
+  if (overrideVal !== null) return overrideVal;
+  if (typeof window === "undefined") return null;
+  const winVal = (window as unknown as Record<string, unknown>)[windowKey];
+  return typeof winVal === "boolean" ? winVal : null;
+}
+
+/** Flag value plus whether the API (or an override) has answered yet; off until then. */
+function useReleaseFlag(
+  pick: (flags: {
+    retentionReview: boolean;
+    confidenceTap: boolean;
+  }) => boolean,
+  overrideVal: boolean | null,
+  windowKey: "__RETENTION_REVIEW__" | "__CONFIDENCE_TAP__",
+  envVal: string | undefined,
+): { enabled: boolean; resolved: boolean } {
+  const [state, setState] = useState<{ enabled: boolean; resolved: boolean }>(
+    () => {
+      const known = cachedFlag(overrideVal, windowKey);
+      if (known !== null) return { enabled: known, resolved: true };
+      if (envVal === "true") return { enabled: true, resolved: true };
+      if (envVal === "false") return { enabled: false, resolved: true };
+      return { enabled: false, resolved: false };
+    },
   );
   useEffect(() => {
-    if (retentionReviewOverride !== null) {
-      return;
-    }
+    if (overrideVal !== null) return;
     let active = true;
     void fetchRetentionFlags().then((flags) => {
-      if (active) setEnabled(flags.retentionReview);
+      if (active) setState({ enabled: pick(flags), resolved: true });
     });
     return () => {
       active = false;
     };
-  }, []);
-  return retentionReviewOverride ?? enabled;
+  }, [overrideVal, pick]);
+  return overrideVal !== null
+    ? { enabled: overrideVal, resolved: true }
+    : state;
+}
+
+const pickRetentionReview = (f: { retentionReview: boolean }) =>
+  f.retentionReview;
+const pickConfidenceTap = (f: { confidenceTap: boolean }) => f.confidenceTap;
+
+/** Review flag with a `resolved` marker so callers can wait instead of flashing "unavailable". */
+export function useRetentionReviewFlag(): {
+  enabled: boolean;
+  resolved: boolean;
+} {
+  return useReleaseFlag(
+    pickRetentionReview,
+    retentionReviewOverride,
+    "__RETENTION_REVIEW__",
+    import.meta.env.VITE_FEATURE_RETENTION_REVIEW,
+  );
+}
+
+export function useRetentionReviewEnabled(): boolean {
+  return useRetentionReviewFlag().enabled;
 }
 
 export function useConfidenceTapEnabled(): boolean {
-  const [enabled, setEnabled] = useState(() =>
-    readBooleanFlag(
-      confidenceTapOverride,
-      import.meta.env.VITE_FEATURE_CONFIDENCE_TAP,
-      "__CONFIDENCE_TAP__",
-    ),
-  );
-  useEffect(() => {
-    if (confidenceTapOverride !== null) {
-      return;
-    }
-    let active = true;
-    void fetchRetentionFlags().then((flags) => {
-      if (active) setEnabled(flags.confidenceTap);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-  return confidenceTapOverride ?? enabled;
+  return useReleaseFlag(
+    pickConfidenceTap,
+    confidenceTapOverride,
+    "__CONFIDENCE_TAP__",
+    import.meta.env.VITE_FEATURE_CONFIDENCE_TAP,
+  ).enabled;
 }
