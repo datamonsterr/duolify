@@ -99,7 +99,14 @@ function motionBridge(
       animation.pause();
       animation.playbackRate = rate;
       animation.currentTime = time;
-      if (playing && document.documentElement.dataset.motion !== "reduce")
+      // play() on a finished animation rewinds it to 0, so a finished step
+      // stays paused at its end state while the slide keeps playing.
+      const end = animation.effect?.getComputedTiming().endTime ?? Infinity;
+      if (
+        playing &&
+        document.documentElement.dataset.motion !== "reduce" &&
+        time < Number(end)
+      )
         animation.play();
     }
   };

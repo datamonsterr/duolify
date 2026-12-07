@@ -114,6 +114,26 @@ for (const aligned of [false, true]) {
   });
 }
 
+test("finished steps hold their end state while playing", async ({ page }) => {
+  const { stroke, time } = await openTimeline(page);
+  // The stroke ends at 700 ms; sample during active playback, well after that.
+  await expect
+    .poll(async () => Number(await time.inputValue()), { timeout: 5000 })
+    .toBeGreaterThan(900);
+  const samples = await stroke.evaluate(async (el) => {
+    const out: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      out.push(getComputedStyle(el).strokeDashoffset);
+    }
+    return out;
+  });
+  expect(new Set(samples)).toEqual(new Set(["0px"]));
+  await expect(
+    page.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+});
+
 test("reduced motion jumps to each end state at its scheduled time", async ({
   page,
 }) => {
