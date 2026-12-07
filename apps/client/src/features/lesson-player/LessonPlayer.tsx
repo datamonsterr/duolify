@@ -1,7 +1,7 @@
 import { Icon } from "../design/Icon";
 import { ToastHost, dismissToast, showToast } from "../../components/toast";
 import "./lesson-player.css";
-import "./player-shell.css";
+import { PlayerFooter, PlayerHeader } from "./PlayerChrome";
 import { PlayerCompanion } from "../../components/mascot";
 import { invalidateCourseProgress } from "../../lib/courseQueries";
 import { NarrationControl } from "../narration/NarrationControl";
@@ -1658,43 +1658,19 @@ function SlidePlayback({
         }
       }}
     >
-      <header className="player-top">
-        <Link
-          className="duo-button quiet player-exit"
-          to={exit}
-          onClick={pause}
-          aria-label="Exit lesson"
-        >
-          <Icon name="close" />
-          <span>{t("player.exit")}</span>
-        </Link>
-        <div className="player-crumb">
-          {courseTitle && (
-            <span className="player-crumb-course">{courseTitle}</span>
-          )}
-          <h1>{manifest.title}</h1>
-        </div>
-        <div className="player-progress">
-          <div
-            className="progress"
-            role="progressbar"
-            aria-label="Lesson slides"
-            aria-valuemin={0}
-            aria-valuemax={manifest.slides.length}
-            aria-valuenow={index + 1}
-          >
-            <span
-              style={{
-                width: `${((index + 1) / manifest.slides.length) * 100}%`,
-              }}
-            />
-          </div>
-          <p className="player-count">
-            Slide {index + 1} of {manifest.slides.length}
-          </p>
-        </div>
-        <PlayerCompanion immersive={immersive} />
-      </header>
+      <PlayerHeader
+        exitTo={exit}
+        onExit={pause}
+        exitLabel={t("player.exit")}
+        exitAriaLabel="Exit lesson"
+        course={courseTitle}
+        title={manifest.title}
+        progressLabel="Lesson slides"
+        value={index + 1}
+        max={manifest.slides.length}
+        countText={`Slide ${index + 1} of ${manifest.slides.length}`}
+        companion={<PlayerCompanion immersive={immersive} />}
+      />
       <p role="status" className="player-offline">
         {availableOffline(manifest.lesson_id)
           ? "Available offline"
@@ -2125,7 +2101,7 @@ function SlidePlayback({
           ))}
         </div>
       </PanelLayout>
-      <footer className="player-footer">
+      <PlayerFooter>
         <button
           type="button"
           className="duo-button secondary player-prev"
@@ -2168,7 +2144,7 @@ function SlidePlayback({
             Next
           </button>
         )}
-      </footer>
+      </PlayerFooter>
       {immersive && (
         <Suspense fallback={null}>
           <ImmersiveNotes
