@@ -78,6 +78,7 @@ func selectReviewQuestions(ctx context.Context, tx pgx.Tx, owner, lessonID, cour
 		JOIN lesson_completion_outbox o ON o.lesson_id=cls.id AND o.learner_id=$1::uuid
 		JOIN lesson_retry_pools p ON p.lesson_stub_id=cls.id AND p.learner_id=$1::uuid
 		WHERE cls.learner_id=$1::uuid AND cu.course_id=$2::uuid AND cls.id<>$3::uuid
+		  AND cls.archived_at IS NULL AND cu.archived_at IS NULL
 		  AND (cu.position, cls.position) < (SELECT cu2.position, cls2.position FROM course_lesson_stubs cls2 JOIN course_units cu2 ON cu2.id=cls2.unit_id WHERE cls2.id=$3::uuid)
 		  AND (cardinality($4::text[])=0 OR cls.authored_id = ANY($4::text[]))`, owner, courseID, lessonID, targets)
 	if err != nil {

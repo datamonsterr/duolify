@@ -50,6 +50,11 @@ func newReviewFixture(t *testing.T) *reviewFixture {
 
 func newReviewFixtureWithEvents(t *testing.T, events analytics.Events) *reviewFixture {
 	t.Helper()
+	return newReviewFixtureWithOptions(t, events, nil)
+}
+
+func newReviewFixtureWithOptions(t *testing.T, events analytics.Events, tweak func(*lessontest.Options)) *reviewFixture {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	t.Cleanup(cancel)
 
@@ -157,12 +162,16 @@ func newReviewFixtureWithEvents(t *testing.T, events analytics.Events) *reviewFi
 	}
 
 	coursesService := courses.New(courses.Options{Pool: db.Pool, Financial: financial})
-	lessonService := lessontest.New(lessontest.Options{Objects: new(playerfixture.MemoryObjects), AssetOrigin: playerfixture.AssetOrigin,
+	lessonOpts := lessontest.Options{Objects: new(playerfixture.MemoryObjects), AssetOrigin: playerfixture.AssetOrigin,
 		Pool:      db.Pool,
 		Engine:    mockEngine,
 		Financial: financial,
 		Events:    events,
-	})
+	}
+	if tweak != nil {
+		tweak(&lessonOpts)
+	}
+	lessonService := lessontest.New(lessonOpts)
 
 	lessonQueue, err := lessonService.LessonQueue(logger)
 	if err != nil {

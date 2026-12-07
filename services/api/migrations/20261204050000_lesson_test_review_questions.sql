@@ -12,6 +12,9 @@ ALTER TABLE lesson_test_variant_snapshots ADD CONSTRAINT lesson_test_variant_sna
   CHECK (source IN ('pool','pool_exhausted_fallback','safe_source_fallback','review'));
 
 -- +goose Down
+-- In-progress sessions queueing review items cannot resume once review rows are gone: abandon them first.
+UPDATE lesson_test_sessions SET state='abandoned', updated_at=now()
+WHERE state='in_progress' AND EXISTS (SELECT 1 FROM jsonb_array_elements(question_queue) q WHERE q->>'kind'='review');
 DELETE FROM lesson_test_variant_snapshots WHERE source = 'review';
 ALTER TABLE lesson_test_variant_snapshots DROP CONSTRAINT lesson_test_variant_snapshots_source_check;
 ALTER TABLE lesson_test_variant_snapshots ADD CONSTRAINT lesson_test_variant_snapshots_source_check

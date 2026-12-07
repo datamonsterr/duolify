@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/datamonsterr/duolify/services/api/internal/analytics"
+	"github.com/datamonsterr/duolify/services/api/internal/lessontest"
 )
 
 type reviewSeed struct {
@@ -319,5 +321,79 @@ func TestReviewQuestionRightIsAlsoNotCountedAndResumes(t *testing.T) {
 	// A served review question cannot be answered twice.
 	if code, _, _ = f.call("POST", "/v1/lessons/"+l3+"/test/answer", map[string]any{"question_id": review.QuestionID, "choice_index": 0}, f.token); code != 400 {
 		t.Fatalf("replayed review answer: %d", code)
+	}
+}
+
+func TestReviewQuestionsSkipArchivedLessonsAndUnits(t *testing.T) {
+	for _, tc := range []struct{ name, sql string }{
+		{"archived lesson", `UPDATE course_lesson_stubs SET archived_at=now() WHERE id=$1::uuid`},
+		{"archived unit", `UPDATE course_units SET archived_at=now() WHERE id=(SELECT unit_id FROM course_lesson_stubs WHERE id=$1::uuid)`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newReviewFixture(t)
+			s := seedReviewCourse(t, f, "")
+			s.content(t, "l1", "t-a")
+			s.content(t, "l3", "t-g")
+			s.passed(t, "l1", 24*time.Hour)
+			if got := s.getTest(t, "l3"); len(reviewPrompts(got.Questions)) != 1 {
+				t.Fatalf("precondition: want one review question: %+v", got.Questions)
+			}
+			if _, err := f.db.Pool.Exec(t.Context(), `DELETE FROM lesson_test_sessions WHERE lesson_stub_id=$1::uuid`, s.lessons["l3"]); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.db.Pool.Exec(t.Context(), tc.sql, s.lessons["l1"]); err != nil {
+				t.Fatal(err)
+			}
+			if got := s.getTest(t, "l3"); len(reviewPrompts(got.Questions)) != 0 {
+				t.Fatalf("archived source must not supply review: %+v", got.Questions)
+			}
+		})
+	}
+}
+
+func TestReviewQuestionsDisabledByFlag(t *testing.T) {
+	f := newReviewFixtureWithOptions(t, nil, func(o *lessontest.Options) { o.ReviewQuestionsDisabled = true })
+	s := seedReviewCourse(t, f, "")
+	s.content(t, "l1", "t-a")
+	s.content(t, "l3", "t-g")
+	s.passed(t, "l1", 24*time.Hour)
+	if got := s.getTest(t, "l3"); len(reviewPrompts(got.Questions)) != 0 || len(got.Questions) != 1 {
+		t.Fatalf("disabled flag must add no review questions: %+v", got.Questions)
+	}
+}
+
+func TestReviewMigrationDownAbandonsSessionsQueueingReview(t *testing.T) {
+	f := newReviewFixture(t)
+	s := seedReviewCourse(t, f, "")
+	ctx := t.Context()
+	var withReview, plain string
+	q := `INSERT INTO lesson_test_sessions(lesson_stub_id, learner_id, state, question_queue) VALUES ($1::uuid,$2::uuid,'in_progress',$3::jsonb) RETURNING id::text`
+	if err := f.db.Pool.QueryRow(ctx, q, s.lessons["l3"], f.owner, `[{"question_id":"r1","kind":"review","source_id":"r1","original_id":"r1","source_lesson_id":"`+s.lessons["l1"]+`"}]`).Scan(&withReview); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Pool.QueryRow(ctx, q, s.lessons["l2"], f.owner, `[{"question_id":"x","source_id":"x","original_id":"x"}]`).Scan(&plain); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("../../migrations/20261204050000_lesson_test_review_questions.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, down, ok := strings.Cut(string(raw), "-- +goose Down")
+	if !ok {
+		t.Fatal("missing down")
+	}
+	tx, err := f.db.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err = tx.Exec(ctx, down); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{withReview: "abandoned", plain: "in_progress"} {
+		var got string
+		if err = tx.QueryRow(ctx, `SELECT state FROM lesson_test_sessions WHERE id=$1::uuid`, id).Scan(&got); err != nil || got != want {
+			t.Fatalf("session %s state=%q err=%v want %s", id, got, err, want)
+		}
 	}
 }

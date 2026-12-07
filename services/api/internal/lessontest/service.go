@@ -57,6 +57,8 @@ type Options struct {
 	MaxVariantsPerTopic int
 	MaxVariantsPerTest  int
 	SessionTTL          time.Duration
+	// ReviewQuestionsDisabled is the REVIEW_QUESTIONS_ENABLED=false kill switch; the zero value keeps review on.
+	ReviewQuestionsDisabled bool
 }
 
 // Service manages lesson generation, player delivery, and gated testing.
@@ -1282,7 +1284,11 @@ func (s *Service) handleGetTest(w http.ResponseWriter, r *http.Request, owner, l
 		if sessionID != "" && len(queue) > 1 {
 			queue = append(queue[1:], queue[0])
 		}
-		reviews, rErr := selectReviewQuestions(ctx, tx, owner, lessonID, courseID)
+		var reviews []reviewQuestion
+		var rErr error
+		if !s.opts.ReviewQuestionsDisabled {
+			reviews, rErr = selectReviewQuestions(ctx, tx, owner, lessonID, courseID)
+		}
 		if rErr != nil {
 			http.Error(w, `{"error":"database error"}`, 500)
 			return

@@ -21,6 +21,8 @@ func TestLoad(t *testing.T) {
 		{"bad tracer flag", "LESSON_TEST_TRACER_ENABLED", "bogus", "LESSON_TEST_TRACER_ENABLED"},
 		{"tracer enabled", "LESSON_TEST_TRACER_ENABLED", "true", ""},
 		{"tracer kill switch", "LESSON_TEST_TRACER_ENABLED", "false", ""},
+		{"bad review flag", "REVIEW_QUESTIONS_ENABLED", "bogus", "REVIEW_QUESTIONS_ENABLED"},
+		{"review kill switch", "REVIEW_QUESTIONS_ENABLED", "false", ""},
 		{"bad chat edge flag", "CHAT_EDGE_ENABLED", "bogus", "CHAT_EDGE_ENABLED"},
 		{"missing chat edge secret", "CHAT_EDGE_ENABLED", "true", "EDGE_SERVICE_SECRET"},
 		{"tls engine", "ENGINE_ADDR", "https://engine:50051", ""},
@@ -53,6 +55,9 @@ func TestLoad(t *testing.T) {
 			}
 			if tt.key == "ANALYTICS_OPT_OUT" && tt.value == "true" && !cfg.AnalyticsOptOut {
 				t.Fatal("analytics opt-out ignored")
+			}
+			if wantReview := tt.key != "REVIEW_QUESTIONS_ENABLED" || tt.value != "false"; cfg.ReviewQuestionsEnabled != wantReview {
+				t.Fatalf("ReviewQuestionsEnabled=%v want %v", cfg.ReviewQuestionsEnabled, wantReview)
 			}
 			if tt.key == "LESSON_TEST_TRACER_ENABLED" && tt.value == "true" && !cfg.LessonTestTracerEnabled {
 				t.Fatal("lesson test tracer enabled ignored")
