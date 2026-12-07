@@ -4,7 +4,21 @@ set -euo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 runner="$repo_root/scripts/qa/run.sh"
 
-base_test_tmp=${TMPDIR:-${XDG_CACHE_HOME:-$HOME/.cache}}
+is_tmpfs() {
+  local check=$1 fstype
+  while [[ ! -e $check && $check != / && $check != . ]]; do
+    check=$(dirname "$check")
+  done
+  [[ -e $check ]] || return 1
+  fstype=$(df -PT "$check" 2>/dev/null | awk 'NR==2 {print $2}' || true)
+  [[ $fstype == tmpfs ]]
+}
+
+if [[ -n ${TMPDIR:-} ]] && ! is_tmpfs "$TMPDIR"; then
+  base_test_tmp=$TMPDIR
+else
+  base_test_tmp=${XDG_CACHE_HOME:-$HOME/.cache}
+fi
 mkdir -p "$base_test_tmp"
 test_root=$(mktemp -d "${base_test_tmp%/}/duolify-qa-test.XXXXXX")
 trap 'rm -rf -- "$test_root"' EXIT
