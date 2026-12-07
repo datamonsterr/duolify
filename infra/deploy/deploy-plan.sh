@@ -57,10 +57,13 @@ backup_key=$(setting BACKUP_S3_ACCESS_KEY_ID); backup_key=${backup_key:-duolify-
 if [[ $app_key == "$backup_key" ]]; then bad "BACKUP_S3_ACCESS_KEY_ID equals S3_ACCESS_KEY_ID; the API refuses to start unless the backup writer uses separate credentials (create a second token scoped to the backup bucket)"; fi
 
 # deploy.sh never generates the backup key pair: the public age recipient must already be here.
-# age recipients are bech32: "age1" plus 58 characters from the bech32 alphabet.
+# age recipients are bech32: legacy X25519 ("age1" + 58 chars = 62) or post-quantum hybrid
+# ML-KEM-768+X25519 ("age1pq1" + 1952 chars = 1959; length checked separately for POSIX RE_DUP_MAX portability).
 recipient=$(setting BACKUP_AGE_RECIPIENT)
-if [[ -n $recipient && ! ($template == 1 && $recipient == GENERATED) && ! $recipient =~ ^age1[02-9ac-hj-np-z]{58}$ ]]; then
-  bad "BACKUP_AGE_RECIPIENT is not an age recipient (age1...); generate the key pair once with age-keygen, keep the identity off the VM and put the public key in the env file (docs/infra/staging.md)"
+if [[ -n $recipient && ! ($template == 1 && $recipient == GENERATED) ]]; then
+  if [[ ! $recipient =~ ^age1[02-9ac-hj-np-z]{58}$ ]] && ! { [[ $recipient =~ ^age1pq1[02-9ac-hj-np-z]+$ ]] && ((${#recipient} == 1959)); }; then
+    bad "BACKUP_AGE_RECIPIENT is not an age recipient (age1... or age1pq1...); generate the key pair once with age-keygen, keep the identity off the VM and put the public key in the env file (docs/infra/staging.md)"
+  fi
 fi
 
 runtime_env=$(setting DUOLIFY_ENV); runtime_env=${runtime_env:-development}

@@ -1,7 +1,7 @@
 # Archive shipper for the production overlay: Postgres client tools (pg_basebackup, psql),
 # age and the AWS CLI. The Postgres tag matches the server in compose.yml.
 FROM golang:1.27 AS age
-RUN CGO_ENABLED=0 GOBIN=/out go install filippo.io/age/cmd/age@v1.3.2
+RUN CGO_ENABLED=0 GOBIN=/out go install filippo.io/age/cmd/age@v1.4.0
 
 FROM postgres:18.6
 # No CA bundle in the postgres image: psql sslmode=verify-* and any HTTPS client need one.
