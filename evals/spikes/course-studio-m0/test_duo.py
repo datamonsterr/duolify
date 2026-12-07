@@ -45,3 +45,19 @@ class T(unittest.TestCase):
         self.assertTrue(any("scenes[0].background" in e for e in self.errs(d)))
 
 if __name__ == "__main__": unittest.main()
+
+class Review(unittest.TestCase):
+    def test_quiz_text_is_linted(self):
+        for field, f in (("prompt", lambda d, v: d["test"][0].__setitem__("prompt", v)), ("explanation", lambda d, v: d["test"][0].__setitem__("explanation", v)),
+                         ("choice", lambda d, v: d["test"][0]["choices"].__setitem__(1, v))):
+            for bad in ("see https://x.io", "<b>bold</b>", "a &amp; b", "back\\slash"):
+                d = sample(); f(d, bad); self.assertTrue(any("test[0]" in e and "markup" in e for e in duo.validate(d)[0]), (field, bad))
+        d = sample(); d["variant_pool"][0]["variants"][0]["prompt"] = "<i>x</i>"
+        self.assertTrue(any("variant_pool" in e and "markup" in e for e in duo.validate(d)[0]))
+    def test_pattern_is_fullmatch(self):
+        d = sample(); d["scenes"][0]["timeline"][0]["at"] = "start\n"
+        self.assertTrue(any("timeline[0].at" in e for e in duo.validate(d)[0]))
+
+    def test_bare_less_than_in_math_is_allowed(self):
+        d = sample(); d["test"][0]["prompt"] = "If b2 - 4ac < 0, what about the roots?"; d["scenes"][3]["elements"][2]["text"] = "x > 2 and y < 3"
+        self.assertEqual(duo.validate(d)[0], [])

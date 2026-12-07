@@ -10,7 +10,7 @@ Model `glm-5.3-flash` (Z.ai, reasoning_effort low), 20 briefs, run `2026-12-07T1
 | b_duo | 0% | 55% | 0.66 (n=11); all-20 0.36 | 0.0025 | 36.07 / 45.31 | n/a | 0% |
 | c_tools | 95% | 95% | 0.78 (n=19); all-20 0.74 | 0.0165 | 88.83 / 117.59 | 51.6 / 53 / 60 | 0% |
 
-Judge: claude-code-subagent (b R4: blind rejudge), model `claude-haiku-5-5`. Unparseable replies counted FAIL: 0; missing: 0.
+Judge: claude-code-subagent, model `claude-haiku-5-5`. Unparseable replies counted FAIL: 0; missing: 0.
 
 | mode | R2 | R4 | R5 | R6 | R7 |
 |---|---|---|---|---|---|
@@ -20,4 +20,4 @@ Judge: claude-code-subagent (b R4: blind rejudge), model `claude-haiku-5-5`. Unp
 
 Scene-only validity of final .duo docs (test and variant_pool excluded): {"b_duo": 0.95, "c_tools": 1.0}
 
-Failure codes after self-correct (count of briefs): {"a_html": {"test_topics": 5, "variant_pool": 4}, "b_duo": {"duo": 18}, "c_tools": {"duo": 1}}
+Failed briefs after self-correct, by category (a brief counts once per category, from the full validator output; a brief with several categories appears under each): {"a_html": {"test_topics": 5, "variant_pool": 4}, "b_duo": {"variant_pool[].variants[].choices": 5, "variant_pool[].variants[].answer_index": 5, "scenes[].script[].say": 1}, "c_tools": {"variant_pool[].variants[].choices": 1}}

@@ -23,12 +23,23 @@ class T(unittest.TestCase):
             self.assertEqual(n, 5)
             out = judge.output_string(les)
             for c in judge.CRITERIA:
-                os.makedirs(f"{d}/judge/verdicts/{c}", exist_ok=True)
-                open(f"{d}/judge/verdicts/{c}/b_duo__c01.txt", "w").write(
+                os.makedirs(f"{d}/judge/verdicts/claude-code-subagent/{c}", exist_ok=True)
+                open(f"{d}/judge/verdicts/claude-code-subagent/{c}/b_duo__c01.txt", "w").write(
                     json.dumps({"verdict": "PASS" if c != "R7" else "FAIL", "evidence": '"title":"t"'}) if c != "R5" else "garbage")
-            res = judge.ingest(d)
+            res = judge.ingest(d, 'claude-code-subagent')
             self.assertEqual(res["b_duo__c01"]["R2"], True); self.assertEqual(res["b_duo__c01"]["R7"], False)
             self.assertEqual(res["b_duo__c01"]["R5"], False)
             self.assertEqual(res["_unparseable"], 1)
 
 if __name__ == "__main__": unittest.main()
+
+class Sources(unittest.TestCase):
+    def test_sources_do_not_clobber(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(f"{d}/lessons"); les = {"title": "t", "slides": []}
+            json.dump({"input": {}, "lesson": les, "valid": True}, open(f"{d}/lessons/b_duo__c01.json", "w"))
+            for src, v in (("claude-code-subagent", "PASS"), ("api-anthropic", "FAIL")):
+                for c in judge.CRITERIA:
+                    os.makedirs(f"{d}/judge/verdicts/{src}/{c}", exist_ok=True)
+                    open(f"{d}/judge/verdicts/{src}/{c}/b_duo__c01.txt", "w").write(json.dumps({"verdict": v, "evidence": '"title":"t"'}))
+            self.assertTrue(judge.ingest(d, "claude-code-subagent")["b_duo__c01"]["R2"]); self.assertFalse(judge.ingest(d, "api-anthropic")["b_duo__c01"]["R2"])

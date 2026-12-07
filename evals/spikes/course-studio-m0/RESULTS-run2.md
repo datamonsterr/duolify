@@ -12,4 +12,4 @@ Model `glm-5.3-flash` (Z.ai, reasoning_effort low), 20 briefs, run `2026-12-07T1
 
 Scene-only validity of final .duo docs (test and variant_pool excluded): {"b_duo": 1.0, "c_tools": 1.0}
 
-Failure codes after self-correct (count of briefs): {"a_html": {"variant_choices": 2, "shape": 2, "test_topics": 1, "variant_pool": 1, "words>40": 1}, "b_duo": {"duo": 19}, "c_tools": {"duo": 2}}
+Failed briefs after self-correct, by category (a brief counts once per category, from the full validator output; a brief with several categories appears under each): {"a_html": {"variant_choices": 2, "shape": 2, "test_topics": 1, "variant_pool": 1, "words>40": 1}, "b_duo": {"variant_pool[].variants[].choices": 6, "variant_pool[].variants[].answer_index": 7, "variant_pool": 1}, "c_tools": {"variant_pool[].variants[].answer_index": 2}}

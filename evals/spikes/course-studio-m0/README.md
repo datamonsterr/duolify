@@ -35,7 +35,9 @@ cd evals/spikes/course-studio-m0
 python3 -I -m unittest discover -s . -p 'test_*.py'
 ( set -a; . ~/.config/zai/zai.env; set +a; python3 -I run.py run --budget 6 )     # 20 briefs x 3 modes, writes results.json, out/
 python3 -I run.py judge-export                                                    # out/judge/prompts/<criterion>/<mode>__<brief>.txt
-python3 -I run.py judge-ingest --source claude-code-subagent                      # reads out/judge/verdicts/<criterion>/<mode>__<brief>.txt
+python3 -I run.py judge-ingest --source claude-code-subagent                      # reads out/judge/verdicts/claude-code-subagent/<criterion>/<mode>__<brief>.txt
+python3 -I run.py recompile                                                       # offline: recompile saved .duo docs, writes out/lessons-esc/ and out/judge/rejudge-esc/prompts/ for changed lessons
+python3 -I run.py judge-ingest --source claude-code-subagent --esc                # lessons-esc/ with rejudge-esc/verdicts/<criterion>/ for the changed ones
 ( set -a; . ~/.config/duolify/secrets.env; set +a; python3 -I run.py judge --judge-provider anthropic --judge-model claude-haiku-5-5 --budget 1 )
 ```
 
@@ -43,4 +45,4 @@ Keys come from the environment only and are never printed or stored. `out/` (eve
 
 ## Caveats
 
-n=20 per mode, one run: differences of a few briefs are noise. The compiler is only good enough to judge; it sanitizes text (HTML-significant characters become look-alike Unicode, a zero-width space is inserted into words the engine's static check rejects). Latency is wall time to the first valid lesson, including the repair or in-loop corrections.
+n=20 per mode, one run: differences of a few briefs are noise. The compiler is only good enough to judge; it sanitizes text only where the lesson contract forbids it (entities, tag openers and backslashes become look-alike Unicode; prose, not code or math, also gets a zero-width space inside words the engine's static check rejects). Latency is wall time to the first valid lesson, including the repair or in-loop corrections.

@@ -17,21 +17,26 @@ def visible_words(html):
     h = re.sub(r"<[^>]+>", " ", h)
     return len(h.split())
 
-def prepare(lesson):
-    """Deterministic fix-up production does before acceptance (prepare_lesson): raise durations to 400 ms/word; point a reordered variant at the source's correct text."""
-    d = copy.deepcopy(lesson)
+def prepare_counted(lesson):
+    """Deterministic fix-up production does before acceptance (prepare_lesson): raise durations to 400 ms/word; point a reordered
+    variant at the source's correct text. Returns (lesson, stats); a malformed payload is left for `valid` and flagged in stats."""
+    d = copy.deepcopy(lesson); st = {"duration_raised": 0, "variant_index_fixed": 0, "skipped_malformed": False}
     for s in d.get("slides") or []:
         if isinstance(s, dict) and isinstance(s.get("narration"), str) and isinstance(s.get("duration_ms"), int):
-            s["duration_ms"] = max(s["duration_ms"], min(60000, MS_PER_WORD * len(s["narration"].split())))
+            want = max(s["duration_ms"], min(60000, MS_PER_WORD * len(s["narration"].split())))
+            if want != s["duration_ms"]: s["duration_ms"] = want; st["duration_raised"] += 1
     try:
         src = {q["question_id"]: q for q in d["test"]}
         for pool in d["variant_pool"]:
             for v in pool["variants"]:
                 q = src.get(v["variant_of"])
                 if q and sorted(v["choices"]) == sorted(q["choices"]) and q["choices"][q["answer_index"]] in v["choices"]:
-                    v["answer_index"] = v["choices"].index(q["choices"][q["answer_index"]])
-    except Exception: pass
-    return d
+                    i = v["choices"].index(q["choices"][q["answer_index"]])
+                    if v["answer_index"] != i: v["answer_index"] = i; st["variant_index_fixed"] += 1
+    except (KeyError, TypeError, AttributeError, IndexError, ValueError): st["skipped_malformed"] = True
+    return d, st
+
+def prepare(lesson): return prepare_counted(lesson)[0]
 
 def valid(d):
     try: return _valid(d)

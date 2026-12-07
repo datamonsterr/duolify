@@ -57,3 +57,26 @@ class T(unittest.TestCase):
         self.assertTrue(st.call("animate", {"scene_id": sid, "target": "e1", "preset": "fade", "at": "start"})["ok"])
 
 if __name__ == "__main__": unittest.main()
+
+class Review(unittest.TestCase):
+    def test_replay_ignores_cap(self):
+        st = tools.Studio(PLAN); build(st); n = len(st.ops)
+        st2 = tools.Studio(PLAN, cap=2); st2.replay(st.ops)
+        self.assertEqual(st2.calls, 0); self.assertEqual(json.dumps(st.doc, sort_keys=True), json.dumps(st2.doc, sort_keys=True)); self.assertEqual(len(st2.ops), n)
+    def test_no_writes_after_finish(self):
+        st = tools.Studio(PLAN); st.replay_doc(sample()); self.assertTrue(st.call("finish", {"title": "T"})["ok"])
+        before = json.dumps(st.doc, sort_keys=True); nops = len(st.ops)
+        self.assertFalse(st.call("scene_add", {"layout": "title_hook", "background": "lab", "topic_ids": ["a"]})["ok"])
+        self.assertFalse(st.call("finish", {"title": "U"})["ok"])
+        self.assertEqual(json.dumps(st.doc, sort_keys=True), before); self.assertEqual(len(st.ops), nops)
+        self.assertTrue(st.call("validate", {})["ok"])
+    def test_fill_defaults_is_an_op_and_replays(self):
+        st = tools.Studio(PLAN); sid = st.call("scene_add", {"layout": "dialog", "background": "lab", "topic_ids": ["density"]})["scene_id"]
+        st.call("character_place", {"scene_id": sid, "ref": "echo", "pos": "right", "pose": "think", "expr": "surprised"})
+        st.fill_defaults()
+        self.assertEqual(st.ops[-1]["op"], "fill_defaults")
+        echo = [c for c in st.doc["scenes"][0]["cast"] if c["ref"] == "echo"][0]
+        self.assertEqual((echo["pose"], echo["expr"], echo["pos"]), ("think", "surprised", "right"))
+        self.assertEqual(sorted(c["pos"] for c in st.doc["scenes"][0]["cast"]), ["left", "right"])
+        st2 = tools.Studio(PLAN); st2.replay(st.ops)
+        self.assertEqual(json.dumps(st.doc, sort_keys=True), json.dumps(st2.doc, sort_keys=True))

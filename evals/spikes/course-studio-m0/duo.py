@@ -58,7 +58,7 @@ def check(schema, v, path, out):
     if t and not _type_ok(t, v): return out.append(f"{path}: expected {t}")
     if isinstance(v, str):
         if len(v) < schema.get("minLength", 0) or len(v) > schema.get("maxLength", 10**9): out.append(f"{path}: length {len(v)} outside {schema.get('minLength', 0)}..{schema.get('maxLength', 'inf')}")
-        if "pattern" in schema and not re.search(schema["pattern"], v): out.append(f"{path}: {v!r} does not match {schema['pattern']}")
+        if "pattern" in schema and not re.fullmatch(schema["pattern"], v): out.append(f"{path}: {v!r} does not match {schema['pattern']}")
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         if v < schema.get("minimum", -1e18) or v > schema.get("maximum", 1e18): out.append(f"{path}: {v} out of range")
     if isinstance(v, list):
@@ -74,6 +74,8 @@ def check(schema, v, path, out):
             elif schema.get("additionalProperties") is False: out.append(f"{path}.{k}: unknown field")
 
 def words(s): return len(s.split())
+BAD_TEXT = re.compile(r"https?:|&(?:#|\w+;)|\\|<\s*[A-Za-z/!?]")   # URLs, entities, backslash, tag openers; a bare < or > (math) is allowed
+def bad_text(path, t): return [f"{path}: no markup, URLs, entities or backslashes"] if BAD_TEXT.search(t) else []
 
 def lint_scene(i, s, complete):
     """Deterministic lint of one scene that passed the schema. complete=False skips 'not written yet' checks."""
@@ -94,7 +96,7 @@ def lint_scene(i, s, complete):
             if n > regions[el["region"]][2]: e.append(f"{q}: {n} words > {regions[el['region']][2]} (region {el['region']})")
             visible += n
         else:
-            if re.search(r"https?:|<|>|&\w+;|\\", el["text"]): e.append(f"{q}.text: no markup, URLs, entities or backslashes")
+            e += bad_text(f"{q}.text", el["text"])
             n = words(el["text"])
             if n > regions[el["region"]][2]: e.append(f"{q}.text: {n} words > {regions[el['region']][2]} (region {el['region']})")
             visible += n
@@ -141,11 +143,15 @@ def validate(doc, complete=True):
     for i, q in enumerate(doc["test"]):
         if len(set(q["choices"])) != len(q["choices"]): e.append(f"test[{i}].choices: choices must differ")
         if q["answer_index"] >= len(q["choices"]): e.append(f"test[{i}].answer_index: out of range")
+    for i, q in enumerate(doc["test"]):
+        for f in ("prompt", "explanation"): e += bad_text(f"test[{i}].{f}", q[f])
+        for j, c in enumerate(q["choices"]): e += bad_text(f"test[{i}].choices[{j}]", c)
     src = {q["question_id"]: q for q in doc["test"]}
     if {v["topic_id"] for v in doc["variant_pool"]} != topics: e.append("variant_pool: one entry per tested topic")
     for i, pool in enumerate(doc["variant_pool"]):
         for j, v in enumerate(pool["variants"]):
             q = f"variant_pool[{i}].variants[{j}]"; s0 = src.get(v["variant_of"])
+            e += bad_text(q + ".prompt", v["prompt"]); [e.extend(bad_text(f"{q}.choices[{k}]", c)) for k, c in enumerate(v["choices"])]
             if not s0: e.append(f"{q}.variant_of: unknown question_id"); continue
             if v["question_id"] in src: e.append(f"{q}.question_id: must be new")
             if sorted(v["choices"]) != sorted(s0["choices"]): e.append(f"{q}.choices: must be the exact source choice strings reordered")

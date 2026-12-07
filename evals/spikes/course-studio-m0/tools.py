@@ -4,6 +4,7 @@ import duo, presets
 from presets import *
 
 READ_TOOLS = {"catalog_search", "catalog_get", "plan_get", "validate"}
+TOOL_NAMES = None  # set after tool_defs
 
 def _obj(props, req): return {"type": "object", "properties": props, "required": req}
 S = {"type": "string"}
@@ -44,18 +45,24 @@ class Studio:
     def capped(self): return self.calls >= self.cap
 
     def call(self, name, args):
+        """A model-facing call: counted against the cap, refused when unknown or when a write follows a finished lesson."""
         if self.capped: return {"ok": False, "error": f"tool call cap {self.cap} reached"}
         self.calls += 1; self.tool_counts[name] = self.tool_counts.get(name, 0) + 1
-        fn = getattr(self, "t_" + name, None) if name in {d["function"]["name"] for d in tool_defs()} else None
-        if not fn: return {"ok": False, "error": f"unknown tool {name}"}
-        if not isinstance(args, dict): return {"ok": False, "error": "arguments must be a JSON object"}
-        try: res = fn(**args)
-        except TypeError as e: res = {"ok": False, "error": f"bad arguments: {e}"}
-        except Exception as e: res = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+        if name not in TOOL_NAMES: res = {"ok": False, "error": f"unknown tool {name}"}
+        elif not isinstance(args, dict): res = {"ok": False, "error": "arguments must be a JSON object"}
+        elif self.finished and name not in READ_TOOLS: res = {"ok": False, "error": "the lesson is finished; only read tools are allowed"}
+        else: res = self._dispatch(name, args)
         if res.get("ok") is False:
             self.rejected += 1; self.error_log.append([name, str(res.get("error") or res.get("errors"))[:200]])
         res["calls_left"] = self.cap - self.calls
         return res
+
+    def _dispatch(self, name, args):
+        fn = getattr(self, "t_" + name, None)
+        if not fn: return {"ok": False, "error": f"unknown tool {name}"}
+        try: return fn(**args)
+        except TypeError as e: return {"ok": False, "error": f"bad arguments: {e}"}
+        except Exception as e: return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 
     # --- op log -----------------------------------------------------------------------------
     def _write(self, name, args, mutate, changed):
@@ -68,7 +75,9 @@ class Studio:
         return {"ok": True, **out, "changed": changed, "warnings": warn[:4]}
 
     def replay(self, ops):
-        for o in ops: self.call(o["op"] if "op" in o else o["name"], o["args"])
+        """Rebuild the doc from an op log: direct dispatch, no cap or call accounting."""
+        for o in ops:
+            if o["op"] != "load": self._dispatch(o["op"], o["args"])
     def replay_doc(self, doc):
         """Load a finished doc as if built by tools (tests)."""
         self.doc = copy.deepcopy(doc); self.ops.append({"op": "load", "args": {}})
@@ -149,7 +158,10 @@ class Studio:
         return {"ok": True, "finished": True}
 
     def fill_defaults(self):
-        """Cap hit: fill gaps from layout defaults so the doc has the best chance to validate."""
+        """Cap hit: fill gaps from layout defaults. Recorded as one op so the log replays to the final doc."""
+        self._dispatch("fill_defaults", {}); return self.doc
+
+    def t_fill_defaults(self):
         d, title = self.doc, self.plan.get("title", "Lesson")
         topic = (d["scenes"][0]["topic_ids"][0] if d["scenes"] else "main")
         if not d["scenes"]:
@@ -159,10 +171,13 @@ class Studio:
                 s["elements"].insert(0, {"id": "d_t", "region": "title", "text": " ".join(title.split()[:8])})
             if not s["script"]: s["script"].append({"id": "d1", "who": "narrator", "say": " ".join(title.split()[:12]) + "."})
             if s["layout"] == "dialog":
-                have = {c["ref"] for c in s["cast"]}
-                if len(s["cast"]) < 2:
-                    s["cast"] = [{"ref": "glint", "pos": "left", "pose": "stand", "expr": "happy"}, {"ref": "echo", "pos": "right", "pose": "stand", "expr": "neutral"}]
-                if not any(l["who"] != "narrator" for l in s["script"]): s["script"][0]["who"] = "glint"
+                free = [p for p in POSITIONS if p not in {c["pos"] for c in s["cast"]}]
+                for ref in sorted(CHARACTERS):
+                    if len(s["cast"]) < 2 and ref not in {c["ref"] for c in s["cast"]} and free:
+                        s["cast"].append({"ref": ref, "pos": free.pop(0), "pose": "stand", "expr": "neutral"})
+                if not any(l["who"] != "narrator" for l in s["script"]) and s["cast"]: s["script"][0]["who"] = s["cast"][0]["ref"]
         d["title"] = d.get("title") or title
-        return d
+        self.ops.append({"op": "fill_defaults", "args": {}})
+        return {"ok": True}
 
+TOOL_NAMES = {d["function"]["name"] for d in tool_defs()}

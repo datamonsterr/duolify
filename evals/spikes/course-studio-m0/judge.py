@@ -36,8 +36,8 @@ def check_family(judge, generator):
     a, b = fam(judge), fam(generator)
     if not a or not b or a == b: raise ValueError(f"judge and generator model families must be known and different: {judge}, {generator}")
 
-def _lessons(outdir):
-    d = os.path.join(outdir, "lessons")
+def _lessons(outdir, sub="lessons"):
+    d = os.path.join(outdir, sub)
     return {f[:-5]: json.load(open(os.path.join(d, f))) for f in sorted(os.listdir(d)) if f.endswith(".json")}
 
 def export(outdir):
@@ -50,18 +50,27 @@ def export(outdir):
             open(os.path.join(p, key + ".txt"), "w").write(prompt(c, rec["input"], out)); n += 1
     return n
 
-def ingest(outdir):
-    """Only lessons that passed the contract are judged. key -> {criterion: bool}; unparseable or missing replies are FAIL and counted."""
+def verdict_path(outdir, source, crit, key): return os.path.join(outdir, "judge", "verdicts", source, crit, key + ".txt")
+
+def ingest(outdir, source, superseded=False, esc=False):
+    """esc=True: lessons recompiled by the escape fix (lessons-esc/); verdicts of lessons whose judge input changed come from rejudge-esc/verdicts/.
+    key -> {criterion: bool} from verdicts/<source>/<criterion>/<key>.txt (only lessons that passed the contract are judged).
+    Unparseable or missing replies are FAIL and counted. superseded=True reads verdicts-superseded/<criterion>/ and returns only the
+    lessons and criteria present there."""
     res, bad, missing = {}, 0, 0
-    for key, rec in _lessons(outdir).items():
+    for key, rec in _lessons(outdir, "lessons-esc" if esc else "lessons").items():
         if not (rec.get("lesson") and rec.get("valid")): continue
         out = output_string(rec["lesson"]); r = {}
         for c in CRITERIA:
-            f = os.path.join(outdir, "judge", "verdicts", c, key + ".txt")
-            if not os.path.exists(f): r[c] = False; missing += 1; continue
+            f = os.path.join(outdir, "judge", "verdicts-superseded", c, key + ".txt") if superseded else verdict_path(outdir, source, c, key)
+            if esc and os.path.exists(os.path.join(outdir, "judge", "rejudge-esc", "prompts", c, key + ".txt")):   # judge input changed: use the rejudge
+                f = os.path.join(outdir, "judge", "rejudge-esc", "verdicts", c, key + ".txt")
+            if not os.path.exists(f):
+                if not superseded: r[c] = False; missing += 1
+                continue
             try: r[c] = parse_verdict(open(f).read().strip(), out)
             except ValueError: r[c] = False; bad += 1
-        res[key] = r
+        if r: res[key] = r
     res["_unparseable"], res["_missing"] = bad, missing
     return res
 
