@@ -219,7 +219,7 @@ func run(ctx context.Context, args []string) (result error) {
 		}
 		queues = append(queues, notesQueue)
 		if cfg.LessonTestTracerEnabled {
-			lessonService := lessontest.New(lessontest.Options{Pool: db.Pool, Engine: backend, Financial: creditService, Events: events, Casts: characters.NewService(db.Pool, nil, events), Objects: player.NewS3(os.Getenv), AssetOrigin: os.Getenv("LESSON_ASSET_ORIGIN")})
+			lessonService := lessontest.New(lessontest.Options{Pool: db.Pool, Engine: backend, Financial: creditService, Events: events, Casts: characters.NewService(db.Pool, nil, events), Objects: player.NewS3(os.Getenv), AssetOrigin: os.Getenv("LESSON_ASSET_ORIGIN"), ReviewQuestionsDisabled: !cfg.ReviewQuestionsEnabled})
 			lessonQueue, err := lessonService.LessonQueue(logger)
 			if err != nil {
 				return err
@@ -375,17 +375,18 @@ func run(ctx context.Context, args []string) (result error) {
 	var lessonPreparer *lessontest.Service
 	if cfg.LessonTestTracerEnabled {
 		lessonPreparer = lessontest.New(lessontest.Options{
-			Objects:             player.NewS3(os.Getenv),
-			AssetOrigin:         os.Getenv("LESSON_ASSET_ORIGIN"),
-			Pool:                db.Pool,
-			Engine:              backend,
-			Financial:           creditService,
-			Events:              events,
-			Casts:               characters.NewService(db.Pool, nil, events),
-			MinGap:              cfg.LessonTestMinGap,
-			MaxVariantsPerTopic: cfg.LessonTestMaxVariantsPerTopic,
-			MaxVariantsPerTest:  cfg.LessonTestMaxVariantsPerTest,
-			SessionTTL:          cfg.LessonTestSessionTTL,
+			Objects:                 player.NewS3(os.Getenv),
+			AssetOrigin:             os.Getenv("LESSON_ASSET_ORIGIN"),
+			Pool:                    db.Pool,
+			Engine:                  backend,
+			Financial:               creditService,
+			Events:                  events,
+			Casts:                   characters.NewService(db.Pool, nil, events),
+			MinGap:                  cfg.LessonTestMinGap,
+			MaxVariantsPerTopic:     cfg.LessonTestMaxVariantsPerTopic,
+			MaxVariantsPerTest:      cfg.LessonTestMaxVariantsPerTest,
+			SessionTTL:              cfg.LessonTestSessionTTL,
+			ReviewQuestionsDisabled: !cfg.ReviewQuestionsEnabled,
 		})
 		lessonHandler = lessonPreparer
 	}

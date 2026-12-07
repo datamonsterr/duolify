@@ -57,6 +57,8 @@ type Options struct {
 	MaxVariantsPerTopic int
 	MaxVariantsPerTest  int
 	SessionTTL          time.Duration
+	// ReviewQuestionsDisabled is the REVIEW_QUESTIONS_ENABLED=false kill switch; the zero value keeps review on.
+	ReviewQuestionsDisabled bool
 }
 
 // Service manages lesson generation, player delivery, and gated testing.
@@ -294,6 +296,8 @@ type PublicQuestion struct {
 	Choices    []string `json:"choices"`
 	VariantOf  string   `json:"variant_of,omitempty"`
 	IsVariant  bool     `json:"is_variant,omitempty"`
+	// Kind is "review" for a non-gating question from an earlier Lesson; empty for the Lesson's own test.
+	Kind string `json:"kind,omitempty"`
 }
 
 // queuedQuestion retains the private, exact source of a single-use public queue id.
@@ -301,6 +305,8 @@ type queuedQuestion struct {
 	PublicQuestion
 	SourceID   string `json:"source_id"`
 	OriginalID string `json:"original_id"`
+	// SourceLessonID is the earlier Lesson a review question was drawn from.
+	SourceLessonID string `json:"source_lesson_id,omitempty"`
 }
 
 func publicQueue(queue []queuedQuestion) []PublicQuestion {
@@ -1278,9 +1284,23 @@ func (s *Service) handleGetTest(w http.ResponseWriter, r *http.Request, owner, l
 		if sessionID != "" && len(queue) > 1 {
 			queue = append(queue[1:], queue[0])
 		}
+		var reviews []reviewQuestion
+		var rErr error
+		if !s.opts.ReviewQuestionsDisabled {
+			reviews, rErr = selectReviewQuestions(ctx, tx, owner, lessonID, courseID)
+		}
+		if rErr != nil {
+			http.Error(w, `{"error":"database error"}`, 500)
+			return
+		}
+		queue = append(reviewQueue(reviews), queue...)
 		raw, _ := json.Marshal(queue)
 		if err = tx.QueryRow(ctx, `INSERT INTO lesson_test_sessions (lesson_stub_id, learner_id, question_queue, resolved_topics) VALUES ($1::uuid,$2::uuid,$3,'[]') RETURNING id::text`, lessonID, owner, raw).Scan(&sessionID); err != nil {
 			http.Error(w, `{"error":"failed to create test session"}`, 500)
+			return
+		}
+		if err = saveReviewSnapshots(ctx, tx, sessionID, owner, lessonID, reviews); err != nil {
+			http.Error(w, `{"error":"database error"}`, 500)
 			return
 		}
 		state = "in_progress"
@@ -1488,7 +1508,8 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 	var prompt, explanation string
 	var choicesRaw []byte
 	var answerIndex int
-	if isVariant {
+	isReview := served.Kind == reviewKind
+	if isVariant || isReview {
 		err = tx.QueryRow(ctx, `SELECT prompt, choices, answer_index, explanation FROM lesson_test_variant_snapshots WHERE session_id=$1::uuid AND question_id=$2 AND lesson_stub_id=$3::uuid AND learner_id=$4::uuid`, sessionID, qID, lessonID, owner).Scan(&prompt, &choicesRaw, &answerIndex, &explanation)
 	} else {
 		err = tx.QueryRow(ctx, `SELECT prompt, choices, answer_index, explanation FROM lesson_questions WHERE id=$1::uuid AND lesson_stub_id=$2::uuid AND learner_id=$3::uuid`, served.SourceID, lessonID, owner).Scan(&prompt, &choicesRaw, &answerIndex, &explanation)
@@ -1512,6 +1533,15 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 	}
 	correct := body.ChoiceIndex == answerIndex
 
+	if isReview {
+		s.answerReview(w, r, tx, reviewAnswer{
+			owner: owner, lessonID: lessonID, sessionID: sessionID, opKey: opKey, body: body.ChoiceIndex,
+			served: served, remaining: remainingQueue, correct: correct, answerIndex: answerIndex, explanation: explanation,
+			resolved: len(resolvedTopics), total: totalTopics,
+		}, emit, &committed)
+		return
+	}
+
 	// Record answer
 	if _, err = tx.Exec(ctx, `
 		INSERT INTO lesson_test_answers (session_id, learner_id, question_id, topic_id, selected_index, correct, is_variant)
@@ -1522,7 +1552,7 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 	}
 
 	var attemptForTopic int
-	if err = tx.QueryRow(ctx, `SELECT count(*) FROM lesson_test_answers WHERE session_id=$1::uuid AND topic_id=$2`, sessionID, topicID).Scan(&attemptForTopic); err != nil {
+	if err = tx.QueryRow(ctx, `SELECT count(*) FROM lesson_test_answers WHERE session_id=$1::uuid AND topic_id=$2 AND kind='test'`, sessionID, topicID).Scan(&attemptForTopic); err != nil {
 		http.Error(w, `{"error":"database error"}`, 500)
 		return
 	}
@@ -1755,7 +1785,7 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 		histRows, err := tx.Query(ctx, `
 			SELECT is_variant, correct
 			FROM lesson_test_answers
-			WHERE session_id=$1::uuid AND topic_id=$2
+			WHERE session_id=$1::uuid AND topic_id=$2 AND kind='test'
 			ORDER BY created_at DESC`, sessionID, topicID)
 		if err != nil {
 			http.Error(w, `{"error":"database error"}`, 500)
@@ -2054,7 +2084,7 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 	ansRows, err := tx.Query(ctx, `
 		SELECT topic_id, correct
 		FROM lesson_test_answers
-		WHERE session_id = $1::uuid
+		WHERE session_id = $1::uuid AND kind='test'
 		ORDER BY created_at ASC`, sessionID)
 	var sessionAnswers []AnswerRecord
 	if err != nil {
