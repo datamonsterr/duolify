@@ -26,6 +26,8 @@ type Config struct {
 	AnalyticsOptOut               bool
 	LessonTestTracerEnabled       bool
 	ReviewQuestionsEnabled        bool
+	RetentionReviewEnabled        bool
+	ConfidenceTapEnabled          bool
 	ChatEdgeEnabled               bool
 	EdgeServiceSecret             string
 	LessonTestMinGap              int
@@ -55,6 +57,8 @@ func Load(getenv func(string) string) (Config, error) {
 		LessonTestTracerEnabled: true,
 		// design.md section 5: REVIEW_QUESTIONS_ENABLED=false stops adding review questions to lesson tests.
 		ReviewQuestionsEnabled: true,
+		RetentionReviewEnabled: true,
+		ConfidenceTapEnabled:   true,
 	}
 	if value := getenv("LESSON_TEST_MIN_GAP"); value != "" {
 		if val, err := strconv.Atoi(value); err == nil && val > 0 {
@@ -106,6 +110,20 @@ func Load(getenv func(string) string) (Config, error) {
 		cfg.ReviewQuestionsEnabled, err = strconv.ParseBool(value)
 		if err != nil {
 			return Config{}, fmt.Errorf("REVIEW_QUESTIONS_ENABLED is invalid")
+		}
+	}
+	if value := getenv("RETENTION_REVIEW_ENABLED"); value != "" {
+		var err error
+		cfg.RetentionReviewEnabled, err = strconv.ParseBool(value)
+		if err != nil {
+			return Config{}, fmt.Errorf("RETENTION_REVIEW_ENABLED is invalid")
+		}
+	}
+	if value := getenv("CONFIDENCE_TAP_ENABLED"); value != "" {
+		var err error
+		cfg.ConfidenceTapEnabled, err = strconv.ParseBool(value)
+		if err != nil {
+			return Config{}, fmt.Errorf("CONFIDENCE_TAP_ENABLED is invalid")
 		}
 	}
 	if value := getenv("CHAT_EDGE_ENABLED"); value != "" {

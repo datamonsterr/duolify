@@ -101,6 +101,7 @@ func TestEventAllowlist(t *testing.T) {
 		"friend_request_sent", "friend_request_accepted", "friend_request_declined", "friend_removed", "learner_blocked",
 		"bookmark_added", "bookmark_removed", "bookmark_opened",
 		"immersive_mode_entered", "immersive_mode_exited", "immersive_control_used",
+		"confidence_tapped", "review_started", "review_completed",
 	} {
 		if !allowlisted(name) {
 			t.Errorf("catalogue event %q rejected", name)
@@ -1006,6 +1007,54 @@ func TestLessonTestEventsPrivacy(t *testing.T) {
 		p := item["properties"].(map[string]any)
 		if p["source"] != "api" || p["platform"] != "web" || p["course_id"] != "course-123" {
 			t.Fatalf("expected common properties preserved, got %v", p)
+		}
+	}
+}
+
+func TestReviewAndConfidenceEventsPrivacy(t *testing.T) {
+	var mu sync.Mutex
+	var received []map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Batch []map[string]any `json:"batch"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		mu.Lock()
+		received = append(received, body.Batch...)
+		mu.Unlock()
+		w.WriteHeader(200)
+	}))
+	defer server.Close()
+	events, err := New("fixture-only", server.URL, allowConsent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		event string
+		props map[string]any
+	}{
+		{"confidence_tapped", map[string]any{"source": "api", "platform": "web", "app_version": "1.0.0", "question_kind": "review", "level": "sure", "correct": false, "prompt": "forbidden prompt"}},
+		{"review_started", map[string]any{"source": "api", "platform": "web", "app_version": "1.0.0", "due_count": 4, "learner_text": "forbidden text"}},
+		{"review_completed", map[string]any{"source": "api", "platform": "web", "app_version": "1.0.0", "due_count": 4, "answered": 4, "correct": 3, "answers": "forbidden answers"}},
+	} {
+		if err := events.Capture("a1111111-1111-4111-8111-111111111111", tc.event, tc.props); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := events.Close(); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(received) != 3 {
+		t.Fatalf("expected 3 events, got %d", len(received))
+	}
+	for _, item := range received {
+		raw, _ := json.Marshal(item)
+		if strings.Contains(string(raw), "forbidden") {
+			t.Fatalf("private learner text leaked in %s", string(raw))
 		}
 	}
 }

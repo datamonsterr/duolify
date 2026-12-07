@@ -59,7 +59,10 @@ type Dependencies struct {
 	// NarrationVoices serves the voice list, quote and consent endpoints; nil when narration is off.
 	NarrationVoices         http.Handler
 	LessonTestTracerEnabled bool
+	RetentionReviewEnabled  bool
+	ConfidenceTapEnabled    bool
 	LessonTest              http.Handler
+	Review                  http.Handler
 	Accounts                interface {
 		http.Handler
 		Protect(http.Handler) http.Handler
@@ -252,8 +255,14 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			// E15-07 release flag: the Marketplace stays hidden until moderation, takedown and legal approval.
 			"marketplace_enabled": marketplace,
 			"chat_edge_enabled":   deps.ChatEdge != nil && deps.Accounts != nil,
+			"retention_review":    deps.RetentionReviewEnabled,
+			"confidence_tap":      deps.ConfidenceTapEnabled,
 		})
 	})
+	if deps.RetentionReviewEnabled && deps.Review != nil && deps.Accounts != nil {
+		mux.Handle("GET /v1/review", deps.Accounts.Protect(deps.Review))
+		mux.Handle("/v1/review/", deps.Accounts.Protect(deps.Review))
+	}
 	if deps.LessonTestTracerEnabled && deps.LessonTest != nil && deps.Accounts != nil {
 		mux.Handle("/v1/lesson-generations/", deps.Accounts.Protect(deps.LessonTest))
 	}

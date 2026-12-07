@@ -10,13 +10,18 @@ import { version as appVersion } from "../../../package.json";
 import { session as authSession, AuthError } from "../accounts/session";
 import { track } from "../../lib/analytics";
 import { RouteUnavailable } from "../shell/RouteBoundary";
-import { useLessonTestTracerEnabled } from "../../lib/features";
+import {
+  useLessonTestTracerEnabled,
+  useConfidenceTapEnabled,
+} from "../../lib/features";
 import { CharacterReaction } from "../characters/CharacterReaction";
 import type { LessonCastSnapshot } from "../characters/types";
 import { AppLink, navigateTo } from "../../lib/navigation";
 import { TutorChat } from "../chat/TutorChat";
 import { TeachBack } from "./TeachBack";
+import { ConfidenceTap, type ConfidenceLevel } from "./ConfidenceTap";
 import { useUiPreferences } from "../design/localization/Preferences";
+import "../review/review.css";
 import {
   Mascot,
   emitMascotCue,
@@ -80,6 +85,7 @@ export interface QueuedOfflineAnswer {
   question_id: string;
   choice_index: number;
   choice_text?: string;
+  confidence?: ConfidenceLevel;
 }
 
 const queueStorageKey = (lessonId: string) =>
@@ -162,6 +168,7 @@ export interface LessonTestProps {
     questionId: string,
     choiceIndex: number,
     operationKey?: string,
+    confidence?: ConfidenceLevel,
   ) => Promise<AnswerResult>;
 }
 
@@ -197,6 +204,11 @@ export function LessonTest({
   const [queue, setQueue] = useState<QuestionItem[]>(initialQuestions);
   const [queueIndex, setQueueIndex] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
+  const [confidence, setConfidence] = useState<ConfidenceLevel>("none");
+  const [submittedConfidence, setSubmittedConfidence] =
+    useState<ConfidenceLevel>("none");
+  const confidenceTapEnabled = useConfidenceTapEnabled();
+  const { t } = useUiPreferences();
   const [feedback, setFeedback] = useState<AnswerResult | null>(null);
   const [pendingOffline, setPendingOffline] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -258,13 +270,20 @@ export function LessonTest({
     try {
       for (const item of queued) {
         const result =
-          onAnswer.length >= 3
+          onAnswer.length >= 4
             ? await onAnswer(
                 item.question_id,
                 item.choice_index,
                 item.operation_key,
+                item.confidence ?? "none",
               )
-            : await onAnswer(item.question_id, item.choice_index);
+            : onAnswer.length >= 3
+              ? await onAnswer(
+                  item.question_id,
+                  item.choice_index,
+                  item.operation_key,
+                )
+              : await onAnswer(item.question_id, item.choice_index);
         applyResult(result, item.question_id);
         // Remove only acknowledged operations so a partial replay is resumable.
         const remaining = getOfflineAnswers(effectiveLessonId).filter(
@@ -345,17 +364,26 @@ export function LessonTest({
     setIsSubmitting(true);
     setSubmissionError(null);
     const opKey = generateOperationKey();
+    const level: ConfidenceLevel = confidenceTapEnabled ? confidence : "none";
     try {
       if (onAnswer) {
         try {
           const result =
-            onAnswer.length >= 3
+            onAnswer.length >= 4
               ? await onAnswer(
                   currentQuestion.question_id,
                   selectedChoice,
                   opKey,
+                  level,
                 )
-              : await onAnswer(currentQuestion.question_id, selectedChoice);
+              : onAnswer.length >= 3
+                ? await onAnswer(
+                    currentQuestion.question_id,
+                    selectedChoice,
+                    opKey,
+                  )
+                : await onAnswer(currentQuestion.question_id, selectedChoice);
+          setSubmittedConfidence(level);
           setFeedback(result);
           if (!result.correct) {
             triggerFeedbackCue("correction");
@@ -367,6 +395,7 @@ export function LessonTest({
             operation_key: opKey,
             question_id: currentQuestion.question_id,
             choice_index: selectedChoice,
+            confidence: level,
           });
           setOfflineAnswerCount(getOfflineAnswers(effectiveLessonId).length);
           if (queueIndex + 1 >= queue.length) setWaitingToSync(true);
@@ -392,6 +421,8 @@ export function LessonTest({
     }
   }, [
     selectedChoice,
+    confidence,
+    confidenceTapEnabled,
     currentQuestion,
     isSubmitting,
     onAnswer,
@@ -407,6 +438,8 @@ export function LessonTest({
     if (pendingOffline) {
       setPendingOffline(false);
       setSelectedChoice(null);
+      setConfidence("none");
+      setSubmittedConfidence("none");
       setQueueIndex((prev) => prev + 1);
       return;
     }
@@ -423,6 +456,8 @@ export function LessonTest({
 
     setFeedback(null);
     setSelectedChoice(null);
+    setConfidence("none");
+    setSubmittedConfidence("none");
     setShowRecap(false);
     setQueueIndex((prev) => prev + 1);
   }, [feedback, onPass, pendingOffline]);
@@ -1154,6 +1189,13 @@ export function LessonTest({
               );
             })}
           </fieldset>
+          {confidenceTapEnabled && !feedback && !pendingOffline && (
+            <ConfidenceTap
+              value={confidence}
+              onChange={setConfidence}
+              disabled={isSubmitting}
+            />
+          )}
         </main>
       )}
 
@@ -1187,12 +1229,32 @@ export function LessonTest({
             {feedback && (
               <div
                 role="status"
+                data-surprise={
+                  !feedback.correct && submittedConfidence === "sure"
+                    ? "true"
+                    : undefined
+                }
+                className={
+                  !feedback.correct && submittedConfidence === "sure"
+                    ? "surprise-feedback"
+                    : undefined
+                }
                 style={{
                   padding: "16px",
                   borderRadius: "16px",
                   marginBottom: "16px",
-                  backgroundColor: feedback.correct ? "#E3F8D3" : "#FDECEC",
-                  color: feedback.correct ? "#1E6E0C" : "#B3261E",
+                  backgroundColor:
+                    !feedback.correct && submittedConfidence === "sure"
+                      ? undefined
+                      : feedback.correct
+                        ? "#E3F8D3"
+                        : "#FDECEC",
+                  color:
+                    !feedback.correct && submittedConfidence === "sure"
+                      ? undefined
+                      : feedback.correct
+                        ? "#1E6E0C"
+                        : "#B3261E",
                 }}
               >
                 <CharacterReaction
@@ -1200,6 +1262,11 @@ export function LessonTest({
                   cast={cast}
                   resultKey={`${effectiveLessonId}:${currentQuestion?.question_id}`}
                 />
+                {!feedback.correct && submittedConfidence === "sure" && (
+                  <span className="surprise-badge">
+                    {t("confidence.surprise")}
+                  </span>
+                )}
                 <div
                   style={{
                     fontSize: "18px",
@@ -1489,6 +1556,7 @@ export function LessonTestRoute() {
     questionId: string,
     choiceIndex: number,
     operationKey: string | undefined,
+    confidence: ConfidenceLevel | undefined,
   ) => {
     const opKey = operationKey || generateOperationKey();
     const res = await authSession.request<AnswerResult>(
@@ -1497,6 +1565,7 @@ export function LessonTestRoute() {
       {
         question_id: questionId,
         choice_index: choiceIndex,
+        confidence: confidence ?? "none",
         operation_key: opKey,
       },
       { "X-App-Version": appVersion },

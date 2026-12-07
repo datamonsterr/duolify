@@ -33,6 +33,9 @@ func TestClassifiedLearnerTablesCoversKnownTables(t *testing.T) {
 		"pricing_audit",
 		"pricing_version_cancellations",
 		"credit_timezones",
+		"topic_schedules",
+		"review_sessions",
+		"review_answers",
 	}
 	for _, name := range required {
 		policy, ok := accounts.ClassifiedLearnerTables[name]

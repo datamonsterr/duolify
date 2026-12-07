@@ -156,3 +156,116 @@ export function useChatEdgeEnabled(): boolean {
   }, []);
   return enabled;
 }
+
+let retentionReviewOverride: boolean | null = null;
+let confidenceTapOverride: boolean | null = null;
+
+export function setRetentionReviewEnabledForTest(
+  enabled: boolean | null,
+): void {
+  retentionReviewOverride = enabled;
+}
+
+export function setConfidenceTapEnabledForTest(enabled: boolean | null): void {
+  confidenceTapOverride = enabled;
+}
+
+function readBooleanFlag(
+  overrideVal: boolean | null,
+  envVal: string | undefined,
+  windowKey: "__RETENTION_REVIEW__" | "__CONFIDENCE_TAP__",
+): boolean {
+  if (overrideVal !== null) return overrideVal;
+  if (envVal === "true") return true;
+  if (envVal === "false") return false;
+  if (typeof window !== "undefined") {
+    const winVal = (window as unknown as Record<string, unknown>)[windowKey];
+    if (typeof winVal === "boolean") return winVal;
+  }
+  return true;
+}
+
+async function fetchRetentionFlags(): Promise<{
+  retentionReview: boolean;
+  confidenceTap: boolean;
+}> {
+  try {
+    const base = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
+    const res = await fetch(`${base}/v1/features`);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        retention_review?: unknown;
+        confidence_tap?: unknown;
+      };
+      if (typeof window !== "undefined") {
+        const w = window as unknown as Record<string, unknown>;
+        if (typeof data.retention_review === "boolean") {
+          w.__RETENTION_REVIEW__ = data.retention_review;
+        }
+        if (typeof data.confidence_tap === "boolean") {
+          w.__CONFIDENCE_TAP__ = data.confidence_tap;
+        }
+      }
+    }
+  } catch {
+    // network fallback
+  }
+  return {
+    retentionReview: readBooleanFlag(
+      retentionReviewOverride,
+      import.meta.env.VITE_FEATURE_RETENTION_REVIEW,
+      "__RETENTION_REVIEW__",
+    ),
+    confidenceTap: readBooleanFlag(
+      confidenceTapOverride,
+      import.meta.env.VITE_FEATURE_CONFIDENCE_TAP,
+      "__CONFIDENCE_TAP__",
+    ),
+  };
+}
+
+export function useRetentionReviewEnabled(): boolean {
+  const [enabled, setEnabled] = useState(() =>
+    readBooleanFlag(
+      retentionReviewOverride,
+      import.meta.env.VITE_FEATURE_RETENTION_REVIEW,
+      "__RETENTION_REVIEW__",
+    ),
+  );
+  useEffect(() => {
+    if (retentionReviewOverride !== null) {
+      return;
+    }
+    let active = true;
+    void fetchRetentionFlags().then((flags) => {
+      if (active) setEnabled(flags.retentionReview);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return retentionReviewOverride ?? enabled;
+}
+
+export function useConfidenceTapEnabled(): boolean {
+  const [enabled, setEnabled] = useState(() =>
+    readBooleanFlag(
+      confidenceTapOverride,
+      import.meta.env.VITE_FEATURE_CONFIDENCE_TAP,
+      "__CONFIDENCE_TAP__",
+    ),
+  );
+  useEffect(() => {
+    if (confidenceTapOverride !== null) {
+      return;
+    }
+    let active = true;
+    void fetchRetentionFlags().then((flags) => {
+      if (active) setEnabled(flags.confidenceTap);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return confidenceTapOverride ?? enabled;
+}

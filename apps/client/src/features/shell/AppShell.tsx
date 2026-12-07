@@ -132,7 +132,7 @@ export function AppShell() {
   const path = useRouterState({ select: (state) => state.location.pathname });
   const status = useRouterState({ select: (state) => state.status });
   const mobile = useMobileLayout();
-  const focused = /^\/lesson\/[^/]+(?:\/test)?\/?$/.test(path);
+  const focused = /^\/(?:lesson\/[^/]+(?:\/test)?|review)\/?$/.test(path);
   // Refreshed on every navigation so spends and purchases show up in the sidebar.
   const { data: wallet } = useWallet(path);
   const balance = useBalanceLabel(wallet);

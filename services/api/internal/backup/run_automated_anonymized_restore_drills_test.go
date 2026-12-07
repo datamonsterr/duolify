@@ -98,6 +98,28 @@ func TestRPOAndRTOBudgetsAreBoundaryExact(t *testing.T) {
 	}
 }
 
+func TestKR3ColumnsAreClassifiedForAnonymization(t *testing.T) {
+	cases := []struct {
+		table, col string
+		want       backup.ColumnClass
+	}{
+		{"topic_schedules", "topic_id", backup.ClassSafe},
+		{"lesson_test_answers", "confidence", backup.ClassSafe},
+		{"review_answers", "confidence", backup.ClassSafe},
+		{"review_answers", "topic_id", backup.ClassSafe},
+		{"review_answers", "question_id", backup.ClassSafe},
+		{"review_answers", "operation_key", backup.ClassSafe},
+		{"review_sessions", "state", backup.ClassSafe},
+		{"review_sessions", "time_zone", backup.ClassSafe},
+		{"review_sessions", "questions", backup.ClassRedacted},
+	}
+	for _, tc := range cases {
+		if got := backup.ClassifyColumn(tc.table, tc.col); got != tc.want {
+			t.Fatalf("ClassifyColumn(%s.%s)=%v, want %v", tc.table, tc.col, got, tc.want)
+		}
+	}
+}
+
 func TestDrillFailureEmitsBackupFailedAndDrillCompletedWithoutPrivateText(t *testing.T) {
 	identity, _ := age.GenerateHybridIdentity()
 	events := &recorder{}
