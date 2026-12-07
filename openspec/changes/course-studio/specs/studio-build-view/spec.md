@@ -41,7 +41,7 @@ A Lesson that fails validation after retries SHALL show "Rebuilding lesson n" an
 - **THEN** the view shows "Rebuilding lesson 3" and the Lesson ships with default layouts that pass validation
 
 ### Requirement: Build view e2e exit gate
-The end-to-end flow brief, watch, play Lesson 1 before Lesson 8 completes SHALL pass in CI, and the time to first playable Lesson p50 MUST be at most 60 seconds.
+The end-to-end flow brief, watch, play Lesson 1 before Lesson 8 completes SHALL pass in CI. The time-to-first-playable p50 gate lives in `studio-tools` model testing and reliability and is measured over eval runs and telemetry, not in this test.
 
 #### Scenario: Brief to playable
 - **WHEN** the e2e test submits a brief

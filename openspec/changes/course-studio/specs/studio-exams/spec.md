@@ -16,10 +16,10 @@ The Studio SHALL provide `quiz.add`, `test.set`, `exam.create`, `item.add` and `
 - **THEN** n paraphrased variants of the stem and options are stored with the same key and objective
 
 ### Requirement: Course mid and final exams
-The Studio SHALL build one Course-level mid exam and one final exam from Lesson objectives. Both MUST be non-gating, the final exam MUST feed a completion badge, and generation MUST be included in the Course build price with no extra Credits.
+The Studio SHALL build one Course-level mid exam and one final exam from Lesson objectives. Both MUST be non-gating, the final exam MUST feed a completion badge, and generation MUST be included in the Course build price with no extra Credits. Course exams are published as a separate assignment document after the Lessons: Lessons publish without waiting for them, the exam stage shows pending until the exam document is published, and both exams MUST exist before the build is marked complete.
 
 #### Scenario: Exam built with the course
-- **WHEN** a Course build finishes
+- **WHEN** a Course build is marked complete
 - **THEN** a mid exam and a final exam exist and no extra Credits were charged
 
 #### Scenario: Exam does not gate
@@ -27,18 +27,22 @@ The Studio SHALL build one Course-level mid exam and one final exam from Lesson 
 - **THEN** the next Lesson stays unlocked
 
 ### Requirement: Objective coverage
-Every Lesson plan objective SHALL have at least one test or exam item, and misconceptions SHOULD appear as distractors. Coverage MUST be a validator blocker.
+Every Lesson plan objective SHALL have at least one test or exam item, and misconceptions SHOULD appear as distractors. Coverage MUST be a validator blocker on the publish of the exam document, not on Lesson publish.
 
 #### Scenario: Uncovered objective
 - **WHEN** an objective has no item
-- **THEN** validation reports a coverage blocker and `publish` is refused
+- **THEN** validation reports a coverage blocker and publishing the exam document is refused; Lesson publish is unaffected
 
 ### Requirement: Keys never reach the client early
 Answer keys MUST NOT appear in `.duo`, in SSE ops, in tool results returned to the client, in the Slide bundle or in any client cache before the Learner submits. Publication validation MUST reject Slide HTML that embeds assignment content.
 
-#### Scenario: Stream carries items
-- **WHEN** an `item.add` op is streamed to the build view
-- **THEN** the streamed op omits the key and rationale
+#### Scenario: Lesson checkpoint item streamed
+- **WHEN** an `item.add` op for a Lesson checkpoint is streamed to the build view
+- **THEN** the streamed op may show the stem and options and omits the key and rationale
+
+#### Scenario: Course exam item streamed
+- **WHEN** an `item.add` op for a Course mid or final exam is streamed
+- **THEN** the stream and the build view carry only counts and metadata (kind, item type, objective count), never stem, options, key or rationale
 
 #### Scenario: Key in scene text
 - **WHEN** a scene's text contains the text of an item's correct option marked as key
@@ -59,7 +63,7 @@ Course exam documents and progress SHALL be stored beside `lesson_assignment_doc
 - **THEN** their exam progress and free-text answers are deleted
 
 ### Requirement: Exam model testing and reliability
-The Golden set SHALL include `studio_exam` cases checking objective coverage, a single correct key for single-choice items, distractors from misconceptions, and no key leakage. Cases with a wrong key or a leaked key MUST fail as critical. Short-answer grading MUST fail open to a self-check list as in `knowledge-retention`. A model timeout MUST leave the Course playable without the exam and queue a retry.
+The Golden set SHALL include `studio_exam` cases checking objective coverage, a single correct key for single-choice items, distractors from misconceptions, and no key leakage. Cases with a wrong key or a leaked key MUST fail as critical. Short-answer grading MUST fail open to a self-check list as in `knowledge-retention`. A model timeout MUST NOT block Lesson publish: Lessons stay playable, the exam stage stays pending, a retry is queued, and the build is not marked complete until both exams are published.
 
 #### Scenario: Wrong key
 - **WHEN** an eval case has an item whose stored key is not the correct answer
@@ -67,4 +71,4 @@ The Golden set SHALL include `studio_exam` cases checking objective coverage, a 
 
 #### Scenario: Exam build times out
 - **WHEN** exam generation times out
-- **THEN** the Course ships without the exam, the build view shows the exam stage as pending and a retry is queued
+- **THEN** Lessons are published and playable, the build view shows the exam stage as pending, a retry is queued and the build is not marked complete

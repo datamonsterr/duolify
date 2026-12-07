@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Studio tool catalogue
-The Studio SHALL expose typed tools in these groups: read and discover (`catalog.search`, `catalog.get`, `course.get`, `plan.get`, `cast.list`, `preview.render`, `validate`), course and story (`course.set_theme`, `cast.assign`, `story.set`, `lesson.create`, `lesson.reorder`, `lesson.remove`), scene building (`scene.add`, `scene.update`, `scene.remove`, `scene.move`, `element.add`, `element.update`, `element.remove`, `chart.add`, `diagram.add`, `character.place`, `dialog.say`, `narrate`, `animate`, `camera`, `transition.set`, `sfx.add`, `checkpoint.add`) and lifecycle (`build.stage`, `ops.undo`, `ops.diff`, `publish`). Each tool MUST have a JSON Schema with closed enums and length caps.
+The Studio SHALL expose typed tools in these groups: read and discover (`catalog.search`, `catalog.get`, `course.get`, `plan.get`, `cast.list`, `preview.render`, `validate`), course and story (`course.set_theme`, `cast.assign`, `story.set`, `lesson.create`, `lesson.reorder`, `lesson.remove`), scene building (`scene.add`, `scene.update`, `scene.remove`, `scene.move`, `element.add` (text or widget: chart, diagram, equation, code, table, counter, icon, `image` from the asset library, callout), `element.update`, `element.remove`, `chart.add`, `diagram.add`, `character.place`, `dialog.say`, `narrate`, `animate`, `camera`, `transition.set`, `sfx.add`, `checkpoint.add`) and lifecycle (`build.stage`, `ops.undo`, `ops.diff`, `publish`). Each tool MUST have a JSON Schema with closed enums and length caps.
 
 #### Scenario: Out-of-vocabulary argument
 - **WHEN** a call passes a value outside the closed enum or over a cap
@@ -52,7 +52,7 @@ The Studio agent loop SHALL have a hard cap on tool calls and tokens per Lesson.
 - **THEN** missing scenes use layout defaults and the Lesson still passes validation
 
 ### Requirement: Validator stages one to three
-`validate` SHALL run, cheapest first, schema (documents and ids at pinned versions), lint (words per region, at most 40 visible words per Slide per ADR 0027, dialog length, at least one visual or character per scene, cues exist, no overflow or overlap from `preview.render`, contrast, duration band, hook-explain-example-check-summary) and coverage (every Lesson plan key point in at least one scene, misconceptions used as distractors, no answer key in scene text). Blockers MUST stop `publish`; warnings MUST appear in the report.
+`validate` SHALL run, cheapest first, schema (documents and ids at pinned versions), lint (words per region, at most 40 visible words per Slide per ADR 0027, dialog length, at least one visual or character per scene, cues exist, no overflow or overlap from `preview.render`, contrast, duration band, hook-explain-example-check-summary) and coverage (every Lesson plan key point in at least one scene, misconceptions used as distractors, no answer key in scene text). From M4, stage 3 MUST also enforce objective coverage from `studio-exams` (every objective has at least one test or exam item); before M4 that check is absent from `validate`. Blockers MUST stop `publish`; warnings MUST appear in the report.
 
 #### Scenario: Blocker stops publish
 - **WHEN** a scene overflows its region

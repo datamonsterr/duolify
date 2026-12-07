@@ -30,7 +30,7 @@ The player, iframe sandbox, CSP, publication and assignment flow do not change. 
 
 **D8 Build view.** The API streams ops over SSE (`GET /v1/courses/{id}/studio/stream?after=<seq>`, resumable by `seq`). The client folds ops into a local scene copy and renders with the same runtime as the player. Plain-language lines are derived from ops by a message catalogue, never raw prompts.
 
-**D9 Exams.** Exam tools write ADR 0029 assignment documents (`lesson_assignment_documents`) and a course-level exam document of the same shape. `.duo` holds only `checkpoint` anchors and `exams` pointers. Answer keys never enter a scene, an op result sent to the client, or the SSE stream (ops for items are redacted to stems and options until submit rules allow).
+**D9 Exams.** Exam tools write ADR 0029 assignment documents (`lesson_assignment_documents`) and a course-level exam document of the same shape. `.duo` holds only `checkpoint` anchors and `exams` pointers. Answer keys never enter a scene, an op result sent to the client, or the SSE stream (Lesson checkpoint item ops may show stems and options; Course mid and final exam item ops are reduced to counts and metadata).
 
 **D10 Steering.** The Steering agent has the same tools with a scope filter: lessons not yet generated or unlocked, remaining outline on request. Output is an op batch held as a proposal; the client shows a before and after diff; accept appends the batch and rebuilds affected lessons priced like generation.
 

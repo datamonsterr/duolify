@@ -26,6 +26,21 @@ Steering output SHALL be an op batch held as a proposal. The client MUST show a 
 - **WHEN** the Learner accepts without enough Credits
 - **THEN** the accept is refused before reserve and the proposal stays open until it expires
 
+### Requirement: Steering during an active build
+A Learner MAY steer while the Studio agent is still building. The Steering agent SHALL compute its proposal against a snapshot of the op log at a stated sequence number and MUST limit it to Lessons the build has not started or queued. Accepting MUST queue the rebuild of affected Lessons behind the running build, and MUST NOT interleave ops into a Lesson that is being built.
+
+#### Scenario: Steer while Lesson 4 builds
+- **WHEN** a Learner steers during the build of Lesson 4 of 8
+- **THEN** the proposal touches only Lessons 5 to 8 against the snapshot sequence number, and Lesson 4 completes unchanged
+
+#### Scenario: Accept during build
+- **WHEN** the Learner accepts while the build is running
+- **THEN** the affected Lessons are rebuilt after the running build reaches them or finishes, with no double rebuild
+
+#### Scenario: Stale snapshot
+- **WHEN** the build starts an affected Lesson before accept
+- **THEN** the proposal drops that Lesson and tells the Learner
+
 ### Requirement: Steering keeps one history
 Steering ops SHALL be appended to the same op log as generation ops with the actor `steering`, so diff, undo and audit cover both. A rebuilt Lesson MUST pass the same validator before it replaces the old one.
 

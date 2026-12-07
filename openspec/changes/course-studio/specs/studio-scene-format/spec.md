@@ -20,7 +20,7 @@ A Course version SHALL be authored as a `.duo` scene document with `schema` equa
 - **THEN** validation fails and nothing is stored
 
 ### Requirement: Preset registry v1
-The registry SHALL be versioned and stored in the repository. v1 MUST contain at least 4 themes, 16 backgrounds, the Default cast plus Learner Characters on the ADR 0010 rig, 12 layouts, the visual widgets (bar, line, pie, scatter and area charts, flow, tree, cycle, venn and sequence diagrams, equation, code block with line focus, table, number counter, icon set, callout, progress), about 24 animation presets in the enter, emphasis, exit and motion families, 8 transitions, camera moves, 8 sound effects and 6 storyline templates. Each preset MUST have a fixture scene and a screenshot baseline. Theme palettes MUST come from `docs/design` tokens only.
+The registry SHALL be versioned and stored in the repository. v1 MUST contain at least 4 themes, 16 backgrounds, the Default cast plus Learner Characters on the ADR 0010 rig, 12 layouts, the visual widgets (bar, line, pie, scatter and area charts, flow, tree, cycle, venn and sequence diagrams, equation, code block with line focus, table, number counter, icon set, `image` (asset-library reference, no generation), callout, progress), about 24 animation presets in the enter, emphasis, exit and motion families, 8 transitions, camera moves, 8 sound effects and 6 storyline templates. Each preset MUST have a fixture scene and a screenshot baseline. Theme palettes MUST come from `docs/design` tokens only.
 
 #### Scenario: Preset without fixture
 - **WHEN** a preset is added without a fixture scene or screenshot baseline

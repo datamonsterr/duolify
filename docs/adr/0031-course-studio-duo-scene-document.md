@@ -33,7 +33,7 @@ GLM 5.3 flash (ADR 0030) writes each Slide as freehand HTML, CSS and JS (ADR 000
 
 ## Consequences
 
-- Needs a designer-made preset library (themes, backgrounds, layouts, widgets, animations, transitions) with fixture scenes and screenshot tests; this is the largest cost.
+- Needs a designer-made preset library (themes, backgrounds, characters, layouts, widgets including library images, animations, transitions, camera moves, sound effects, storyline templates) with fixture scenes and screenshot tests; this is the largest cost.
 - Player, sandbox, CSP, publication and assignment flow are unchanged; generated Motion HTML is still treated as untrusted at the player, but its source is now trusted code plus validated data.
 - New data: scene documents and the op log join backup, export and erasure.
 - Courses become immutable per version once lessons are played (course-steering rule).

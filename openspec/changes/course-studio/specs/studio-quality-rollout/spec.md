@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Judge criteria
-The validator SHALL run an offline gate before rollout and a sampled production check, using one binary call per criterion on a different model family than the author model. Criteria MUST be clarity, accuracy, story coherence, character consistency and visual relevance (plus variety across Courses). A failed criterion is a warning in production and a gate failure offline.
+The validator SHALL run an offline gate before rollout and a sampled production check, using one binary call per criterion on a different model family than the author model. Criteria MUST be clarity, accuracy, story coherence, character consistency and visual relevance (plus variety across Courses). A failed criterion is a gate failure offline and a warning in production. The offline gate MUST fail closed: a skipped or errored criterion counts as not passed. Only the sampled production check is fail-open.
 
 #### Scenario: Judge on a different family
 - **WHEN** the judge runs for a GLM-authored Lesson
@@ -9,7 +9,8 @@ The validator SHALL run an offline gate before rollout and a sampled production 
 
 #### Scenario: Judge unavailable
 - **WHEN** the judge call fails or times out
-- **THEN** the Lesson is not blocked, the check is recorded as skipped and an alert counts it
+- **THEN** in production sampling the Lesson is not blocked, the check is recorded as skipped and an alert counts it
+- **AND** in the offline eval gate the criterion counts as not passed and the gate fails
 
 ### Requirement: Human checklist page
 For each built Course the system SHALL generate a checklist page from validator stages one to four, with a link to each scene at the flagged time. The page MUST be reachable by the owner and QA only.
@@ -59,7 +60,7 @@ Judge scores, checklist data and variant assignments SHALL be stored in Postgres
 - **THEN** it is purged and the score remains
 
 ### Requirement: Quality model testing and reliability
-The judge SHALL have its own Golden set cases with known good and known bad scenes and MUST agree with human labels on at least 85% of them. Same briefs MUST be used for both A/B arms. A judge drift beyond 5 points on the Golden set MUST fail `mise run engine:eval`. Judge cost MUST be bounded per Lesson, and sampled production checks MUST have a rate cap.
+The judge SHALL have its own Golden set cases with known good and known bad scenes and MUST agree with human labels on at least 85% of them. Same briefs MUST be used for both A/B arms. Judge drift, defined as a drop of 5 percentage points or more in agreement with owner labels between eval runs on the Golden set, MUST fail `mise run engine:eval`. Judge cost MUST be bounded per Lesson, and sampled production checks MUST have a rate cap.
 
 #### Scenario: Judge disagrees with labels
 - **WHEN** agreement with human labels is below 85%
@@ -67,4 +68,4 @@ The judge SHALL have its own Golden set cases with known good and known bad scen
 
 #### Scenario: Judge cost cap
 - **WHEN** the judge budget for a Lesson is exhausted
-- **THEN** remaining criteria are skipped and recorded
+- **THEN** remaining criteria are skipped and recorded, and the offline gate treats them as not passed

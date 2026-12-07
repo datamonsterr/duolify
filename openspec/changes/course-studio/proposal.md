@@ -4,13 +4,13 @@ A cheap model (GLM 5.3 flash, ADR 0030) writes each Slide as freehand Motion HTM
 
 ## What Changes
 
-- New `.duo` scene document (schema v1), preset registry v1, deterministic compiler to Motion HTML and Slide manifest, narration-relative timeline cues (M1, folds KR-1).
+- New `.duo` scene document (schema v1), preset registry v1, deterministic compiler to Motion HTML and Slide manifest, narration-relative timeline cues (M1 extends the KR-1 runtime).
 - Studio tool catalogue, per-Course op log, agent loop with budgets, validator stages schema, lint, coverage (M2).
 - Live build view over SSE with play-while-building, stop and fallback (M3).
 - Exam tools on ADR 0029 assignment documents, plus Course mid and final exams (M4).
 - Scoped Steering agent with diff preview and rebuild (M5).
 - Judge, human checklist page, feature flag and A/B rollout (M6).
-- KR-1 (#444, `knowledge-retention` tasks group 1) is being implemented by another lane. M1 depends on that timeline runtime and extends it with cues `d2.start`, `d2.end`, `d2.word:<w>`; it does not re-implement it.
+- M1 extends the KR-1 runtime (delivered under #444, `knowledge-retention` tasks group 1, by another lane) with narration-relative cues `d2.start`, `d2.end`, `d2.word:<w>`; it does not re-implement it.
 
 ## Capabilities
 
@@ -25,7 +25,7 @@ A cheap model (GLM 5.3 flash, ADR 0030) writes each Slide as freehand Motion HTM
 
 ### Modified Capabilities
 
-None. The change adds capabilities beside `course-steering`, `lesson-assignments` and the `knowledge-retention` timeline, and relies on their requirements without editing them.
+None yet, on purpose. Studio authoring ships behind the flag `studio_authoring` and the HTML pipeline stays the default until M6 and the D4 switch criteria are met. Until then the lesson generation authoring contract (freehand HTML) and the `lesson-assignments` generation contract (entries returned as their own generation message) remain true for the default path, and Studio adds a parallel path beside `course-steering`, `lesson-assignments` and the `knowledge-retention` timeline. The switch-over modifies both capabilities in M6 (tasks group 6).
 
 ## Impact
 
@@ -38,6 +38,6 @@ None. The change adds capabilities beside `course-steering`, `lesson-assignments
 
 ## Dependencies and scope
 
-- M0 spike (`docs/spikes/course-studio-m0.md`) picks authoring mode (b) single-shot structured output or (c) tool loop. M1 does not depend on it. M2 implements the chosen mode and keeps the tool catalogue either way.
+- M0 (spike) is done outside this change: spike PR, report `docs/spikes/course-studio-m0.md`, epic #497. It picks authoring mode (b) single-shot structured output or (c) tool loop. M1 does not depend on it. Group 2 is gated on the owner's (b) or (c) decision and keeps the tool catalogue either way. This change has no M0 task group.
 - Depends on the `knowledge-retention` change (KR-1 timeline, interaction cards), `lesson-assignments` (ADR 0029), `course-steering` (instructions, scope rules) and `lesson-quality-pipeline` (Lesson plans, teaching core).
 - Non-goals (phase 2, M7, separate spec): creator editor UI, MP4 export, Lottie and Rive asset types. Also out: free-form image generation for backgrounds and characters (ADR 0010 stays), model-written JS or CSS, learner preset uploads, changes to grading, Credits settlement, sandbox, CSP or publication storage.
