@@ -262,6 +262,10 @@
   background: var(--danger-bg);
   color: var(--danger);
 }
+.lt-feedback[data-feedback="surprise"] {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
 .lt-feedback-main {
   flex: 1;
   min-inline-size: 0;
