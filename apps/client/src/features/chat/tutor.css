@@ -444,3 +444,61 @@
   border: 2px solid var(--primary);
   background: color-mix(in srgb, var(--primary) 25%, transparent);
 }
+
+/* E22 UI-6: labelled context toggle, slide chip, segmented reply length, stop with its label. */
+.tutor-icon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  inline-size: auto;
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-caption);
+}
+.tutor-context-chip {
+  align-self: flex-start;
+  margin: var(--space-2) var(--space-4) 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+.tutor-class {
+  gap: 0;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.tutor-class label {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+.tutor-class label + label {
+  border-inline-start: 2px solid var(--line);
+}
+.tutor-class input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.tutor-class label.on {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.tutor-class label:has(:focus-visible) {
+  outline-offset: calc(-1 * var(--size-focus-width));
+}
+.tutor-stop {
+  inline-size: auto;
+  gap: var(--space-1);
+  padding-inline: var(--space-3);
+  grid-auto-flow: column;
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-heavy);
+}

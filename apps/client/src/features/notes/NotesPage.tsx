@@ -662,7 +662,7 @@ export function NotesPage() {
                   lineHeight: 1.5,
                 }}
               >
-                Tap Add note in any slide. Your words are saved even without
+                Tap Quick note in any slide. Your words are saved even without
                 credits.
               </p>
               <AppLink

@@ -13,6 +13,7 @@ import {
 import { AppLink } from "../../lib/navigation";
 import { VoiceButton } from "../voice/VoiceButton";
 import { useUiPreferences } from "../design/localization/Preferences";
+import "./quick-note.css";
 
 export type QuickNoteContext = NoteContext;
 
@@ -252,31 +253,9 @@ export function QuickNotePanel({
       onClose={onClose}
       sheetQuery={sheetQuery}
     >
-      <div
-        className="quick-note-content"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "12px",
-          padding: "16px",
-        }}
-      >
+      <div className="quick-note-content">
         {context.slideTitle && (
-          <span
-            className="chip context-chip"
-            style={{
-              display: "inline-flex",
-              alignSelf: "flex-start",
-              padding: "4px 10px",
-              borderRadius: "12px",
-              background: "#F1F1F1",
-              fontSize: "13px",
-              fontWeight: 800,
-              color: "#444",
-            }}
-          >
-            {context.slideTitle}
-          </span>
+          <span className="quick-note-chip">{context.slideTitle}</span>
         )}
 
         {context.lessonId && (status === "draft" || dictated) && (
@@ -301,14 +280,18 @@ export function QuickNotePanel({
           />
         )}
         {dictated && !bubble && (
-          <p role="status" data-testid="voice-note-saved" style={{ margin: 0 }}>
+          <p
+            role="status"
+            data-testid="voice-note-saved"
+            className="quick-note-status"
+          >
             Saved your dictated note.{" "}
             <button
               type="button"
+              className="quick-note-link"
               data-testid="voice-note-undo"
               disabled={isSyncing}
               onClick={() => void undoDictation()}
-              style={{ fontWeight: 800 }}
             >
               Undo
             </button>
@@ -317,14 +300,7 @@ export function QuickNotePanel({
 
         {status === "draft" && (
           <>
-            <label
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "6px",
-                fontWeight: 700,
-              }}
-            >
+            <label className="quick-note-field">
               Your note
               <textarea
                 ref={textareaRef}
@@ -333,43 +309,19 @@ export function QuickNotePanel({
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
                 placeholder='e.g. Stars "move" because Earth spins west → east.'
-                style={{
-                  width: "100%",
-                  padding: "10px",
-                  borderRadius: "12px",
-                  border: "2px solid #CFCFCF",
-                  fontFamily: "inherit",
-                  fontSize: "15px",
-                  resize: "vertical",
-                  boxSizing: "border-box",
-                }}
               />
             </label>
 
-            <span style={{ fontSize: "13px", color: "#666", fontWeight: 600 }}>
+            <span className="quick-note-help">
               {noteText.length} / 2,000 · Saved text stays yours. AI adds a
               separate summary.
             </span>
 
-            <label
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                fontWeight: 800,
-                fontSize: "14px",
-                cursor: "pointer",
-              }}
-            >
+            <label className="quick-note-check">
               <input
                 type="checkbox"
                 checked={enrichWithAi}
                 onChange={(e) => setEnrichWithAi(e.target.checked)}
-                style={{
-                  width: "20px",
-                  height: "20px",
-                  accentColor: "#1F7A0D",
-                }}
               />
               {ENRICH_LABEL}
             </label>
@@ -380,20 +332,6 @@ export function QuickNotePanel({
                 className="duo-button primary"
                 onClick={() => void handleSave()}
                 disabled={!noteText.trim() || isSyncing}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  minHeight: "48px",
-                  padding: "0 16px",
-                  borderRadius: "14px",
-                  background: noteText.trim() ? "#1F7A0D" : "#E0E0E0",
-                  color: noteText.trim() ? "#fff" : "#999",
-                  fontWeight: 900,
-                  fontSize: "15px",
-                  border: "none",
-                  cursor: noteText.trim() ? "pointer" : "not-allowed",
-                }}
               >
                 Save quick note
               </button>
@@ -402,63 +340,28 @@ export function QuickNotePanel({
         )}
 
         {status === "offline_saved" && (
-          <div
-            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
-          >
+          <div className="quick-note-result">
             <div
-              className="ban warn"
+              className="quick-note-banner"
+              data-tone="warning"
               role="status"
-              style={{
-                borderRadius: "16px",
-                padding: "12px 14px",
-                background: "#FFF1D1",
-                color: "#704400",
-                display: "flex",
-                flexDirection: "column",
-                gap: "4px",
-              }}
             >
-              <b style={{ fontSize: "15px", fontWeight: 900 }}>
-                Offline variant · saved on this device
-              </b>
-              <p style={{ margin: 0, fontSize: "13px" }}>
-                It will sync once you're online. Not backed up yet.
-              </p>
+              <b>Offline variant · saved on this device</b>
+              <p>It will sync once you're online. Not backed up yet.</p>
             </div>
-
-            <div style={{ display: "flex", gap: "10px" }}>
+            <div className="quick-note-actions">
               <button
                 type="button"
                 className="duo-button secondary"
                 onClick={handleManualSync}
                 disabled={isSyncing}
-                style={{
-                  flex: 1,
-                  minHeight: "44px",
-                  borderRadius: "14px",
-                  border: "2px solid #D3D3D3",
-                  background: "#fff",
-                  color: "#1667AB",
-                  fontWeight: 900,
-                  cursor: "pointer",
-                }}
               >
                 {isSyncing ? "Syncing…" : "Sync now"}
               </button>
               <button
                 type="button"
-                className="duo-button"
+                className="duo-button primary"
                 onClick={onClose}
-                style={{
-                  flex: 1,
-                  minHeight: "44px",
-                  borderRadius: "14px",
-                  border: "none",
-                  background: "#1F7A0D",
-                  color: "#fff",
-                  fontWeight: 900,
-                  cursor: "pointer",
-                }}
               >
                 Back to lesson
               </button>
@@ -467,86 +370,33 @@ export function QuickNotePanel({
         )}
 
         {status === "synced" && (
-          <div
-            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
-          >
+          <div className="quick-note-result">
             <div
-              className="ban ok"
+              className="quick-note-banner"
+              data-tone="success"
               role="status"
-              style={{
-                borderRadius: "16px",
-                padding: "12px 14px",
-                background: "#E3F8D3",
-                color: "#1E6E0C",
-                display: "flex",
-                flexDirection: "column",
-                gap: "4px",
-              }}
             >
-              <b style={{ fontSize: "15px", fontWeight: 900 }}>
-                Saved. Enrichment is pending.
-              </b>
-              <p style={{ margin: 0, fontSize: "13px" }}>
+              <b>Saved. Enrichment is pending.</b>
+              <p>
                 Synced to your account. The AI summary and tags appear in Quick
                 notes.
               </p>
             </div>
-
-            <div
-              className="ban credit"
-              style={{
-                borderRadius: "16px",
-                padding: "12px 14px",
-                background: "#F0E7FF",
-                color: "#5B2BB5",
-                display: "flex",
-                flexDirection: "column",
-                gap: "4px",
-              }}
-            >
-              <b style={{ fontSize: "15px", fontWeight: 900 }}>
-                Zero-credit variant
-              </b>
-              <p style={{ margin: 0, fontSize: "13px" }}>
+            <div className="quick-note-banner" data-tone="credit">
+              <b>Zero-credit variant</b>
+              <p>
                 Your note is saved. Add credits to enrich it, or wait for your
                 daily reset.
               </p>
             </div>
-
-            <div style={{ display: "flex", gap: "10px" }}>
-              <AppLink
-                href="/notes"
-                className="duo-button secondary"
-                style={{
-                  flex: 1,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  minHeight: "44px",
-                  borderRadius: "14px",
-                  border: "2px solid #D3D3D3",
-                  background: "#fff",
-                  color: "#1667AB",
-                  fontWeight: 900,
-                  textDecoration: "none",
-                }}
-              >
+            <div className="quick-note-actions">
+              <AppLink href="/notes" className="duo-button secondary">
                 Open notes
               </AppLink>
               <button
                 type="button"
                 className="duo-button primary"
                 onClick={onClose}
-                style={{
-                  flex: 1,
-                  minHeight: "44px",
-                  borderRadius: "14px",
-                  border: "none",
-                  background: "#1F7A0D",
-                  color: "#fff",
-                  fontWeight: 900,
-                  cursor: "pointer",
-                }}
               >
                 Back to lesson
               </button>
