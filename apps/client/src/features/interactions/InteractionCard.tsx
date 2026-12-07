@@ -85,13 +85,16 @@ function GuessFirstCard({
         <p className="interaction-eyebrow">
           {t("interaction.guess_first.title")}
         </p>
-        <h2 id={title}>{card.prompt}</h2>
+        <h2 id={title} dir="auto">
+          {card.prompt}
+        </h2>
         <div className="interaction-choices">
           {card.choices.map((choice, i) => (
             <button
               key={i}
               type="button"
               className="interaction-choice"
+              dir="auto"
               onClick={() => {
                 trackInteraction({
                   event: "guess_first_answered",
@@ -220,7 +223,9 @@ function FreeTextCard({
               : "interaction.free_recall.title",
           )}
         </p>
-        <h2 id={title}>{card.prompt}</h2>
+        <h2 id={title} dir="auto">
+          {card.prompt}
+        </h2>
         {!result ? (
           <>
             <label htmlFor={field}>{t("interaction.answer_label")}</label>
@@ -291,7 +296,7 @@ function FreeTextCard({
                         });
                       }}
                     />{" "}
-                    {idea.text}
+                    <span dir="auto">{idea.text}</span>
                   </label>
                 </li>
               ))}
@@ -318,7 +323,7 @@ function FreeTextCard({
                     <span className="interaction-status">
                       {t(`interaction.idea.${status}`)}
                     </span>{" "}
-                    {idea.text}
+                    <span dir="auto">{idea.text}</span>
                   </li>
                 );
               })}
@@ -344,7 +349,7 @@ function ModelAnswer({ text }: { text: string }) {
   return (
     <div className="interaction-model">
       <h3>{t("interaction.model_answer")}</h3>
-      <p>{text}</p>
+      <p dir="auto">{text}</p>
     </div>
   );
 }

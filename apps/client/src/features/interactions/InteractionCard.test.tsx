@@ -48,6 +48,38 @@ afterEach(() => {
 });
 
 describe("InteractionCard", () => {
+  it("lesson text keeps its own direction inside an RTL interface", () => {
+    render(<InteractionCard {...props(guess)} />);
+    expect(screen.getByRole("heading", { name: "Guess?" })).toHaveAttribute(
+      "dir",
+      "auto",
+    );
+    expect(screen.getByRole("button", { name: "x" })).toHaveAttribute(
+      "dir",
+      "auto",
+    );
+    cleanup();
+    const online = Object.getOwnPropertyDescriptor(navigator, "onLine");
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      get: () => false,
+    });
+    try {
+      render(<InteractionCard {...props(explain)} />);
+      expect(screen.getByText("Because A and B.")).toHaveAttribute(
+        "dir",
+        "auto",
+      );
+      expect(screen.getByText("Idea A", { selector: "span" })).toHaveAttribute(
+        "dir",
+        "auto",
+      );
+    } finally {
+      if (online) Object.defineProperty(navigator, "onLine", online);
+      else delete (navigator as unknown as Record<string, unknown>).onLine;
+    }
+  });
+
   it("a wrong guess resumes the Slide and reports no learner text", () => {
     const p = props(guess);
     render(<InteractionCard {...p} />);
