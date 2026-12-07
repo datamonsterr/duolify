@@ -99,7 +99,7 @@ func TestRPOAndRTOBudgetsAreBoundaryExact(t *testing.T) {
 }
 
 func TestDrillFailureEmitsBackupFailedAndDrillCompletedWithoutPrivateText(t *testing.T) {
-	identity, _ := age.GenerateX25519Identity()
+	identity, _ := age.GenerateHybridIdentity()
 	events := &recorder{}
 	store := drillStore{objects: map[string][]byte{"2026-11-12/schema-7.dump.age": []byte("age-encryption.org/v1\nnot a real ciphertext PRIVATE-LEARNER-TEXT")}}
 	report, err := backup.RunDrill(t.Context(), backup.DrillOptions{
@@ -136,7 +136,7 @@ func TestDrillFailureEmitsBackupFailedAndDrillCompletedWithoutPrivateText(t *tes
 }
 
 func TestDrillFailsWhenNoDumpOrStaleAndHonoursOptOut(t *testing.T) {
-	identity, _ := age.GenerateX25519Identity()
+	identity, _ := age.GenerateHybridIdentity()
 	now := func() time.Time { return time.Date(2026, 11, 14, 0, 0, 1, 0, time.UTC) }
 	events := &recorder{}
 	// No dump at all.
@@ -167,6 +167,48 @@ func TestScheduledDrillIsDisabledWithoutOwnerCredentials(t *testing.T) {
 	partial := map[string]string{"BACKUP_S3_ENDPOINT": "http://127.0.0.1:1", "BACKUP_RESTORE_S3_ACCESS_KEY_ID": "restorer"}
 	if _, err := backup.LoadDrill(func(k string) string { return partial[k] }); !errors.Is(err, backup.ErrDrillDisabled) {
 		t.Fatalf("partial credentials stay disabled: %v", err)
+	}
+}
+
+func TestLoadDrillAcceptsHybridAndLegacyX25519Identities(t *testing.T) {
+	hybrid, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	//nolint:staticcheck // SA1019: verify backward compatibility with existing X25519 restore drill identities.
+	legacy, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		secret string
+		ok     bool
+	}{
+		{"hybrid", hybrid.String(), true},
+		{"legacy-x25519", legacy.String(), true},
+		{"invalid", "not-a-key", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := map[string]string{
+				"BACKUP_S3_ENDPOINT":                  "http://127.0.0.1:9000",
+				"BACKUP_S3_REGION":                    "us-east-1",
+				"BACKUP_S3_BUCKET":                    "synthetic-backups",
+				"BACKUP_RESTORE_S3_ACCESS_KEY_ID":     "backup-restorer",
+				"BACKUP_RESTORE_S3_SECRET_ACCESS_KEY": "restorer-secret",
+				"BACKUP_AGE_IDENTITY":                 tc.secret,
+				"DRILL_PG_CONTAINER":                  "drill-pg",
+				"DRILL_DATABASE_URL":                  "postgres://127.0.0.1:5432/drill",
+				"DRILL_REDIS_URL":                     "redis://127.0.0.1:6379/0",
+			}
+			cfg, err := backup.LoadDrill(func(k string) string { return env[k] })
+			if tc.ok && (err != nil || cfg.Identity == nil) {
+				t.Fatalf("expected valid identity, got cfg=%+v err=%v", cfg, err)
+			}
+			if !tc.ok && err == nil {
+				t.Fatal("expected invalid identity error")
+			}
+		})
 	}
 }
 

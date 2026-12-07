@@ -71,7 +71,7 @@ func (e *events) Capture(id, name string, p map[string]any) error {
 func (*events) Close() error { return nil }
 
 func TestEncryptBeforePublishAndIdempotentDate(t *testing.T) {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestEncryptBeforePublishAndIdempotentDate(t *testing.T) {
 func TestFailuresPublishNothingAndCleanTemporaryFiles(t *testing.T) {
 	for _, stage := range []string{"dump", "upload"} {
 		t.Run(stage, func(t *testing.T) {
-			identity, err := age.GenerateX25519Identity()
+			identity, err := age.GenerateHybridIdentity()
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -136,7 +136,7 @@ func TestFailuresPublishNothingAndCleanTemporaryFiles(t *testing.T) {
 }
 
 func TestInvalidConfigurationDateAndOptOut(t *testing.T) {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestNightlyUTCSchedule(t *testing.T) {
 }
 
 func TestMigrationDuringDumpDoesNotPublishMislabeledArchive(t *testing.T) {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,6 +192,30 @@ func TestMigrationDuringDumpDoesNotPublishMislabeledArchive(t *testing.T) {
 	}
 	if len(destination.data) != 0 {
 		t.Fatal("mislabeled archive uploaded")
+	}
+}
+
+func TestLegacyX25519RecipientRemainsSupported(t *testing.T) {
+	//nolint:staticcheck // SA1019: verify backward compatibility with existing X25519 age1... deployment recipients.
+	identity, err := age.GenerateX25519Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := &objects{}
+	service, err := backup.New(backup.Options{Source: &source{}, Objects: dst, Recipient: identity.Recipient().String(), TempDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Run(t.Context(), "2026-11-09"); err != nil {
+		t.Fatal(err)
+	}
+	decrypted, err := age.Decrypt(bytes.NewReader(dst.data), identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(decrypted)
+	if err != nil || string(plain) != "PGDMP synthetic-private-learner" {
+		t.Fatalf("decrypt=%q err=%v", plain, err)
 	}
 }
 

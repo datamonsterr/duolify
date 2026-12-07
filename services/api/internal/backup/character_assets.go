@@ -59,7 +59,7 @@ func (p CharacterAssetProtection) Protect(ctx context.Context, date string) erro
 	if p.Application == nil || p.Protected == nil {
 		return errors.New("asset protection unavailable")
 	}
-	recipient, err := age.ParseX25519Recipient(p.Recipient)
+	recipient, err := parseRecipient(p.Recipient)
 	if err != nil {
 		return err
 	}

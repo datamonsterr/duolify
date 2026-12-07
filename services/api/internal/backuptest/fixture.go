@@ -63,7 +63,7 @@ type Fixture struct {
 	Logger              *slog.Logger
 	container           *postgres.PostgresContainer
 	databaseURL         string
-	identity            *age.X25519Identity
+	identity            *age.HybridIdentity
 	objects             *backup.S3
 	root                *backup.S3
 	faults              *faultStore
@@ -201,7 +201,7 @@ func NewObserved(t *testing.T, monitor *telemetry.Monitor, logger *slog.Logger) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.identity, err = age.GenerateX25519Identity()
+	f.identity, err = age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}

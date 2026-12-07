@@ -160,7 +160,7 @@ func TestExpirerFailureEmitsPrivateBackupFailedAndHonorsOptOut(t *testing.T) {
 }
 
 func TestFinancialCopyPublishedBeforeGeneralAndRetryIsIdempotent(t *testing.T) {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}

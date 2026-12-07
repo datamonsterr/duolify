@@ -46,15 +46,26 @@ type Options struct {
 // Service backs up a database without ever writing a plaintext archive to disk.
 type Service struct {
 	options   Options
-	recipient *age.X25519Recipient
+	recipient age.Recipient
 }
 
 // Monitor exposes the shared worker operational boundary, never analytics consent.
 func (s *Service) Monitor() *telemetry.Monitor { return s.options.Monitor }
 
+// parseRecipient accepts post-quantum hybrid recipients (age1pq1...) and legacy
+// X25519 recipients (age1...) so existing deployments keep working while
+// supporting post-quantum key rotation.
+func parseRecipient(raw string) (age.Recipient, error) {
+	if recipient, err := age.ParseHybridRecipient(raw); err == nil {
+		return recipient, nil
+	}
+	//nolint:staticcheck // SA1019: existing deployments still use X25519 age1... recipients until rotated to post-quantum hybrid keys.
+	return age.ParseX25519Recipient(raw)
+}
+
 // New validates the key before any database or object operation.
 func New(options Options) (*Service, error) {
-	recipient, err := age.ParseX25519Recipient(options.Recipient)
+	recipient, err := parseRecipient(options.Recipient)
 	if err != nil {
 		return nil, errors.New("invalid BACKUP_AGE_RECIPIENT")
 	}
