@@ -671,6 +671,10 @@ pub const SOURCES: &[(&str, &str)] = &[
         include_str!("../chat/mod.rs"),
     ),
     (
+        "engine-core/src/chat/grade.rs",
+        include_str!("../chat/grade.rs"),
+    ),
+    (
         "engine-core/src/chat/guard.rs",
         include_str!("../chat/guard.rs"),
     ),
@@ -701,6 +705,10 @@ pub const SOURCES: &[(&str, &str)] = &[
     (
         "engine-core/src/lessontest/mod.rs",
         include_str!("../lessontest/mod.rs"),
+    ),
+    (
+        "engine-core/src/lessontest/interactions.rs",
+        include_str!("../lessontest/interactions.rs"),
     ),
     (
         "engine-core/src/lessontest/retry.rs",

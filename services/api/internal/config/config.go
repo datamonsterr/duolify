@@ -28,6 +28,7 @@ type Config struct {
 	ReviewQuestionsEnabled        bool
 	RetentionReviewEnabled        bool
 	ConfidenceTapEnabled          bool
+	InteractionCardsEnabled       bool
 	ChatEdgeEnabled               bool
 	EdgeServiceSecret             string
 	LessonTestMinGap              int
@@ -124,6 +125,13 @@ func Load(getenv func(string) string) (Config, error) {
 		cfg.ConfidenceTapEnabled, err = strconv.ParseBool(value)
 		if err != nil {
 			return Config{}, fmt.Errorf("CONFIDENCE_TAP_ENABLED is invalid")
+		}
+	}
+	if value := getenv("INTERACTION_CARDS_ENABLED"); value != "" {
+		var err error
+		cfg.InteractionCardsEnabled, err = strconv.ParseBool(value)
+		if err != nil {
+			return Config{}, fmt.Errorf("INTERACTION_CARDS_ENABLED is invalid")
 		}
 	}
 	if value := getenv("CHAT_EDGE_ENABLED"); value != "" {

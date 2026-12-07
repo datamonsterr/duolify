@@ -93,6 +93,8 @@ type Options struct {
 	// ManifestCacheTTL bounds how long a decoded manifest is trusted before the manifest
 	// object is read and validated again (default 10 minutes; negative disables the cache).
 	ManifestCacheTTL time.Duration
+	// InteractionCards serves KR-2 checkpoint cards (INTERACTION_CARDS_ENABLED).
+	InteractionCards bool
 }
 
 // ErrNarrationNotFound hides slides that do not belong to the caller.
@@ -225,7 +227,14 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if state.Asset != nil {
 			captions = NormalizeNarrationText(captions)
 		}
-		out.Slides = append(out.Slides, Slide{ID: slide.ID, DurationMS: slide.DurationMS, HTMLURL: "/v1/lessons/" + id + "/slides/" + slide.ID, Assets: slide.Assets, Checkpoints: slide.Checkpoints, NarrationStatus: statusOf(state), NarrationReason: state.Reason, Narration: state.Asset, NarrationText: captions, Explanation: explanation, HTMLSHA256: slide.HTMLSHA256, AssetSHA256: assetDigests(slide), Segments: slideSegments, Timeline: slide.Timeline})
+		checkpoints := slide.Checkpoints
+		if !s.opts.InteractionCards {
+			checkpoints = withoutInteractions(checkpoints)
+		}
+		out.Slides = append(out.Slides, Slide{ID: slide.ID, DurationMS: slide.DurationMS, HTMLURL: "/v1/lessons/" + id + "/slides/" + slide.ID, Assets: slide.Assets, Checkpoints: checkpoints, NarrationStatus: statusOf(state), NarrationReason: state.Reason, Narration: state.Asset, NarrationText: captions, Explanation: explanation, HTMLSHA256: slide.HTMLSHA256, AssetSHA256: assetDigests(slide), Segments: slideSegments, Timeline: slide.Timeline})
+	}
+	if s.opts.InteractionCards {
+		out.Interactions = m.Interactions
 	}
 	respond(w, 200, out)
 }

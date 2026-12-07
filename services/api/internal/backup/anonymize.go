@@ -131,6 +131,7 @@ var piiRules = []piiRule{
 	{"lesson_teach_backs", "messages", emptyArr},
 	{"lesson_teach_backs", "response", `jsonb_build_object('turn',turn)`},
 	{"review_sessions", "questions", emptyArr},
+	{"lesson_interaction_answers", "answer_text", "NULL"},
 }
 
 // purgedTables hold credentials, one-time secrets or raw provider payloads.

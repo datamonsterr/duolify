@@ -187,6 +187,37 @@ FROM lesson_teach_backs`).Scan(&preserved, &remainingText); err != nil {
 	}
 }
 
+func TestInteractionAnswersDropTextAfter30DaysAndGradesAfter90(t *testing.T) {
+	ctx, db := t.Context(), newDB(t)
+	conn, err := db.Pool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err = conn.Exec(ctx, `SET session_replication_role = replica`); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = conn.Exec(ctx, `SET session_replication_role = DEFAULT`) }()
+	for _, age := range []string{"91 days", "31 days", "1 day"} {
+		if _, err = conn.Exec(ctx, `
+INSERT INTO lesson_interaction_answers(learner_id, lesson_stub_id, kind, input, answer_text, grades, coverage, created_at)
+VALUES(gen_random_uuid(), gen_random_uuid(), 'explain_why', 'text', 'Private answer', '{"k1":"present"}', 1, now() - $1::interval)`, age); err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := New(db.Pool, Config{BatchSize: 1}, nil)
+	if _, err = svc.PurgeExpiredRows(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var rows, withText, graded int
+	if err = db.Pool.QueryRow(ctx, `SELECT count(*), count(answer_text), count(grades) FROM lesson_interaction_answers`).Scan(&rows, &withText, &graded); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 2 || withText != 1 || graded != 2 {
+		t.Fatalf("rows=%d text=%d grades=%d, want 2, 1 and 2", rows, withText, graded)
+	}
+}
+
 func TestPurgeRemovesIdleGuidedChatDrafts(t *testing.T) {
 	ctx, db := t.Context(), newDB(t)
 	pool := db.Pool

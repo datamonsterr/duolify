@@ -316,7 +316,8 @@ fn region_lesson(regions: serde_json::Value) -> String {
                     "narration": "Stars shine.", "duration_ms": 3000, "topic_ids": ["t"],
                     "regions": regions}],
         "test": [{"question_id": "q", "topic_id": "t", "prompt": "Why?", "choices": ["Fusion", "Ice"],
-                  "answer_index": 0, "explanation": "Fusion."}]
+                  "answer_index": 0, "explanation": "Fusion."}],
+        "interactions": super::interactions::sample(1)
     })
     .to_string()
 }

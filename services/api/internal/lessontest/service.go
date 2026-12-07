@@ -773,7 +773,8 @@ func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lesso
 	}
 	// A validated checkpoint survives storage/settlement failures. Never write
 	// objects in SettleWith's transaction or repeat the paid generation on retry.
-	manifestKey, publishErr := player.PublishGenerated(finishCtx, s.opts.Objects, "lessons/generated/"+id, slides, s.opts.AssetOrigin)
+	interactions := player.UsableInteractions(slides, player.InteractionsFromEngine(lesson.Interactions))
+	manifestKey, publishErr := player.PublishGenerated(finishCtx, s.opts.Objects, "lessons/generated/"+id, slides, s.opts.AssetOrigin, interactions...)
 	if publishErr != nil {
 		return fmt.Errorf("publish generated lesson: %w", publishErr)
 	}
@@ -788,6 +789,10 @@ func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lesso
 		manifest := map[string]any{
 			"slide_count":    len(lesson.Slides),
 			"question_count": len(lesson.Test),
+		}
+		if len(interactions) > 0 {
+			// The grade endpoint reads key ideas and model answers from here, never from the client.
+			manifest["interactions"] = interactions
 		}
 		var cast *characters.LessonCastSnapshot
 		if s.opts.Casts != nil {

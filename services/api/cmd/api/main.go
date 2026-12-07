@@ -37,6 +37,7 @@ import (
 	"github.com/datamonsterr/duolify/services/api/internal/eval"
 	"github.com/datamonsterr/duolify/services/api/internal/gamification"
 	"github.com/datamonsterr/duolify/services/api/internal/httpapi"
+	"github.com/datamonsterr/duolify/services/api/internal/interactions"
 	"github.com/datamonsterr/duolify/services/api/internal/lessontest"
 	"github.com/datamonsterr/duolify/services/api/internal/narration"
 	"github.com/datamonsterr/duolify/services/api/internal/notes"
@@ -440,7 +441,7 @@ func run(ctx context.Context, args []string) (result error) {
 	}
 	logger.Info("course invite push adapter", "adapter", pushName)
 	socialService.OnBlock(sharingService.CancelInvitesOnBlock)
-	playerService := player.New(player.Options{Pool: db.Pool, Objects: player.NewS3(os.Getenv), AssetOrigin: os.Getenv("LESSON_ASSET_ORIGIN"), Credits: creditService, Narration: narrationRecovery, CastSafety: characterService.SafetyProjection})
+	playerService := player.New(player.Options{Pool: db.Pool, Objects: player.NewS3(os.Getenv), AssetOrigin: os.Getenv("LESSON_ASSET_ORIGIN"), Credits: creditService, Narration: narrationRecovery, CastSafety: characterService.SafetyProjection, InteractionCards: cfg.InteractionCardsEnabled})
 	tutorService := chat.New(chat.Options{Pool: db.Pool, Engine: backend, Financial: creditService, Profiles: courseService, Personas: characterService, Slides: playerService, Events: events, Notes: notesService, Logger: logger})
 	var chatEdge *chat.Edge
 	if cfg.ChatEdgeEnabled {
@@ -469,6 +470,8 @@ func run(ctx context.Context, args []string) (result error) {
 		Credits:                 creditService,
 		CourseBrief:             courseService,
 		Tutor:                   tutorService,
+		Interactions:            interactions.New(interactions.Options{Pool: db.Pool, Grader: backend, Enabled: cfg.InteractionCardsEnabled, Logger: logger}),
+		InteractionCardsEnabled: cfg.InteractionCardsEnabled,
 		ChatEdge:                chatEdge,
 		Pricing:                 runtimePricing,
 		PricingAdmin:            pricingAdmin,

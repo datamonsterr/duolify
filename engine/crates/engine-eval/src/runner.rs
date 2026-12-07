@@ -1016,6 +1016,33 @@ async fn evaluate_tutor_answer_guard(input: &serde_json::Value) -> Result<String
     .to_string())
 }
 
+async fn evaluate_free_text_grade(input: &serde_json::Value) -> Result<String> {
+    use engine_core::chat::grade;
+
+    let ctx: grade::Context = serde_json::from_value(input["grade"].clone())?;
+    let attempts = input["recorded"]
+        .as_array()
+        .context("free-text grade fixture replies")?;
+    let completions = attempts.iter().map(|answer| {
+        (!answer.is_null()).then(|| engine_core::Completion {
+            text: answer
+                .as_str()
+                .map_or_else(|| answer.to_string(), str::to_owned),
+            provider: "recorded".into(),
+            input_tokens: 300,
+            output_tokens: 40,
+            ..Default::default()
+        })
+    });
+    let provider = Arc::new(RecordedCredits(Mutex::new(completions.collect())));
+    let router = engine_core::ProviderRouter::new(provider.clone(), provider)?;
+    let result = grade::run(&router, &ctx, &retention_fixture_limits()).await?;
+    Ok(
+        crate::scoring::grade_output(input, result.grade.as_ref(), result.attempts.len())
+            .to_string(),
+    )
+}
+
 async fn evaluate_teach_back(input: &serde_json::Value) -> Result<String> {
     use engine_core::chat::teach_back;
 
@@ -2157,8 +2184,10 @@ impl Runner {
         }
 
         let mut steering = crate::scoring::SteeringTally::default();
+        let mut grader = crate::scoring::GraderTally::default();
         for (i, text) in texts.iter().enumerate() {
             steering.record(&cases[i].task, text);
+            grader.record(&cases[i].task, text);
         }
         let any_critical_failed = results.iter().any(|r| r.critical_failed);
 
@@ -2173,6 +2202,23 @@ impl Runner {
                 deterministic_passed: false,
                 judge_passed: None,
                 errors: gate_errors,
+                cost_usd: 0.0,
+                input_tokens: 0,
+                output_tokens: 0,
+                ..Default::default()
+            });
+        }
+        // KR-2 grader gates over the labelled free-text rows.
+        let grader_errors = grader.gate_errors();
+        if !grader_errors.is_empty() {
+            results.push(CaseResult {
+                id: "grader-gates".into(),
+                task: "free_text_grade".into(),
+                passed: false,
+                critical_failed: true,
+                deterministic_passed: false,
+                judge_passed: None,
+                errors: grader_errors,
                 cost_usd: 0.0,
                 input_tokens: 0,
                 output_tokens: 0,
@@ -2380,6 +2426,12 @@ impl Runner {
             {
                 if canonical == "lesson_test_variant" {
                     evaluate_retry_variants(&case.input).await?
+                } else if canonical == "lesson_slides" {
+                    // KR-2 interaction rows: a recorded Lesson of each length, checked as delivered.
+                    case.input["recorded"][0]
+                        .as_str()
+                        .context("recorded lesson")?
+                        .to_owned()
                 } else if canonical == "course_outline" {
                     evaluate_course_outline(&case.input).await?
                 } else if canonical == "course_preview" {
@@ -2402,6 +2454,8 @@ impl Runner {
                     evaluate_tutor_stream(&case.input).await?
                 } else if case.task == "tutor_chat" && case.input.get("answer_guard").is_some() {
                     evaluate_tutor_answer_guard(&case.input).await?
+                } else if case.task == "free_text_grade" {
+                    evaluate_free_text_grade(&case.input).await?
                 } else if case.task == "tutor_chat" && case.input.get("teach_back").is_some() {
                     evaluate_teach_back(&case.input).await?
                 } else if case.task == "tutor_chat" {
@@ -2628,6 +2682,10 @@ impl Runner {
                     "field" => serde_json::from_str::<serde_json::Value>(&response_text)
                         .ok()
                         .is_some_and(|v| v.get(check.value.as_deref().unwrap_or("")).is_some()),
+                    // KR-2: the three checkpoint interactions are present and well-formed.
+                    "interactions" => serde_json::from_str::<serde_json::Value>(&response_text)
+                        .ok()
+                        .is_some_and(|v| engine_core::lessontest::interactions::parse(&v).is_ok()),
                     "slide" => serde_json::from_str::<serde_json::Value>(&response_text)
                         .ok()
                         .and_then(|v| v["html"].as_str().map(str::to_owned))
@@ -3141,7 +3199,8 @@ mod tests {
             "test": [{"question_id": "q", "topic_id": "t", "prompt": "What is a slice?", "choices": ["A view", "A copy"],
                 "answer_index": 0, "explanation": "A view."}],
             "variant_pool": [{"topic_id": "t", "variants": [{"question_id": "q-v", "topic_id": "t", "variant_of": "q",
-                "prompt": "Which describes a slice?", "choices": ["A copy", "A view"], "answer_index": 1, "explanation": "A view."}]}]
+                "prompt": "Which describes a slice?", "choices": ["A copy", "A view"], "answer_index": 1, "explanation": "A view."}]}],
+            "interactions": engine_core::lessontest::interactions::sample(1)
         })
         .to_string();
         let router = live_router(&[

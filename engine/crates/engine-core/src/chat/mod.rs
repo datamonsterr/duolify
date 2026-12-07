@@ -316,6 +316,7 @@ pub fn split(prompt: &str) -> Option<(&str, &str, &str)> {
     ))
 }
 
+pub mod grade;
 pub mod guard;
 pub mod stream;
 pub mod teach_back;

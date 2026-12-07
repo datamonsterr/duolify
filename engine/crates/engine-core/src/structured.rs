@@ -238,8 +238,9 @@ pub fn lesson_format() -> Value {
             "variant_pool":{"type":"array","items":{"type":"object","properties":{
                 "topic_id":{"type":"string"},
                 "variants":{"type":"array","items":question(true)}},
-                "required":["topic_id","variants"],"additionalProperties":false}}},
-            "required":["title","slides","test","variant_pool"],"additionalProperties":false}),
+                "required":["topic_id","variants"],"additionalProperties":false}},
+            "interactions":crate::lessontest::interactions::schema()},
+            "required":["title","slides","test","variant_pool","interactions"],"additionalProperties":false}),
     )
 }
 

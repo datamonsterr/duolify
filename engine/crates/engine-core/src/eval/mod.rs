@@ -300,6 +300,8 @@ pub struct Shape {
     /// Byte-stable system prefix of a routed prompt (`skills::Prompt::system`); `None` keeps
     /// today's single user message.
     pub system: Option<String>,
+    /// Sampling temperature for this call (`Route::temperature`); `None` keeps the provider default.
+    pub temperature: Option<f32>,
 }
 
 /// `run_bounded_checked` with an explicit answer shape for this call.
@@ -381,6 +383,7 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
             route_cfg.response_format = shape.format.clone();
         }
         route_cfg.system = shape.system.clone();
+        route_cfg.temperature = shape.temperature;
         let input = inputs[(index as usize).min(inputs.len() - 1)];
         let max_out = shape.system.as_ref().map_or(l.output_tokens, |s| {
             routed_max_tokens(

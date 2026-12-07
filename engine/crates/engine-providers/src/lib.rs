@@ -150,6 +150,9 @@ impl HttpProvider {
         max_output: u32,
     ) -> Value {
         let mut body = json!({"model":model,"messages":[{"role":"user","content":input}],"stream":streaming,"max_tokens":max_output});
+        if let Some(temperature) = route.temperature {
+            body["temperature"] = json!(temperature);
+        }
         if self.zai {
             // GLM always reasons and rejects `thinking: disabled`; `none` is sent as `low`.
             if let Some(effort) = route.reasoning.get(model) {

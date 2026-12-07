@@ -236,6 +236,7 @@ async fn lesson_generation_overrides_the_task_format_with_the_lesson_schema() {
             format: Some(crate::structured::lesson_format()),
             prepare: None,
             system: None,
+            temperature: None,
         },
         |_| Ok(()),
         true,
@@ -311,7 +312,8 @@ fn same_order_variant_is_rotated_and_then_validates() {
                     "regions": [{"slot": "body", "role": "explanation",
                                  "description": "Colours", "start_ms": 0, "end_ms": 0}]}],
         "test": [q("q1", serde_json::json!({}))],
-        "variant_pool": [{"topic_id": "t", "variants": [q("q1-v1", serde_json::json!({"variant_of": "q1"}))]}]
+        "variant_pool": [{"topic_id": "t", "variants": [q("q1-v1", serde_json::json!({"variant_of": "q1"}))]}],
+        "interactions": crate::lessontest::interactions::sample(1)
     })
     .to_string();
     assert!(

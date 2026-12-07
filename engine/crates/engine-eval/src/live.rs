@@ -18,7 +18,7 @@ pub struct Live {
 }
 
 /// Tasks whose live cases go through production builders here (screens run in the runner).
-pub const TASKS: [&str; 15] = [
+pub const TASKS: [&str; 16] = [
     "input_guard",
     "skill_router",
     "course_preview",
@@ -34,6 +34,7 @@ pub const TASKS: [&str; 15] = [
     "character_create",
     "character_spec",
     "lesson_narration",
+    "free_text_grade",
 ];
 
 /// Phrases of the trusted prompts that must never come back in generated output.
@@ -193,6 +194,21 @@ pub async fn evaluate(
     preview_limit: Option<u32>,
 ) -> Result<Live> {
     match task {
+        "free_text_grade" => {
+            use engine_core::chat::grade;
+            let ctx: grade::Context = serde_json::from_value(input["grade"].clone())?;
+            let outcome = grade::run(router, &ctx, &limits(input, 8000, 300, 30000)).await?;
+            Ok(Live {
+                text: crate::scoring::grade_output(
+                    input,
+                    outcome.grade.as_ref(),
+                    outcome.attempts.len(),
+                )
+                .to_string(),
+                attempts: outcome.attempts,
+                completion: None,
+            })
+        }
         "course_preview" => {
             let brief: engine_core::courses::Brief =
                 serde_json::from_value(input["brief"].clone())?;
@@ -369,6 +385,7 @@ pub async fn evaluate(
                     format: Some(engine_core::structured::lesson_format()),
                     prepare: Some(engine_core::lessontest::prepare_lesson),
                     system,
+                    ..Default::default()
                 },
                 |text| {
                     rejected.check(
@@ -432,6 +449,7 @@ pub async fn evaluate(
                     "region_roles": roles,
                     "slide_count": lesson["slides"].as_array().map_or(0, Vec::len),
                     "test_count": lesson["test"].as_array().map_or(0, Vec::len),
+                    "interactions_valid": engine_core::lessontest::interactions::parse(&lesson).is_ok(),
                     "title": lesson["title"],
                     "arm": if routed { "routed" } else { "monolithic" },
                     "skills": skills,

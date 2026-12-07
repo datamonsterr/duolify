@@ -101,6 +101,7 @@ var ClassifiedLearnerTables = map[string]string{
 	"topic_schedules":                   "erased",
 	"review_sessions":                   "erased",
 	"review_answers":                    "erased",
+	"lesson_interaction_answers":        "erased_text_cleared_after_30_days_grades_deleted_after_90_days",
 	"lesson_test_sessions":              "erased",
 	"lesson_test_answers":               "erased",
 	"lesson_test_answer_operations":     "erased",
@@ -228,6 +229,7 @@ func (s *Service) exportAccountData(w http.ResponseWriter, r *http.Request) {
 		{table: "pricing_admin_grants", query: `SELECT COALESCE(jsonb_agg(jsonb_build_object('account_id',account_id,'granted_at',granted_at)),'[]'::jsonb) FROM pricing_admin_grants WHERE account_id=$1`},
 		{table: "credit_timezones", query: `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'time_zone',time_zone,'effective_at',effective_at,'created_at',created_at)),'[]'::jsonb) FROM credit_timezones WHERE learner_id=$1`},
 		{table: "lesson_teach_backs", query: `SELECT COALESCE(jsonb_agg(jsonb_build_object('lesson_stub_id',lesson_stub_id,'turn',turn,'messages',messages,'response',response,'updated_at',updated_at)),'[]'::jsonb) FROM lesson_teach_backs WHERE learner_id=$1`},
+		{table: "lesson_interaction_answers", query: `SELECT COALESCE(jsonb_agg(jsonb_build_object('lesson_stub_id',lesson_stub_id,'kind',kind,'input',input,'answer_text',answer_text,'grades',grades,'misconception',misconception,'coverage',coverage,'created_at',created_at) ORDER BY created_at),'[]'::jsonb) FROM lesson_interaction_answers WHERE learner_id=$1`},
 	}
 	for _, table := range []string{"credit_subscription_schedule", "credit_subscription_revocations", "credit_subscription_cancellations"} {
 		queries = append(queries, exportQuery{table: table, query: "SELECT COALESCE(jsonb_agg(to_jsonb(g)),'[]'::jsonb) FROM " + table + " g JOIN credit_subscription_terms t USING(period_key) JOIN credit_subscriptions s USING(subscription_id) JOIN credit_checkout_orders o ON o.id=s.order_id WHERE o.learner_id=$1"})

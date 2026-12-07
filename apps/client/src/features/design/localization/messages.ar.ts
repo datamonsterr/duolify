@@ -1,9 +1,11 @@
 import { guidedAr } from "../../guided-chat/messages";
 import { onboardingAr } from "../../onboarding/messages";
 import { mascotAr } from "../../../components/mascot/messages";
+import { interactionAr } from "../../interactions/messages";
 import { reviewMessages, type Message, type MessageId } from "./messages";
 export const ar: Record<MessageId, Message> = {
   ...mascotAr,
+  ...interactionAr,
   ...onboardingAr,
   ...guidedAr,
   ...reviewMessages,

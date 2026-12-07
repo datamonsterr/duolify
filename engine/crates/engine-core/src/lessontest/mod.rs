@@ -349,9 +349,10 @@ pub fn lesson_prompt(context: &str) -> String {
 /// core of a routed one (`skills`).
 fn lesson_rules() -> String {
     format!(
-        "Generate a Motion HTML lesson with taught topic_ids. lesson_length (default medium): short 3 slides/2 questions, medium 5 slides/3 questions, long 8 slides/5 questions. Questions: question_id, topic_id, prompt, choices, answer_index, explanation. {LESSON_SHAPE}{regions}{timeline}",
+        "Generate a Motion HTML lesson with taught topic_ids. lesson_length (default medium): short 3 slides/2 questions, medium 5 slides/3 questions, long 8 slides/5 questions. Questions: question_id, topic_id, prompt, choices, answer_index, explanation. {LESSON_SHAPE}{regions}{timeline}{interactions}",
         regions = crate::regions::shape(),
-        timeline = timeline::PROMPT
+        timeline = timeline::PROMPT,
+        interactions = interactions::SHAPE
     )
 }
 
@@ -700,6 +701,7 @@ pub fn check_generated(
     if !cast.is_empty() {
         crate::characters::validate_lesson_segments(&v, cast).map_err(|e| e.to_string())?;
     }
+    interactions::parse(&v)?;
     Ok(())
 }
 
@@ -759,4 +761,5 @@ pub fn validate_exhausted_fallback_variant(
 #[cfg(test)]
 pub mod tests;
 
+pub mod interactions;
 pub mod retry;

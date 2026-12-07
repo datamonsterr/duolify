@@ -1068,7 +1068,8 @@ export function trackRegion(
   }
 }
 
-export type VoiceEntryPoint = "answer_panel" | "tutor_sheet" | "quick_note";
+export type VoiceEntryPoint =
+  "answer_panel" | "tutor_sheet" | "quick_note" | "interaction_card";
 export type VoiceErrorClass =
   | "unavailable"
   | "too_long"
@@ -1112,7 +1113,9 @@ export function trackVoice(
       "voice_transcript_discarded",
     ].includes(value.event) ||
     !["tutor", "note"].includes(value.purpose) ||
-    !["answer_panel", "tutor_sheet", "quick_note"].includes(value.entry_point)
+    !["answer_panel", "tutor_sheet", "quick_note", "interaction_card"].includes(
+      value.entry_point,
+    )
   )
     return;
   const properties: Record<string, string | number | boolean> = {
@@ -1468,5 +1471,59 @@ export function trackChatTransportFallback(
     }
   } catch {
     // Analytics failure should never break UI
+  }
+}
+
+// KR-2 interaction cards: ids, booleans and a coverage ratio only, never learner or card text.
+export type InteractionEvent =
+  | {
+      event: "guess_first_answered";
+      lesson_id: string;
+      correct: boolean;
+      skipped: boolean;
+    }
+  | {
+      event: "explain_why_submitted";
+      lesson_id: string;
+      coverage: number;
+      skipped: boolean;
+      input: "text" | "voice";
+    }
+  | {
+      event: "free_recall_submitted";
+      lesson_id: string;
+      coverage: number;
+      skipped: boolean;
+    };
+export function trackInteraction(value: InteractionEvent) {
+  if (!identity || identity.optedOut || !uuid.test(identity.learnerId)) return;
+  if (!uuid.test(value.lesson_id)) return;
+  const properties: Record<string, string | number | boolean> = {
+    distinct_id: identity.learnerId,
+    platform: identity.platform,
+    app_version: identity.appVersion ?? appVersion,
+    source: "client",
+    lesson_id: value.lesson_id,
+    skipped: value.skipped === true,
+  };
+  if (value.event === "guess_first_answered") {
+    properties.correct = value.correct === true;
+  } else if (
+    value.event === "explain_why_submitted" ||
+    value.event === "free_recall_submitted"
+  ) {
+    if (!Number.isFinite(value.coverage)) return;
+    properties.coverage =
+      Math.round(Math.min(1, Math.max(0, value.coverage)) * 100) / 100;
+    if (value.event === "explain_why_submitted") {
+      if (value.input !== "text" && value.input !== "voice") return;
+      properties.input = value.input;
+    }
+  } else return;
+  try {
+    if (posthog.has_opted_out_capturing()) return;
+    if (key) posthog.capture(value.event, properties);
+  } catch {
+    /* Analytics delivery cannot block the Lesson. */
   }
 }

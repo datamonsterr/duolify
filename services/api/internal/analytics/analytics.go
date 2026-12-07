@@ -102,7 +102,7 @@ func allowlisted(event string) bool {
 		"plan_purchased", "subscription_grant_issued", "entitlement_changed", "subscription_renewed", "subscription_cancelled", "subscription_payment_failed",
 		"backup_completed", "backup_failed", "restore_drill_completed", "eval_run_completed", "ai_cost_budget_alert",
 		"duolify_integration_check",
-		"$ai_generation", "tutor_message_sent", "tutor_reply_completed", "tutor_reply_failed", "tutor_reply_stopped", "chat_transport_fallback", "tutor_answer_guard_hit", "teach_back_completed", "ui_control_activated", "ui_navigation_selected", "ui_screen_viewed",
+		"$ai_generation", "tutor_message_sent", "tutor_reply_completed", "tutor_reply_failed", "tutor_reply_stopped", "chat_transport_fallback", "tutor_answer_guard_hit", "teach_back_completed", "guess_first_answered", "explain_why_submitted", "free_recall_submitted", "ui_control_activated", "ui_navigation_selected", "ui_screen_viewed",
 		"paywall_viewed", "credits_upsell_shown", "pricing_version_exposed", "ui_purchase_option_selected", "ui_checkout_requested",
 		"pricing_version_created", "pricing_version_approved", "pricing_version_rejected",
 		"pricing_version_activated", "pricing_version_rolled_back", "price_table_activated",
@@ -843,6 +843,20 @@ func safeProperties(event string, input map[string]any) map[string]any {
 		numeric("due_count")
 	case "review_completed":
 		numeric("due_count", "answered", "correct")
+	// KR-2 interaction cards: enums, booleans and coverage only, never the Learner's text.
+	case "guess_first_answered":
+		ids("lesson_id")
+		boolean("correct")
+		boolean("skipped")
+	case "explain_why_submitted", "free_recall_submitted":
+		ids("lesson_id")
+		boolean("skipped")
+		if coverage, ok := input["coverage"].(float64); ok && coverage >= 0 && coverage <= 1 {
+			out["coverage"] = coverage
+		}
+		if inputKind, ok := input["input"].(string); ok && event == "explain_why_submitted" && (inputKind == "text" || inputKind == "voice") {
+			out["input"] = inputKind
+		}
 	case "analytics_opt_out_changed":
 		boolean("enabled")
 	case "learner_profile_updated":
