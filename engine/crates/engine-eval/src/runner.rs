@@ -2426,7 +2426,12 @@ impl Runner {
             {
                 if canonical == "lesson_test_variant" {
                     evaluate_retry_variants(&case.input).await?
-                } else if canonical == "lesson_slides" {
+                } else if canonical == "lesson_slides"
+                    && case.input["recorded"]
+                        .as_array()
+                        .and_then(|r| r.first())
+                        .is_some_and(serde_json::Value::is_string)
+                {
                     // KR-2 interaction rows: a recorded Lesson of each length, checked as delivered.
                     case.input["recorded"][0]
                         .as_str()

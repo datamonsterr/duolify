@@ -192,7 +192,8 @@ async fn generated_lesson_repairs_an_invalid_timeline_before_delivery() {
         }],
         "test": [{"question_id": "q1", "topic_id": "stars", "prompt": source().prompt,
             "choices": source().choices, "answer_index": 0, "explanation": "Fusion."}],
-        "variant_pool": [{"topic_id": "stars", "variants": serde_json::from_str::<serde_json::Value>(&variant()).unwrap()["variants"]}]
+        "variant_pool": [{"topic_id": "stars", "variants": serde_json::from_str::<serde_json::Value>(&variant()).unwrap()["variants"]}],
+        "interactions": engine_core::lessontest::interactions::sample(1)
     });
     let rejected = lesson.to_string();
     lesson["slides"][0]["timeline"] = serde_json::json!([

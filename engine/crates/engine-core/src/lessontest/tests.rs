@@ -614,15 +614,15 @@ fn lesson_prompt_carries_concreteness_fading_analogy_and_first_principles_within
     }
 
     assert!(
-        crate::skills::estimate_tokens(&lesson_rules()) <= 730, // baseline (~611) + KR-5 core (~60) + KR-1 timeline contract (~50)
-        "lesson_rules token estimate {} exceeds 730",
+        crate::skills::estimate_tokens(&lesson_rules()) <= 780, // KR-5 (680) + KR-1 timeline (~50) + KR-2 interactions (~44)
+        "lesson_rules token estimate {} exceeds 780",
         crate::skills::estimate_tokens(&lesson_rules())
     );
     let envelope =
         crate::steering::hardened_prompt(&lesson_prompt(&"x".repeat(2500)), &[]).unwrap();
     assert!(
-        envelope.len() <= 5900,
-        "lesson prompt {} bytes exceeds 5900",
+        envelope.len() <= 6080, // KR-5 (5500) + KR-1 timeline (~377) + KR-2 interactions (~173)
+        "lesson prompt {} bytes exceeds 6080",
         envelope.len()
     );
 }

@@ -13,7 +13,7 @@ pub const MAX_IDEA_CHARS: usize = 200;
 pub const MAX_MODEL_ANSWER_CHARS: usize = 800;
 
 /// Prompt rule appended to the lesson shape.
-pub const SHAPE: &str = " interactions: guess_first precedes the concept slide_index (predict first, 3-4 choices); explain_why follows the worked example slide_index (2-3 key_ideas); free_recall uses the plan key points.";
+pub const SHAPE: &str = " interactions: guess_first precedes concept slide_index (predict, 3-4 choices); explain_why follows worked example slide_index (2-3 key_ideas); free_recall uses plan key points.";
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]

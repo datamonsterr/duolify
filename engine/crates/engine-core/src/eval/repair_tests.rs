@@ -435,8 +435,8 @@ fn trusted_prompt_text_leaves_room_in_the_approved_envelopes() {
     let context = "x".repeat(2500);
     let lesson =
         crate::steering::hardened_prompt(&crate::lessontest::lesson_prompt(&context), &[]).unwrap();
-    // 5900 = KR-5 core (~5500) plus the KR-1 timeline contract (~370); still 2100 under the 8000 envelope.
-    assert!(lesson.len() <= 5900, "lesson prompt {} bytes", lesson.len());
+    // KR-1 timeline (~377 bytes) + KR-2 interaction cards (~173 bytes) leave >1900 bytes free in the 8000-byte quote envelope.
+    assert!(lesson.len() <= 6080, "lesson prompt {} bytes", lesson.len());
 }
 
 #[test]

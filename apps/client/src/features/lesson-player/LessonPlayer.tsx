@@ -1208,11 +1208,6 @@ function SlidePlayback({
       });
     }
   }, [index, manifest, owner, lessonId, queryClient]);
-  const command = useCallback(
-    (value: Parameters<typeof sendCommand>[1]) =>
-      sendCommand(frame.current?.contentWindow ?? null, value),
-    [frame],
-  );
   const { data: timelineTimes } = useQuery({
     queryKey: [
       "lesson-timeline",
