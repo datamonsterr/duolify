@@ -34,7 +34,7 @@ for (const width of [1280, 390, 320]) {
       },
     );
     await page.goto("/credits?payment=success");
-    await page.getByRole("button", { name: "Course creation costs" }).click();
+    await page.getByRole("button", { name: "Costs" }).click();
     await page
       .getByRole("combobox", { name: "Action", exact: true })
       .selectOption("preview");

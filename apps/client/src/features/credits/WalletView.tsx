@@ -3,26 +3,9 @@ import type { WalletResponse, ActivityItem } from "./types";
 import { PlanSummary } from "./PlanSummary";
 import { trackScreen } from "../../lib/analytics";
 import { Button } from "../design/Button";
+import { activityLabel } from "./activityLabels";
 import { useUiPreferences } from "../design/localization/Preferences";
 import "./wallet.css";
-
-const REVERSAL_LABELS: Record<string, string> = {
-  refund: "Refund",
-  chargeback: "Chargeback",
-  dispute: "Chargeback",
-};
-const PROVIDER_ID =
-  /\s*·?\s*\b(?:re|dp|ch|pi|py|cs|in|sub|evt|txn)_[A-Za-z0-9_]+/g;
-
-// Reversal rows show a fixed label only: provider ids and operator notes are private.
-function publicActivity(item: ActivityItem) {
-  const label = REVERSAL_LABELS[item.kind];
-  if (label) return { activity: label, detail: undefined };
-  return {
-    activity: item.activity.replace(PROVIDER_ID, ""),
-    detail: item.detail?.replace(PROVIDER_ID, ""),
-  };
-}
 
 export type WalletViewProps = {
   wallet: WalletResponse;
@@ -105,110 +88,76 @@ export function WalletView({
         </div>
       )}
 
-      {/* Top Action */}
-      <div className="wallet-top-bar">
-        <Button
-          variant="secondary"
-          className="wallet-btn-options"
-          onClick={onViewOptions}
-        >
-          View credit options
-        </Button>
-      </div>
-
-      {/* Cards Grid */}
       <PlanSummary wallet={wallet} />
-      <div className="wallet-cards-grid">
-        {/* Card 1: Available */}
-        <div className="wallet-card wallet-card-available">
-          <span className="wallet-card-label">Available</span>
-          <b className="wallet-card-value">{number(wallet.available)}</b>
-          {wallet.reserved > 0 && (
-            <span className="wallet-card-subtext">
-              {wallet.reserved_note ||
-                `${wallet.reserved} reserved for a lesson being prepared`}
-            </span>
-          )}
-        </div>
 
-        {/* Card 2: Daily Free */}
-        <div className="wallet-card">
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <span className="wallet-card-label">
-              {dailyFree.granted} daily free credits
-            </span>
-            <span className="wallet-card-subtext">
-              {dailyFree.available} / {dailyFree.granted}
-            </span>
-          </div>
-          <div className="wallet-meter-container">
-            <div
-              role="meter"
-              aria-label="Daily free credits"
-              aria-valuenow={dailyFree.available}
-              aria-valuemin={0}
-              aria-valuemax={dailyFree.granted}
-              className="wallet-meter-fill"
-              style={{ width: `${meterPercent}%` }}
-            />
-          </div>
-          <span className="wallet-card-subtext">
-            {isExhausted
-              ? "Used for today"
-              : "Resets " + resetTime + " " + timezoneCity}
-          </span>
-        </div>
+      {/* One large figure: the available balance. */}
+      <section className="wallet-card wallet-card-available">
+        <span className="wallet-card-label">Available</span>
+        <b className="wallet-card-value wallet-figure">
+          {number(wallet.available)}
+        </b>
+        <span className="wallet-card-subtext">Daily first, then purchased</span>
+      </section>
 
-        {/* Purchased and subscription balances do not prove active entitlements. */}
-        <div className="wallet-card wallet-desktop-only">
+      {/* Daily meter in the credit-icon fill with the local reset time. */}
+      <section className="wallet-card">
+        <div className="wallet-daily-head">
           <span className="wallet-card-label">
-            Purchased · Subscription credits
+            {dailyFree.granted} daily free credits
           </span>
-          <b className="wallet-card-value">
-            {number(wallet.purchased)} · {number(wallet.subscription)}
-          </b>
-          <span className="wallet-card-subtext">Never expire</span>
-        </div>
-
-        {/* Card 4 (Desktop): Reserved */}
-        <div className="wallet-card wallet-desktop-only">
-          <span className="wallet-card-label">Reserved</span>
-          <b className="wallet-card-value">{wallet.reserved}</b>
           <span className="wallet-card-subtext">
-            {wallet.reserved > 0
-              ? wallet.reserved_note || "Lesson being prepared"
-              : "0 reserved"}
+            {dailyFree.available} / {dailyFree.granted}
           </span>
         </div>
-
-        {/* Cards 3 & 4 (Mobile): 2-Column Grid */}
-        <div className="wallet-mobile-grid wallet-mobile-only">
-          <div className="wallet-card">
-            <span className="wallet-card-label">Purchased</span>
-            <b className="wallet-card-value">{wallet.purchased}</b>
-            <span className="wallet-card-subtext">Never expires</span>
-          </div>
-          <div className="wallet-card">
-            <span className="wallet-card-label">Subscription credits</span>
-            <b className="wallet-card-value">{wallet.subscription}</b>
-            <span className="wallet-card-subtext">
-              Issued credits never expire
-            </span>
-          </div>
+        <div className="wallet-meter-container">
+          <div
+            role="meter"
+            aria-label="Daily free credits"
+            aria-valuenow={dailyFree.available}
+            aria-valuemin={0}
+            aria-valuemax={dailyFree.granted}
+            className="wallet-meter-fill"
+            style={{ width: `${meterPercent}%` }}
+          />
         </div>
-      </div>
+        <span className="wallet-card-subtext">
+          {isExhausted
+            ? "Used for today"
+            : "Resets " + resetTime + " " + timezoneCity}
+        </span>
+      </section>
 
-      {wallet.check_in != null && (
-        <p className="wallet-reset-info">
-          {t("checkin.source")}: {number(wallet.check_in)}
-        </p>
-      )}
+      {/* Purchased and subscription balances do not prove active entitlements. */}
+      <dl className="wallet-rows">
+        <div className="wallet-row">
+          <dt>Purchased</dt>
+          <dd>{number(wallet.purchased)}</dd>
+          <dd className="wallet-row-note">Never expire</dd>
+        </div>
+        <div className="wallet-row">
+          <dt>Held for lessons</dt>
+          <dd>{number(wallet.reserved)}</dd>
+          <dd className="wallet-row-note">
+            {wallet.reserved > 0
+              ? wallet.reserved_note ||
+                `${wallet.reserved} reserved for a lesson being prepared`
+              : "Nothing held"}
+          </dd>
+        </div>
+        <div className="wallet-row">
+          <dt>Subscription</dt>
+          <dd>
+            {wallet.subscription > 0 ? number(wallet.subscription) : "None"}
+          </dd>
+          <dd className="wallet-row-note">Issued credits never expire</dd>
+        </div>
+        {wallet.check_in != null && (
+          <div className="wallet-row">
+            <dt>{t("checkin.source")}</dt>
+            <dd>{number(wallet.check_in)}</dd>
+          </div>
+        )}
+      </dl>
 
       {/* Helper Guidance Text */}
       <p className="wallet-reset-info">
@@ -276,16 +225,7 @@ export function WalletView({
 
       {/* Recent Activity Card */}
       <div className="wallet-activity-card">
-        <h3
-          style={{
-            margin: "0 0 8px",
-            fontSize: "var(--font-size-body)",
-            fontWeight: "900",
-            color: "var(--text)",
-          }}
-        >
-          Recent activity
-        </h3>
+        <h3 className="wallet-activity-title">Recent activity</h3>
 
         {wallet.recent_activity.length === 0 ? (
           <div className="wallet-activity-empty">
@@ -311,7 +251,7 @@ export function WalletView({
             <div className="wallet-activity-header">
               <span>Date</span>
               <span>Activity</span>
-              <span>Source</span>
+              <span>From</span>
               <span style={{ textAlign: "right" }}>Amount</span>
             </div>
 
@@ -322,9 +262,13 @@ export function WalletView({
                   ? "wallet-amount-positive"
                   : "wallet-amount-negative";
 
-              const { activity, detail } = publicActivity(item);
+              const { activity, detail, source } = activityLabel(item);
               return (
-                <div key={item.id} className="wallet-activity-row">
+                <div
+                  key={item.id}
+                  className="wallet-activity-row"
+                  data-testid="wallet-activity-row"
+                >
                   <div>
                     <span>{item.date}</span>
                   </div>
@@ -340,7 +284,7 @@ export function WalletView({
                     )}
                   </div>
                   <div className="wallet-activity-meta">
-                    <span>{item.source}</span>
+                    <span>{source}</span>
                   </div>
                   <div className={amountClass}>
                     <span>{item.amount_display}</span>

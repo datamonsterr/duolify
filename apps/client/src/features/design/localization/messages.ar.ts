@@ -22,6 +22,7 @@ export const ar: Record<MessageId, Message> = {
   "checkin.balance": "الرصيد الحالي: {balance}.",
   "checkin.capped": "تم بلوغ الحد ({cap}). الرصيد الحالي: {balance}.",
   "checkin.source": "رصيد تسجيل الحضور",
+  "pricing.details": "تفاصيل الأسعار",
   "outline.default_goal": "صِف ما تعلمته.",
   "outline.goal_for": "هدف {name}",
   "outline.goal_error": "أدخل هدف الدرس.",

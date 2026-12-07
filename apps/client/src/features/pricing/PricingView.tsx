@@ -6,6 +6,7 @@ import { CheckoutReturn } from "../credits/CheckoutReturn";
 import { checkoutAPI, recoveryID } from "../credits/checkout";
 import type { ActionQuote } from "./quotes";
 import { QuotePanel } from "./QuotePanel";
+import { PricingDetails } from "./PricingDetails";
 import { pricingQueryOptions } from "./query";
 import { Button } from "../design/Button";
 import { StatIcon } from "../design/StatIcon";
@@ -23,8 +24,8 @@ const messages = {
   wallet: "Wallet",
   packs: "Credit packs",
   plans: "Plans",
-  creation: "Course creation costs",
-  browse: "Browse prices",
+  creation: "Costs",
+  browse: "Shop",
   empty: "No wallet activity yet.",
   readonly:
     "Price catalogue only. Purchases will be available after billing verification.",
@@ -171,6 +172,24 @@ export function PricingView() {
       setCheckoutBusy(false);
     }
   }
+  const pricingDetails = c && (
+    <PricingDetails>
+      <p>
+        Approved pricing · {c.version} · Effective{" "}
+        {date(new Date(c.effective_from), "UTC")} (UTC)
+      </p>
+      {c.next_scheduled && (
+        <p>
+          Next catalogue: {c.next_scheduled.version} ·{" "}
+          {date(
+            new Date(c.next_scheduled.effective_from),
+            Intl.DateTimeFormat().resolvedOptions().timeZone,
+            { dateStyle: "medium", timeStyle: "short" },
+          )}
+        </p>
+      )}
+    </PricingDetails>
+  );
   return (
     <section className="pricing" aria-labelledby="pricing-heading">
       <h1 id="pricing-heading" ref={heading} tabIndex={-1}>
@@ -266,21 +285,7 @@ export function PricingView() {
         )}
         {c && (
           <>
-            <p className="pricing-version">
-              {stale ? "Offline · Last known prices" : "Approved pricing"} ·{" "}
-              {c.version} · Effective {date(new Date(c.effective_from), "UTC")}{" "}
-              (UTC)
-            </p>
-            {c.next_scheduled && (
-              <p>
-                Next catalogue: {c.next_scheduled.version} ·{" "}
-                {date(
-                  new Date(c.next_scheduled.effective_from),
-                  Intl.DateTimeFormat().resolvedOptions().timeZone,
-                  { dateStyle: "medium", timeStyle: "short" },
-                )}
-              </p>
-            )}
+            {stale && <p role="status">Offline · Last known prices</p>}
             {surface === "wallet" && (
               <WalletView
                 wallet={activeWallet}
@@ -292,6 +297,7 @@ export function PricingView() {
                 trackView={false}
               />
             )}
+            {surface === "wallet" && pricingDetails}
             {(surface === "pack_list" || surface === "plan_list") && (
               <>
                 <h2>Make room for your next idea.</h2>
@@ -469,6 +475,7 @@ export function PricingView() {
                         </label>
                       ))}
                 </fieldset>
+                {pricingDetails}
                 {!!activeWallet.source_debt && activeWallet.source_debt > 0 && (
                   <p role="status" className="pricing-debt-note">
                     Paid AI features are paused pending resolution of a payment
@@ -624,6 +631,7 @@ export function PricingView() {
                     </div>
                   ))}
                 </dl>
+                {pricingDetails}
                 <p>{messages.readonly}</p>
                 <Button onClick={() => navigate("pack_list")}>
                   Review packs and plans

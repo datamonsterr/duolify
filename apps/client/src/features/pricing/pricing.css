@@ -126,7 +126,7 @@
 .pricing ul {
   padding-inline-start: var(--space-5);
 }
-.pricing dl > div {
+.pricing dl:not(.wallet-rows) > div {
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
@@ -192,4 +192,37 @@
 .pricing-toolbar .pricing-refresh {
   padding: 0;
   margin-inline-start: auto;
+}
+.pricing-details {
+  margin-block: var(--space-3);
+  font-size: var(--font-size-caption);
+}
+.pricing-details summary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--size-target);
+  color: var(--info);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+.pricing-details-body {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.pricing-details-body p {
+  margin: 0;
+}
+/* Wallet / Shop / Costs stay on one row, even at 390px. */
+.pricing-toolbar .pricing-nav[aria-label="Credit views"] {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+}
+.pricing-nav[aria-label="Credit views"] .duo-button {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  justify-content: center;
+  padding-inline: var(--space-2);
 }

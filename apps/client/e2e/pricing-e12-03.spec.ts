@@ -20,7 +20,7 @@ for (const width of [1280, 390]) {
     });
 
     await page.goto("/credits");
-    await page.getByRole("button", { name: "Course creation costs" }).click();
+    await page.getByRole("button", { name: "Costs" }).click();
     await expect(page.getByText("25 credits", { exact: true })).toBeVisible();
     version = "flip-b";
     await page.getByRole("button", { name: "Refresh prices" }).click();
@@ -33,9 +33,8 @@ for (const width of [1280, 390]) {
 
     offline = true;
     await page.getByRole("button", { name: "Refresh prices" }).click();
-    await expect(
-      page.getByText(/Offline · Last known prices · flip-b/),
-    ).toBeVisible();
+    await expect(page.getByText("Offline · Last known prices")).toBeVisible();
+    await expect(page.getByText(/Approved pricing · flip-b/)).toBeAttached();
     await expect(page.getByText("31 credits", { exact: true })).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Get action quote" }),

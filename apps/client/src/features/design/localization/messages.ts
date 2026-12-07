@@ -66,6 +66,7 @@ export const en = {
   "checkin.capped":
     "Bank cap reached ({cap}). Current balance: {balance} Credits.",
   "checkin.source": "Check-in Credits",
+  "pricing.details": "Pricing details",
   "outline.default_goal": "Describe what you learned.",
   "outline.goal_for": "Goal for {name}",
   "outline.goal_error": "Enter a lesson goal.",
