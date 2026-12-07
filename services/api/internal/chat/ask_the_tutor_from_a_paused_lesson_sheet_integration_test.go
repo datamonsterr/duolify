@@ -443,4 +443,54 @@ func TestAskTheTutorFromAPausedLessonSheetIntegration(t *testing.T) {
 			t.Fatalf("unexpected completion analytics %v", completed)
 		}
 	})
+	t.Run("assessment context guards unanswered review questions and advances hint stage", func(t *testing.T) {
+		lessonID := lessonsA[0]
+		const reviewQID = "57303dbd-84a4-4863-a042-7c4d3a6d65c2"
+		revQuestions, err := json.Marshal([]map[string]any{
+			{
+				"question_id":  reviewQID,
+				"course_id":    courseA,
+				"course_title": "Course A",
+				"lesson_id":    lessonID,
+				"lesson_title": "Lesson 1",
+				"topic_id":     "lunar-light",
+				"prompt":       "Why is the Moon bright?",
+				"choices":      []string{"Reflected sunlight", "Internal fire"},
+				"answer_index": 0,
+				"explanation":  "The Moon reflects sunlight.",
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var revSessionID string
+		if err = db.Pool.QueryRow(ctx, `INSERT INTO review_sessions(learner_id,state,due_count,questions)
+			VALUES ($1,'in_progress',1,$2) RETURNING id::text`, owner, revQuestions).Scan(&revSessionID); err != nil {
+			t.Fatal(err)
+		}
+		ref := lessonRef(lessonID, 0)
+		ref["question_id"] = reviewQID
+		const msg = "Tell me the review answer."
+		for i := range 3 {
+			code, q := quoteFor(tokenA, courseA, msg, ref)
+			if code != 200 || strings.Contains(fmt.Sprint(q), "Reflected sunlight") {
+				t.Fatal(code, q)
+			}
+			code, raw := send(tokenA, courseA, q["id"].(string), fmt.Sprintf("rev-hint-%d", i), msg, ref)
+			if code != 200 || !strings.Contains(raw, "Look at the second slide.") || strings.Contains(raw, "Reflected sunlight") || strings.Contains(raw, "answer_guard_hit") {
+				t.Fatal(code, raw)
+			}
+			req := fixture.last()
+			got := req.GetGuardedQuestions()
+			found := false
+			for _, g := range got {
+				if g.GetQuestionId() == reviewQID && g.GetCorrectChoice() == "Reflected sunlight" {
+					found = true
+				}
+			}
+			if !found || int(req.GetSocraticTurn()) != i {
+				t.Fatalf("unexpected review guarded context on turn %d: %v", i, req)
+			}
+		}
+	})
 }

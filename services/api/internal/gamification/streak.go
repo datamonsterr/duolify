@@ -61,7 +61,13 @@ func (s *Service) reconcileStreak(ctx context.Context, tx pgx.Tx, owner, zone st
 		decided = *storedDecided // a time zone move never un-decides a day
 	}
 	rows, err := tx.Query(ctx, `INSERT INTO streak_days(learner_id,local_date,first_event_id)
- SELECT learner_id,local_date,(array_agg(id ORDER BY earned_at,id))[1] FROM xp_events WHERE learner_id=$1::uuid GROUP BY learner_id,local_date
+ SELECT learner_id,local_date,(array_agg(event_id ORDER BY at,event_id))[1]
+ FROM (
+  SELECT learner_id,local_date,id AS event_id,earned_at AS at FROM xp_events WHERE learner_id=$1::uuid
+  UNION ALL
+  SELECT learner_id,local_date,id AS event_id,completed_at AS at FROM review_sessions WHERE learner_id=$1::uuid AND state='completed' AND streak_qualified AND local_date IS NOT NULL AND completed_at IS NOT NULL
+ ) activity
+ GROUP BY learner_id,local_date
  ON CONFLICT(learner_id,local_date) DO NOTHING RETURNING id::text,local_date::text`, owner)
 	if err != nil {
 		return nil, err
@@ -197,12 +203,16 @@ func (s *Service) rolloverDue(ctx context.Context) (int, error) {
 	return len(owners), result
 }
 
-// RepairMissingStreakState rebuilds the projection for learners that have XP events but no
-// streak_state row (a lost projection). It scans xp_events, so it runs every ten minutes,
-// not every minute; normal completions create the row in the request that earns the XP.
+// RepairMissingStreakState rebuilds the projection for learners that have XP events or
+// qualifying review sessions but no streak_state row (a lost projection). It scans source
+// rows, so it runs every ten minutes, not every minute; normal completions create the row.
 func (s *Service) RepairMissingStreakState(ctx context.Context) error {
 	now := s.now()
-	rows, err := s.pool.Query(ctx, `SELECT DISTINCT x.learner_id::text FROM xp_events x WHERE NOT EXISTS(SELECT 1 FROM streak_state s WHERE s.learner_id=x.learner_id) LIMIT 100`)
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT learner_id::text FROM (
+  SELECT x.learner_id FROM xp_events x WHERE NOT EXISTS(SELECT 1 FROM streak_state s WHERE s.learner_id=x.learner_id)
+  UNION
+  SELECT r.learner_id FROM review_sessions r WHERE r.state='completed' AND r.streak_qualified AND r.local_date IS NOT NULL AND NOT EXISTS(SELECT 1 FROM streak_state s WHERE s.learner_id=r.learner_id)
+ ) missing LIMIT 100`)
 	if err != nil {
 		return err
 	}
@@ -247,6 +257,11 @@ func (s *Service) rollOne(ctx context.Context, owner string, silent bool, now ti
 	s.emit(ctx, owner, events)
 	s.settled(ctx, owner)
 	return nil
+}
+
+// RecordReviewStreak reconciles the learner's streak after completing a qualifying Review session.
+func (s *Service) RecordReviewStreak(ctx context.Context, owner string) error {
+	return s.rollOne(ctx, owner, false, s.now())
 }
 
 // CalendarDay is one labelled day of the month grid.

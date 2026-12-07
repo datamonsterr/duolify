@@ -154,6 +154,7 @@ func run() (result error) {
 	objects := &fixtureObjects{values: playerfixture.Documents()}
 	tracerEnabled := os.Getenv("LESSON_TEST_TRACER_ENABLED") == "true"
 	var lessonHandler http.Handler
+	var reviewHandler http.Handler
 	var sharingGeneration sharing.GenerationDeps
 	if tracerEnabled {
 		// The fixture engine makes Course copy generation (E15-04) runnable end to end.
@@ -164,6 +165,7 @@ func run() (result error) {
 			Financial: creditService,
 		})
 		lessonHandler = lessonSvc
+		reviewHandler = http.HandlerFunc(lessonSvc.ServeReviewHTTP)
 		sharingGeneration = sharing.GenerationDeps{Quotes: pricing.NewQuotes(db.Pool), Wallet: creditService, Lessons: lessonSvc}
 		lessonQueue, err := lessonSvc.LessonQueue(logger)
 		if err != nil {
@@ -486,7 +488,10 @@ func run() (result error) {
 		Player:                  lessonPlayer,
 		NarrationVoices:         narrationService.HTTP(),
 		LessonTestTracerEnabled: tracerEnabled,
+		RetentionReviewEnabled:  os.Getenv("RETENTION_REVIEW_ENABLED") == "true",
+		ConfidenceTapEnabled:    os.Getenv("CONFIDENCE_TAP_ENABLED") == "true",
 		LessonTest:              lessonHandler,
+		Review:                  reviewHandler,
 		Characters:              charHandler,
 		Pricing:                 pricing.NewRuntimeCatalogue(catalogue, db.Queries, db.Pool, nil),
 		Quotes:                  pricing.NewQuotes(db.Pool),

@@ -97,6 +97,7 @@ func allowlisted(event string) bool {
 	case "action_quote_accepted", "learner_signed_up", "lesson_started", "lesson_player_error", "course_outline_generated", "course_enrolled", "outline_proposal_requested", "outline_proposal_delivered", "outline_proposal_failed", "outline_proposal_applied", "outline_proposal_discarded", "outline_proposal_undone", "course_preview_requested", "course_preview_viewed", "course_generation_failed", "ui_recovery_selected", "learner_profile_updated", "onboarding_completed", "analytics_opt_out_changed",
 		"lesson_generation_requested", "lesson_generated", "lesson_test_started", "lesson_test_submitted", "lesson_test_passed",
 		"lesson_test_answer_wrong", "retry_variant_queued", "retry_variant_served", "retry_variant_answered", "retry_variant_generation_failed", "retry_variant_pool_exhausted", "lesson_test_recap_shown", "ui_test_retry_presented", "review_question_answered",
+		"confidence_tapped", "review_started", "review_completed",
 		"checkout_started", "credits_purchased", "credits_purchase_failed", "credits_refunded", "payment_reconciliation_failed",
 		"plan_purchased", "subscription_grant_issued", "entitlement_changed", "subscription_renewed", "subscription_cancelled", "subscription_payment_failed",
 		"backup_completed", "backup_failed", "restore_drill_completed", "eval_run_completed", "ai_cost_budget_alert",
@@ -830,6 +831,18 @@ func safeProperties(event string, input map[string]any) map[string]any {
 		if coverage, ok := input["coverage"].(float64); ok && coverage >= 0 && coverage <= 1 {
 			out["coverage"] = coverage
 		}
+	case "confidence_tapped":
+		if v, ok := input["question_kind"].(string); ok && (v == "test" || v == "retry" || v == "review") {
+			out["question_kind"] = v
+		}
+		if v, ok := input["level"].(string); ok && (v == "sure" || v == "think_so" || v == "guess" || v == "none") {
+			out["level"] = v
+		}
+		boolean("correct")
+	case "review_started":
+		numeric("due_count")
+	case "review_completed":
+		numeric("due_count", "answered", "correct")
 	case "analytics_opt_out_changed":
 		boolean("enabled")
 	case "learner_profile_updated":

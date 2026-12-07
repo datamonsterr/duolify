@@ -42,6 +42,7 @@ export const screenIds = [
   "learning_analytics",
   "lesson",
   "lesson_test",
+  "review",
   "not_found",
 ] as const;
 export type ScreenId = (typeof screenIds)[number];
@@ -65,6 +66,7 @@ export function currentDestination(
 export function screenForPath(path: string): ScreenId {
   if (/^\/lesson\/[^/]+\/test\/?$/.test(path)) return "lesson_test";
   if (/^\/lesson\/[^/]+\/?$/.test(path)) return "lesson";
+  if (path === "/review") return "review";
   if (path === "/courses/new") return "course_create";
   if (path === "/streak") return "streak";
   if (path === "/analytics") return "learning_analytics";

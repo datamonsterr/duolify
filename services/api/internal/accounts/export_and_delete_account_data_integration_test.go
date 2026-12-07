@@ -109,6 +109,24 @@ func TestExportDeleteCoverageRetentionAndRestoreTombstone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err = db.Pool.Exec(ctx, `
+		INSERT INTO topic_schedules(learner_id,course_id,lesson_stub_id,topic_id,step,due_at,successes)
+		SELECT $1::uuid,c.id,l.id,'exported-topic',3,now()+interval '3 days',1
+		FROM courses c JOIN course_units u ON u.course_id=c.id JOIN course_lesson_stubs l ON l.unit_id=u.id
+		WHERE c.learner_id=$1::uuid LIMIT 1`, learnerID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Pool.Exec(ctx, `
+		WITH rs AS (
+			INSERT INTO review_sessions(learner_id,state,due_count,questions)
+			VALUES($1::uuid,'in_progress',1,'[{"question_id":"q-exp"}]'::jsonb) RETURNING id
+		)
+		INSERT INTO review_answers(session_id,learner_id,course_id,lesson_stub_id,question_id,topic_id,selected_index,correct,confidence)
+		SELECT rs.id,$1::uuid,c.id,l.id,'q-exp','exported-topic',0,true,'sure'
+		FROM rs, courses c JOIN course_units u ON u.course_id=c.id JOIN course_lesson_stubs l ON l.unit_id=u.id
+		WHERE c.learner_id=$1::uuid LIMIT 1`, learnerID); err != nil {
+		t.Fatal(err)
+	}
 
 	// Every table with a direct learner reference must have an export/deletion classification.
 	_, err = db.Pool.Exec(ctx, `INSERT INTO credit_checkout_orders(request_id,learner_id,owner_reference,pricing_version,sku,amount_minor,currency,credits,billing_period,platform,return_to)
@@ -220,6 +238,12 @@ SELECT gen_random_uuid(),$1::uuid,encode(sha256(convert_to($1::text,'UTF8')),'he
 		!strings.Contains(string(exportedTables["lesson_teach_backs"]), "Exported explanation") {
 		t.Fatalf("missing teach-back export: %s %v", exportedTables["lesson_teach_backs"], err)
 	}
+	for _, tableName := range []string{"topic_schedules", "review_sessions", "review_answers"} {
+		var rows []map[string]any
+		if err = json.Unmarshal(exportedTables[tableName], &rows); err != nil || len(rows) != 1 {
+			t.Fatalf("missing %s export: %s %v", tableName, exportedTables[tableName], err)
+		}
+	}
 	for _, forbidden := range []string{"refresh_token", "code_hash", "state_hash", "nonce_hash", "token_hash", "private-subject"} {
 		if strings.Contains(export.Body.String(), forbidden) {
 			t.Fatalf("export exposed %q", forbidden)
@@ -289,6 +313,12 @@ SELECT gen_random_uuid(),$1::uuid,encode(sha256(convert_to($1::text,'UTF8')),'he
 	var teachBackCount int
 	if err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM lesson_teach_backs WHERE learner_id=$1::uuid", learnerID).Scan(&teachBackCount); err != nil || teachBackCount != 0 {
 		t.Fatalf("teach-back sessions remaining=%d err=%v", teachBackCount, err)
+	}
+	for _, tableName := range []string{"topic_schedules", "review_sessions", "review_answers"} {
+		var left int
+		if err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM "+tableName+" WHERE learner_id=$1::uuid", learnerID).Scan(&left); err != nil || left != 0 {
+			t.Fatalf("%s remaining=%d err=%v", tableName, left, err)
+		}
 	}
 	var tombstone int
 	if err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM account_deletion_tombstones WHERE learner_reference=$1", owner).Scan(&tombstone); err != nil || tombstone != 1 {

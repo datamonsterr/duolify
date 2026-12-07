@@ -77,3 +77,19 @@ func TestLoad(t *testing.T) {
 		})
 	}
 }
+
+func TestRetentionFlagsDefaultOff(t *testing.T) {
+	env := map[string]string{"DATABASE_URL": "postgres://localhost:5432/local", "REDIS_URL": "redis://localhost:6379/0", "ENGINE_ADDR": "http://localhost:50051"}
+	cfg, err := Load(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.RetentionReviewEnabled || cfg.ConfidenceTapEnabled {
+		t.Fatalf("KR-3 flags must default off: review=%v tap=%v", cfg.RetentionReviewEnabled, cfg.ConfidenceTapEnabled)
+	}
+	env["RETENTION_REVIEW_ENABLED"], env["CONFIDENCE_TAP_ENABLED"] = "true", "true"
+	cfg, err = Load(func(k string) string { return env[k] })
+	if err != nil || !cfg.RetentionReviewEnabled || !cfg.ConfidenceTapEnabled {
+		t.Fatalf("explicit enable failed: %+v err=%v", cfg, err)
+	}
+}

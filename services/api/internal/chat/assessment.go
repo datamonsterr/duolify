@@ -8,9 +8,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// assessment carries the active Lesson test's private answer key and the source of the hint count.
+// assessment carries the active Lesson test or Review session's private answer key and the source of the hint count.
 type assessment struct {
 	sessionID, lessonID string
+	isReview            bool
 	questions           []*enginev1.GuardedQuestion
 }
 
@@ -71,7 +72,63 @@ func (s *Service) assessment(ctx context.Context, owner, course string, lesson *
 		}
 		out.questions = append(out.questions, q)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+
+	// Extend the guard to unanswered questions in any active Review session for this Course.
+	revRows, err := s.opts.Pool.Query(ctx, `
+		WITH active_rev AS (
+			SELECT rs.id, rs.questions
+			FROM review_sessions rs
+			WHERE rs.learner_id=$1::uuid AND rs.state='in_progress'
+			ORDER BY rs.updated_at DESC, rs.id DESC LIMIT 1
+		)
+		SELECT ar.id::text, COALESCE(q.value->>'lesson_id',''), q.value->>'question_id', q.value->>'topic_id', q.value->>'prompt',
+			(q.value->'choices')->>((q.value->>'answer_index')::int) AS answer
+		FROM active_rev ar
+		CROSS JOIN LATERAL jsonb_array_elements(
+			CASE WHEN jsonb_typeof(ar.questions)='array' THEN ar.questions ELSE '[]'::jsonb END
+		) WITH ORDINALITY AS q(value, ordinality)
+		WHERE q.value->>'course_id'=$2
+			AND NOT EXISTS (
+				SELECT 1 FROM review_answers ra
+				WHERE ra.session_id=ar.id AND ra.learner_id=$1::uuid AND ra.question_id=q.value->>'question_id'
+			)
+		ORDER BY (q.value->>'question_id'=$3) DESC, q.ordinality`, owner, course, target)
+	if err != nil {
+		return out, err
+	}
+	defer revRows.Close()
+	var revSessionID, revLessonID string
+	var revQuestions []*enginev1.GuardedQuestion
+	for revRows.Next() {
+		q := new(enginev1.GuardedQuestion)
+		var sid, lid string
+		if err := revRows.Scan(&sid, &lid, &q.QuestionId, &q.TopicId, &q.Prompt, &q.CorrectChoice); err != nil {
+			return out, err
+		}
+		if revSessionID == "" {
+			revSessionID, revLessonID = sid, lid
+		}
+		revQuestions = append(revQuestions, q)
+	}
+	if err := revRows.Err(); err != nil {
+		return out, err
+	}
+	if len(revQuestions) > 0 {
+		targetInReview := target != "" && revQuestions[0].GetQuestionId() == target
+		if len(out.questions) == 0 || targetInReview {
+			out.sessionID = revSessionID
+			out.lessonID = revLessonID
+			out.isReview = true
+			out.questions = append(revQuestions, out.questions...)
+		} else {
+			out.questions = append(out.questions, revQuestions...)
+		}
+	}
+	return out, nil
 }
 
 // claimHintStage serializes claims for the active assessment across API instances. It uses the
@@ -85,8 +142,12 @@ func (s *Service) claimHintStage(ctx context.Context, owner, turn string, a asse
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	lockQuery := `SELECT 1 FROM lesson_test_sessions WHERE id=$1::uuid AND learner_id=$2::uuid FOR UPDATE`
+	if a.isReview {
+		lockQuery = `SELECT 1 FROM review_sessions WHERE id=$1::uuid AND learner_id=$2::uuid FOR UPDATE`
+	}
 	var locked int
-	if err = tx.QueryRow(ctx, `SELECT 1 FROM lesson_test_sessions WHERE id=$1::uuid AND learner_id=$2::uuid FOR UPDATE`, a.sessionID, owner).Scan(&locked); err != nil {
+	if err = tx.QueryRow(ctx, lockQuery, a.sessionID, owner).Scan(&locked); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return 0, nil
 		}
