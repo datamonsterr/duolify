@@ -31,10 +31,9 @@ it("groups the actions in one named toolbar and labels search for screen readers
   expect(
     within(toolbar).getByRole("button", { name: "Refresh courses" }),
   ).toBeInTheDocument();
-  expect(
-    within(toolbar).getByRole("link", { name: /Credits/ }),
-  ).toHaveAttribute("href", "/credits");
-  expect(within(toolbar).getByRole("link", { name: /streak/i })).toBeVisible();
+  // Streak and credits live in the shell header, never as a second pill here.
+  expect(within(toolbar).queryByRole("link", { name: /Credits/ })).toBeNull();
+  expect(within(toolbar).queryByRole("link", { name: /streak/i })).toBeNull();
   const search = screen.getByRole("searchbox", { name: "Search courses" });
   expect(search).toHaveAttribute("placeholder", "Search courses");
   expect(search.closest("label")).toBeNull();
@@ -45,7 +44,7 @@ it("groups the actions in one named toolbar and labels search for screen readers
   ).toBeVisible();
 });
 
-it("drops the streak and credits chips from the toolbar when the sidebar stats show", async () => {
+it("never shows streak and credits chips in the toolbar on desktop", async () => {
   setLayout(false);
   server.use(
     http.get("*/courses", () => HttpResponse.json([])),

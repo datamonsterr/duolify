@@ -2,7 +2,7 @@
 .app-frame {
   display: grid;
   grid-template-columns: var(--size-sidebar) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   max-inline-size: var(--size-shell);
   block-size: 100dvh;
   margin-inline: auto;
@@ -14,6 +14,25 @@
   overflow-wrap: anywhere;
   padding: var(--space-10) var(--space-8);
   scroll-behavior: auto;
+}
+.app-frame.has-rail {
+  grid-template-columns: var(--size-sidebar) minmax(0, 1fr) var(--size-rail);
+}
+.app-frame:not(.focused-frame) > .sidebar {
+  grid-column: 1;
+  grid-row: 1 / -1;
+}
+.app-frame:not(.focused-frame) > .shell-header {
+  grid-column: 2;
+  grid-row: 1;
+}
+.app-frame:not(.focused-frame) > .app-main {
+  grid-column: 2;
+  grid-row: 2;
+}
+.app-frame > .support-rail {
+  grid-column: 3;
+  grid-row: 1 / -1;
 }
 .app-frame > .sidebar {
   display: flex;
@@ -49,18 +68,6 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.nav-icon-primary {
-  color: var(--primary);
-}
-.nav-icon-secondary {
-  color: var(--secondary);
-}
-.nav-icon-credit-icon {
-  color: var(--credit-icon);
-}
-.nav-icon-muted {
-  color: var(--muted);
 }
 .nav-icon-warning {
   color: var(--warning);
@@ -106,12 +113,98 @@
   border-radius: var(--radius-pill);
   background: var(--primary);
 }
-.mobile-header {
-  display: none;
+.shell-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-8);
+  border-block-end: 1px solid var(--line);
+}
+.course-switcher {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: var(--size-target);
+  font-weight: var(--weight-heavy);
+}
+.course-switcher span {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header-stats {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+.header-stats .stat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--size-target);
+  min-inline-size: var(--size-target);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.header-stats .stat-flame .stat-icon {
+  color: var(--streak);
+}
+.header-stats .stat-gem .stat-icon {
+  color: var(--credit-icon);
+}
+.header-stats .stat-bolt .stat-icon {
+  color: var(--warning);
+}
+.support-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-4);
+  border-inline-start: 1px solid var(--line);
+}
+.support-rail .header-stats {
+  margin-inline-start: 0;
+  justify-content: space-between;
+}
+.rail-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-decorative);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.rail-card .muted,
+.rail-offline {
+  margin: 0;
+  font-size: var(--font-size-caption);
+}
+.rail-value {
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+.rail-offline {
+  padding-inline: var(--space-2);
+}
+/* The H1 takes focus on every route change for screen readers; only keyboard navigation draws the ring. */
+html:not([data-input="keyboard"]) .app-main h1:focus-visible {
+  outline: none;
+}
+.row-chevron {
+  margin-inline-start: auto;
 }
 .shell-link,
-.shell-links a,
-.more-links a {
+.shell-links a {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--size-target);
@@ -120,13 +213,21 @@
   text-decoration: underline;
   overflow-wrap: anywhere;
 }
-.shell-links,
-.more-links {
+.shell-links {
   display: grid;
   gap: var(--space-3);
 }
+.more-links {
+  display: grid;
+  gap: var(--space-1);
+}
+.more-links a {
+  padding: var(--space-3);
+  color: var(--text);
+}
 .focused-frame {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   max-inline-size: var(--size-focused);
 }
 .focused-context,
@@ -209,29 +310,18 @@ select:focus-visible {
   .app-frame > .sidebar {
     display: none;
   }
-  .mobile-header {
+  .app-frame:not(.focused-frame) > .shell-header {
+    grid-column: 1;
     grid-row: 1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    flex-wrap: nowrap;
     padding: max(var(--space-3), env(safe-area-inset-top)) var(--space-4)
       var(--space-3);
-    border-block-end: 1px solid var(--line);
   }
-  .credit-shortcut {
-    display: flex;
-    flex-direction: column;
-    min-inline-size: var(--size-target);
-    min-block-size: var(--size-target);
-    color: var(--credit);
-    font-weight: var(--weight-strong);
+  .header-stats .stat-goal {
+    display: none;
   }
-  .credit-shortcut .muted {
-    margin: 0;
-  }
-  .app-main {
+  .app-frame:not(.focused-frame) > .app-main {
+    grid-column: 1;
     grid-row: 2;
     padding: var(--space-4);
   }
@@ -314,42 +404,7 @@ select:focus-visible {
   background: var(--surface);
   font-weight: var(--weight-strong);
 }
-.sidebar-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1);
-  margin-block-start: var(--space-2);
-}
-.sidebar-stats .stat {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--space-2);
-  min-block-size: var(--size-target);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  text-decoration: none;
-}
-.sidebar-stats .stat-xp {
-  grid-column: 1 / -1;
-}
-.sidebar-stats .stat-xp .support-progress {
-  grid-column: 1 / -1;
-  margin-block-end: var(--space-1);
-}
-.sidebar-stats .stat-flame .stat-icon {
-  color: var(--streak);
-}
-.sidebar-stats .stat-gem .stat-icon {
-  color: var(--credit-icon);
-}
-.sidebar-stats .stat-bolt .stat-icon {
-  color: var(--warning);
-}
-/* With the right rail gone the main panel is wide; keep running text readable. */
+/* Keep running text readable however wide the main panel gets. */
 .app-frame:not(.focused-frame) .app-main p {
   max-inline-size: var(--size-reading);
 }

@@ -90,9 +90,9 @@ describe("support rail and header stats", () => {
     expect(
       await within(rail).findByRole("link", { name: /Daily goal/ }),
     ).toHaveAttribute("href", "/streak");
-    expect(within(rail).getByRole("link", { name: /Daily goal/ })).toHaveTextContent(
-      "23 / 46",
-    );
+    expect(
+      within(rail).getByRole("link", { name: /Daily goal/ }),
+    ).toHaveTextContent("23 / 46");
     expect(
       within(rail).getByRole("link", { name: /Streak freezes/ }),
     ).toHaveTextContent("1 of 2");
@@ -103,7 +103,9 @@ describe("support rail and header stats", () => {
       "href",
       "/credits",
     );
-    expect(within(rail).getByRole("link", { name: "4 day streak" })).toBeVisible();
+    expect(
+      within(rail).getByRole("link", { name: "4 day streak" }),
+    ).toBeVisible();
   });
 
   it("shows the credit balance once in the rail", async () => {
@@ -122,7 +124,9 @@ describe("support rail and header stats", () => {
     expect(screen.queryByText(/as of/i)).toBeNull();
     vi.mocked(authRequest).mockRejectedValue(new Error("offline"));
     rerender(<SupportRail revision="/credits" />);
-    expect(await screen.findByText(/Offline, showing values as of/)).toBeVisible();
+    expect(
+      await screen.findByText(/Offline, showing values as of/),
+    ).toBeVisible();
     expect(screen.getByRole("link", { name: "1,240 credits" })).toBeVisible();
   });
 
@@ -150,9 +154,9 @@ describe("support rail and header stats", () => {
       }),
     );
     render(<SupportRail revision="/" />);
-    expect(await screen.findByRole("link", { name: "0 credits" })).toHaveTextContent(
-      "0",
-    );
+    expect(
+      await screen.findByRole("link", { name: "0 credits" }),
+    ).toHaveTextContent("0");
     expect(await screen.findByText("Not in a league yet")).toBeVisible();
   });
 

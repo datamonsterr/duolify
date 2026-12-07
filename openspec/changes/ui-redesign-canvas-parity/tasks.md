@@ -14,10 +14,10 @@
 - [x] 2.5 Bug on main: add `.btn.sec:hover:not(:disabled){background:var(--raised)}` (`styles.css:872-883`) so secondary buttons keep a readable surface on hover; component test asserts the hover background is not `--primary-hover`
 
 ## 3. UI-1 Shell
-- [ ] 3.1 E2E: desktop sidebar lists every IA destination with `aria-current`; support rail at 1440 and hidden at 1100; More lists the rest on phone
-- [ ] 3.2 Integration: rail cards read the same values as header stats (streak, goal, credits, league), offline as-of state
-- [ ] 3.3 Unit: navigation config includes Friends, Leagues and Bookmarks; rail loading and zero-credit states
-- [ ] 3.4 Code: restore sidebar items, add the N2 support rail, remove duplicate stat pills
+- [x] 3.1 E2E: desktop sidebar lists every IA destination with `aria-current`; support rail at 1440 and hidden at 1100; More lists the rest on phone
+- [x] 3.2 Integration: rail cards read the same values as header stats (streak, goal, credits, league), offline as-of state
+- [x] 3.3 Unit: navigation config includes Friends, Leagues and Bookmarks; rail loading and zero-credit states
+- [x] 3.4 Code: restore sidebar items, add the N2 support rail, remove duplicate stat pills
 
 ## 4. UI-3 Learn path and UI-4 Steer
 - [ ] 4.1 E2E: one primary on the path; N1 keyboard flow; Steer opens as dialog (desktop) and sheet (phone) without overlapping the path; `ui_sheet_opened` and existing share, preview, cast and download events unchanged

@@ -101,10 +101,9 @@ test.describe("desktop 1440", () => {
     await expect(nav.getByRole("separator")).toHaveCount(1);
     for (const [name, path] of destinations) {
       await page.goto(path);
-      await expect(nav.getByRole("link", { name, exact: true })).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
+      await expect(
+        nav.getByRole("link", { name, exact: true }),
+      ).toHaveAttribute("aria-current", "page");
       await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
     }
   });
@@ -118,14 +117,12 @@ test.describe("desktop 1440", () => {
     await expect(rail).toBeVisible();
     expect((await rail.boundingBox())!.width).toBeCloseTo(280, 0);
     await expect(page.locator(".shell-header")).toHaveCount(0);
-    await expect(rail.getByRole("link", { name: "3 day streak" })).toHaveAttribute(
-      "href",
-      "/streak",
-    );
-    await expect(rail.getByRole("link", { name: /Daily goal/ })).toHaveAttribute(
-      "href",
-      "/streak",
-    );
+    await expect(
+      rail.getByRole("link", { name: "3 day streak" }),
+    ).toHaveAttribute("href", "/streak");
+    await expect(
+      rail.getByRole("link", { name: /Daily goal/ }),
+    ).toHaveAttribute("href", "/streak");
     await expect(rail.getByRole("link", { name: /League/ })).toHaveAttribute(
       "href",
       "/leagues",
@@ -135,7 +132,9 @@ test.describe("desktop 1440", () => {
       "/credits",
     );
     // The balance is shown once: the sidebar and the Courses page carry no second pill.
-    await expect(page.getByRole("link", { name: "120 credits" })).toHaveCount(1);
+    await expect(page.getByRole("link", { name: "120 credits" })).toHaveCount(
+      1,
+    );
     await expect(page.getByText("120", { exact: true })).toHaveCount(1);
     await expect(page.locator(".sidebar .sidebar-stats")).toHaveCount(0);
   });
@@ -179,12 +178,18 @@ test.describe("tablet 1100", () => {
     await expect(page.getByRole("complementary")).toHaveCount(0);
     const header = page.locator(".shell-header");
     await expect(header).toBeVisible();
-    await expect(header.getByRole("link", { name: "3 day streak" })).toBeVisible();
+    await expect(
+      header.getByRole("link", { name: "3 day streak" }),
+    ).toBeVisible();
     await expect(
       header.getByRole("link", { name: "23 of 46 XP today" }),
     ).toBeVisible();
-    await expect(header.getByRole("link", { name: "120 credits" })).toHaveCount(1);
-    await expect(page.getByRole("link", { name: "120 credits" })).toHaveCount(1);
+    await expect(header.getByRole("link", { name: "120 credits" })).toHaveCount(
+      1,
+    );
+    await expect(page.getByRole("link", { name: "120 credits" })).toHaveCount(
+      1,
+    );
   });
 });
 
@@ -200,8 +205,12 @@ test.describe("phone 390", () => {
     const switcher = header.getByRole("link", { name: /Astronomy basics/ });
     await expect(switcher).toBeVisible();
     const stats = header.getByRole("group", { name: "Your progress" });
-    await expect(stats.getByRole("link", { name: "3 day streak" })).toBeVisible();
-    await expect(stats.getByRole("link", { name: "120 credits" })).toBeVisible();
+    await expect(
+      stats.getByRole("link", { name: "3 day streak" }),
+    ).toBeVisible();
+    await expect(
+      stats.getByRole("link", { name: "120 credits" }),
+    ).toBeVisible();
     const left = (await switcher.boundingBox())!;
     const right = (await stats.boundingBox())!;
     expect(left.x).toBeLessThan(right.x);

@@ -256,8 +256,10 @@ export const ar: Record<MessageId, Message> = {
   "shell.habit": "ابنِ عادةً، درسًا تلو الآخر.",
   "shell.goal": "الهدف اليومي",
   "shell.freezes": "تجميد السلسلة",
-  "shell.freezes_held": "{held} من {cap}، يُطبَّق تلقائيًا",
-  "shell.credits_daily": "المجاني اليومي {available} من {granted}، يُعاد في {time}",
+  "shell.freezes_held": "{held} من {cap} محفوظة",
+  "shell.goal_xp": "{done} / {goal} نقطة خبرة",
+  "shell.credits_daily":
+    "المجاني اليومي {available} من {granted}، يُعاد في {time}",
   "shell.league": "الدوري",
   "shell.league_rank": "{name}، المرتبة {rank}",
   "shell.league_xp": "{xp} نقطة خبرة هذا الأسبوع",

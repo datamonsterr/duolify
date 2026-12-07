@@ -155,8 +155,12 @@ test.describe("phone 390 by 844", () => {
     await page.goto("/courses");
     await expect(page.getByRole("complementary")).toHaveCount(0);
     const header = page.locator(".shell-header");
-    await expect(header.getByRole("link", { name: "120 credits" })).toBeVisible();
-    await expect(header.getByRole("link", { name: "3 day streak" })).toBeVisible();
+    await expect(
+      header.getByRole("link", { name: "120 credits" }),
+    ).toBeVisible();
+    await expect(
+      header.getByRole("link", { name: "3 day streak" }),
+    ).toBeVisible();
     await expect(header.locator("select")).toHaveCount(0);
     await expect(header.getByRole("button")).toHaveCount(0);
   });

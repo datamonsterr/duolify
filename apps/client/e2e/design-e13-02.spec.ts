@@ -148,28 +148,33 @@ test("desktop navigation groups learning and account links and shows compact pro
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(
     nav.getByRole("group", { name: "Learning" }).getByRole("link"),
-  ).toHaveText(["Learn", "Courses", "Quick notes"]);
+  ).toHaveText([
+    "Learn",
+    "Courses",
+    "Friends",
+    "Leagues",
+    "Quick notes",
+    "Bookmarks",
+  ]);
   await expect(
     nav.getByRole("group", { name: "Account" }).getByRole("link"),
   ).toHaveText(["Credits", "Profile", "Settings"]);
   await expect(nav.getByRole("separator")).toHaveCount(1);
-  await expect(nav.locator(".nav-icon").first()).toHaveCSS(
+  // Icons take the row's text colour, not a role colour.
+  const learnLink = nav.getByRole("link", { name: "Learn", exact: true });
+  await expect(learnLink.locator(".nav-icon")).toHaveCSS(
     "color",
-    "rgb(31, 122, 13)",
+    await learnLink.evaluate((n) => getComputedStyle(n).color),
   );
 
-  // The right rail is gone: streak, XP and credits are one block under the sidebar nav.
-  await expect(
-    page.getByRole("complementary", { name: "Your progress" }),
-  ).toHaveCount(0);
-  const stats = page
-    .locator(".sidebar")
-    .getByRole("group", { name: "Your progress" });
-  await expect(stats.getByRole("link", { name: "3 day streak" })).toBeVisible();
-  await expect(
-    stats.getByRole("link", { name: "23 of 46 XP today" }),
-  ).toBeVisible();
-  await expect(stats.getByRole("link", { name: /credits$/ })).toBeVisible();
+  // From 75rem the support rail is the one home for streak, XP and credits.
+  const rail = page.getByRole("complementary", { name: "Your progress" });
+  await expect(rail.getByRole("link", { name: "3 day streak" })).toBeVisible();
+  await expect(rail.getByRole("link", { name: /Daily goal/ })).toContainText(
+    "23 / 46",
+  );
+  await expect(rail.getByRole("link", { name: /credits$/ })).toBeVisible();
+  const stats = rail;
   await expect(stats.getByText(/\$|€|£/)).toHaveCount(0);
 });
 
@@ -249,11 +254,13 @@ test("breakpoints and safe area reserve the full tab height at 200% text", async
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator(".sidebar")).toBeVisible({ visible: sidebar });
+    // Stats stay reachable at every width: header below 75rem, support rail from it.
     await expect(
       page.getByRole("group", { name: "Your progress" }),
-    ).toBeVisible({
-      visible: sidebar,
-    });
+    ).toBeVisible();
+    await expect(page.getByRole("complementary")).toHaveCount(
+      width >= 1200 ? 1 : 0,
+    );
   }
   await page.setViewportSize({ width: 320, height: 740 });
   // The responsive hook mounts mobile tabs on its media-query notification.

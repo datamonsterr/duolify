@@ -54,11 +54,17 @@ it("lists every IA destination in the sidebar in canvas order", () => {
     "bookmarks",
   ]);
   expect(ids(accountNavigation)).toEqual(["credits", "profile", "settings"]);
-  expect(new Set([...ids(learningNavigation), ...ids(accountNavigation)])).toEqual(
-    new Set(ids(navigation)),
-  );
+  expect(
+    new Set([...ids(learningNavigation), ...ids(accountNavigation)]),
+  ).toEqual(new Set(ids(navigation)));
   // Phone: five tabs, and More carries only what the tabs leave out.
-  expect(ids(mobileTabs)).toEqual(["learn", "courses", "friends", "notes", "more"]);
+  expect(ids(mobileTabs)).toEqual([
+    "learn",
+    "courses",
+    "friends",
+    "notes",
+    "more",
+  ]);
   expect(ids(moreDestinations)).toEqual([
     "leagues",
     "bookmarks",
@@ -135,9 +141,9 @@ it("shows the support rail from 75rem and the header stats below it, once", () =
   const shell = readFileSync("src/features/shell/AppShell.tsx", "utf8");
   expect(css).toContain("var(--size-rail)");
   expect(css).not.toContain("credit-shortcut");
-  expect(readFileSync("src/features/shell/AdaptiveLayouts.tsx", "utf8")).toContain(
-    "75rem",
-  );
+  expect(
+    readFileSync("src/features/shell/AdaptiveLayouts.tsx", "utf8"),
+  ).toContain("75rem");
   // One stats home per viewport: the rail replaces the header, never joins it.
   expect(shell).toMatch(/rail\s*\?\s*\(?\s*<SupportRail/);
   expect(shell).not.toContain("SidebarStats");

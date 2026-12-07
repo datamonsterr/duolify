@@ -58,9 +58,7 @@ test(
     await expect(page.getByText("+500")).toBeVisible();
     await flow.step("wallet after purchase");
     // The sidebar block reads the same wallet.
-    const stats = page
-      .locator(".sidebar")
-      .getByRole("group", { name: "Your progress" });
+    const stats = page.getByRole("group", { name: "Your progress" });
     await expect(
       stats.getByRole("link", { name: /^\d[\d,]* credits$/ }),
     ).toBeVisible();

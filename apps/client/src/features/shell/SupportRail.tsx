@@ -116,11 +116,7 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <Link
-      className="rail-card"
-      to={to}
-      onClick={() => trackNavigation(name)}
-    >
+    <Link className="rail-card" to={to} onClick={() => trackNavigation(name)}>
       <strong>{title}</strong>
       {children}
     </Link>
@@ -164,7 +160,10 @@ export function SupportRail({ revision }: { revision: string }) {
       <Card to="/streak" name="streak" title={t("shell.goal")}>
         <span className="rail-value">
           {xp.data
-            ? `${number(xp.data.daily_xp)} / ${number(xp.data.daily_goal)} XP`
+            ? t("shell.goal_xp", {
+                done: number(xp.data.daily_xp),
+                goal: number(xp.data.daily_goal),
+              })
             : DASH}
         </span>
         <progress
