@@ -5,7 +5,7 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
-pub const JUDGED: [&str; 6] = ["R2", "R4", "R5", "R6", "R7", "R8"];
+pub const JUDGED: [&str; 9] = ["R2", "R4", "R5", "R6", "R7", "R8", "R11", "R12", "R13"];
 pub const DEFAULT_JUDGE: &str = "anthropic/claude-haiku-5.5";
 
 pub fn check_family(judge: &str, generator: &str) -> Result<()> {
@@ -66,6 +66,15 @@ pub fn prompt(criterion: &str, input: &Value, output: &str) -> String {
         }
         "R8" => {
             "PASS only if at least one question retrieves a topic taught in an earlier lesson; FAIL if all questions test only the current lesson or earlier topics are unavailable."
+        }
+        "R11" => {
+            "PASS only if each concept progresses concrete example -> diagram -> rule (concreteness fading); FAIL if an abstract rule precedes its concrete example or lacks a diagram before the rule."
+        }
+        "R12" => {
+            "PASS only if the lesson gives one analogy and explicitly includes a \"where it breaks\" line; FAIL if no analogy is given or it omits where the analogy breaks."
+        }
+        "R13" => {
+            "PASS only if the lesson includes a \"rests on: A, B\" line naming the 2 to 3 foundational facts the idea depends on; FAIL if missing or fewer than 2 facts are named."
         }
         _ => "FAIL.",
     };

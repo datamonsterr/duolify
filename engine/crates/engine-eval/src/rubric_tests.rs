@@ -34,3 +34,37 @@ fn r1_prefers_lesson_plan_objective_over_stub_goal() {
         assert_eq!(static_checks(&input, &Value::Null)["R1"], expected);
     }
 }
+
+#[test]
+fn judged_includes_kr5_criteria_and_prompts_cover_concreteness_analogy_and_first_principles() {
+    for criterion in ["R11", "R12", "R13"] {
+        assert!(
+            JUDGED.contains(&criterion),
+            "JUDGED missing {criterion}: {JUDGED:?}"
+        );
+    }
+    let r11 = prompt("R11", &serde_json::json!({}), "{}");
+    let r11_lower = r11.to_lowercase();
+    assert!(
+        r11_lower.contains("concreteness fading")
+            && r11_lower.contains("concrete example")
+            && r11_lower.contains("diagram")
+            && r11_lower.contains("rule")
+            && !r11.contains("FAIL."),
+        "R11 prompt missing concreteness fading rubric: {r11}"
+    );
+    let r12 = prompt("R12", &serde_json::json!({}), "{}");
+    let r12_lower = r12.to_lowercase();
+    assert!(
+        r12_lower.contains("analogy")
+            && r12_lower.contains("where it breaks")
+            && !r12.contains("FAIL."),
+        "R12 prompt missing analogy rubric: {r12}"
+    );
+    let r13 = prompt("R13", &serde_json::json!({}), "{}");
+    let r13_lower = r13.to_lowercase();
+    assert!(
+        r13_lower.contains("rests on: a, b") && r13.contains("2 to 3") && !r13.contains("FAIL."),
+        "R13 prompt missing first-principles rubric: {r13}"
+    );
+}

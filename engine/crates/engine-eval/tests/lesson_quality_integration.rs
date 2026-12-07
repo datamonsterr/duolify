@@ -85,3 +85,52 @@ fn deterministic_checks_detect_redundancy_and_length() {
     assert_eq!(checks.get("R9"), Some(&false));
     assert_eq!(checks.get("R10"), Some(&false));
 }
+
+#[tokio::test]
+async fn kr5_judge_criteria_pass_and_fail_on_lesson_slides_with_evidence() {
+    let case = engine_eval::Case {
+        id: "lesson-kr5".into(),
+        task: "lesson_slides".into(),
+        input: json!({"goal":"Explain Ohm's law", "locale":"en"}),
+        rubric: String::new(),
+        checks: vec![],
+    };
+    let mut thresholds = Thresholds::default();
+    thresholds.quality.insert("R11".into(), 1.0);
+    thresholds.quality.insert("R12".into(), 1.0);
+    thresholds.quality.insert("R13".into(), 1.0);
+
+    let pass_runner = engine_eval::Runner::mock_with_judge_judgments(vec![
+        (
+            "lesson-kr5:R11".into(),
+            r#"{"verdict":"PASS","evidence":"Sample"}"#.into(),
+        ),
+        (
+            "lesson-kr5:R12".into(),
+            r#"{"verdict":"PASS","evidence":"Sample"}"#.into(),
+        ),
+        (
+            "lesson-kr5:R13".into(),
+            r#"{"verdict":"PASS","evidence":"Sample"}"#.into(),
+        ),
+    ]);
+    let pass_report = pass_runner
+        .run_cases(vec![case.clone()], &thresholds)
+        .await
+        .unwrap();
+    assert!(pass_report.passed);
+    assert_eq!(pass_report.results[0].quality.get("R11"), Some(&true));
+    assert_eq!(pass_report.results[0].quality.get("R12"), Some(&true));
+    assert_eq!(pass_report.results[0].quality.get("R13"), Some(&true));
+
+    let fail_runner = engine_eval::Runner::mock_with_judge_judgments(vec![(
+        "lesson-kr5:R12".into(),
+        r#"{"verdict":"FAIL","evidence":"Sample"}"#.into(),
+    )]);
+    let fail_report = fail_runner
+        .run_cases(vec![case], &thresholds)
+        .await
+        .unwrap();
+    assert!(!fail_report.passed);
+    assert_eq!(fail_report.results[0].quality.get("R12"), Some(&false));
+}
