@@ -3,7 +3,8 @@ import type { WalletResponse, ActivityItem } from "./types";
 import { PlanSummary } from "./PlanSummary";
 import { trackScreen } from "../../lib/analytics";
 import { Button } from "../design/Button";
-import { activityLabel } from "./activityLabels";
+import { activityAmount, activityLabel } from "./activityLabels";
+import { dailyReset } from "./reset";
 import { useUiPreferences } from "../design/localization/Preferences";
 import "./wallet.css";
 
@@ -25,6 +26,7 @@ export function WalletView({
   trackView = true,
 }: WalletViewProps) {
   const { number, t } = useUiPreferences();
+  const fmt = { number, t };
   useEffect(() => {
     if (trackView) {
       trackScreen("credits");
@@ -45,18 +47,9 @@ export function WalletView({
         )
       : 0;
 
-  const rawCity = dailyFree.timezone.includes("/")
-    ? dailyFree.timezone.split("/")[1].replace(/_/g, " ")
-    : dailyFree.timezone;
-  const timezoneCity = rawCity === "Ho Chi Minh" ? "Ho Chi Minh City" : rawCity;
-  const resetTime = Number.isFinite(Date.parse(dailyFree.resets_at))
-    ? new Intl.DateTimeFormat(undefined, {
-        timeZone: dailyFree.timezone,
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23",
-      }).format(new Date(dailyFree.resets_at))
-    : "Confirm after reconnect";
+  const reset = dailyReset(dailyFree);
+  const resetTime = reset.time;
+  const timezoneCity = reset.city;
 
   return (
     <div className="wallet-container">
@@ -65,7 +58,7 @@ export function WalletView({
           <div>
             <b className="wallet-banner-title">
               Paid AI features paused pending resolution ·{" "}
-              {number(wallet.source_debt)} credits source debt
+              {t("credits.count", { count: wallet.source_debt })} source debt
             </b>
             <p>
               A payment reversal exceeded unspent credits on the original
@@ -88,76 +81,97 @@ export function WalletView({
         </div>
       )}
 
+      <div className="wallet-head">
+        <Button
+          className="wallet-get-credits"
+          variant="secondary"
+          onClick={onViewOptions}
+        >
+          Get credits
+        </Button>
+      </div>
       <PlanSummary wallet={wallet} />
 
-      {/* One large figure: the available balance. */}
-      <section className="wallet-card wallet-card-available">
-        <span className="wallet-card-label">Available</span>
-        <b className="wallet-card-value wallet-figure">
-          {number(wallet.available)}
-        </b>
-        <span className="wallet-card-subtext">Daily first, then purchased</span>
-      </section>
-
-      {/* Daily meter in the credit-icon fill with the local reset time. */}
-      <section className="wallet-card">
-        <div className="wallet-daily-head">
-          <span className="wallet-card-label">
-            {dailyFree.granted} daily free credits
-          </span>
+      <div className="wallet-columns">
+        {/* One large figure: the available balance. */}
+        <section className="wallet-card wallet-card-available">
+          <span className="wallet-card-label">Available</span>
+          <b className="wallet-card-value wallet-figure">
+            {number(wallet.available)}
+          </b>
           <span className="wallet-card-subtext">
-            {dailyFree.available} / {dailyFree.granted}
+            Daily first, then purchased
           </span>
-        </div>
-        <div className="wallet-meter-container">
-          <div
-            role="meter"
-            aria-label="Daily free credits"
-            aria-valuenow={dailyFree.available}
-            aria-valuemin={0}
-            aria-valuemax={dailyFree.granted}
-            className="wallet-meter-fill"
-            style={{ width: `${meterPercent}%` }}
-          />
-        </div>
-        <span className="wallet-card-subtext">
-          {isExhausted
-            ? "Used for today"
-            : "Resets " + resetTime + " " + timezoneCity}
-        </span>
-      </section>
+        </section>
 
-      {/* Purchased and subscription balances do not prove active entitlements. */}
-      <dl className="wallet-rows">
-        <div className="wallet-row">
-          <dt>Purchased</dt>
-          <dd>{number(wallet.purchased)}</dd>
-          <dd className="wallet-row-note">Never expire</dd>
-        </div>
-        <div className="wallet-row">
-          <dt>Held for lessons</dt>
-          <dd>{number(wallet.reserved)}</dd>
-          <dd className="wallet-row-note">
-            {wallet.reserved > 0
-              ? wallet.reserved_note ||
-                `${wallet.reserved} reserved for a lesson being prepared`
-              : "Nothing held"}
-          </dd>
-        </div>
-        <div className="wallet-row">
-          <dt>Subscription</dt>
-          <dd>
-            {wallet.subscription > 0 ? number(wallet.subscription) : "None"}
-          </dd>
-          <dd className="wallet-row-note">Issued credits never expire</dd>
-        </div>
-        {wallet.check_in != null && (
-          <div className="wallet-row">
-            <dt>{t("checkin.source")}</dt>
-            <dd>{number(wallet.check_in)}</dd>
+        {/* Daily meter in the credit-icon fill with the local reset time. */}
+        <section className="wallet-card">
+          <div className="wallet-daily-head">
+            <span className="wallet-card-label">
+              {t("wallet.daily_label", { count: dailyFree.granted })}
+            </span>
+            {dailyFree.granted > 0 && (
+              <span className="wallet-card-subtext">
+                {dailyFree.available} / {dailyFree.granted}
+              </span>
+            )}
           </div>
-        )}
-      </dl>
+          {dailyFree.granted > 0 ? (
+            <div
+              role="meter"
+              aria-label="Daily free credits"
+              aria-valuenow={dailyFree.available}
+              aria-valuemin={0}
+              aria-valuemax={dailyFree.granted}
+              className="wallet-meter-container"
+            >
+              <div
+                className="wallet-meter-fill"
+                style={{ width: `${meterPercent}%` }}
+              />
+            </div>
+          ) : (
+            <span className="wallet-card-subtext">
+              No daily free credits today
+            </span>
+          )}
+          <span className="wallet-card-subtext">
+            {isExhausted ? "Used for today" : reset.line}
+          </span>
+        </section>
+
+        {/* Purchased and subscription balances do not prove active entitlements. */}
+        <dl className="wallet-rows">
+          <div className="wallet-row">
+            <dt>Purchased</dt>
+            <dd>{number(wallet.purchased)}</dd>
+            <dd className="wallet-row-note">Never expires</dd>
+          </div>
+          <div className="wallet-row">
+            <dt>Held for lessons</dt>
+            <dd>{number(wallet.reserved)}</dd>
+            <dd className="wallet-row-note">
+              {wallet.reserved > 0
+                ? wallet.reserved_note ||
+                  t("wallet.reserved_note", { count: wallet.reserved })
+                : "Nothing held"}
+            </dd>
+          </div>
+          <div className="wallet-row">
+            <dt>Subscription</dt>
+            <dd>
+              {wallet.subscription > 0 ? number(wallet.subscription) : "None"}
+            </dd>
+            <dd className="wallet-row-note">Issued credits never expire</dd>
+          </div>
+          {wallet.check_in != null && (
+            <div className="wallet-row">
+              <dt>{t("wallet.check_in")}</dt>
+              <dd>{number(wallet.check_in)}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
 
       {/* Helper Guidance Text */}
       <p className="wallet-reset-info">
@@ -225,7 +239,9 @@ export function WalletView({
 
       {/* Recent Activity Card */}
       <div className="wallet-activity-card">
-        <h3 className="wallet-activity-title">Recent activity</h3>
+        <h3 id="wallet-activity-title" className="wallet-activity-title">
+          Recent activity
+        </h3>
 
         {wallet.recent_activity.length === 0 ? (
           <div className="wallet-activity-empty">
@@ -242,56 +258,62 @@ export function WalletView({
               Balances and reservations appear here when your wallet is
               connected.
             </p>
-            <Button variant="primary" onClick={onViewOptions}>
+            <Button variant="secondary" onClick={onViewOptions}>
               See packs and plans
             </Button>
           </div>
         ) : (
           <>
-            <div className="wallet-activity-header">
-              <span>Date</span>
-              <span>Activity</span>
-              <span>From</span>
-              <span style={{ textAlign: "right" }}>Amount</span>
-            </div>
-
-            {wallet.recent_activity.map((item: ActivityItem) => {
-              const amountClass = item.amount_display.includes("held")
-                ? "wallet-amount-held"
-                : item.amount > 0
-                  ? "wallet-amount-positive"
-                  : "wallet-amount-negative";
-
-              const { activity, detail, source } = activityLabel(item);
-              return (
-                <div
-                  key={item.id}
-                  className="wallet-activity-row"
-                  data-testid="wallet-activity-row"
-                >
-                  <div>
-                    <span>{item.date}</span>
-                  </div>
-                  <div>
-                    <span>{activity}</span>
-                    {detail && (
-                      <span
-                        className="wallet-activity-meta"
-                        style={{ display: "block" }}
-                      >
-                        {detail}
-                      </span>
-                    )}
-                  </div>
-                  <div className="wallet-activity-meta">
-                    <span>{source}</span>
-                  </div>
-                  <div className={amountClass}>
-                    <span>{item.amount_display}</span>
-                  </div>
-                </div>
-              );
-            })}
+            <table
+              className="wallet-activity"
+              aria-labelledby="wallet-activity-title"
+            >
+              <thead>
+                <tr className="wallet-activity-header">
+                  <th scope="col">Date</th>
+                  <th scope="col">Activity</th>
+                  <th scope="col">From</th>
+                  <th scope="col" className="wallet-activity-amount-head">
+                    Amount
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {wallet.recent_activity.map((item: ActivityItem) => {
+                  const amountClass =
+                    item.kind === "reserve"
+                      ? "wallet-amount-held"
+                      : item.amount > 0
+                        ? "wallet-amount-positive"
+                        : "wallet-amount-negative";
+                  const { activity, detail, source } = activityLabel(item, fmt);
+                  return (
+                    <tr
+                      key={item.id}
+                      className="wallet-activity-row"
+                      data-testid="wallet-activity-row"
+                    >
+                      <td>{item.date}</td>
+                      <td>
+                        <span>{activity}</span>
+                        {detail && (
+                          <span
+                            className="wallet-activity-meta"
+                            style={{ display: "block" }}
+                          >
+                            {detail}
+                          </span>
+                        )}
+                      </td>
+                      <td className="wallet-activity-meta">{source}</td>
+                      <td className={amountClass}>
+                        <bdi dir="ltr">{activityAmount(item, fmt)}</bdi>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </>
         )}
 

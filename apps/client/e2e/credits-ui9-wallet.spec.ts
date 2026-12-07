@@ -1,3 +1,4 @@
+import type { APIRequestContext, Page } from "@playwright/test";
 import { expect, test } from "./accounts-fixture";
 import { apiBase } from "./servers";
 
@@ -67,32 +68,64 @@ test.beforeEach(async ({ page, request }) => {
   );
 });
 
+// Text a learner sees: the page text with every "Pricing details" body removed.
+async function learnerText(page: Page) {
+  return page.getByRole("main").evaluate((main) => {
+    const copy = main.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("details").forEach((d) => {
+      const summary = d.querySelector("summary")?.textContent ?? "";
+      d.replaceWith(document.createTextNode(summary));
+    });
+    return (copy.textContent ?? "").replace(/\s+/g, " ");
+  });
+}
+async function expectNoLeaks(page: Page, request: APIRequestContext) {
+  const text = await learnerText(page);
+  const { version } = await (await request.get(apiBase + "/v1/pricing")).json();
+  for (const leak of [
+    version,
+    "usd-owner-replan-baseline",
+    UUID,
+    ":content:164",
+  ])
+    expect(text).not.toContain(leak);
+  expect(text).not.toMatch(/[0-9a-f]{8}-/i);
+  expect(text).not.toMatch(/\b[a-z]+(?:-[a-z0-9]+)*-\d{4}-\d{2}-\d{2}\b/);
+}
+
 for (const width of [1280, 390]) {
-  test(`E22 UI-9 wallet is plain at ${width}px`, async ({ page }) => {
+  test(`E22 UI-9 wallet is plain at ${width}px`, async ({ page, request }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/credits");
     const main = page.getByRole("main");
     await expect(main.locator(".wallet-figure")).toHaveCount(1);
     await expect(main.locator(".wallet-figure")).toContainText("226");
-    await expect(
-      page.getByRole("meter", { name: "Daily free credits" }),
-    ).toBeVisible();
+    const meter = page.getByRole("meter", { name: "Daily free credits" });
+    await expect(meter).toBeVisible();
     await expect(page.getByText("28 / 46")).toBeVisible();
+    await expect(main.getByText("Check-in credits")).toBeVisible();
+    await expect(main.getByText("Never expires")).toBeVisible();
 
-    // Activity rows use N4 labels, never ids; the source is right for check-ins.
+    // Activity is a real table: N4 labels, ids never shown, check-ins are not "Purchased".
+    const table = page.getByRole("table", { name: "Recent activity" });
+    await expect(table.getByRole("columnheader")).toHaveText([
+      "Date",
+      "Activity",
+      "From",
+      "Amount",
+    ]);
     const rows = page.getByTestId("wallet-activity-row");
     await expect(rows).toHaveCount(4);
-    await expect(rows.nth(1)).toContainText("Reserved · Lesson");
+    await expect(rows.nth(0)).toContainText("Credits used");
+    await expect(rows.nth(1)).toContainText("Reserved · AI action");
     await expect(rows.nth(1)).toContainText("−90 held");
     await expect(rows.nth(2)).toContainText("Daily check-in");
     await expect(rows.nth(2)).toContainText("Check-in");
     await expect(rows.nth(2)).not.toContainText("Purchased");
     await expect(rows.nth(3)).toContainText("Credit pack · 500");
-    const text = (await main.innerText()).replace(/\s+/g, " ");
-    expect(text).not.toMatch(/[0-9a-f]{8}-/i);
-    expect(text).not.toMatch(/:content:|usd-[a-z]+-\d{4}/);
+    await expectNoLeaks(page, request);
 
-    // Tabs stay on one row.
+    // Segmented control stays on one row.
     const tabs = page
       .getByRole("navigation", { name: "Credit views" })
       .getByRole("button");
@@ -102,22 +135,43 @@ for (const width of [1280, 390]) {
     );
     expect(new Set(tops).size).toBe(1);
 
-    // The pricing version lives in the disclosure.
+    if (width >= 768) {
+      // Desktop: Available, daily meter and rows in three columns; Get credits at the top right.
+      const lefts = await main
+        .locator(".wallet-columns > *")
+        .evaluateAll((els) =>
+          els.map((e) => Math.round(e.getBoundingClientRect().left)),
+        );
+      expect(new Set(lefts).size).toBe(3);
+      const get = main.getByRole("button", { name: "Get credits" });
+      const box = (await get.boundingBox())!;
+      expect(box.x + box.width).toBeGreaterThan(width - 120);
+    }
+
+    // The disclosure is closed, opens from the keyboard and shows the version.
     const details = main
       .locator("details", { hasText: "Pricing details" })
-      .first();
-    await expect(details.locator("summary")).toHaveText("Pricing details");
-    await expect(details).not.toContainText(/^$/);
-    await details.locator("summary").click();
+      .last();
+    await expect(details).not.toHaveAttribute("open", "");
+    await details.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await expect(details).toHaveAttribute("open", "");
     await expect(details).toContainText(/Approved pricing · /);
+    await page.keyboard.press("Enter");
+    await expect(details).not.toHaveAttribute("open", "");
   });
 }
 
-test("E22 UI-9 shop fires pricing_version_exposed and keeps the unavailable checkout state", async ({
+test("E22 UI-9 shop: plain panel, exposure event, disclosure under the offers, dashed checkout", async ({
   page,
+  request,
 }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/credits");
+  const walletReset = await page
+    .getByText(/^Resets \d\d:\d\d /)
+    .first()
+    .innerText();
   await page.getByRole("button", { name: "Shop" }).click();
   await expect(
     page.getByRole("heading", { name: "Make room for your next idea." }),
@@ -128,10 +182,27 @@ test("E22 UI-9 shop fires pricing_version_exposed and keeps the unavailable chec
     ),
   );
   expect(exposed.length).toBeGreaterThan(0);
+
+  const panel = page.locator(".pricing-credit");
+  await expect(panel).toContainText("Current balance: 226");
+  await expect(panel).toContainText(walletReset);
+  await expect(panel).toContainText(
+    "Daily credits pay for notes and tutor chat",
+  );
+  for (const ops of [/eligible for/i, /Permitted channel/i, /illustrative/i])
+    await expect(panel).not.toContainText(ops);
+
+  const offers = page.locator("fieldset.pricing-offers");
+  await expect(offers.locator("details")).toHaveCount(0);
+  const details = page.locator("fieldset.pricing-offers + details");
+  await expect(details).toHaveCount(1);
+  await expect(details).not.toHaveAttribute("open", "");
+  await expectNoLeaks(page, request);
+  await details.locator("summary").click();
+  await expect(details).toContainText("Permitted channel");
+
   const live = page.getByRole("button", { name: "Checkout unavailable" });
   await expect(live).toBeDisabled();
   await expect(live).toHaveAttribute("data-unavailable");
   await expect(page.locator("#sale-requirements")).toBeVisible();
-  const main = (await page.getByRole("main").innerText()).replace(/\s+/g, " ");
-  expect(main).not.toMatch(/usd-[a-z-]+-\d{4}-\d{2}-\d{2}/);
 });

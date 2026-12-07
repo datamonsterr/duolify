@@ -47,7 +47,7 @@ for (const width of [1280, 390, 320]) {
       await options.focus();
       await page.keyboard.press("Enter");
     } else await options.tap();
-    await expect(page.getByText(/Next local reset:/)).toBeVisible();
+    await expect(page.getByText(/^Resets \d\d:\d\d /)).toBeVisible();
     await expect(
       page.getByText(/Daily free credits cannot fund this action/),
     ).toBeVisible();

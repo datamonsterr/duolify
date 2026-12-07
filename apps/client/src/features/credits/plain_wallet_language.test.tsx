@@ -124,8 +124,18 @@ function outsideDetails(root: HTMLElement) {
   });
   return copy.textContent ?? "";
 }
+const EXACT = [
+  UUID,
+  "6f138569",
+  approved.version,
+  "ent-2026-11-08",
+  "next-usd-2026-12-01",
+  "usd-owner-replan-baseline",
+  ":content:164",
+];
 function expectNoDeny(root: HTMLElement) {
   const text = outsideDetails(root);
+  for (const exact of EXACT) expect(text).not.toContain(exact);
   for (const re of DENY) expect(text).not.toMatch(re);
 }
 
@@ -169,7 +179,7 @@ beforeEach(() => {
 describe("wallet in plain money language", () => {
   it("shows one available figure, a daily meter and rows, not four equal cards", async () => {
     const { container } = view();
-    await screen.findByText("Check-in Credits");
+    await screen.findByText("Check-in credits");
     const main = container;
     expect(main.querySelectorAll(".wallet-figure")).toHaveLength(1);
     expect(within(main).getByText("226")).toBeVisible();
@@ -187,6 +197,116 @@ describe("wallet in plain money language", () => {
     expect(
       screen.queryByRole("button", { name: "View credit options" }),
     ).toBeNull();
+    expect(screen.getByText("Never expires")).toBeVisible();
+  });
+
+  it("offers one violet Get credits action that opens the shop", async () => {
+    view();
+    await screen.findByText("Check-in credits");
+    const get = screen.getByRole("button", { name: "Get credits" });
+    expect(get).toHaveClass("wallet-get-credits");
+    fireEvent.click(get);
+    expect(await screen.findByRole("radio", { name: /Try/ })).toBeVisible();
+  });
+
+  it("renders activity as a table with header and cell association", async () => {
+    view();
+    await screen.findByText("Daily check-in");
+    const table = screen.getByRole("table", { name: "Recent activity" });
+    const heads = within(table)
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    expect(heads).toEqual(["Date", "Activity", "From", "Amount"]);
+    const rows = within(table).getAllByTestId("wallet-activity-row");
+    expect(rows).toHaveLength(6);
+    expect(within(rows[1]).getAllByRole("cell")).toHaveLength(4);
+    const held = within(rows[1]).getByText("−90 held");
+    expect(held.closest("bdi")).not.toBeNull();
+    expect(held.closest("td")).toHaveClass("wallet-amount-held");
+  });
+
+  it("puts meter semantics on the whole track and states when there is no daily allowance", async () => {
+    const { unmount } = view();
+    await screen.findByText("Check-in credits");
+    const meter = screen.getByRole("meter", { name: "Daily free credits" });
+    expect(meter).toHaveClass("wallet-meter-container");
+    expect(meter.querySelector(".wallet-meter-fill")).not.toBeNull();
+    unmount();
+    vi.mocked(session.request).mockResolvedValue({
+      ...wallet,
+      daily_free: { ...wallet.daily_free, available: 0, granted: 0 },
+    });
+    view();
+    await screen.findByText("Check-in credits");
+    expect(screen.queryByRole("meter")).toBeNull();
+    expect(screen.getByText("No daily free credits today")).toBeVisible();
+  });
+
+  it("uses small segmented controls for views and offer types", async () => {
+    const { container } = view();
+    await screen.findByText("Check-in credits");
+    expect(
+      container.querySelector(".pricing-seg[aria-label='Credit views']"),
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+    await screen.findByRole("radio", { name: /Try/ });
+    expect(
+      container.querySelector(".pricing-seg[aria-label='Offer type']"),
+    ).not.toBeNull();
+  });
+
+  it("keeps the shop info panel to balance, one reset line and one plain line", async () => {
+    const { container } = view();
+    await screen.findByText("Check-in credits");
+    const walletReset = screen.getAllByText(/^Resets \d\d:\d\d /)[0]
+      .textContent as string;
+    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+    await screen.findByRole("radio", { name: /Try/ });
+    const panel = container.querySelector(".pricing-credit") as HTMLElement;
+    expect(panel.querySelectorAll("p")).toHaveLength(3);
+    expect(panel).toHaveTextContent("Current balance: 226");
+    expect(panel).toHaveTextContent(walletReset);
+    expect(panel).toHaveTextContent(
+      "Daily credits pay for notes and tutor chat",
+    );
+    for (const ops of [
+      /eligible for/i,
+      /Permitted channel/i,
+      /illustrative/i,
+      /tutor short/i,
+    ])
+      expect(panel.textContent).not.toMatch(ops);
+    // Channel and preview status moved behind Pricing details.
+    const offers = container.querySelector(
+      "fieldset.pricing-offers",
+    ) as HTMLElement;
+    expect(offers.nextElementSibling?.textContent).toMatch(/Permitted channel/);
+  });
+
+  it("lists each offer's version in one closed disclosure directly under its offer cards", async () => {
+    const { container } = view();
+    await screen.findByText("Check-in credits");
+    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+    await screen.findByRole("radio", { name: /Try/ });
+    const offers = container.querySelector(
+      "fieldset.pricing-offers",
+    ) as HTMLElement;
+    const details = offers.nextElementSibling as HTMLDetailsElement;
+    expect(details.tagName).toBe("DETAILS");
+    expect(details).not.toHaveAttribute("open");
+    expect(offers.querySelector("details")).toBeNull();
+    for (const pack of approved.packs)
+      expect(details).toHaveTextContent(`${pack.name} · ${approved.version}`);
+    fireEvent.click(screen.getByRole("button", { name: "Plans" }));
+    const plans = container.querySelector(
+      "fieldset.pricing-offers",
+    ) as HTMLElement;
+    const planDetails = plans.nextElementSibling as HTMLElement;
+    expect(planDetails.tagName).toBe("DETAILS");
+    for (const plan of approved.plans)
+      expect(planDetails).toHaveTextContent(
+        `${plan.name} · ${approved.version}`,
+      );
   });
 
   it("maps every activity row to learner copy and the right source (check-in, purchase, subscription)", async () => {
@@ -194,8 +314,8 @@ describe("wallet in plain money language", () => {
     await screen.findByText("Daily check-in");
     const rows = screen.getAllByTestId("wallet-activity-row");
     const text = (i: number) => rows[i].textContent ?? "";
-    expect(text(0)).toContain("Lesson");
-    expect(text(1)).toContain("Reserved · Lesson");
+    expect(text(0)).toContain("Credits used");
+    expect(text(1)).toContain("Reserved · AI action");
     expect(text(1)).toContain("−90 held");
     expect(text(2)).toContain("Daily check-in");
     expect(text(2)).toContain("Check-in");

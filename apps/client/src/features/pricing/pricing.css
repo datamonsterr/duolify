@@ -214,15 +214,60 @@
 .pricing-details-body p {
   margin: 0;
 }
-/* Wallet / Shop / Costs stay on one row, even at 390px. */
-.pricing-toolbar .pricing-nav[aria-label="Credit views"] {
-  flex: 1 1 auto;
-  flex-wrap: nowrap;
+/* Small segmented control (as on My courses): Wallet / Shop / Costs and Packs / Plans stay on one row. */
+.pricing-seg {
+  display: flex;
+  flex: 0 1 auto;
   min-inline-size: 0;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--raised);
 }
-.pricing-nav[aria-label="Credit views"] .duo-button {
+.pricing-toolbar .pricing-seg {
+  flex: 1 1 auto;
+}
+.pricing .pricing-seg-item {
   flex: 1 1 0;
   min-inline-size: 0;
-  justify-content: center;
-  padding-inline: var(--space-2);
+  min-block-size: var(--size-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-md) - var(--space-1));
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pricing .pricing-seg-item[aria-current],
+.pricing .pricing-seg-item[aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: var(--weight-heavy);
+}
+.pricing-details summary {
+  list-style: none;
+}
+.pricing-details summary::-webkit-details-marker {
+  display: none;
+}
+.pricing-details summary::before {
+  content: "";
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  margin-inline-end: var(--space-2);
+  border-inline-end: 2px solid currentcolor;
+  border-block-end: 2px solid currentcolor;
+  transform: rotate(-45deg);
+}
+.pricing-details[open] summary::before {
+  transform: rotate(45deg);
+}
+:dir(rtl) .pricing-details summary::before {
+  transform: rotate(135deg);
+}
+:dir(rtl) .pricing-details[open] summary::before {
+  transform: rotate(45deg);
 }

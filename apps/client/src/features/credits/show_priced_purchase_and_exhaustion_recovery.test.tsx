@@ -207,7 +207,10 @@ it("disables external purchase controls for native platforms", async () => {
   expect(
     screen.getByRole("button", { name: "Preview checkout" }),
   ).toBeDisabled();
-  expect(screen.getByText(/Native store purchases unavailable/)).toBeVisible();
+  // The store note lives behind Pricing details; the unavailable checkout explains itself.
+  expect(
+    screen.getByText(/Native store purchases unavailable/),
+  ).toBeInTheDocument();
   expect(
     screen.queryByRole("link", { name: /checkout/i }),
   ).not.toBeInTheDocument();

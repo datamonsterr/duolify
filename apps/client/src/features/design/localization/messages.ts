@@ -67,6 +67,16 @@ export const en = {
     "Bank cap reached ({cap}). Current balance: {balance} Credits.",
   "checkin.source": "Check-in Credits",
   "pricing.details": "Pricing details",
+  "wallet.check_in": "Check-in credits",
+  "wallet.held": { one: "{count} held", other: "{count} held" },
+  "wallet.daily_label": {
+    one: "{count} daily free credit",
+    other: "{count} daily free credits",
+  },
+  "wallet.reserved_note": {
+    one: "{count} credit reserved for a lesson being prepared",
+    other: "{count} credits reserved for a lesson being prepared",
+  },
   "outline.default_goal": "Describe what you learned.",
   "outline.goal_for": "Goal for {name}",
   "outline.goal_error": "Enter a lesson goal.",

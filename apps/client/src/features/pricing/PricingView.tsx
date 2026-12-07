@@ -9,6 +9,7 @@ import { QuotePanel } from "./QuotePanel";
 import { PricingDetails } from "./PricingDetails";
 import { pricingQueryOptions } from "./query";
 import { Button } from "../design/Button";
+import { dailyReset } from "../credits/reset";
 import { StatIcon } from "../design/StatIcon";
 import { WalletView } from "../credits/WalletView";
 import { PlanSummary } from "../credits/PlanSummary";
@@ -172,24 +173,43 @@ export function PricingView() {
       setCheckoutBusy(false);
     }
   }
-  const pricingDetails = c && (
-    <PricingDetails>
-      <p>
-        Approved pricing · {c.version} · Effective{" "}
-        {date(new Date(c.effective_from), "UTC")} (UTC)
-      </p>
-      {c.next_scheduled && (
+  const reset = dailyReset(activeWallet.daily_free);
+  // Support-only facts live behind "Pricing details": the catalogue version, each offer's
+  // version and the channel/preview status.
+  const pricingDetails = (
+    group: "wallet" | "shop" | "costs",
+    offers: { name: string }[] = [],
+  ) =>
+    c && (
+      <PricingDetails>
         <p>
-          Next catalogue: {c.next_scheduled.version} ·{" "}
-          {date(
-            new Date(c.next_scheduled.effective_from),
-            Intl.DateTimeFormat().resolvedOptions().timeZone,
-            { dateStyle: "medium", timeStyle: "short" },
-          )}
+          Approved pricing · {c.version} · Effective{" "}
+          {date(new Date(c.effective_from), "UTC")} (UTC)
         </p>
-      )}
-    </PricingDetails>
-  );
+        {offers.map((offer) => (
+          <p key={offer.name}>
+            {offer.name} · {c.version}
+          </p>
+        ))}
+        {c.next_scheduled && (
+          <p>
+            Next catalogue: {c.next_scheduled.version} ·{" "}
+            {date(
+              new Date(c.next_scheduled.effective_from),
+              Intl.DateTimeFormat().resolvedOptions().timeZone,
+              { dateStyle: "medium", timeStyle: "short" },
+            )}
+          </p>
+        )}
+        {group === "shop" && (
+          <p>
+            {native
+              ? "Native store purchases unavailable until verified store billing is configured. No external checkout is offered."
+              : "Permitted channel: web/desktop illustrative preview. Live payment channels are not enabled."}
+          </p>
+        )}
+      </PricingDetails>
+    );
   return (
     <section className="pricing" aria-labelledby="pricing-heading">
       <h1 id="pricing-heading" ref={heading} tabIndex={-1}>
@@ -237,16 +257,18 @@ export function PricingView() {
           </div>
         )}
         <div className="pricing-toolbar">
-          <nav aria-label="Credit views" className="pricing-nav">
-            <Button
-              variant="quiet"
+          <nav aria-label="Credit views" className="pricing-seg">
+            <button
+              type="button"
+              className="pricing-seg-item"
               aria-current={surface === "wallet" ? "page" : undefined}
               onClick={() => navigate("wallet")}
             >
               {messages.wallet}
-            </Button>
-            <Button
-              variant="quiet"
+            </button>
+            <button
+              type="button"
+              className="pricing-seg-item"
               aria-current={
                 surface === "pack_list" || surface === "plan_list"
                   ? "page"
@@ -255,14 +277,15 @@ export function PricingView() {
               onClick={() => navigate("pack_list")}
             >
               {messages.browse}
-            </Button>
-            <Button
-              variant="quiet"
+            </button>
+            <button
+              type="button"
+              className="pricing-seg-item"
               aria-current={surface === "quote" ? "page" : undefined}
               onClick={() => navigate("quote")}
             >
               {messages.creation}
-            </Button>
+            </button>
           </nav>
           <Button
             variant="quiet"
@@ -297,7 +320,7 @@ export function PricingView() {
                 trackView={false}
               />
             )}
-            {surface === "wallet" && pricingDetails}
+            {surface === "wallet" && pricingDetails("wallet")}
             {(surface === "pack_list" || surface === "plan_list") && (
               <>
                 <h2>Make room for your next idea.</h2>
@@ -320,43 +343,12 @@ export function PricingView() {
                     {recoveryQuote &&
                       ` · Action needs up to ${formatCredits(recoveryQuote.content_ceiling + recoveryQuote.audio_ceiling)} credits`}
                   </p>
-                  <p>Your saved lessons and notes stay available.</p>
-                  {recoveryQuote && (
-                    <p>
-                      Action quote expires:{" "}
-                      {date(
-                        new Date(recoveryQuote.expires_at),
-                        activeWallet.daily_free.timezone,
-                        { dateStyle: "medium", timeStyle: "short" },
-                      )}
-                      . Renew an expired quote and review before resuming.
-                    </p>
-                  )}
-                  <p>
-                    Next local reset:{" "}
-                    {activeWallet.daily_free.resets_at
-                      ? date(
-                          new Date(activeWallet.daily_free.resets_at),
-                          activeWallet.daily_free.timezone,
-                          { dateStyle: "medium", timeStyle: "short" },
-                        )
-                      : "Connect to confirm"}{" "}
-                    · {activeWallet.daily_free.timezone}
-                  </p>
+                  <p>{reset.line}</p>
                   <p>
                     {recoveryQuote && !recoveryQuote.daily_free_eligible
                       ? "Daily free credits cannot fund this action. "
                       : ""}
-                    Daily free credits are eligible for:{" "}
-                    {c.daily_free.eligible_actions
-                      .map((action) => action.replace(/_/g, " "))
-                      .join(", ")}
-                    . Spent first; unused daily credits expire at local day end.
-                  </p>
-                  <p>
-                    {native
-                      ? "Native store purchases unavailable until verified store billing is configured. No external checkout is offered."
-                      : "Permitted channel: web/desktop illustrative preview. Live payment channels are not enabled."}
+                    Daily credits pay for notes and tutor chat
                   </p>
                 </div>
                 <Button
@@ -368,21 +360,23 @@ export function PricingView() {
                 >
                   Back to saved work
                 </Button>
-                <div className="pricing-nav" aria-label="Offer type">
-                  <Button
-                    variant="quiet"
+                <div className="pricing-seg" aria-label="Offer type">
+                  <button
+                    type="button"
+                    className="pricing-seg-item"
                     aria-pressed={surface === "pack_list"}
                     onClick={() => navigate("pack_list")}
                   >
                     {messages.packs}
-                  </Button>
-                  <Button
-                    variant="quiet"
+                  </button>
+                  <button
+                    type="button"
+                    className="pricing-seg-item"
                     aria-pressed={surface === "plan_list"}
                     onClick={() => navigate("plan_list")}
                   >
                     {messages.plans}
-                  </Button>
+                  </button>
                 </div>
                 {surface === "plan_list" && (
                   <fieldset className="pricing-period">
@@ -475,7 +469,10 @@ export function PricingView() {
                         </label>
                       ))}
                 </fieldset>
-                {pricingDetails}
+                {pricingDetails(
+                  "shop",
+                  surface === "pack_list" ? c.packs : c.plans,
+                )}
                 {!!activeWallet.source_debt && activeWallet.source_debt > 0 && (
                   <p role="status" className="pricing-debt-note">
                     Paid AI features are paused pending resolution of a payment
@@ -631,7 +628,7 @@ export function PricingView() {
                     </div>
                   ))}
                 </dl>
-                {pricingDetails}
+                {pricingDetails("costs")}
                 <p>{messages.readonly}</p>
                 <Button onClick={() => navigate("pack_list")}>
                   Review packs and plans

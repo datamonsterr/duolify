@@ -32,7 +32,7 @@ test(
     await expect(
       page
         .locator(".wallet-row")
-        .filter({ hasText: /^Check-in Credits\s*\d[\d,]*$/ }),
+        .filter({ hasText: /^Check-in credits\s*\d[\d,]*$/ }),
     ).toBeVisible();
     await expect(page.getByText("+500")).toHaveCount(0);
     await flow.step("wallet of a new learner after the first check-in");

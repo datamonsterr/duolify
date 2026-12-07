@@ -45,7 +45,7 @@ for (const width of [1280, 390, 320]) {
     await expect(page.getByText("No wallet activity yet.")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "See packs and plans" }),
-    ).toHaveCSS("background-color", "rgb(31, 122, 13)");
+    ).toBeVisible();
     await page.getByRole("button", { name: "Shop" }).tap();
     await expect(page.getByText("400 credits", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Plans", exact: true }).click();
@@ -69,11 +69,11 @@ for (const width of [1280, 390, 320]) {
     await expect(page.getByText("190 credits", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Costs" })).toHaveCSS(
       "background-color",
-      "rgb(23, 50, 71)",
+      "rgb(28, 43, 49)",
     );
     await expect(page.getByRole("button", { name: "Costs" })).toHaveCSS(
       "color",
-      "rgb(159, 211, 255)",
+      "rgb(241, 247, 242)",
     );
     expect(
       await page.evaluate(

@@ -33,7 +33,7 @@ test(
     await expect(
       page
         .locator(".wallet-row")
-        .filter({ hasText: /^Check-in Credits\s*\d[\d,]*$/ }),
+        .filter({ hasText: /^Check-in credits\s*\d[\d,]*$/ }),
     ).toBeVisible();
     // A second open the same day grants nothing and shows no toast.
     await page.waitForLoadState("networkidle").catch(() => {});
