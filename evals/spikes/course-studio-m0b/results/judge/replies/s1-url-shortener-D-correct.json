@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "Edge labels are mismatched and missing: the edge from API Server to Cache is labeled 'cache miss' instead of 'warm cache'."}
+```

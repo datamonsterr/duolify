@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "The x-axis tick label at -1 overlaps heavily with the y-axis tick marks and labels, causing garbled text."}
+```

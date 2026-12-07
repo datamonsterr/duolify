@@ -1,0 +1,9 @@
+direction: down
+client: "Client" { shape: person; style.fill: "#e8efff" }
+gateway: "API Gateway" { shape: hexagon; style.fill: "#eaf6ff" }
+redis: "Redis Counter" { shape: cylinder; style.fill: "#fff3c4" }
+svc: "Service" { shape: rectangle; style.fill: "#ffffff" }
+client -> gateway: "request"
+gateway -> redis: "check bucket"
+gateway -> svc: "forward"
+gateway -> client: "429"

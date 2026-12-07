@@ -1,0 +1,14 @@
+direction: right
+client: "Client" { shape: person; style.fill: "#e8efff" }
+api: "API Server" { shape: rectangle; style.fill: "#ffffff" }
+idgen: "ID Generator" { shape: rectangle; style.fill: "#ffffff" }
+db: "Database" { shape: cylinder; style.fill: "#fde7d9" }
+cache: "Cache" { shape: cylinder; style.fill: "#fff3c4" }
+redirect: "Redirect Service" { shape: rectangle; style.fill: "#ffffff" }
+client -> api: "POST /shorten"
+api -> idgen: "get ID"
+api -> db: "save mapping"
+api -> cache: "warm cache"
+client -> redirect: "GET short URL"
+redirect -> cache: "cache lookup"
+redirect -> db: "cache miss"

@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "The 'fill cache' arrow overlaps with the application box and has overlapping bidirectional arrowheads creating a broken shape."}
+```

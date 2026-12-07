@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "Labels 'cache miss' and 'warm cache' collide and overlap heavily across intersecting edges, degrading visual cleanliness."}
+```

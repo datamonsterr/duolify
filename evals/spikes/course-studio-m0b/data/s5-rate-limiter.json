@@ -1,0 +1,77 @@
+{
+ "title": "Rate Limiting with Token Bucket",
+ "nodes": [
+  {
+   "id": "client",
+   "label": "Client",
+   "kind": "client"
+  },
+  {
+   "id": "gateway",
+   "label": "API Gateway",
+   "kind": "gateway"
+  },
+  {
+   "id": "redis",
+   "label": "Redis Counter",
+   "kind": "cache"
+  },
+  {
+   "id": "svc",
+   "label": "Service",
+   "kind": "service"
+  }
+ ],
+ "edges": [
+  {
+   "from": "client",
+   "to": "gateway",
+   "label": "request"
+  },
+  {
+   "from": "gateway",
+   "to": "redis",
+   "label": "check bucket"
+  },
+  {
+   "from": "gateway",
+   "to": "svc",
+   "label": "forward"
+  },
+  {
+   "from": "gateway",
+   "to": "client",
+   "label": "429"
+  }
+ ],
+ "steps": [
+  {
+   "say": "A client sends a request to the API gateway.",
+   "show": [
+    "client",
+    "gateway",
+    "client->gateway"
+   ]
+  },
+  {
+   "say": "The gateway consults a token-bucket counter stored in Redis.",
+   "show": [
+    "redis",
+    "gateway->redis"
+   ]
+  },
+  {
+   "say": "Tokens remain, so the request is allowed through to the service.",
+   "show": [
+    "svc",
+    "gateway->svc"
+   ]
+  },
+  {
+   "say": "When tokens run out, the gateway rejects with a 429.",
+   "show": [
+    "gateway->client"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+direction: right
+browser: "Browser" { shape: person; style.fill: "#e8efff" }
+dns: "DNS" { shape: hexagon; style.fill: "#eef" }
+edge: "Edge Cache" { shape: cloud; style.fill: "#dcf3ea" }
+origin: "Origin Server" { shape: stored_data; style.fill: "#fde7d9" }
+html_page: "Web Page" { shape: cloud; style.fill: "#eee" }
+browser -> dns: "resolve CDN"
+browser -> edge: "request page"
+edge -> origin: "cache miss"
+origin -> edge: "return page"
+edge -> browser: "serve page"

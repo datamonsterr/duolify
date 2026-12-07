@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "Edge labels collide with lines and boxes, including an overlapping '\\cache miss' label with a stray backslash."}
+```

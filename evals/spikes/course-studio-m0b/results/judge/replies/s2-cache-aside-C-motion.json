@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "Frame 1 prematurely displays the 'fill cache' edge into empty space before the cache or miss steps occur."}
+```

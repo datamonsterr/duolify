@@ -1,0 +1,52 @@
+{
+ "title": "Completing the Square: x^2+6x+5=0 and its Roots",
+ "steps": [
+  {
+   "latex": "x^2 + 6x + 5 = 0",
+   "say": "Start with the quadratic equation."
+  },
+  {
+   "latex": "x^2 + 6x = -5",
+   "say": "Move the constant to the right side."
+  },
+  {
+   "latex": "x^2 + 6x + 9 = 4",
+   "say": "Add nine to complete the square, both sides."
+  },
+  {
+   "latex": "(x+3)^2 = 4",
+   "say": "Write the left side as a perfect square."
+  },
+  {
+   "latex": "x + 3 = \\pm 2",
+   "say": "Take the square root of both sides."
+  },
+  {
+   "latex": "x = -1 \\text{ or } x = -5",
+   "say": "Solve for x to find both roots."
+  }
+ ],
+ "plot": {
+  "x": [
+   -8,
+   2
+  ],
+  "y": [
+   -6,
+   14
+  ],
+  "x_label": "x",
+  "y_label": "y",
+  "series": [
+   {
+    "label": "y = x^2+6x+5",
+    "expr": "x^2 + 6*x + 5"
+   }
+  ],
+  "mark": {
+   "x": -1,
+   "overlay": "point"
+  }
+ },
+ "figure": null
+}
