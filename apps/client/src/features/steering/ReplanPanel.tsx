@@ -82,8 +82,10 @@ export function ReplanPanel({
   onBack,
   initial = {},
   onState,
+  onExecuting,
 }: {
   courseId: string;
+  onExecuting?(executing: boolean): void;
   service?: Partial<ReplanService>;
   onBack(): void;
   initial?: ReplanState;
@@ -93,6 +95,8 @@ export function ReplanPanel({
   const [state, setState] = useState<ReplanState>(initial);
   const [busy, setBusy] = useState(!initial.quote);
   const [submitting, setSubmitting] = useState("");
+  const executing = submitting !== "";
+  useEffect(() => onExecuting?.(executing), [executing, onExecuting]);
   const [error, setError] = useState("");
   const [quoteError, setQuoteError] = useState(false);
   const [reason, setReason] = useState("");

@@ -1,10 +1,8 @@
-import { closeOnEscape } from "../hotkeys/escape";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { guidedEnabled } from "../guided-chat/flags";
 import { Sheet } from "../design/sheet/Sheet";
 import { Button } from "../design/Button";
 import { InstructionPanel } from "./InstructionPanel";
-import { useMobile } from "./useMobile";
 import { ReplanPanel, type ReplanState } from "./ReplanPanel";
 /** The steering sheet. The entry chips live on the unit banner and pass `open`, `onClose` and their own ref. */
 export function SteerCourse({
@@ -25,21 +23,7 @@ export function SteerCourse({
   const [started, setStarted] = useState(startAtReplan);
   const [replanState, setReplanState] = useState<ReplanState>({});
   const replanTrigger = useRef<HTMLButtonElement>(null);
-  const mobile = useMobile();
-  useEffect(() => {
-    if (!open || mobile) return;
-    const onKey = (event: KeyboardEvent) =>
-      closeOnEscape(
-        event,
-        () => {
-          onClose();
-          trigger.current?.focus();
-        },
-        "learn",
-      );
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, mobile, onClose, trigger]);
+  const [executing, setExecuting] = useState({ edit: false, replan: false });
   function close() {
     onClose();
     trigger.current?.focus();
@@ -49,7 +33,8 @@ export function SteerCourse({
       {open && (
         <Sheet
           open
-          modal={mobile}
+          modal
+          dismissible={!executing.edit && !executing.replan}
           title="Steer your course"
           sheetId="course_steering"
           returnFocusRef={trigger}
@@ -59,6 +44,9 @@ export function SteerCourse({
             <InstructionPanel
               courseId={courseId}
               guided={guidedEnabled("course_steer")}
+              onExecuting={(edit) =>
+                setExecuting((x) => (x.edit === edit ? x : { ...x, edit }))
+              }
             />
             <Button
               ref={replanTrigger}
@@ -76,6 +64,11 @@ export function SteerCourse({
               <ReplanPanel
                 courseId={courseId}
                 initial={replanState}
+                onExecuting={(replan) =>
+                  setExecuting((x) =>
+                    x.replan === replan ? x : { ...x, replan },
+                  )
+                }
                 onState={setReplanState}
                 onBack={() => {
                   setReplan(false);
