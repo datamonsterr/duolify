@@ -32,4 +32,4 @@ Each group is one ticket and one PR. TDD order: e2e, integration, unit, code. De
 
 ## 5. Teaching core additions (engine; KR-5)
 
-- [ ] 5.1 Concreteness fading, one analogy with "where it breaks", and a "rests on: A, B" line in the lesson core (about 60 tokens). Judge criteria added to the LQ-6 rubric.
+- [x] 5.1 Concreteness fading, one analogy with "where it breaks", and a "rests on: A, B" line in the lesson core (about 60 tokens). Judge criteria added to the LQ-6 rubric.
