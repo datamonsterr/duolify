@@ -99,3 +99,58 @@ The Golden set SHALL contain at least 20 brief cases for `.duo` generation. The 
 #### Scenario: Provider timeout
 - **WHEN** the model call times out
 - **THEN** the loop retries once, then falls back to layout defaults and records the fallback
+
+### Requirement: Render check on compiled Slides
+Every compiled Slide SHALL pass a render check before publish. The check renders the Slide headless at the 16:9 stage (1280x720) and at a small-phone stage (360x640) with all animations finished, and reads element boxes. It MUST block publish on: text that overflows its region (scroll size larger than client size), text clipped by its region or the stage, two text boxes of elements visible in the same time window that overlap, contrast below 4.5:1 for body text, and an empty layout region that the layout marks required. Each failure MUST name the scene, element id and region, so the Studio agent can fix it in the same loop. The M0 gallery (`docs/spikes/course-studio-m0-gallery.md`) shows all three text failures and is a fixture.
+
+#### Scenario: Title clipped by its slot
+- **WHEN** a title wraps to more lines than its region holds
+- **THEN** the render check fails with the scene, the element id and `clipped`, and publish is refused
+
+#### Scenario: Chart label collides with values
+- **WHEN** a chart title box overlaps a bar value label in the same time window
+- **THEN** the render check fails with both element ids and `overlap`
+
+#### Scenario: Small-phone stage
+- **WHEN** a Slide passes at 1280x720 but text overflows at 360x640
+- **THEN** the render check fails for the small-phone stage
+
+### Requirement: Chart title and data agree
+A chart SHALL carry typed series (`series[].name`, values, unit) and a title. The validator MUST fail a chart when the title or legend names a series that the data does not contain, when a comparison title ("A vs B", "A and B", "A compared with B") has fewer series than compared items, when an axis has no label or unit, or when it has more than 4 series. This is a deterministic rule check, before the judge.
+
+#### Scenario: Compare title with one series
+- **WHEN** a chart titled "Compound vs Simple" holds one series named "Simple"
+- **THEN** validation fails with `chart.title_data_mismatch` and the missing series name
+
+#### Scenario: Matching series
+- **WHEN** the same chart holds series "Compound" and "Simple" with a unit on the value axis
+- **THEN** the rule passes
+
+### Requirement: KaTeX formulas
+Formulas SHALL be authored as LaTeX strings through `formula.add(latex, region)` and `formula.steps(latex[], highlight?)` and rendered to HTML at compile time by KaTeX in strict mode, with no runtime macros. The validator MUST reject a formula that fails KaTeX strict parsing, uses a command outside the allowed-command list, or renders wider than its region. Formula terms MAY carry ids (`term:<name>`) so animations target them declaratively.
+
+#### Scenario: Unknown command
+- **WHEN** a formula uses `\def` or `\href`
+- **THEN** validation fails with `formula.command_not_allowed` and the command
+
+#### Scenario: Derivation steps
+- **WHEN** `formula.steps` holds three LaTeX steps with a highlighted term
+- **THEN** the compiler emits three timed states and the highlight targets the term id
+
+### Requirement: Table preset
+Tables SHALL be authored with `table.add(columns[], rows[][], highlight[], reveal)` and `table.compare(a, b, criteria[])` and rendered by a trusted HTML table preset. A table MUST have a header row, at most 6 columns and 8 rows per Slide (longer tables split across Slides), and capped cell text. `reveal` is `all`, `row` or `column` and lowers to timeline steps.
+
+#### Scenario: Too many rows
+- **WHEN** a table has 12 rows
+- **THEN** validation fails with `table.too_many_rows` and suggests a split
+
+### Requirement: Course Style Lock
+A Course version SHALL hold a Style Lock set once at Course build (`style.lock`): Style Pack id and version, theme, palette, fonts, Cast and voices, motion grammar (allowed enter, emphasis and transition presets and speeds), pacing (words per minute, seconds per scene) and recurring segments. Later Lessons MUST NOT change it, and the validator MUST reject a preset, family or layout outside the lock. Changing it is an explicit op (`style.change`) that applies to future Lessons only. M1 delivers the data model and the validator rule; the agent tools that set and change it land in M2 and M5.
+
+#### Scenario: Off-style preset
+- **WHEN** a Lesson scene uses a transition outside the locked motion grammar
+- **THEN** validation fails with `style.off_lock` and the preset id
+
+#### Scenario: Style change applies forward
+- **WHEN** a `style.change` op is accepted after Lesson 3 is played
+- **THEN** Lessons 1 to 3 keep the old lock and Lessons 4 onward use the new one

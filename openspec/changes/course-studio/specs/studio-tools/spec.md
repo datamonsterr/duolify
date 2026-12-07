@@ -77,7 +77,7 @@ The op log SHALL live in Postgres, join the nightly backup, export and erasure, 
 - **THEN** its op log is deleted with it
 
 ### Requirement: Studio tools model testing and reliability
-The Golden set SHALL include tool-use cases (`studio_build`, `studio_selfcorrect`) over the 20 brief cases. Tool calls per Lesson p95 MUST be at most 60, tool errors MUST be recoverable in the same loop in at least 90% of cases, time to first playable Lesson p50 MUST be at most 60 seconds, and a model timeout MUST fall back to layout defaults. Thresholds MUST fail `mise run engine:eval`.
+The Golden set SHALL include tool-use cases (`studio_build`, `studio_selfcorrect`) over the 20 brief cases. Tool calls per Lesson p95 MUST be at most 60, tool errors MUST be recoverable in the same loop in at least 90% of cases, time to first playable Lesson p50 MUST be at most 120 seconds and cost per Lesson at most USD 0.02 (both provisional until the M6 rollout), and a model timeout MUST fall back to layout defaults. Thresholds MUST fail `mise run engine:eval`.
 
 #### Scenario: Tool-call budget exceeded in eval
 - **WHEN** p95 tool calls per Lesson exceeds 60 in an eval run
@@ -86,3 +86,29 @@ The Golden set SHALL include tool-use cases (`studio_build`, `studio_selfcorrect
 #### Scenario: Unstable tool calling
 - **WHEN** the model returns malformed tool arguments three times in a row
 - **THEN** the loop falls back to layout defaults for the scene and records `fallback_used`
+
+### Requirement: Course Memory
+Each Course version SHALL keep a Course Memory: glossary (term, short definition, first Lesson used), notation registry (symbol, meaning, unit), running example and Character facts. The Studio agent reads it with `memory.get` and extends it with `memory.add_term` and `memory.add_symbol`. The validator MUST flag a term or symbol used with a meaning different from its Course Memory entry, and a later Lesson MUST receive the memory in its context.
+
+#### Scenario: Notation conflict
+- **WHEN** Lesson 4 uses `r` for "radius" while Course Memory has `r` as "interest rate"
+- **THEN** validation reports `memory.notation_conflict` with both meanings
+
+#### Scenario: Running example reused
+- **WHEN** Lesson 3 is built for a Course whose memory has a running example
+- **THEN** the agent context includes it and the coverage report records whether it was used
+
+### Requirement: Scene recipes and templates
+When a Lesson passes all checks with a judge score at or above the recipe threshold, or a Learner or creator approves it, its best scenes SHALL be saved as scene recipes: the tool-call sequence and slot types with content removed, tagged by scene kind and tool family. The agent MUST be able to retrieve recipes with `recipe.search(kind, family)` and apply one with `recipe.apply`. `template.save(name, from=course|lesson|scene)` and `template.apply(name)` save and reuse private templates. A first-party library of 2 to 3 recipes per scene kind per Style Pack is built once offline with a Claude model and reviewed by the owner or Designer (E4), then reused by GLM.
+
+#### Scenario: Recipe reuse
+- **WHEN** Lesson 5 needs a worked example and a matching recipe exists
+- **THEN** the agent applies the recipe and the op log records `recipe.apply` with the recipe id
+
+#### Scenario: Recipe carries no content
+- **WHEN** a recipe is saved from a scene
+- **THEN** it stores tool names, slot types and limits but no Lesson text, data or Learner content
+
+#### Scenario: Recipe cuts cost
+- **WHEN** the golden set runs with recipes on and off
+- **THEN** the report shows tool calls and cost per Lesson for both, and recipes on must not raise either

@@ -1,6 +1,6 @@
 # ADR 0031: Course Studio: `.duo` scene document is the authored lesson source
 
-- Status: Proposed (pending owner acceptance of the M0 spike)
+- Status: Accepted (owner decision 2026-12-08: authoring mode (c) tool loop)
 - Date: 2026-12-07
 - Change: `openspec/changes/course-studio`
 - Supersedes in part: ADR 0005, the **Slide authoring format** bullet only. The Tauri 2 client, the lesson player, the `<iframe sandbox="allow-scripts">`, the CSP, the `postMessage` protocol, offline caching and the object-storage publication stay as decided.
@@ -18,7 +18,7 @@ GLM 5.3 flash (ADR 0030) writes each Slide as freehand HTML, CSS and JS (ADR 000
 - **Validator order:** schema, then lint, then coverage, then judge (offline gate, sampled in production); human review last. Blockers stop publish.
 - **Exams stay in the ADR 0029 assignment documents.** `.duo` holds checkpoint anchors only; keys never enter a scene or the client before submit. Course mid and final exams are assignment documents too.
 - **Timeline** extends ADR 0028 and KR-1 (#444): the same WAAPI runtime gains narration-relative cues `d2.start`, `d2.end`, `d2.word:<w>`.
-- **Authoring mode: M0 recommends (c) tool loop; owner decision pending.** On 20 golden briefs with `glm-5.3-flash`, (c) reached 95% schema-valid after self-correct (vs 55% for (b) single-shot and 75% for today's HTML pipeline) and matched or beat today's HTML on judge criteria R2, R4, R5 and R7, at about 6x the cost per Lesson and 2.4x the p50 latency. Those miss the §12 gates, so M2 must cut tool calls. Both `.duo` modes need a per-choice rationale on test items (R6). See `docs/spikes/course-studio-m0.md` (PR #510).
+- **Authoring mode: (c) tool loop, chosen by the owner on 2026-12-08.** On 20 golden briefs with `glm-5.3-flash`, (c) reached 95% schema-valid after self-correct (vs 55% for (b) single-shot and 75% for today's HTML pipeline) and matched or beat today's HTML on judge criteria R2, R4, R5 and R7, at about 6x the cost per Lesson ($0.0165 vs $0.0026) and 2.4x the p50 latency, with 51.6 tool calls per Lesson. Its judge score was 0.77 against 0.93 for today's HTML. The owner accepted (c) and relaxed the cost and latency gates to cost per Lesson at most USD 0.02 and time to first playable Lesson p50 at most 120 s, both provisional until the M6 rollout; tool calls per Lesson p95 stays at most 60. Quality is not relaxed: the judge score must reach at least today's HTML pipeline on the same briefs and the screenshot judge and render check must pass. M1 and M2 own closing the 0.77 to 0.93 gap. Both `.duo` modes need a per-choice rationale on test items (R6). See `docs/spikes/course-studio-m0.md` (PR #510).
 
 ## Options considered
 
