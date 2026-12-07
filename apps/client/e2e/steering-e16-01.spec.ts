@@ -153,7 +153,7 @@ for (const mobile of [false, true]) {
     await page.getByRole("button", { name: "Check", exact: true }).click();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(
-      page.getByRole("heading", { name: /Lesson complete/ }),
+      page.getByRole("heading", { name: /One idea clearer/ }),
     ).toBeVisible();
     // The API/worker integration test proves generation and one-time consumption;
     // browser fixture now receives that authoritative completed state.
@@ -282,7 +282,7 @@ test("E16-01 real API: pass, generate with Go once, preserve existing test", asy
     expect((await answer.allHeaders())["x-app-version"]).toBeTruthy();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(
-      page.getByRole("heading", { name: /Lesson complete/ }),
+      page.getByRole("heading", { name: /One idea clearer/ }),
     ).toBeVisible();
   };
   await pass(lesson_id);

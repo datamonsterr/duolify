@@ -109,7 +109,9 @@ describe("Resume and replay lesson test sessions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
     await screen.findByText(/waiting to be checked/);
     expect(screen.queryByText(/Not quite|Correct!/)).not.toBeInTheDocument();
-    expect(screen.getByText("Resolved 0 of 2")).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText(q2Original.prompt)).toBeInTheDocument();
     expect(onPass).not.toHaveBeenCalled();
@@ -130,7 +132,9 @@ describe("Resume and replay lesson test sessions", () => {
     expect(
       screen.getByText("What shape are planetary orbits?"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Resolved 1 of 2")).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "1");
   });
 
   it("buffers answers offline, shows Offline variant banner, and enters Waiting to sync without optimistic completion", async () => {
@@ -228,7 +232,7 @@ describe("Resume and replay lesson test sessions", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Lesson complete!|Waiting to sync/i),
+        screen.getByText(/One idea clearer\.|Waiting to sync/i),
       ).toBeInTheDocument();
     });
   });

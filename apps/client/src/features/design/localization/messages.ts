@@ -781,6 +781,45 @@ export const en = {
   },
   "outline.clarify.error":
     "Couldn't save your answer. Your outline is kept; try again.",
+  "lt.question_of": "Question {n} of {total}",
+  "lt.retry_note": "You'll see this idea again",
+  "lt.right": "Correct!",
+  "lt.wrong": "Not quite — here's why",
+  "lt.tag_correct": "Correct answer",
+  "lt.tag_yours": "Your answer",
+  "lt.finish_line": "One idea clearer.",
+  "lt.finish_body": "You worked through every idea in this lesson.",
+  "lt.stat_xp": "Total XP",
+  "lt.stat_streak": "Streak",
+  "lt.stat_topics": "Topics",
+  "lt.xp_value": "+{xp} XP",
+  "lt.checking": "Checking…",
+  "lt.days": { one: "{count} day", other: "{count} days" },
+  "lt.perfect_note": "First-try perfect bonus included",
+  "lt.xp_failed": "We couldn't load your XP.",
+  "lt.xp_retry": "Try again",
+  "lt.review_done": "Review complete",
+  "lt.review_done_body": "XP was already earned for this lesson.",
+  "lt.next_preparing": "Next lesson: preparing",
+  "lt.next_preparing_body": "It will be ready on your learn path.",
+  "lt.next_ready": "Next lesson: ready",
+  "lt.next_ready_body": "Continue to start it.",
+  "lt.next_credits": "Next lesson needs credits",
+  "lt.next_credits_count": {
+    one: "Next lesson needs {count} credit",
+    other: "Next lesson needs {count} credits",
+  },
+  "lt.next_credits_balance":
+    "Purchased balance: {balance}. Your progress is saved; prepare it whenever you're ready.",
+  "lt.next_credits_saved":
+    "Your progress is saved; prepare it whenever you're ready.",
+  "lt.credit_options": "See credit options",
+  "lt.next_failed": "Next lesson couldn't be prepared",
+  "lt.next_failed_body":
+    "Credits were returned. This lesson is still complete.",
+  "lt.new_estimate": "Try again · new estimate",
+  "lt.continue": "Continue",
+  "lt.back_path": "Back to learn path",
 } satisfies Record<string, Message>;
 export type MessageId = keyof typeof en;
 // The Arabic catalogue is its own chunk: English readers never download it.

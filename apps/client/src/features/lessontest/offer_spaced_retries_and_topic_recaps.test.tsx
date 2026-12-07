@@ -180,7 +180,9 @@ describe("Offer spaced retries and topic recaps", () => {
     });
 
     // Recap must NOT resolve topic: Resolved 0 of 1
-    expect(screen.getByText("Resolved 0 of 1")).toBeDefined();
+    expect(
+      screen.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
 
     // Dismiss recap to continue test
     fireEvent.click(

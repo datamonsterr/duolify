@@ -31,7 +31,7 @@ test(
       true,
     );
     await flow.step("lesson test passed after retry");
-    await page.getByRole("link", { name: /Back to your path/i }).click();
+    await page.getByRole("link", { name: /Back to learn path/i }).click();
     await expect(page).toHaveURL(/\/course\/[^/]+$/);
     await flow.step("back on course path");
   },

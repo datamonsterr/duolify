@@ -1,0 +1,523 @@
+/* Lesson test and finish (E22 UI-7). Colors, sizes and motion come from theme.css tokens only. */
+.lt-root .nav-icon {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lt-shell {
+  max-inline-size: var(--size-dialog);
+  margin-inline: auto;
+  padding: var(--space-5) var(--space-4);
+  color: var(--text);
+}
+.lt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+.lt-exit {
+  color: var(--info);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+.lt-title {
+  margin: 0;
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-strong);
+  color: var(--muted);
+}
+
+/* C7 Progress: filled by resolved ideas. */
+.lt-progress {
+  block-size: var(--space-3);
+  margin-block-end: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--border-decorative);
+}
+.lt-progress-fill {
+  block-size: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--lime);
+  transition: inline-size var(--duration-fast) var(--ease-standard);
+}
+.lt-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-block-end: var(--space-4);
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-strong);
+  color: var(--muted);
+}
+.lt-retry-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--info);
+}
+.lt-retry-note .nav-icon {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+}
+
+.lt-notice {
+  margin-block-end: var(--space-4);
+}
+.lt-notice-body {
+  min-inline-size: 0;
+}
+.lt-notice.credit {
+  background: var(--credit-bg);
+  color: var(--credit);
+}
+
+.lt-question {
+  margin: 0 0 var(--space-5);
+  font-size: var(--font-size-title);
+  font-weight: var(--weight-heavy);
+  line-height: var(--leading-heading);
+  color: var(--text);
+}
+.lt-question.has-tutor {
+  margin-block-end: var(--space-1);
+}
+.lt-variant,
+.lt-review-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-heavy);
+}
+.lt-variant {
+  background: var(--credit-bg);
+  color: var(--credit);
+}
+.lt-review-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+.lt-review-tag {
+  margin: 0;
+  padding-block: 2px;
+  background: var(--info-bg);
+  color: var(--info);
+  font-size: var(--font-size-small);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+}
+.lt-review-note {
+  font-size: var(--font-size-caption);
+  color: var(--muted);
+}
+
+/* C6 Test choices. */
+.lt-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.lt-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--line);
+  border-block-end-width: var(--size-press-depth);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--font-size-body);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+  user-select: none;
+}
+.lt-choice[data-state="selected"] {
+  border-color: var(--secondary);
+  background: var(--info-bg);
+  color: var(--info);
+}
+.lt-choice[data-state="correct"] {
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--success);
+}
+.lt-choice[data-state="wrong"] {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.lt-choice[data-locked] {
+  cursor: default;
+}
+.lt-choice:focus-within {
+  outline: var(--size-focus-width) solid var(--focus);
+  outline-offset: var(--size-focus-offset);
+}
+.lt-choice input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.lt-choice-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--space-8);
+  block-size: var(--space-8);
+  flex-shrink: 0;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-heavy);
+  color: var(--muted);
+  pointer-events: none;
+}
+.lt-choice[data-state="selected"] .lt-choice-key {
+  border-color: var(--secondary);
+  color: var(--info);
+}
+.lt-choice[data-state="correct"] .lt-choice-key,
+.lt-choice[data-state="wrong"] .lt-choice-key {
+  border-color: currentColor;
+  color: inherit;
+}
+.lt-choice-text {
+  flex: 1;
+  min-inline-size: 0;
+  pointer-events: none;
+}
+.lt-choice-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-heavy);
+  pointer-events: none;
+}
+.lt-choice-tag .nav-icon {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+}
+
+.lt-footer {
+  margin-block-start: var(--space-6);
+}
+.lt-footer-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.lt-working {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--info-bg);
+  color: var(--info);
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-strong);
+}
+
+/* C5 Feedback banner: success or danger tone with icon and title. The container is always
+   mounted (it holds the live region); it only looks like a banner once a verdict is set. */
+.lt-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.lt-feedback[data-feedback] {
+  margin-block-end: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+}
+.lt-feedback[data-feedback="success"] {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.lt-feedback[data-feedback="danger"] {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.lt-feedback-main {
+  flex: 1;
+  min-inline-size: 0;
+}
+.lt-feedback-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-title);
+  font-weight: var(--weight-heavy);
+}
+.lt-feedback p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-body);
+  color: inherit;
+}
+.lt-feedback-buo {
+  flex: 0 0 auto;
+  max-inline-size: 40%;
+}
+.lt-feedback-buo [data-testid="character-reaction"] {
+  margin: 0;
+  flex-direction: column;
+  text-align: center;
+}
+.lt-feedback .btn {
+  margin-block-start: var(--space-3);
+}
+
+.lt-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.lt-recap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.lt-recap-title {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-title);
+  font-weight: var(--weight-heavy);
+  color: var(--text);
+}
+.lt-recap-slide {
+  padding: var(--space-4);
+  border: 2px solid var(--border-decorative);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+}
+.lt-recap-slide p {
+  margin: 0;
+}
+.lt-recap-narration {
+  margin-block-start: var(--space-2);
+  font-size: var(--font-size-caption);
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* Finish and waiting-to-sync screens. */
+.lt-finish {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  max-inline-size: calc(var(--size-dialog) - var(--space-12));
+  margin-inline: auto;
+  padding: var(--space-10) var(--space-5) var(--space-6);
+  text-align: center;
+  color: var(--text);
+}
+.lt-finish > * {
+  inline-size: 100%;
+}
+.lt-medallion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--size-node);
+  block-size: var(--size-node);
+  margin-inline: auto;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: 0 var(--size-card-depth) 0 var(--primary-edge);
+}
+.lt-medallion .nav-icon {
+  inline-size: var(--space-10);
+  block-size: var(--space-10);
+  stroke-width: 3;
+}
+/* Motion M1: one short pop. Reduced motion shows the finished check at once. */
+.lt-medallion[data-motion="play"] {
+  animation: lt-pop var(--duration-slow) var(--ease-enter) both;
+}
+@keyframes lt-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lt-medallion[data-motion] {
+    animation: none;
+  }
+}
+.lt-finish-title {
+  margin: 0;
+  font-size: var(--font-size-display);
+  font-weight: var(--weight-heavy);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-tight);
+  color: var(--text);
+}
+.lt-finish-body {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-body);
+  color: var(--muted);
+}
+.lt-tiles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.lt-tiles-note {
+  margin: 0;
+  font-size: var(--font-size-caption);
+  color: var(--muted);
+}
+.lt-xp-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+.lt-xp-error p {
+  margin: 0;
+}
+/* Daily goal: label left, "25 / 20 XP" right on the same row, bar below. */
+.lt-finish .xp-goal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label figures"
+    "bar bar";
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  text-align: start;
+}
+.lt-finish .xp-goal > strong {
+  grid-area: label;
+}
+.lt-finish .xp-goal > .xp-bar {
+  grid-area: bar;
+}
+.lt-finish .xp-goal > p {
+  grid-area: figures;
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-heavy);
+  text-align: end;
+}
+.lt-finish .xp-goal > :not(strong, .xp-bar, p) {
+  grid-column: 1 / -1;
+}
+.lt-review-done {
+  text-align: start;
+}
+.lt-next {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--border-decorative);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+}
+.lt-next[data-next-lesson="insufficient_credits"] {
+  border-color: transparent;
+  background: var(--credit-bg);
+  color: var(--credit);
+}
+.lt-next[data-next-lesson="failed"] {
+  border-color: transparent;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.lt-next strong {
+  display: block;
+  font-size: var(--font-size-body);
+  font-weight: var(--weight-heavy);
+}
+.lt-next p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-caption);
+  line-height: var(--leading-body);
+  color: inherit;
+}
+.lt-finish-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.lt-finish-actions .btn {
+  inline-size: 100%;
+  justify-self: stretch;
+  align-self: stretch;
+}
+/* Phone: the actions stay pinned to the bottom so Continue is above the fold. */
+@media (width < 48rem) {
+  .lt-finish-actions {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    margin-block-start: auto;
+    padding-block: var(--space-3);
+    background: var(--canvas);
+  }
+}
+.lt-finish-buo {
+  display: flex;
+  justify-content: center;
+}
+@media (width >= 48rem) {
+  .lt-finish-actions {
+    flex-direction: row-reverse;
+    justify-content: center;
+  }
+  .lt-finish-actions .btn {
+    inline-size: auto;
+    align-self: auto;
+  }
+  .lt-finish-buo {
+    position: fixed;
+    inset-inline-end: var(--space-8);
+    inset-block-end: var(--space-8);
+    inline-size: auto;
+  }
+}
+.lt-sync-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+}

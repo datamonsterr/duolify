@@ -1,8 +1,7 @@
 import { useHotkeys } from "../hotkeys/useHotkeys";
 import { shortcutAria } from "../hotkeys/registry";
 import { invalidateCourseProgress } from "../../lib/courseQueries";
-import { CompletionXP } from "../gamification/DailyGoal";
-import { useState, useEffect, useCallback, useId } from "react";
+import { useState, useEffect, useCallback, useId, useRef } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { triggerFeedbackCue } from "../design/feedback/feedbackBridge";
 import { useShellSession } from "../shell/ShellSession";
@@ -10,18 +9,15 @@ import { version as appVersion } from "../../../package.json";
 import { session as authSession, AuthError } from "../accounts/session";
 import { track } from "../../lib/analytics";
 import { RouteUnavailable } from "../shell/RouteBoundary";
-import {
-  useLessonTestTracerEnabled,
-  useConfidenceTapEnabled,
-} from "../../lib/features";
+import { useLessonTestTracerEnabled } from "../../lib/features";
 import { CharacterReaction } from "../characters/CharacterReaction";
 import type { LessonCastSnapshot } from "../characters/types";
 import { AppLink, navigateTo } from "../../lib/navigation";
 import { TutorChat } from "../chat/TutorChat";
-import { TeachBack } from "./TeachBack";
-import { ConfidenceTap, type ConfidenceLevel } from "./ConfidenceTap";
+import { LessonFinish } from "./LessonFinish";
+import { Icon } from "../design/Icon";
+import "./lessontest.css";
 import { useUiPreferences } from "../design/localization/Preferences";
-import "../review/review.css";
 import {
   Mascot,
   emitMascotCue,
@@ -85,7 +81,6 @@ export interface QueuedOfflineAnswer {
   question_id: string;
   choice_index: number;
   choice_text?: string;
-  confidence?: ConfidenceLevel;
 }
 
 const queueStorageKey = (lessonId: string) =>
@@ -168,7 +163,6 @@ export interface LessonTestProps {
     questionId: string,
     choiceIndex: number,
     operationKey?: string,
-    confidence?: ConfidenceLevel,
   ) => Promise<AnswerResult>;
 }
 
@@ -204,10 +198,6 @@ export function LessonTest({
   const [queue, setQueue] = useState<QuestionItem[]>(initialQuestions);
   const [queueIndex, setQueueIndex] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
-  const [confidence, setConfidence] = useState<ConfidenceLevel>("none");
-  const [submittedConfidence, setSubmittedConfidence] =
-    useState<ConfidenceLevel>("none");
-  const confidenceTapEnabled = useConfidenceTapEnabled();
   const [feedback, setFeedback] = useState<AnswerResult | null>(null);
   const [pendingOffline, setPendingOffline] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -269,20 +259,13 @@ export function LessonTest({
     try {
       for (const item of queued) {
         const result =
-          onAnswer.length >= 4
+          onAnswer.length >= 3
             ? await onAnswer(
                 item.question_id,
                 item.choice_index,
                 item.operation_key,
-                item.confidence ?? "none",
               )
-            : onAnswer.length >= 3
-              ? await onAnswer(
-                  item.question_id,
-                  item.choice_index,
-                  item.operation_key,
-                )
-              : await onAnswer(item.question_id, item.choice_index);
+            : await onAnswer(item.question_id, item.choice_index);
         applyResult(result, item.question_id);
         // Remove only acknowledged operations so a partial replay is resumable.
         const remaining = getOfflineAnswers(effectiveLessonId).filter(
@@ -363,26 +346,17 @@ export function LessonTest({
     setIsSubmitting(true);
     setSubmissionError(null);
     const opKey = generateOperationKey();
-    const level: ConfidenceLevel = confidenceTapEnabled ? confidence : "none";
     try {
       if (onAnswer) {
         try {
           const result =
-            onAnswer.length >= 4
+            onAnswer.length >= 3
               ? await onAnswer(
                   currentQuestion.question_id,
                   selectedChoice,
                   opKey,
-                  level,
                 )
-              : onAnswer.length >= 3
-                ? await onAnswer(
-                    currentQuestion.question_id,
-                    selectedChoice,
-                    opKey,
-                  )
-                : await onAnswer(currentQuestion.question_id, selectedChoice);
-          setSubmittedConfidence(level);
+              : await onAnswer(currentQuestion.question_id, selectedChoice);
           setFeedback(result);
           if (!result.correct) {
             triggerFeedbackCue("correction");
@@ -394,11 +368,12 @@ export function LessonTest({
             operation_key: opKey,
             question_id: currentQuestion.question_id,
             choice_index: selectedChoice,
-            confidence: level,
           });
           setOfflineAnswerCount(getOfflineAnswers(effectiveLessonId).length);
-          if (queueIndex + 1 >= queue.length) setWaitingToSync(true);
-          else setPendingOffline(true);
+          if (queueIndex + 1 >= queue.length) {
+            setSelectedChoice(null);
+            setWaitingToSync(true);
+          } else setPendingOffline(true);
         }
       } else {
         // Fallback local grading if onAnswer not provided
@@ -420,8 +395,6 @@ export function LessonTest({
     }
   }, [
     selectedChoice,
-    confidence,
-    confidenceTapEnabled,
     currentQuestion,
     isSubmitting,
     onAnswer,
@@ -437,8 +410,6 @@ export function LessonTest({
     if (pendingOffline) {
       setPendingOffline(false);
       setSelectedChoice(null);
-      setConfidence("none");
-      setSubmittedConfidence("none");
       setQueueIndex((prev) => prev + 1);
       return;
     }
@@ -455,11 +426,25 @@ export function LessonTest({
 
     setFeedback(null);
     setSelectedChoice(null);
-    setConfidence("none");
-    setSubmittedConfidence("none");
     setShowRecap(false);
     setQueueIndex((prev) => prev + 1);
   }, [feedback, onPass, pendingOffline]);
+
+  // Submitting unmounts Check and locks the radios, so hand focus to Continue;
+  // moving to the next question hands it to that question's heading.
+  const continueRef = useRef<HTMLButtonElement>(null);
+  const questionRef = useRef<HTMLHeadingElement>(null);
+  const firstQuestion = useRef(true);
+  useEffect(() => {
+    if (feedback || pendingOffline) continueRef.current?.focus();
+  }, [feedback, pendingOffline]);
+  useEffect(() => {
+    if (firstQuestion.current) {
+      firstQuestion.current = false;
+      return;
+    }
+    questionRef.current?.focus();
+  }, [queueIndex]);
 
   useHotkeys({
     scope: "lesson_test",
@@ -469,6 +454,7 @@ export function LessonTest({
         const index = Number(event.key) - 1;
         if (
           finished ||
+          waitingToSync ||
           (event.target instanceof Element &&
             event.target.closest("[data-assessment-tutor]")) ||
           showRecap ||
@@ -483,8 +469,9 @@ export function LessonTest({
       lesson_test_submit: (event) => {
         if (
           finished ||
+          waitingToSync ||
           (event.target instanceof Element &&
-            event.target.closest("[data-assessment-tutor]"))
+            event.target.closest("[data-assessment-tutor], a, button"))
         )
           return false;
         if (showRecap) setShowRecap(false);
@@ -501,19 +488,7 @@ export function LessonTest({
 
   if (waitingToSync) {
     return (
-      <div
-        className="finish-screen waiting-to-sync"
-        style={{
-          maxWidth: "480px",
-          margin: "0 auto",
-          padding: "40px 20px 24px",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          textAlign: "center",
-          gap: "16px",
-        }}
-      >
+      <div className="finish-screen waiting-to-sync lt-root lt-finish">
         <Mascot
           state="sleepy"
           size={120}
@@ -522,89 +497,29 @@ export function LessonTest({
           labelled
         />
 
-        <h2
-          style={{
-            margin: 0,
-            fontSize: "30px",
-            fontWeight: 900,
-            color: "#2B2B2B",
-            lineHeight: 1.1,
-          }}
-        >
-          Waiting to sync
-        </h2>
-        <p
-          style={{
-            margin: 0,
-            fontSize: "15px",
-            lineHeight: 1.45,
-            color: "#555",
-            fontWeight: 600,
-          }}
-        >
+        <h1 className="lt-finish-title">Waiting to sync</h1>
+        <p className="lt-finish-body">
           Your answers are saved. We'll verify your answers when you're back
           online before continuing the test.
         </p>
 
-        <div
-          className="ban bwarn"
-          role="status"
-          style={{
-            width: "100%",
-            display: "flex",
-            alignItems: "flex-start",
-            gap: "10px",
-            padding: "12px 14px",
-            borderRadius: "14px",
-            backgroundColor: "#FFF7E6",
-            border: "2px solid #FFD591",
-            color: "#873800",
-            textAlign: "left",
-          }}
-        >
+        <div className="ban warn" role="status">
+          <Icon name="warning" />
           <div>
-            <b
-              style={{
-                display: "block",
-                fontSize: "14px",
-                marginBottom: "2px",
-              }}
-            >
-              Offline
-            </b>
-            <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.35 }}>
+            <b>Offline</b>
+            <p>
               Saved lessons are still available. Progress will sync when
               reconnected.
             </p>
           </div>
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "10px",
-            width: "100%",
-            marginTop: "16px",
-          }}
-        >
+        <div className="lt-sync-actions">
           <button
             type="button"
             className="btn test-wide-action"
             disabled={isSubmitting}
             onClick={handleReplaySync}
-            style={{
-              minHeight: "50px",
-              borderRadius: "16px",
-              backgroundColor: "#1F7A0D",
-              color: "#fff",
-              border: "none",
-              fontWeight: 900,
-              fontSize: "15px",
-              textTransform: "uppercase",
-              letterSpacing: "0.8px",
-              cursor: "pointer",
-            }}
           >
             {isSubmitting ? "Syncing..." : "Sync answers"}
           </button>
@@ -616,7 +531,7 @@ export function LessonTest({
               else navigateTo(`/course/${effectiveCourseId}`);
             }}
           >
-            Back to learn path
+            {t("lt.back_path")}
           </button>
         </div>
       </div>
@@ -624,306 +539,98 @@ export function LessonTest({
   }
 
   if (finished) {
-    const nextStatus = feedback?.next_lesson_status;
-    const reqCredits = feedback?.required_credits ?? 190;
-    const availCredits = feedback?.available_credits ?? 12;
-
     return (
-      <div
-        className="finish-screen"
-        style={{
-          maxWidth: "480px",
-          margin: "0 auto",
-          padding: "40px 20px 24px",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          textAlign: "center",
-          gap: "16px",
+      <LessonFinish
+        lessonId={effectiveLessonId}
+        courseId={effectiveCourseId}
+        teachBack={Boolean(courseId)}
+        review={passed}
+        topics={{
+          resolved: feedback?.passed ? totalTopics : resolvedTopics,
+          total: totalTopics,
         }}
-      >
-        <Mascot state="celebrate" size={140} appearance={appearance} labelled />
-
-        <h2
-          style={{
-            margin: 0,
-            fontSize: "30px",
-            fontWeight: 900,
-            color: "#2B2B2B",
-            lineHeight: 1.1,
-          }}
-        >
-          Lesson complete!
-        </h2>
-        <CompletionXP lessonId={effectiveLessonId} review={passed} />
-        {courseId && (
-          <TeachBack
-            courseId={courseId}
-            lessonId={effectiveLessonId}
-            cast={cast}
-          />
-        )}
-
-        {nextStatus === "insufficient_credits" && (
-          <>
-            <div
-              className="ban bvi"
-              style={{
-                borderRadius: "16px",
-                padding: "12px 14px",
-                display: "flex",
-                gap: "10px",
-                alignItems: "flex-start",
-                textAlign: "left",
-                width: "100%",
-                background: "#F0E7FF",
-                color: "#5B2BB5",
-              }}
-            >
-              <div>
-                <b
-                  style={{
-                    display: "block",
-                    fontSize: "15px",
-                    fontWeight: 900,
-                    marginBottom: "2px",
-                  }}
-                >
-                  Next lesson needs {reqCredits} credits
-                </b>
-                <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.45 }}>
-                  Purchased balance: {availCredits}. Your progress is saved;
-                  prepare it whenever you're ready.
-                </p>
-              </div>
-            </div>
-            <AppLink
-              href="/credits"
-              className="btn vio test-wide-action"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                minHeight: "50px",
-                padding: "0 16px",
-                border: "none",
-                borderRadius: "16px",
-                background: "#7B3FE4",
-                boxShadow: "0 4px 0 #5A2BB0",
-                color: "#fff",
-                fontWeight: 900,
-                fontSize: "15px",
-                letterSpacing: ".8px",
-                textTransform: "uppercase",
-                textDecoration: "none",
-                cursor: "pointer",
-              }}
-            >
-              See credit options
-            </AppLink>
-          </>
-        )}
-
-        {nextStatus === "failed" && (
-          <>
-            <div
-              className="ban bbad"
-              role="alert"
-              style={{
-                borderRadius: "16px",
-                padding: "12px 14px",
-                display: "flex",
-                gap: "10px",
-                alignItems: "flex-start",
-                textAlign: "left",
-                width: "100%",
-                background: "#FDECEC",
-                color: "#B3261E",
-              }}
-            >
-              <div>
-                <b
-                  style={{
-                    display: "block",
-                    fontSize: "15px",
-                    fontWeight: 900,
-                    marginBottom: "2px",
-                  }}
-                >
-                  Failure variant · next lesson couldn't be prepared
-                </b>
-                <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.45 }}>
-                  Reserved credits were released. This lesson is still complete.
-                </p>
-              </div>
-            </div>
-            <button type="button" className="btn sec test-wide-action">
-              Try again · new estimate
-            </button>
-          </>
-        )}
-
-        <div style={{ width: "100%", marginTop: "12px" }}>
-          <AppLink
-            href={`/course/${effectiveCourseId}`}
-            className="btn test-wide-action"
-            data-action-level="primary"
-            aria-label="Back to your path — Back to learn path"
-          >
-            Back to your path
-          </AppLink>
-        </div>
-      </div>
+        next={{
+          id: feedback?.next_lesson_id,
+          status: feedback?.next_lesson_status,
+          requiredCredits: feedback?.required_credits,
+          availableCredits: feedback?.available_credits,
+        }}
+        cast={cast}
+        appearance={appearance}
+      />
     );
   }
 
   if (!currentQuestion) {
     return (
-      <div style={{ padding: "40px 20px", textAlign: "center" }}>
+      <div className="lt-root lt-shell">
         <p>Loading questions…</p>
       </div>
     );
   }
 
+  const isVariant =
+    currentQuestion.is_variant || Boolean(currentQuestion.variant_of);
+  const answerSettled = feedback !== null;
+
   return (
     <div
-      className="lesson-test"
+      className="lesson-test lt-root lt-shell"
       data-lesson-id={effectiveLessonId}
-      style={{ maxWidth: "600px", margin: "0 auto", padding: "20px 16px" }}
     >
-      <header
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: "16px",
-        }}
-      >
+      <header className="lt-header">
         <AppLink
           href={`/course/${effectiveCourseId}`}
-          className="shell-link"
+          className="shell-link lt-exit"
           onClick={(e) => {
             if (onExit) {
               e.preventDefault();
               onExit();
             }
           }}
-          style={{
-            textDecoration: "none",
-            color: "var(--info)",
-            fontWeight: 800,
-          }}
         >
           Exit test
         </AppLink>
-        <h1
-          style={{
-            margin: 0,
-            fontSize: "14px",
-            fontWeight: 700,
-            color: "var(--muted)",
-          }}
-        >
-          {title}
-        </h1>
+        <h1 className="lt-title">{title}</h1>
       </header>
 
       <div
-        className="progress"
+        className="lt-progress"
         role="progressbar"
         aria-label="Test progress"
         aria-valuemin={0}
         aria-valuemax={totalTopics}
         aria-valuenow={resolvedTopics}
-        style={{
-          height: "12px",
-          backgroundColor: "#E5E5E5",
-          borderRadius: "999px",
-          overflow: "hidden",
-          marginBottom: "24px",
-        }}
       >
         <div
+          className="lt-progress-fill"
           style={{
-            height: "100%",
-            width: `${totalTopics > 0 ? (resolvedTopics / totalTopics) * 100 : 0}%`,
-            backgroundColor: "#58C322",
-            borderRadius: "999px",
-            transition: "width 0.2s ease",
+            inlineSize: `${totalTopics > 0 ? (resolvedTopics / totalTopics) * 100 : 0}%`,
           }}
         />
       </div>
 
-      <div
-        className="meta"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "8px",
-          marginBottom: "14px",
-        }}
-      >
-        <span
-          className="chip cok"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "6px",
-            padding: "4px 9px",
-            borderRadius: "12px",
-            fontWeight: 800,
-            fontSize: "12px",
-            backgroundColor: "#E3F8D3",
-            color: "#1E6E0C",
-          }}
-        >
-          Resolved {resolvedTopics} of {totalTopics}
+      <div className="lt-meta">
+        <span>
+          {t("lt.question_of", {
+            n: queueIndex + 1,
+            total: queue.length,
+          })}
         </span>
-        <span
-          className="chip cinfo"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "6px",
-            padding: "4px 9px",
-            borderRadius: "12px",
-            fontWeight: 800,
-            fontSize: "12px",
-            backgroundColor: "#DDF1FF",
-            color: "#0D5592",
-          }}
-        >
-          Retry queue {retryQueueCount}
-        </span>
+        {retryQueueCount > 0 && (
+          <span className="lt-retry-note">
+            <Icon name="info" />
+            {t("lt.retry_note")}
+          </span>
+        )}
       </div>
 
       {offlineAnswerCount > 0 && (
-        <div
-          className="ban bwarn"
-          role="status"
-          style={{
-            marginBottom: "16px",
-            padding: "12px 14px",
-            borderRadius: "14px",
-            backgroundColor: "#FFF7E6",
-            border: "2px solid #FFD591",
-            color: "#873800",
-            display: "flex",
-            alignItems: "center",
-            gap: "10px",
-          }}
-        >
-          <div>
-            <b
-              style={{
-                display: "block",
-                fontSize: "14px",
-                marginBottom: "2px",
-              }}
-            >
-              Offline variant
-            </b>
-            <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.35 }}>
+        <div className="ban warn lt-notice" role="status">
+          <Icon name="warning" />
+          <div className="lt-notice-body">
+            <b>Offline variant</b>
+            <p>
               {offlineAnswerCount}{" "}
               {offlineAnswerCount === 1 ? "answer is" : "answers are"} waiting
               to be checked. You'll see results and XP when you reconnect.
@@ -936,46 +643,17 @@ export function LessonTest({
       feedback?.recap_slides &&
       feedback.recap_slides.length > 0 ? (
         <main>
-          <h2
-            style={{
-              fontSize: "22px",
-              fontWeight: 900,
-              marginBottom: "16px",
-              color: "var(--text)",
-            }}
-          >
-            Topic recap
-          </h2>
-          <div
-            className="recap-slides"
-            style={{ display: "flex", flexDirection: "column", gap: "16px" }}
-          >
+          <h2 className="lt-recap-title">Topic recap</h2>
+          <div className="lt-recap recap-slides">
             {feedback.recap_slides.map((s, idx) => (
-              <div
-                key={s.slide_id || idx}
-                style={{
-                  padding: "16px",
-                  borderRadius: "16px",
-                  border: "2px solid #E0E0E0",
-                  backgroundColor: "#FAFAFA",
-                }}
-              >
+              <div key={s.slide_id || idx} className="lt-recap-slide">
                 {s.html ? (
                   <div dangerouslySetInnerHTML={{ __html: s.html }} />
                 ) : (
-                  <p style={{ margin: 0 }}>{s.narration}</p>
+                  <p>{s.narration}</p>
                 )}
                 {s.narration && (!s.html || !s.html.includes(s.narration)) && (
-                  <p
-                    style={{
-                      margin: "8px 0 0",
-                      fontSize: "14px",
-                      color: "#555",
-                      fontStyle: "italic",
-                    }}
-                  >
-                    {s.narration}
-                  </p>
+                  <p className="lt-recap-narration">{s.narration}</p>
                 )}
               </div>
             ))}
@@ -984,90 +662,31 @@ export function LessonTest({
       ) : (
         <main>
           {currentQuestion.kind === "review" && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "baseline",
-                flexWrap: "wrap",
-                gap: "8px",
-                marginBottom: "8px",
-              }}
-            >
-              <span
-                data-review-label
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "4px",
-                  padding: "2px 8px",
-                  borderRadius: "8px",
-                  backgroundColor: "var(--info-bg)",
-                  color: "var(--info)",
-                  fontWeight: 800,
-                  fontSize: "var(--font-size-small)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.6px",
-                }}
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M3 12a9 9 0 1 0 3-6.7" />
-                  <path d="M3 4v5h5" />
-                  <path d="M12 8v4l3 2" />
-                </svg>
+            <div className="lt-review-row">
+              <span className="lt-review-tag" data-review-label>
+                <Icon name="hourglass" />
                 {t("lt.review_label")}
               </span>
-              <span
-                id={`${reviewNoteId}`}
-                style={{ fontSize: "13px", color: "var(--muted)" }}
-              >
+              <span id={`${reviewNoteId}`} className="lt-review-note">
                 {t("lt.review_note")}
               </span>
             </div>
           )}
-          {(currentQuestion.is_variant ||
-            Boolean(currentQuestion.variant_of)) && (
-            <div style={{ marginBottom: "12px" }}>
-              <span
-                className="rv"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  alignSelf: "flex-start",
-                  padding: "6px 10px",
-                  borderRadius: "12px",
-                  backgroundColor: "#F0E7FF",
-                  color: "#5B2BB5",
-                  fontWeight: 900,
-                  fontSize: "13px",
-                }}
-              >
+          {isVariant && (
+            <div>
+              <span className="lt-variant rv">
                 Retry variant · Same idea, fresh wording
               </span>
             </div>
           )}
 
           <h2
+            ref={questionRef}
+            tabIndex={-1}
             aria-describedby={
               currentQuestion.kind === "review" ? reviewNoteId : undefined
             }
-            style={{
-              fontSize: "22px",
-              fontWeight: 900,
-              marginBottom:
-                courseId && !feedback && !pendingOffline ? "4px" : "20px",
-              color: "var(--text)",
-            }}
+            className={`lt-question${courseId && !feedback && !pendingOffline ? " has-tutor" : ""}`}
           >
             {currentQuestion.prompt}
           </h2>
@@ -1085,62 +704,39 @@ export function LessonTest({
             </div>
           )}
 
-          <fieldset
-            style={{
-              border: "none",
-              margin: 0,
-              padding: 0,
-              display: "flex",
-              flexDirection: "column",
-              gap: "12px",
-            }}
-          >
+          <fieldset className="lt-choices">
             <legend style={SR_ONLY}>Question choices</legend>
             {currentQuestion.choices.map((choice, idx) => {
               const isSelected = selectedChoice === idx;
               const isWrong = feedback && !feedback.correct && isSelected;
               const isGood = feedback && feedback.correct && isSelected;
-
-              let borderColor = "#E0E0E0";
-              let bgColor = "#fff";
-              let color = "#2B2B2B";
-
-              if (isSelected) {
-                borderColor = "#8CCBF7";
-                bgColor = "#DDF1FF";
-                color = "#0D5592";
-              }
-              if (isGood) {
-                borderColor = "#7DCB55";
-                bgColor = "#E3F8D3";
-                color = "#1E6E0C";
-              } else if (isWrong) {
-                borderColor = "#E39B9B";
-                bgColor = "#FDECEC";
-                color = "#B3261E";
-              }
+              const isAnswer =
+                feedback !== null &&
+                !feedback.correct &&
+                feedback.answer_index === idx;
+              const state =
+                isGood || isAnswer
+                  ? "correct"
+                  : isWrong
+                    ? "wrong"
+                    : isSelected
+                      ? "selected"
+                      : undefined;
+              const tag = isAnswer
+                ? { icon: "check" as const, text: t("lt.tag_correct") }
+                : isWrong
+                  ? { icon: "close" as const, text: t("lt.tag_yours") }
+                  : isGood
+                    ? { icon: "check" as const, text: "" }
+                    : null;
 
               return (
                 <label
                   key={choice}
+                  className="lt-choice"
+                  data-state={state}
+                  data-locked={answerSettled || undefined}
                   onClick={() => handleSelectChoice(idx)}
-                  style={{
-                    position: "relative",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "12px",
-                    padding: "14px 16px",
-                    borderWidth: "2px 2px 5px 2px",
-                    borderStyle: "solid",
-                    borderColor: borderColor,
-                    borderRadius: "16px",
-                    backgroundColor: bgColor,
-                    color,
-                    fontSize: "16px",
-                    fontWeight: 700,
-                    cursor: feedback ? "default" : "pointer",
-                    userSelect: "none",
-                  }}
                 >
                   <input
                     type="radio"
@@ -1152,155 +748,60 @@ export function LessonTest({
                     checked={isSelected}
                     disabled={feedback !== null || pendingOffline}
                     onChange={() => handleSelectChoice(idx)}
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      left: 0,
-                      width: "100%",
-                      height: "100%",
-                      opacity: 0,
-                      margin: 0,
-                      cursor: feedback ? "default" : "pointer",
-                    }}
                     aria-label={choice}
                   />
-                  <span
-                    style={{
-                      width: "28px",
-                      height: "28px",
-                      borderRadius: "var(--radius-sm)",
-                      border: "2px solid #D3D3D3",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: "13px",
-                      fontWeight: 900,
-                      color: isSelected ? "#0D5592" : "#555",
-                      borderColor: isSelected ? "#1677C9" : "#D3D3D3",
-                      flexShrink: 0,
-                      pointerEvents: "none",
-                    }}
-                  >
-                    {idx + 1}
-                  </span>
-                  <span style={{ pointerEvents: "none" }}>{choice}</span>
+                  <span className="lt-choice-key">{idx + 1}</span>
+                  <span className="lt-choice-text">{choice}</span>
+                  {tag && (
+                    <span className="lt-choice-tag">
+                      <Icon name={tag.icon} />
+                      {tag.text}
+                    </span>
+                  )}
                 </label>
               );
             })}
           </fieldset>
-          {confidenceTapEnabled && !feedback && !pendingOffline && (
-            <ConfidenceTap
-              value={confidence}
-              onChange={setConfidence}
-              disabled={isSubmitting}
-            />
-          )}
         </main>
       )}
 
-      <footer style={{ marginTop: "28px" }}>
-        {showRecap ? (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setShowRecap(false);
-              handleContinue();
-            }}
-            style={{
-              width: "100%",
-              minHeight: "50px",
-              borderRadius: "16px",
-              backgroundColor: "#1F7A0D",
-              color: "#fff",
-              border: "none",
-              fontWeight: 900,
-              fontSize: "15px",
-              textTransform: "uppercase",
-              letterSpacing: "0.8px",
-              cursor: "pointer",
-            }}
-          >
-            Return to test
-          </button>
-        ) : (
-          <>
-            {feedback && (
-              <div
-                role="status"
-                data-surprise={
-                  !feedback.correct && submittedConfidence === "sure"
-                    ? "true"
-                    : undefined
-                }
-                className={
-                  !feedback.correct && submittedConfidence === "sure"
-                    ? "surprise-feedback"
-                    : undefined
-                }
-                style={{
-                  padding: "16px",
-                  borderRadius: "16px",
-                  marginBottom: "16px",
-                  backgroundColor:
-                    !feedback.correct && submittedConfidence === "sure"
-                      ? undefined
-                      : feedback.correct
-                        ? "#E3F8D3"
-                        : "#FDECEC",
-                  color:
-                    !feedback.correct && submittedConfidence === "sure"
-                      ? undefined
-                      : feedback.correct
-                        ? "#1E6E0C"
-                        : "#B3261E",
-                }}
-              >
-                <CharacterReaction
-                  reaction={feedback.reaction}
-                  cast={cast}
-                  resultKey={`${effectiveLessonId}:${currentQuestion?.question_id}`}
-                />
-                {!feedback.correct && submittedConfidence === "sure" && (
-                  <span className="surprise-badge">
-                    {t("confidence.surprise")}
-                  </span>
-                )}
-                <div
-                  style={{
-                    fontSize: "18px",
-                    fontWeight: 900,
-                    marginBottom: "4px",
-                  }}
-                >
-                  {feedback.correct ? "Correct!" : "Not quite — here's why"}
-                </div>
-                {currentQuestion.kind === "review" && !feedback.correct && (
-                  <p
-                    data-review-no-effect
-                    style={{
-                      margin: "0 0 4px",
-                      fontSize: "14px",
-                      fontWeight: 700,
-                    }}
-                  >
-                    {t("lt.review_no_effect")}
-                  </p>
-                )}
-                {feedback.explanation && (
-                  <p
-                    style={{
-                      margin: 0,
-                      fontSize: "14px",
-                      lineHeight: 1.45,
-                      fontWeight: 600,
-                    }}
-                  >
-                    {feedback.correct
-                      ? feedback.explanation.replace(/^Correct!?\s*/i, "")
-                      : feedback.explanation}
-                  </p>
-                )}
+      <footer className="lt-footer">
+        {/* Always mounted so screen readers hear the verdict; it holds text only, never controls. */}
+        <div
+          className="lt-feedback"
+          data-feedback={
+            feedback && !showRecap
+              ? feedback.correct
+                ? "success"
+                : "danger"
+              : undefined
+          }
+        >
+          <div className="lt-feedback-main">
+            <div role="status" aria-live="polite" className="lt-verdict">
+              {feedback && !showRecap && (
+                <>
+                  <div className="lt-feedback-head">
+                    <Icon name={feedback.correct ? "check" : "warning"} />
+                    <span>
+                      {feedback.correct ? t("lt.right") : t("lt.wrong")}
+                    </span>
+                  </div>
+                  {currentQuestion.kind === "review" && !feedback.correct && (
+                    <p data-review-no-effect>{t("lt.review_no_effect")}</p>
+                  )}
+                  {feedback.explanation && (
+                    <p>
+                      {feedback.correct
+                        ? feedback.explanation.replace(/^Correct!?\s*/i, "")
+                        : feedback.explanation}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+            {feedback && !showRecap && (
+              <>
                 {feedback.offer_recap &&
                   feedback.recap_slides &&
                   feedback.recap_slides.length > 0 && (
@@ -1314,7 +815,6 @@ export function LessonTest({
                           topic_id: currentQuestion.topic_id,
                         });
                       }}
-                      style={{ marginBlockStart: "var(--space-3)" }}
                     >
                       Review topic recap
                     </button>
@@ -1326,114 +826,88 @@ export function LessonTest({
                     onClick={() => {
                       if (onExit) onExit();
                     }}
-                    style={{ marginBlockStart: "var(--space-3)" }}
                   >
                     Leave and resume later
                   </button>
                 )}
-              </div>
+              </>
             )}
-
+          </div>
+          {feedback && !showRecap && (
+            <div className="lt-feedback-buo">
+              <CharacterReaction
+                reaction={feedback.reaction}
+                cast={cast}
+                resultKey={`${effectiveLessonId}:${currentQuestion?.question_id}`}
+                neutralArt={
+                  <Mascot
+                    state={feedback.correct ? "happy" : "idle"}
+                    size={56}
+                    appearance={appearance}
+                  />
+                }
+              />
+            </div>
+          )}
+        </div>
+        {showRecap ? (
+          <button
+            type="button"
+            className="btn test-wide-action"
+            onClick={() => {
+              setShowRecap(false);
+              handleContinue();
+            }}
+          >
+            Return to test
+          </button>
+        ) : (
+          <>
             {submissionError ? (
-              <div
-                role="alert"
-                style={{
-                  borderRadius: "16px",
-                  padding: "14px 16px",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "12px",
-                  backgroundColor: "var(--danger-bg)",
-                  color: "var(--danger)",
-                }}
-              >
-                <div>
-                  <b
-                    style={{
-                      display: "block",
-                      fontSize: "15px",
-                      fontWeight: 900,
-                      marginBottom: "2px",
-                    }}
-                  >
-                    Couldn't prepare the retry question
-                  </b>
-                  <p
-                    style={{
-                      margin: 0,
-                      fontSize: "13px",
-                      lineHeight: "1.45",
-                      color: "inherit",
-                    }}
-                  >
-                    {submissionError}
-                  </p>
-                  <p style={{ color: "inherit" }}>
+              <div role="alert" className="ban bad lt-notice">
+                <Icon name="error" />
+                <div className="lt-notice-body">
+                  <b>Couldn't prepare the retry question</b>
+                  <p>{submissionError}</p>
+                  <p>
                     Your progress and queue are saved. No credits are charged
                     for retries.
                   </p>
-                </div>
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <button
-                    type="button"
-                    className="btn primary"
-                    aria-keyshortcuts={shortcutAria("lesson_test_submit")}
-                    onClick={handleCheck}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      minHeight: "44px",
-                      padding: "0 18px",
-                      borderRadius: "14px",
-                      border: "none",
-                      background: "#1F7A0D",
-                      color: "#fff",
-                      fontWeight: 900,
-                      fontSize: "var(--font-size-caption)",
-                      cursor: "pointer",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.8px",
-                    }}
-                  >
-                    Retry
-                  </button>
-                  <button
-                    type="button"
-                    className="btn sec"
-                    onClick={() => {
-                      if (onExit) onExit();
-                    }}
-                  >
-                    Return to lesson
-                  </button>
+                  <div className="lt-actions-row">
+                    <button
+                      type="button"
+                      className="btn primary"
+                      aria-keyshortcuts={shortcutAria("lesson_test_submit")}
+                      onClick={handleCheck}
+                    >
+                      Retry
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sec"
+                      onClick={() => {
+                        if (onExit) onExit();
+                      }}
+                    >
+                      Return to lesson
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : pendingOffline ? (
               <button
                 type="button"
-                className="btn primary"
+                ref={continueRef}
+                className="btn primary test-wide-action"
                 aria-keyshortcuts={shortcutAria("lesson_test_submit")}
                 onClick={handleContinue}
               >
-                Continue
+                {t("lt.continue")}
               </button>
             ) : feedback === null ? (
-              <div
-                style={{ display: "flex", flexDirection: "column", gap: "6px" }}
-              >
+              <div className="lt-footer-stack">
                 {isSubmitting && (
-                  <div
-                    role="status"
-                    style={{
-                      borderRadius: "14px",
-                      padding: "10px 14px",
-                      backgroundColor: "#DDF1FF",
-                      color: "#0D5592",
-                      fontSize: "var(--font-size-caption)",
-                      fontWeight: 700,
-                    }}
-                  >
+                  <div role="status" className="lt-working">
                     <b>Preparing a fresh question…</b> Writing a new version of
                     the idea.
                   </div>
@@ -1461,23 +935,12 @@ export function LessonTest({
             ) : (
               <button
                 type="button"
+                ref={continueRef}
                 className="btn test-wide-action"
                 aria-keyshortcuts={shortcutAria("lesson_test_submit")}
                 onClick={handleContinue}
-                style={{
-                  minHeight: "50px",
-                  borderRadius: "16px",
-                  backgroundColor: feedback.correct ? "#1F7A0D" : "#C62828",
-                  color: "#fff",
-                  border: "none",
-                  fontWeight: 900,
-                  fontSize: "15px",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.8px",
-                  cursor: "pointer",
-                }}
               >
-                Continue
+                {t("lt.continue")}
               </button>
             )}
           </>
@@ -1555,7 +1018,6 @@ export function LessonTestRoute() {
     questionId: string,
     choiceIndex: number,
     operationKey: string | undefined,
-    confidence: ConfidenceLevel | undefined,
   ) => {
     const opKey = operationKey || generateOperationKey();
     const res = await authSession.request<AnswerResult>(
@@ -1564,7 +1026,6 @@ export function LessonTestRoute() {
       {
         question_id: questionId,
         choice_index: choiceIndex,
-        confidence: confidence ?? "none",
         operation_key: opKey,
       },
       { "X-App-Version": appVersion },

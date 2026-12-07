@@ -306,8 +306,10 @@ for (const mobile of [false, true]) {
     await expect(
       page.getByText("What makes the Sun rise in the east?"),
     ).toBeVisible();
-    await expect(page.getByText("Resolved 0 of 2")).toBeVisible();
-    await expect(page.getByText("Retry queue 0")).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
+    await expect(page.getByText("You'll see this idea again")).toHaveCount(0);
 
     // Select wrong choice for Q1
     const wrongChoiceQ1 = page.getByLabel("The Sun orbits Earth daily.");
@@ -325,7 +327,7 @@ for (const mobile of [false, true]) {
         "Earth turns once each day, west to east, so the Sun first appears in the east.",
       ),
     ).toBeVisible();
-    await expect(page.getByText("Retry queue 1")).toBeVisible();
+    await expect(page.getByText("You'll see this idea again")).toBeVisible();
 
     // Click Continue
     await page.getByRole("button", { name: /Continue/i }).click();
@@ -356,7 +358,9 @@ for (const mobile of [false, true]) {
     await expect(
       page.getByText(/Retry variant · Same idea, fresh wording/i),
     ).toBeVisible();
-    await expect(page.getByText("Resolved 1 of 2")).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "1");
 
     // Answer Variant 1 wrongly
     await page.getByLabel("The Sun speeds up each morning.").check();
@@ -405,7 +409,9 @@ for (const mobile of [false, true]) {
     ).toBeVisible();
 
     // Verify recap does NOT resolve the topic: resolved topics is still 1 of 2
-    await expect(page.getByText("Resolved 1 of 2")).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "1");
 
     // Finish / dismiss recap to continue the test
     const returnToTestBtn = page.getByRole("button", {
@@ -431,7 +437,7 @@ for (const mobile of [false, true]) {
     await page.getByRole("button", { name: /Continue/i }).click();
 
     // 7. All topics resolved and queue empty -> Finish lesson appears
-    await expect(page.getByText(/Lesson complete!/i)).toBeVisible();
+    await expect(page.getByText(/One idea clearer/i)).toBeVisible();
     expect(q1Attempts).toBe(4);
   });
 }

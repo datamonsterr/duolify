@@ -21,7 +21,7 @@ test(
     await openLessonTest(page, flow);
     await answerLessonTest(page, flow);
     await flow.step("lesson test passed");
-    await page.getByRole("link", { name: /Back to your path/i }).click();
+    await page.getByRole("link", { name: /Back to learn path/i }).click();
     await expect(page).toHaveURL(/\/course\/[^/]+$/);
     await flow.step("back on course path");
   },
