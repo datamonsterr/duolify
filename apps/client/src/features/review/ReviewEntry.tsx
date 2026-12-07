@@ -3,7 +3,7 @@ import { AppLink } from "../../lib/navigation";
 import { useRetentionReviewEnabled } from "../../lib/features";
 import { session } from "../accounts/session";
 import { useUiPreferences } from "../design/localization/Preferences";
-import "./review.css";
+import "./review-entry.css";
 
 export function ReviewEntry({ owner }: { owner: string }) {
   const enabled = useRetentionReviewEnabled();

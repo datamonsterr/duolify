@@ -73,35 +73,6 @@
   letter-spacing: var(--tracking-wide);
 }
 
-.review-home-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-  padding: var(--space-6);
-  margin-block: var(--space-4);
-  border-radius: var(--radius-lg);
-  border: 2px solid var(--border-decorative);
-  background: var(--surface);
-}
-
-.review-home-meta {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.review-home-meta h2 {
-  margin: 0;
-  font-size: var(--font-size-title);
-}
-
-.review-home-meta p {
-  margin: 0;
-  font-size: var(--font-size-caption);
-}
-
 .review-shell {
   max-inline-size: var(--size-dialog);
   margin-inline: auto;
