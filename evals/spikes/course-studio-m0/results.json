@@ -1699,7 +1699,7 @@
   }
  },
  "judge": {
-  "source": "claude-code-subagent",
+  "source": "claude-code-subagent (b R4: blind rejudge)",
   "model": "claude-haiku-5-5",
   "criteria": [
    "R2",
@@ -1819,7 +1819,7 @@
    },
    "b_duo__code-python-comprehension": {
     "R2": true,
-    "R4": false,
+    "R4": true,
     "R5": true,
     "R6": false,
     "R7": true
@@ -1833,63 +1833,63 @@
    },
    "b_duo__diagram-water-cycle": {
     "R2": true,
-    "R4": false,
+    "R4": true,
     "R5": false,
     "R6": false,
     "R7": false
    },
    "b_duo__routing-c01": {
     "R2": true,
-    "R4": false,
+    "R4": true,
     "R5": true,
     "R6": false,
     "R7": true
    },
    "b_duo__routing-c03": {
     "R2": false,
-    "R4": false,
+    "R4": true,
     "R5": true,
     "R6": false,
     "R7": true
    },
    "b_duo__routing-c04": {
     "R2": true,
-    "R4": false,
+    "R4": true,
     "R5": false,
     "R6": false,
     "R7": true
    },
    "b_duo__routing-c05": {
     "R2": true,
-    "R4": false,
+    "R4": true,
     "R5": false,
     "R6": false,
     "R7": true
    },
    "b_duo__routing-c07": {
     "R2": true,
-    "R4": false,
+    "R4": true,
     "R5": false,
     "R6": false,
     "R7": false
    },
    "b_duo__routing-c08": {
     "R2": true,
-    "R4": false,
+    "R4": true,
     "R5": true,
     "R6": false,
     "R7": true
    },
    "b_duo__routing-c10": {
     "R2": true,
-    "R4": false,
+    "R4": true,
     "R5": true,
     "R6": false,
     "R7": true
    },
    "b_duo__routing-c11": {
     "R2": false,
-    "R4": false,
+    "R4": true,
     "R5": true,
     "R6": false,
     "R7": true
@@ -2043,11 +2043,11 @@
    },
    "b_duo": {
     "judged": 11,
-    "score_valid": 0.473,
-    "score_all": 0.26,
+    "score_valid": 0.655,
+    "score_all": 0.36,
     "per_criterion": {
      "R2": 0.818,
-     "R4": 0.091,
+     "R4": 1.0,
      "R5": 0.636,
      "R6": 0.0,
      "R7": 0.818
@@ -2071,8 +2071,16 @@
    "judge_route": "Claude Code subagents on claude-haiku-5-5, one subagent per criterion x mode; filenames exposed the mode to the judge (bias risk)",
    "scope": "only contract-valid run-1 lessons were judged (a 15, b 11, c 19); judge scores are conditional on validity",
    "R6": "explanation words per test item: a 25.9, b 15.0, c 16.3. All three modes have one `explanation` field; the .duo prompt and 400-char cap did not elicit per-wrong-answer feedback. Same in b and c, so not a mode effect",
-   "R4_b": "first slide of all 11 judged (b) lessons is a title_hook scene with a hook (10/11 contain a question); no ordering bug. The R4 judge quoted the last (Summary) slide as evidence in 10/11 (b) verdicts, against slide 0 for all a and c verdicts: treat b R4 (1/11) as unreliable and rejudge",
+   "R4_b": "first slide of all 11 judged (b) lessons is a title_hook scene with a hook (10/11 contain a question); no ordering bug. The original R4 verdicts for b (1/11 PASS, 10/11 quoted the last Summary slide) were superseded by a blind rejudge (prompts renamed item01..item11, original verdicts kept in out/judge/verdicts-superseded/R4/): 11/11 PASS. Procedure difference: the rejudge instruction added 'base your verdict and evidence on the first slide of the slides array'. a and c R4 were not rejudged blind (original verdicts: 15/15 and 19/19 PASS)",
    "variants": "variants are model-written in b and c (test_set args / doc); the compiler never changes them (answer_index rewritten by prepare(): b 0/33, c 0/60). The 7 variant keys flagged by the R7 judge were verified: the model rewrote the prompt to ask something else (other data, 'why green', 'inputs' instead of 'products', 3 pm instead of morning) and kept the source's correct text as the key, which the same-correct-text rule accepts"
+  },
+  "superseded": {
+   "b_duo_R4_original": {
+    "pass": 1,
+    "n": 11,
+    "score_valid": 0.473,
+    "score_all": 0.26
+   }
   }
  }
 }
