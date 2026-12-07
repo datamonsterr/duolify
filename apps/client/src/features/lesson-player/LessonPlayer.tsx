@@ -44,6 +44,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { session } from "../accounts/session";
 import { InteractionCard } from "../interactions/InteractionCard";
+import { pendingCards } from "../interactions/queue";
 import { useInteractionCardsEnabled } from "../../lib/features";
 import {
   loadManifest,
@@ -979,17 +980,22 @@ function SlidePlayback({
   const cardsEnabled = useInteractionCardsEnabled();
   const [card, setCard] = useState<Interaction | null>(null);
   const cardRef = useRef<Interaction | null>(null);
-  const cardsFor = useCallback(
+  const pendingFor = useCallback(
     (guess: boolean) =>
       cardsEnabled === false
-        ? undefined
-        : manifest.interactions?.find(
-            (c) =>
-              c.slide_id === slide.slide_id &&
-              (c.kind === "guess_first") === guess &&
-              !cardsDone.has(`${lessonId}:${c.checkpoint_id}`),
+        ? []
+        : pendingCards(
+            manifest.interactions,
+            slide.slide_id,
+            guess,
+            cardsDone,
+            lessonId,
           ),
     [cardsEnabled, manifest.interactions, slide.slide_id, lessonId],
+  );
+  const cardsFor = useCallback(
+    (guess: boolean) => pendingFor(guess)[0],
+    [pendingFor],
   );
   const openCard = useCallback(
     (next: Interaction) => {
@@ -1013,7 +1019,12 @@ function SlidePlayback({
     setCard(null);
     if (was?.kind === "guess_first" && !clock.snapshot().playing)
       resumeAfterCard();
-  }, [clock, resumeAfterCard]);
+    // Closing cards can share the final Slide: show the next one in order.
+    else if (was && was.kind !== "guess_first") {
+      const next = pendingFor(false)[0];
+      if (next) openCard(next);
+    }
+  }, [clock, resumeAfterCard, pendingFor, openCard]);
   const [captionsVisible, setCaptionsVisible] = useState(
     () => loadPlayerPreferences().captions,
   );
@@ -1571,6 +1582,7 @@ function SlidePlayback({
     muted,
     bookmarked: isBookmarked,
     autoAdvance,
+    cardOpen: card !== null,
     fullscreenOnRotate,
     failed: slideFailed,
     disabled,

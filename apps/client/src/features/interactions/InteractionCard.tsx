@@ -2,6 +2,7 @@ import "./interactions.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../design/Button";
 import { ActionFooter } from "../design/sheet/ActionFooter";
+import { ModalDialog } from "../design/sheet/ModalDialog";
 import { useUiPreferences } from "../design/localization/Preferences";
 import { VoiceButton } from "../voice/VoiceButton";
 import { trackInteraction } from "../../lib/analytics";
@@ -29,14 +30,6 @@ export function InteractionCard(props: Props) {
   );
 }
 
-function useAutoFocus<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  useEffect(() => {
-    ref.current?.focus();
-  }, []);
-  return ref;
-}
-
 function GuessFirstCard({
   card,
   lessonId,
@@ -46,7 +39,6 @@ function GuessFirstCard({
   const { t } = useUiPreferences();
   const title = useId();
   const [picked, setPicked] = useState<number | null>(null);
-  const first = useAutoFocus<HTMLButtonElement>();
   const correct = picked === card.answer_index;
   useEffect(() => {
     if (picked === null) return;
@@ -72,16 +64,24 @@ function GuessFirstCard({
         </Button>
       </aside>
     );
+  const skip = () => {
+    trackInteraction({
+      event: "guess_first_answered",
+      lesson_id: lessonId,
+      correct: false,
+      skipped: true,
+    });
+    onClose();
+  };
   return (
-    <div className="interaction-layer">
-      <section
-        className="interaction-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title}
-        data-testid="interaction-card"
-        data-kind={card.kind}
-      >
+    <ModalDialog
+      className="interaction-card"
+      onClose={skip}
+      aria-labelledby={title}
+      data-testid="interaction-card"
+      data-kind={card.kind}
+    >
+      <>
         <p className="interaction-eyebrow">
           {t("interaction.guess_first.title")}
         </p>
@@ -90,7 +90,6 @@ function GuessFirstCard({
           {card.choices.map((choice, i) => (
             <button
               key={i}
-              ref={i === 0 ? first : undefined}
               type="button"
               className="interaction-choice"
               onClick={() => {
@@ -124,8 +123,8 @@ function GuessFirstCard({
             {t("interaction.skip")}
           </Button>
         </ActionFooter>
-      </section>
-    </div>
+      </>
+    </ModalDialog>
   );
 }
 
@@ -152,7 +151,6 @@ function FreeTextCard({
       : { name: "ask" },
   );
   const [ticked, setTicked] = useState<Set<string>>(new Set());
-  const area = useAutoFocus<HTMLTextAreaElement>();
   const report = (coverage: number, skipped: boolean) => {
     if (card.kind === "explain_why")
       trackInteraction({
@@ -170,6 +168,8 @@ function FreeTextCard({
         skipped,
       });
   };
+  // A dismissed card ignores a late grade: the Learner already moved on.
+  const dismissed = useRef(false);
   const submit = async () => {
     const text = answer.trim();
     if (!text) return;
@@ -182,7 +182,7 @@ function FreeTextCard({
       input,
       ideaIds: card.key_ideas.map((idea) => idea.id),
     });
-    if (!result.self_check) report(result.coverage, false);
+    if (dismissed.current) return;
     setPhase({ name: "result", result });
   };
   const result = phase.name === "result" ? phase.result : null;
@@ -194,17 +194,25 @@ function FreeTextCard({
       );
     onClose();
   };
+  // Escape, the scrim and Skip all dismiss, also while a grade is pending.
+  const dismiss = () => {
+    if (result) finish();
+    else {
+      dismissed.current = true;
+      report(0, true);
+      onClose();
+    }
+  };
   return (
-    <div className="interaction-layer">
-      <section
-        className="interaction-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title}
-        aria-busy={phase.name === "checking"}
-        data-testid="interaction-card"
-        data-kind={card.kind}
-      >
+    <ModalDialog
+      className="interaction-card"
+      onClose={dismiss}
+      aria-labelledby={title}
+      aria-busy={phase.name === "checking"}
+      data-testid="interaction-card"
+      data-kind={card.kind}
+    >
+      <>
         <p className="interaction-eyebrow">
           {t(
             card.kind === "explain_why"
@@ -218,7 +226,6 @@ function FreeTextCard({
             <label htmlFor={field}>{t("interaction.answer_label")}</label>
             <textarea
               id={field}
-              ref={area}
               className="interaction-answer"
               value={answer}
               maxLength={2000}
@@ -244,14 +251,7 @@ function FreeTextCard({
                   );
                 }}
               />
-              <Button
-                variant="quiet"
-                disabled={phase.name === "checking"}
-                onClick={() => {
-                  report(0, true);
-                  onClose();
-                }}
-              >
+              <Button variant="quiet" onClick={dismiss}>
                 {t("interaction.skip")}
               </Button>
               <Button
@@ -334,8 +334,8 @@ function FreeTextCard({
             </ActionFooter>
           </>
         )}
-      </section>
-    </div>
+      </>
+    </ModalDialog>
   );
 }
 

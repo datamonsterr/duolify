@@ -470,7 +470,7 @@ func run(ctx context.Context, args []string) (result error) {
 		Credits:                 creditService,
 		CourseBrief:             courseService,
 		Tutor:                   tutorService,
-		Interactions:            interactions.New(interactions.Options{Pool: db.Pool, Grader: backend, Enabled: cfg.InteractionCardsEnabled, Logger: logger}),
+		Interactions:            interactions.New(interactions.Options{Pool: db.Pool, Grader: backend, Enabled: cfg.InteractionCardsEnabled, Logger: logger, Events: events}),
 		InteractionCardsEnabled: cfg.InteractionCardsEnabled,
 		ChatEdge:                chatEdge,
 		Pricing:                 runtimePricing,

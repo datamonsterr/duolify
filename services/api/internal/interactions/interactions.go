@@ -18,10 +18,13 @@ import (
 
 	enginev1 "github.com/datamonsterr/duolify/services/api/gen/duolify/engine/v1"
 	"github.com/datamonsterr/duolify/services/api/internal/accounts"
+	"github.com/datamonsterr/duolify/services/api/internal/analytics"
 	"github.com/datamonsterr/duolify/services/api/internal/player"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const (
@@ -45,6 +48,8 @@ type Options struct {
 	Grader  Grader
 	Enabled bool
 	Logger  *slog.Logger
+	// Events receives the text-free grade event; nil disables it.
+	Events analytics.Events
 }
 
 // Service serves POST /v1/courses/{id}/lessons/{lessonId}/interactions/{kind}/grade.
@@ -71,6 +76,9 @@ type Result struct {
 	Ideas         []IdeaGrade `json:"ideas,omitempty"`
 	Misconception bool        `json:"misconception"`
 	Coverage      *float64    `json:"coverage,omitempty"`
+	// refund marks a request the Engine refused for size before any model call: its quota slot is
+	// released. Never serialised.
+	refund bool
 }
 
 var (
@@ -158,6 +166,12 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result := s.grade(ctx, card, kind, answer)
+	if result.refund {
+		// The Engine refused the size before any model call: nothing was spent, so no quota slot.
+		if _, err = s.opts.Pool.Exec(context.WithoutCancel(ctx), `DELETE FROM lesson_interaction_answers WHERE id=$1::uuid`, id); err != nil {
+			s.opts.Logger.Warn("interaction quota not released", "error", err)
+		}
+	}
 	if !result.SelfCheck {
 		grades := make(map[string]string, len(result.Ideas))
 		for _, g := range result.Ideas {
@@ -167,17 +181,21 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if _, err = s.opts.Pool.Exec(context.WithoutCancel(ctx), `UPDATE lesson_interaction_answers SET grades=$2,misconception=$3,coverage=$4 WHERE id=$1::uuid`, id, raw, result.Misconception, *result.Coverage); err != nil {
 			s.opts.Logger.Warn("interaction grade not stored", "error", err)
 		}
+		s.emitGraded(ctx, owner, lesson, kind, body.Input, result)
 	}
 	respond(w, http.StatusOK, result)
 }
 
 // interaction reads the card from the Learner's own stored Lesson; the client never supplies it.
+// It applies the playback authorization (enrollment, unlocked, not deleted, not moderation-blocked)
+// before any quota or paid call.
 func (s *Service) interaction(ctx context.Context, owner, course, lesson, kind string) (player.Interaction, error) {
 	var raw []byte
 	err := s.opts.Pool.QueryRow(ctx, `SELECT COALESCE(g.manifest->'interactions','[]'::jsonb) FROM generated_lessons g
 		JOIN course_lesson_stubs l ON l.id=g.lesson_stub_id AND l.learner_id=g.learner_id
-		JOIN course_units u ON u.id=l.unit_id
-		WHERE g.lesson_stub_id=$1::uuid AND g.learner_id=$2::uuid AND u.course_id=$3::uuid`, lesson, owner, course).Scan(&raw)
+		JOIN course_units u ON u.id=l.unit_id JOIN courses c ON c.id=u.course_id
+		JOIN course_enrollments e ON e.course_id=c.id AND e.learner_id=$2::uuid
+		WHERE g.lesson_stub_id=$1::uuid AND g.learner_id=$2::uuid AND u.course_id=$3::uuid AND `+player.PlayableConditions, lesson, owner, course).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return player.Interaction{}, errNotFound
 	}
@@ -226,9 +244,46 @@ func (s *Service) reserve(ctx context.Context, owner, lesson, kind, input, answe
 	return id, "", tx.Commit(ctx)
 }
 
-func gradeLimits() *enginev1.UsageLimits {
-	return &enginev1.UsageLimits{InputTokens: 4096, OutputTokens: 300, TimeoutMs: 12000, MaxAttempts: 2,
-		MaxCostNanos: 1500000, InputNanos: 40, OutputNanos: 141, CacheWriteNanos: 48, CacheReadNanos: 10}
+// promptAllowance covers the Engine's fixed grader policy, the delimiters and the repair turn.
+const promptAllowance = 2048
+
+// gradeLimits sizes the Engine input envelope (bytes) for this request: the fixed allowance plus
+// the JSON-escaped rubric and answer (the Engine escapes `</` and so grows data up to 1.5x). A
+// multibyte answer of the maximum length therefore fits; the cost cap covers two attempts.
+func gradeLimits(card player.Interaction, answer string) *enginev1.UsageLimits {
+	data, _ := json.Marshal(struct {
+		Prompt, ModelAnswer, Answer string
+		KeyIdeas                    []player.KeyIdea
+	}{card.Prompt, card.ModelAnswer, answer, card.KeyIdeas})
+	input := promptAllowance + len(data)*3/2
+	const inputNanos, outputTokens, outputNanos = 40, 300, 141
+	perAttempt := int64(input)*inputNanos + outputTokens*outputNanos
+	return &enginev1.UsageLimits{InputTokens: uint32(input), //nolint:gosec // bounded by the 16 KiB request body
+		OutputTokens: outputTokens, TimeoutMs: 12000, MaxAttempts: 2,
+		MaxCostNanos: uint64(max(1500000, 2*perAttempt)), InputNanos: inputNanos, OutputNanos: outputNanos, CacheWriteNanos: 48, CacheReadNanos: 10}
+}
+
+// emitGraded sends the text-free grade event unless the Learner opted out. The client does not
+// send this event for graded answers (only for skips and self-checks), so it is counted once.
+func (s *Service) emitGraded(ctx context.Context, owner, lesson, kind, input string, r Result) {
+	if s.opts.Events == nil || r.Coverage == nil {
+		return
+	}
+	if s.opts.Pool != nil {
+		var optOut bool
+		if s.opts.Pool.QueryRow(ctx, `SELECT analytics_opt_out FROM learner_profiles WHERE learner_id=$1::uuid`, owner).Scan(&optOut) != nil || optOut {
+			return
+		}
+	}
+	event := "explain_why_submitted"
+	if kind == player.InteractionFreeRecall {
+		event = "free_recall_submitted"
+	}
+	props := map[string]any{"lesson_id": lesson, "coverage": *r.Coverage, "skipped": false, "input": input,
+		"source": "api", "platform": "web", "app_version": "0.1.0"}
+	if err := s.opts.Events.Capture(owner, event, props); err != nil {
+		s.opts.Logger.Warn("interaction analytics capture failed", "event", event)
+	}
 }
 
 var statuses = map[enginev1.IdeaStatus]string{
@@ -254,11 +309,14 @@ func (s *Service) grade(ctx context.Context, card player.Interaction, kind, answ
 	defer cancel()
 	res, err := s.opts.Grader.GradeFreeText(callCtx, &enginev1.GradeFreeTextRequest{
 		Kind: engineKind, Prompt: card.Prompt, KeyIdeas: ideas, ModelAnswer: card.ModelAnswer,
-		Answer: answer, Limits: gradeLimits(),
+		Answer: answer, Limits: gradeLimits(card, answer),
 	})
 	if err != nil || len(res.GetIdeas()) != len(card.KeyIdeas) {
 		if err != nil {
 			s.opts.Logger.Info("interaction grade unavailable", "kind", kind, "error", err)
+			if status.Code(err) == codes.InvalidArgument {
+				unavailable.refund = true
+			}
 		}
 		return unavailable
 	}

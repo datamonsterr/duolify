@@ -149,6 +149,29 @@ async fn repair_attempt_replays_the_rejected_answer_and_the_correction() {
     );
 }
 
+#[tokio::test]
+async fn repair_without_a_quoted_answer_sends_only_the_correction() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ok("{}"))
+        .mount(&server)
+        .await;
+    let provider = HttpProvider::openrouter("key".into(), server.uri());
+    let mut r = route(GLM, &[], &[]);
+    r.repair = Some(engine_core::Repair {
+        previous: String::new(),
+        message: "Your previous answer was rejected: not JSON.".into(),
+    });
+    provider.complete_route(&r, "grade", 10).await.unwrap();
+    assert_eq!(
+        first_body(&server).await["messages"],
+        json!([
+            {"role": "user", "content": "grade"},
+            {"role": "user", "content": "Your previous answer was rejected: not JSON."}
+        ])
+    );
+}
+
 async fn first_body(server: &MockServer) -> Value {
     server.received_requests().await.unwrap()[0]
         .body_json()

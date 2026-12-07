@@ -163,6 +163,7 @@ pub async fn run(
         eval::Shape {
             format: Some(schema()),
             temperature: Some(0.0),
+            fixed_repair: true,
             ..Default::default()
         },
         |text| {

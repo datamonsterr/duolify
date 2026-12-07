@@ -162,10 +162,21 @@ UPDATE lesson_interaction_answers SET answer_text=NULL WHERE ctid = ANY(ARRAY(
 			break
 		}
 	}
-	if _, err := s.purgeTable(ctx, "lesson_interaction_answers", now.Add(-interactionAnswerGradeWindow)); err != nil {
-		return err
+	// Grades are deleted after 90 days but the row stays as a text-free quota counter: the
+	// 3-grades-per-Lesson cap must outlive the purge. It cascades with the Lesson or account.
+	for {
+		tag, err := s.pool.Exec(ctx, `
+UPDATE lesson_interaction_answers SET answer_text=NULL, grades=NULL, misconception=NULL, coverage=NULL WHERE ctid = ANY(ARRAY(
+	SELECT ctid FROM lesson_interaction_answers
+	WHERE created_at < $1 AND (answer_text IS NOT NULL OR grades IS NOT NULL OR misconception IS NOT NULL OR coverage IS NOT NULL)
+	ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED))`, now.Add(-interactionAnswerGradeWindow), s.cfg.BatchSize)
+		if err != nil {
+			return fmt.Errorf("clear lesson interaction answer grades: %w", err)
+		}
+		if tag.RowsAffected() < int64(s.cfg.BatchSize) {
+			return nil
+		}
 	}
-	return nil
 }
 
 // purgeTable takes a fixed table name from this file, never from input.

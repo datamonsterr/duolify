@@ -7,10 +7,13 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	enginev1 "github.com/datamonsterr/duolify/services/api/gen/duolify/engine/v1"
 	"github.com/datamonsterr/duolify/services/api/internal/accounts"
 	"github.com/datamonsterr/duolify/services/api/internal/player"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type fakeGrader struct {
@@ -105,5 +108,58 @@ func TestRequestValidationHappensBeforeAnyLookupOrCall(t *testing.T) {
 	s := &Service{opts: Options{Enabled: true, Pool: nil}}
 	if w := serve(s, owner, base+"explain_why/grade", `{"answer":"x","input":"text"}`); w.Code != http.StatusNotFound {
 		t.Fatalf("no pool: %d", w.Code)
+	}
+}
+
+func TestGradeEnvelopeFitsMaximumMultibyteAnswersAndTheRepairTurn(t *testing.T) {
+	for _, answer := range []string{strings.Repeat("字", 1500), strings.Repeat("\U00020000", MaxAnswerRunes)} {
+		l := gradeLimits(card, answer)
+		// Engine prompt = policy and delimiters (< promptAllowance, repair turn included) + data.
+		if need := int64(promptAllowance + len(answer)); int64(l.GetInputTokens()) < need || l.GetInputTokens() <= 4096 && utf8.RuneCountInString(answer) > 1000 {
+			t.Fatalf("%d runes: envelope %d, need at least %d", utf8.RuneCountInString(answer), l.GetInputTokens(), need)
+		}
+		if worst := uint64(l.GetInputTokens())*l.GetInputNanos() + uint64(l.GetOutputTokens())*l.GetOutputNanos(); l.GetMaxCostNanos() < 2*worst {
+			t.Fatalf("cost cap %d below two attempts of %d", l.GetMaxCostNanos(), worst)
+		}
+	}
+}
+
+func TestEngineSizeRefusalIsMarkedForQuotaRelease(t *testing.T) {
+	g := &fakeGrader{err: status.Error(codes.InvalidArgument, "input_exceeds_envelope")}
+	got := New(Options{Grader: g}).grade(t.Context(), card, player.InteractionExplainWhy, "x")
+	if !got.SelfCheck || !got.refund {
+		t.Fatalf("want self-check with refund, got %+v", got)
+	}
+	g.err = errors.New("unavailable")
+	if got = New(Options{Grader: g}).grade(t.Context(), card, player.InteractionExplainWhy, "x"); got.refund {
+		t.Fatalf("other failures keep the slot: %+v", got)
+	}
+}
+
+type events struct{ got []map[string]any }
+
+func (e *events) Capture(_, event string, p map[string]any) error {
+	e.got = append(e.got, map[string]any{"event": event, "props": p})
+	return nil
+}
+func (e *events) Close() error { return nil }
+
+func TestGradedAnswerEmitsTheTextFreeServerEvent(t *testing.T) {
+	ev := &events{}
+	s := New(Options{Events: ev})
+	cov := 0.5
+	s.emitGraded(t.Context(), "a1111111-1111-4111-8111-111111111111", "d1111111-1111-4111-8111-111111111111", player.InteractionExplainWhy, "voice", Result{Coverage: &cov})
+	s.emitGraded(t.Context(), "a1111111-1111-4111-8111-111111111111", "d1111111-1111-4111-8111-111111111111", player.InteractionFreeRecall, "text", Result{SelfCheck: true})
+	if len(ev.got) != 1 || ev.got[0]["event"] != "explain_why_submitted" {
+		t.Fatalf("events %v", ev.got)
+	}
+	p := ev.got[0]["props"].(map[string]any)
+	if p["coverage"] != 0.5 || p["skipped"] != false || p["input"] != "voice" || p["source"] != "api" {
+		t.Fatalf("props %v", p)
+	}
+	for k := range p {
+		if k == "answer" || k == "text" || k == "prompt" {
+			t.Fatalf("learner text leaked in %q", k)
+		}
 	}
 }

@@ -198,7 +198,9 @@ impl HttpProvider {
         if let Some(repair) = &route.repair
             && let Some(messages) = body["messages"].as_array_mut()
         {
-            messages.push(json!({"role":"assistant","content":repair.previous}));
+            if !repair.previous.is_empty() {
+                messages.push(json!({"role":"assistant","content":repair.previous}));
+            }
             messages.push(json!({"role":"user","content":repair.message}));
         }
         if !self.anthropic

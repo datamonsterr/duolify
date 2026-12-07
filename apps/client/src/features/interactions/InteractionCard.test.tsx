@@ -90,4 +90,87 @@ describe("InteractionCard", () => {
       expect.objectContaining({ answer: expect.anything() }),
     );
   });
+
+  it("Skip stays available while a grade is pending and a late grade is ignored", async () => {
+    let finish!: (value: unknown) => void;
+    mocks.grade.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const p = props(explain);
+    render(<InteractionCard {...p} />);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "mine" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Check my answer" }));
+    const skip = screen.getByRole("button", { name: "Skip" });
+    expect((skip as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(skip);
+    expect(p.onClose).toHaveBeenCalledTimes(1);
+    finish({
+      self_check: false,
+      misconception: false,
+      coverage: 1,
+      ideas: [
+        { id: "a", status: "present" },
+        { id: "b", status: "present" },
+      ],
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mocks.track).toHaveBeenCalledTimes(1);
+    expect(mocks.track).toHaveBeenCalledWith(
+      expect.objectContaining({ skipped: true }),
+    );
+  });
+
+  it("a graded answer is counted by the server only, not by the client", async () => {
+    mocks.grade.mockResolvedValue({
+      self_check: false,
+      misconception: false,
+      coverage: 0.5,
+      ideas: [
+        { id: "a", status: "present" },
+        { id: "b", status: "absent" },
+      ],
+    });
+    render(<InteractionCard {...props(explain)} />);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "mine" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Check my answer" }));
+    await waitFor(() => expect(screen.getByTestId("graded")).toBeTruthy());
+    expect(mocks.track).not.toHaveBeenCalled();
+  });
+
+  it("is a real modal dialog that Escape dismisses and that returns focus to the opener", () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const p = props(explain);
+    const { unmount } = render(<InteractionCard {...p} />);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.tagName).toBe("DIALOG");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(p.onClose).toHaveBeenCalled();
+    unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it("the offline checklist also holds focus inside the dialog", () => {
+    const online = Object.getOwnPropertyDescriptor(navigator, "onLine");
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      get: () => false,
+    });
+    try {
+      render(<InteractionCard {...props(explain)} />);
+      expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(
+        true,
+      );
+    } finally {
+      if (online) Object.defineProperty(navigator, "onLine", online);
+      else delete (navigator as unknown as Record<string, unknown>).onLine;
+    }
+  });
 });

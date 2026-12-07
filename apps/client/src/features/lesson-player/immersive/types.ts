@@ -23,6 +23,8 @@ export type ImmersiveView = {
   muted: boolean;
   bookmarked: boolean;
   autoAdvance: boolean;
+  /** An interaction card is open: the end-of-slide countdown must not navigate away. */
+  cardOpen?: boolean;
   fullscreenOnRotate: boolean;
   failed: boolean;
   /** Playback controls are inert until the Slide has loaded. */

@@ -213,8 +213,8 @@ VALUES(gen_random_uuid(), gen_random_uuid(), 'explain_why', 'text', 'Private ans
 	if err = db.Pool.QueryRow(ctx, `SELECT count(*), count(answer_text), count(grades) FROM lesson_interaction_answers`).Scan(&rows, &withText, &graded); err != nil {
 		t.Fatal(err)
 	}
-	if rows != 2 || withText != 1 || graded != 2 {
-		t.Fatalf("rows=%d text=%d grades=%d, want 2, 1 and 2", rows, withText, graded)
+	if rows != 3 || withText != 1 || graded != 2 {
+		t.Fatalf("rows=%d text=%d grades=%d, want 3 (text-free quota counter kept), 1 and 2", rows, withText, graded)
 	}
 }
 

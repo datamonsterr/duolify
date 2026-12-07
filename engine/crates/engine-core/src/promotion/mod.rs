@@ -88,7 +88,7 @@ pub const CANONICAL_TASKS: [&str; 6] = [
 /// Every launch AI feature's task: the engine-server `GATED` tasks plus `lesson_narration`.
 /// The ready pipeline fails when committed evidence does not promote all of them
 /// (`duolify-eval evidence --require-launch`); engine-server tests keep the lists in step.
-pub const LAUNCH_TASKS: [&str; 18] = [
+pub const LAUNCH_TASKS: [&str; 19] = [
     "course_preview",
     "course_outline",
     "lesson_slides",
@@ -107,6 +107,7 @@ pub const LAUNCH_TASKS: [&str; 18] = [
     "character_spec",
     "lesson_narration",
     "transcribe",
+    "free_text_grade",
 ];
 
 /// Launch tasks that are not LLM text tasks (ADR 0030): `transcribe` (OpenRouter ASR) and

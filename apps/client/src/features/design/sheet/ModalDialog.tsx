@@ -12,6 +12,9 @@ export type ModalDialogProps = {
   "aria-label"?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
+  "aria-busy"?: boolean;
+  "data-testid"?: string;
+  "data-kind"?: string;
 };
 
 /**

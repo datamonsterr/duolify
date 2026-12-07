@@ -381,6 +381,28 @@ async fn no_evidence_closes_learner_generation_rpcs_on_the_live_route() {
 }
 
 #[tokio::test]
+async fn free_text_grading_needs_its_own_task_evidence_not_tutor_chat() {
+    // Tutor evidence alone must not open the paid KR-2 grader (ADR: each RPC gates on its task).
+    let (svc, server) = live(Gate::for_tasks(&["tutor_chat"]), false).await;
+    let status = svc
+        .grade_free_text(Request::new(pb::GradeFreeTextRequest {
+            kind: pb::InteractionKind::ExplainWhy as i32,
+            prompt: "Why?".into(),
+            key_ideas: vec![pb::KeyIdea {
+                id: "k1".into(),
+                text: "idea".into(),
+            }],
+            answer: "because".into(),
+            limits: Some(limits()),
+            ..Default::default()
+        }))
+        .await
+        .unwrap_err();
+    assert_typed(&status, "promotion_task_not_passed", "free_text_grade");
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn fixture_router_is_unchanged_without_evidence() {
     let svc = Service {
         router: Arc::new(

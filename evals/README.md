@@ -68,6 +68,7 @@ model-backed RPC needs its task to pass in that report:
 | SetupChat | `setup_chat` | | MapCharacter (v1) | `character_create` |
 | CourseBriefChat | `course_brief_chat` | | SynthesizeNarration (live voice) | `lesson_narration` |
 | Transcribe | `transcribe` | | MapCharacter (v2 draft) | `character_spec` |
+| GradeFreeText | `free_text_grade` | | | |
 
 The report is accepted only when it is a live run (`provider = live`, `status = passed`, no
 critical failure, inside budget) on a 40-character revision whose bytes match the pin in

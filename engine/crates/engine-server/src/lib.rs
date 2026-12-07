@@ -153,7 +153,7 @@ pub fn log_promotion_status(service: &Service) {
     }
 }
 /// Every model-backed RPC and the Golden set task whose live pass enables it.
-pub const GATED: [(&str, &str); 17] = [
+pub const GATED: [(&str, &str); 18] = [
     ("PreviewCourse", "course_preview"),
     ("GenerateCourseOutline", "course_outline"),
     ("GenerateLesson", "lesson_slides"),
@@ -171,6 +171,7 @@ pub const GATED: [(&str, &str); 17] = [
     ("MapCharacter", "character_create"),
     ("MapCharacter", "character_spec"),
     ("Transcribe", "transcribe"),
+    ("GradeFreeText", "free_text_grade"),
 ];
 /// Lesson interactions as proto cards bound to Slide ids; empty when absent or invalid (only a
 /// Lesson that passed `check_generated` reaches here, so that is a stored-Lesson path only).
@@ -2259,9 +2260,12 @@ impl EngineService for Service {
         if !grade::valid_context(&ctx) {
             return Err(Status::invalid_argument("invalid grading request"));
         }
-        // Like TeachBack, grading rides on the Tutor evidence: a live run whose `free_text_grade`
-        // rows miss their gates fails as a whole and promotes nothing.
-        self.live_model("GradeFreeText", "tutor_chat")?;
+        // The envelope covers the whole prompt (policy, escaped rubric and answer, repair turn);
+        // the API releases the Learner's quota slot on this code.
+        if grade::prompt(&ctx).len() > limits.input_tokens as usize {
+            return Err(Status::invalid_argument("input_exceeds_envelope"));
+        }
+        self.live_model("GradeFreeText", "free_text_grade")?;
         let outcome = grade::run(&self.router, &ctx, &limits)
             .await
             .map_err(|_| Status::unavailable("grade unavailable"))?;

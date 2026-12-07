@@ -7,14 +7,18 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	enginev1 "github.com/datamonsterr/duolify/services/api/gen/duolify/engine/v1"
 	"github.com/datamonsterr/duolify/services/api/internal/player"
+	"github.com/datamonsterr/duolify/services/api/internal/retention"
 	"github.com/datamonsterr/duolify/services/api/internal/store"
 	"github.com/datamonsterr/duolify/services/api/migrations"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 func newDB(t *testing.T) *store.Store {
@@ -56,6 +60,12 @@ func seedLesson(ctx context.Context, t *testing.T, db *store.Store, owner, cours
 		t.Fatal(err)
 	}
 	defer func() { _, _ = conn.Exec(ctx, `SET session_replication_role = DEFAULT`) }()
+	if _, err = conn.Exec(ctx, `INSERT INTO courses(id,learner_id,creation_id,title) VALUES($2::uuid,$1::uuid,gen_random_uuid(),'Sky') ON CONFLICT DO NOTHING`, owner, course); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = conn.Exec(ctx, `INSERT INTO course_enrollments(learner_id,course_id) VALUES($1::uuid,$2::uuid) ON CONFLICT DO NOTHING`, owner, course); err != nil {
+		t.Fatal(err)
+	}
 	var unit string
 	if err = conn.QueryRow(ctx, `INSERT INTO course_units(learner_id,course_id,authored_id,position,title) VALUES($1::uuid,$2::uuid,'u1',0,'Sky') RETURNING id::text`, owner, course).Scan(&unit); err != nil {
 		t.Fatal(err)
@@ -70,7 +80,7 @@ func seedLesson(ctx context.Context, t *testing.T, db *store.Store, owner, cours
 	})
 	lessons := make([]string, n)
 	for i := range lessons {
-		if err = conn.QueryRow(ctx, `INSERT INTO course_lesson_stubs(learner_id,unit_id,authored_id,position,title,goal,status) VALUES($1::uuid,$2::uuid,'l'||$3::text,$3,'Moon','Observe','done') RETURNING id::text`, owner, unit, i).Scan(&lessons[i]); err != nil {
+		if err = conn.QueryRow(ctx, `INSERT INTO course_lesson_stubs(learner_id,unit_id,authored_id,position,title,goal,status) VALUES($1::uuid,$2::uuid,'l'||$3::int,$3::int,'Moon','Observe','done') RETURNING id::text`, owner, unit, i).Scan(&lessons[i]); err != nil {
 			t.Fatal(err)
 		}
 		if _, err = conn.Exec(ctx, `INSERT INTO generated_lessons(lesson_stub_id,course_id,learner_id,title,manifest) VALUES($1::uuid,$2::uuid,$3::uuid,'Moon',jsonb_build_object('interactions',$4::jsonb))`, lessons[i], course, owner, cards); err != nil {
@@ -187,5 +197,99 @@ func TestGradeInteractionAnswersWithCapsAndFailOpen(t *testing.T) {
 	calls = g.calls
 	if r = decodeResult(t, serve(s, owner, path(lessons[10], "explain_why"), `{"answer":"x","input":"text"}`).Body.Bytes()); !r.SelfCheck || r.Reason != "daily_limit" || g.calls != calls {
 		t.Fatalf("daily cap: %+v", r)
+	}
+}
+
+func TestGradeRefusesLessonsPlaybackWouldRefuse(t *testing.T) {
+	ctx := t.Context()
+	db := newDB(t)
+	const (
+		owner  = "a3333333-3333-4333-8333-333333333333"
+		course = "c3333333-3333-4333-8333-333333333333"
+	)
+	lessons := seedLesson(ctx, t, db, owner, course, 1)
+	g := &grader{}
+	s := New(Options{Pool: db.Pool, Grader: g, Enabled: true})
+	path := "/v1/courses/" + course + "/lessons/" + lessons[0] + "/interactions/explain_why/grade"
+	body := `{"answer":"The Sun lights half the Moon","input":"text"}`
+	exec := func(q string) {
+		t.Helper()
+		q = strings.NewReplacer("$1", "'"+course+"'", "$2", "'"+lessons[0]+"'").Replace(q)
+		if _, err := db.Pool.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, step := range map[string]struct{ breakIt, fix string }{
+		"locked lesson":   {`UPDATE course_lesson_stubs SET status='locked' WHERE id=$2::uuid`, `UPDATE course_lesson_stubs SET status='done' WHERE id=$2::uuid`},
+		"deleted course":  {`UPDATE courses SET deleted_at=now() WHERE id=$1::uuid`, `UPDATE courses SET deleted_at=NULL WHERE id=$1::uuid`},
+		"left the course": {`DELETE FROM course_enrollments WHERE course_id=$1::uuid`, `INSERT INTO course_enrollments(learner_id,course_id) SELECT learner_id,id FROM courses WHERE id=$1::uuid`},
+		"blocked copy": {`INSERT INTO course_copies(copy_course_id,learner_id,version,content_hash,blocked_at) VALUES($1::uuid,(SELECT learner_id FROM courses WHERE id=$1::uuid),1,repeat('a',64),now())`,
+			`DELETE FROM course_copies WHERE copy_course_id=$1::uuid`},
+	} {
+		exec(step.breakIt)
+		w := serve(s, owner, path, body)
+		if w.Code != http.StatusNotFound || g.calls != 0 {
+			t.Fatalf("%s: status %d, engine calls %d", name, w.Code, g.calls)
+		}
+		var rows int
+		if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM lesson_interaction_answers`).Scan(&rows); err != nil || rows != 0 {
+			t.Fatalf("%s: quota rows %d %v", name, rows, err)
+		}
+		exec(step.fix)
+	}
+	if r := decodeResult(t, serve(s, owner, path, body).Body.Bytes()); r.SelfCheck || g.calls != 1 {
+		t.Fatalf("restored course must grade: %+v calls %d", r, g.calls)
+	}
+}
+
+func TestLessonCapSurvivesRetentionPurge(t *testing.T) {
+	ctx := t.Context()
+	db := newDB(t)
+	const (
+		owner  = "a4444444-4444-4444-8444-444444444444"
+		course = "c4444444-4444-4444-8444-444444444444"
+	)
+	lessons := seedLesson(ctx, t, db, owner, course, 1)
+	if _, err := db.Pool.Exec(ctx, `INSERT INTO lesson_interaction_answers(learner_id,lesson_stub_id,kind,input,answer_text,grades,created_at)
+		SELECT $1::uuid,$2::uuid,'explain_why','text','old answer','{"k1":"present"}', now() - interval '100 days' FROM generate_series(1,3)`, owner, lessons[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := retention.New(db.Pool, retention.Config{BatchSize: 2}, nil).PurgeExpiredRows(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var text, grades int
+	if err := db.Pool.QueryRow(ctx, `SELECT count(answer_text), count(grades) FROM lesson_interaction_answers`).Scan(&text, &grades); err != nil || text != 0 || grades != 0 {
+		t.Fatalf("purge must leave no learner text or grades: %d %d %v", text, grades, err)
+	}
+	g := &grader{}
+	s := New(Options{Pool: db.Pool, Grader: g, Enabled: true})
+	w := serve(s, owner, "/v1/courses/"+course+"/lessons/"+lessons[0]+"/interactions/explain_why/grade", `{"answer":"again","input":"text"}`)
+	if r := decodeResult(t, w.Body.Bytes()); !r.SelfCheck || r.Reason != "lesson_limit" || g.calls != 0 {
+		t.Fatalf("cap must survive the purge: %+v calls %d", r, g.calls)
+	}
+}
+
+func TestEngineSizeRefusalDoesNotConsumeQuota(t *testing.T) {
+	ctx := t.Context()
+	db := newDB(t)
+	const (
+		owner  = "a5555555-5555-4555-8555-555555555555"
+		course = "c5555555-5555-4555-8555-555555555555"
+	)
+	lessons := seedLesson(ctx, t, db, owner, course, 1)
+	g := &grader{err: status.Error(codes.InvalidArgument, "input_exceeds_envelope")}
+	s := New(Options{Pool: db.Pool, Grader: g, Enabled: true})
+	path := "/v1/courses/" + course + "/lessons/" + lessons[0] + "/interactions/explain_why/grade"
+	for range PerLesson + 1 {
+		if r := decodeResult(t, serve(s, owner, path, `{"answer":"too big","input":"text"}`).Body.Bytes()); !r.SelfCheck || r.Reason != "unavailable" {
+			t.Fatalf("size refusal: %+v", r)
+		}
+	}
+	var rows int
+	if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM lesson_interaction_answers`).Scan(&rows); err != nil || rows != 0 {
+		t.Fatalf("size refusals consumed %d quota slots (%v)", rows, err)
+	}
+	if g.calls != PerLesson+1 {
+		t.Fatalf("calls %d", g.calls)
 	}
 }

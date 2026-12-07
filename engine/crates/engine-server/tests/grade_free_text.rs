@@ -159,3 +159,38 @@ async fn bad_requests_are_refused_without_a_provider_call() {
     }
     assert!(prompts.lock().unwrap().is_empty());
 }
+
+fn with_input_budget(mut req: pb::GradeFreeTextRequest, bytes: u32) -> pb::GradeFreeTextRequest {
+    req.limits.as_mut().unwrap().input_tokens = bytes;
+    req
+}
+
+#[tokio::test]
+async fn a_max_size_multibyte_answer_fits_the_api_envelope() {
+    // 2,000 four-byte characters is the API maximum; its envelope is a fixed allowance plus the
+    // escaped data, never less than the prompt the engine builds.
+    let answer = "\u{20000}".repeat(engine_core::chat::grade::MAX_ANSWER_CHARS);
+    let (service, prompts) = service(vec![VALID]);
+    let mut req = request(&answer);
+    let limits = req.limits.as_mut().unwrap();
+    limits.input_tokens = 2048 + 3 * answer.len() as u32;
+    limits.max_cost_nanos = 100_000_000;
+    service.grade_free_text(Request::new(req)).await.unwrap();
+    let prompt = prompts.lock().unwrap()[0].clone();
+    assert!(prompt.len() > 8_000 && prompt.len() <= 2048 + 3 * (answer.len() + 400) / 2);
+}
+
+#[tokio::test]
+async fn an_oversized_prompt_is_invalid_argument_before_any_provider_call() {
+    let (service, prompts) = service(vec![VALID]);
+    let status = service
+        .grade_free_text(Request::new(with_input_budget(
+            request(&"字".repeat(1_500)),
+            4_096,
+        )))
+        .await
+        .unwrap_err();
+    assert_eq!(status.code(), Code::InvalidArgument);
+    assert_eq!(status.message(), "input_exceeds_envelope");
+    assert!(prompts.lock().unwrap().is_empty());
+}
