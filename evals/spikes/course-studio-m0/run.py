@@ -165,17 +165,44 @@ def summarize(runs):
     return out
 
 def judge_summary(runs, jres):
+    """Judged = lessons that passed the contract. score_valid: mean pass fraction over judged lessons; score_all: invalid lessons count 0."""
     out = {}
     for mode in MODES.values():
-        rs = [x for x in runs if x["mode"] == mode]; per = []; crit = {c: 0 for c in judge.CRITERIA}; nl = 0
+        rs = [x for x in runs if x["mode"] == mode]; per = []; crit = {c: 0 for c in judge.CRITERIA}
         for x in rs:
             r = jres.get(f"{mode}__{x['brief']}")
-            if r is None: per.append(0.0); nl += 1; continue
+            if r is None: continue
             per.append(sum(r[c] for c in judge.CRITERIA) / len(judge.CRITERIA))
             for c in judge.CRITERIA: crit[c] += r[c]
-        n = max(1, len(rs) - nl)
-        out[mode] = {"score": round(sum(per) / max(1, len(rs)), 3), "no_lesson": nl, "per_criterion": {c: round(crit[c] / n, 3) for c in judge.CRITERIA}}
+        n = max(1, len(per))
+        out[mode] = {"judged": len(per), "score_valid": round(sum(per) / n, 3), "score_all": round(sum(per) / max(1, len(rs)), 3),
+                     "per_criterion": {c: round(crit[c] / n, 3) for c in judge.CRITERIA}}
     return out
+
+def scene_valid(doc):
+    """Is the scene part of a .duo doc valid on its own? The test and variant_pool are replaced by a valid dummy built from the taught topics."""
+    import copy
+    try:
+        d = copy.deepcopy(doc); topics = sorted({t for s in d["scenes"] for t in s["topic_ids"]})
+        d["test"] = [{"question_id": f"q{i}", "topic_id": t, "prompt": "p", "choices": ["a", "b"], "answer_index": 0, "explanation": "e"} for i, t in enumerate(topics)]
+        d["variant_pool"] = [{"topic_id": t, "variants": [{"question_id": f"v{i}", "variant_of": f"q{i}", "prompt": "p", "choices": ["b", "a"], "answer_index": 1}]} for i, t in enumerate(topics)]
+        return duo.validate(d)[0]
+    except Exception as e: return [f"shape:{type(e).__name__}"]
+
+def cmd_errors(a):
+    """Post-hoc, offline: how many final .duo docs are valid in their scenes alone (b and c), and the error categories of the whole doc."""
+    import re, collections
+    outdir = os.path.join(HERE, a.outdir); resp = os.path.join(HERE, a.out); res = json.load(open(resp)); out = {}
+    for mode in ("b_duo", "c_tools"):
+        cats, ok, n = collections.Counter(), 0, 0
+        for x in res["runs"]:
+            if x["mode"] != mode: continue
+            n += 1; f = os.path.join(outdir, "raw", f"{mode}__{x['brief']}.json"); doc = (json.load(open(f)) if os.path.exists(f) else {}).get("doc")
+            if not doc: continue
+            sv = scene_valid(doc); ok += not sv
+            for e in duo.validate(doc)[0]: cats[re.sub(r"\[\d+\]", "[]", e.split(":")[0]) + ":" + re.sub(r"\d+", "N", e.split(":", 1)[1] if ":" in e else "")[:60]] += 1
+        out[mode] = {"scene_valid_rate": round(ok / max(1, n), 3), "final_doc_error_categories": dict(cats.most_common(8))}
+    res["doc_errors"] = out; save_results(resp, res); print(json.dumps(out, indent=1))
 
 def render_md(res):
     s, j = res["summary"], res.get("judge")
@@ -183,12 +210,13 @@ def render_md(res):
          f"Model `{res['meta']['model']}` (Z.ai, reasoning_effort low), {res['meta']['briefs']} briefs, run `{res['meta']['started']}`, GLM spend ${res['meta']['glm_usd']:.3f}.", "",
          "| mode | valid first | valid after self-correct | judge R2/R4/R5/R6/R7 score | USD/lesson | latency p50 / p95 s | tool calls mean / p50 / p95 | >40 words |", "|---|---|---|---|---|---|---|---|"]
     for m, v in s.items():
-        jd = "pending" if not j else f"{j['summary'][m]['score']:.2f}"
+        jd = "pending" if not j else f"{j['summary'][m]['score_valid']:.2f} (n={j['summary'][m]['judged']}); all-20 {j['summary'][m]['score_all']:.2f}"
         tc = f"{v['tool_calls_mean']} / {v['tool_calls_p50']} / {v['tool_calls_p95']}" if "tool_calls_mean" in v else "n/a"
         L.append(f"| {m} | {v['valid_first']:.0%} | {v['valid_final']:.0%} | {jd} | {v['usd_per_lesson']:.4f} | {v['latency_p50_s']} / {v['latency_p95_s']} | {tc} | {v['over_40_words_rate']:.0%} |")
     if j:
         L += ["", f"Judge: {j['source']}, model `{j['model']}`. Unparseable replies counted FAIL: {j['unparseable']}; missing: {j['missing']}.", "", "| mode | " + " | ".join(judge.CRITERIA) + " |", "|---|" + "---|" * len(judge.CRITERIA)]
         for m, v in j["summary"].items(): L.append(f"| {m} | " + " | ".join(f"{v['per_criterion'][c]:.2f}" for c in judge.CRITERIA) + " |")
+    if res.get("doc_errors"): L += ["", "Scene-only validity of final .duo docs (test and variant_pool excluded): " + json.dumps({m: v["scene_valid_rate"] for m, v in res["doc_errors"].items()})]
     L += ["", "Failure codes after self-correct (count of briefs): " + json.dumps({m: v["failure_codes"] for m, v in s.items()})]
     return "\n".join(L) + "\n"
 
@@ -198,7 +226,8 @@ def load_briefs(only=None):
 
 def save_results(path, res):
     res["summary"] = summarize(res["runs"]); json.dump(res, open(path, "w"), indent=1, ensure_ascii=False)
-    open(os.path.join(os.path.dirname(path), "RESULTS.md" if os.path.basename(path) == "results.json" else os.path.basename(path).replace(".json", ".md").upper()), "w").write(render_md(res))
+    b = os.path.basename(path); md = "RESULTS.md" if b == "results.json" else "RESULTS-" + b[len("results-"):-5] + ".md"
+    open(os.path.join(os.path.dirname(path), md), "w").write(render_md(res))
 
 def cmd_run(a):
     if "ZAI_API_KEY" not in os.environ: sys.exit("ZAI_API_KEY not set")
@@ -231,7 +260,7 @@ def merge_judge(a, jres, source, model, cost=0.0):
     resp = os.path.join(HERE, a.out); res = json.load(open(resp))
     unp, mis = jres.pop("_unparseable"), jres.pop("_missing")
     res["judge"] = {"source": source, "model": model, "criteria": judge.CRITERIA, "unparseable": unp, "missing": mis, "usd": round(cost, 4), "per_lesson": jres, "summary": judge_summary(res["runs"], jres),
-                    "note": "reply parsing per rubric.rs parse_verdict; unparseable or missing replies count as FAIL; a mode run with no lesson scores 0"}
+                    "note": "reply parsing per rubric.rs parse_verdict; unparseable or missing replies count as FAIL; only lessons that passed the contract are judged (score_all counts the others as 0)"}
     save_results(resp, res); print(json.dumps(res["judge"]["summary"], indent=1)); print("unparseable", unp, "missing", mis)
 
 def cmd_judge_export(a): print(judge.export(os.path.join(HERE, a.outdir)), "prompts under", os.path.join(HERE, a.outdir, "judge", "prompts"))
@@ -264,7 +293,8 @@ def main():
     r = sub.add_parser("run"); common(r); r.add_argument("--budget", type=float, required=True); r.add_argument("--modes", default="a,b,c"); r.add_argument("--only"); r.add_argument("--resume", action="store_true")
     e = sub.add_parser("judge-export"); common(e)
     i = sub.add_parser("judge-ingest"); common(i); i.add_argument("--source", required=True); i.add_argument("--judge-model", default="claude-haiku-5-5")
+    er = sub.add_parser("errors"); common(er)
     j = sub.add_parser("judge"); common(j); j.add_argument("--judge-provider", default="anthropic", choices=["anthropic", "openrouter", "zai"]); j.add_argument("--judge-model", default="claude-haiku-5-5"); j.add_argument("--budget", type=float, default=1.0)
-    a = p.parse_args(); {"run": cmd_run, "judge-export": cmd_judge_export, "judge-ingest": cmd_judge_ingest, "judge": cmd_judge}[a.cmd](a)
+    a = p.parse_args(); {"run": cmd_run, "judge-export": cmd_judge_export, "judge-ingest": cmd_judge_ingest, "judge": cmd_judge, "errors": cmd_errors}[a.cmd](a)
 
 if __name__ == "__main__": main()

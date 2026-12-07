@@ -43,7 +43,7 @@ def _lessons(outdir):
 def export(outdir):
     n = 0
     for key, rec in _lessons(outdir).items():
-        if not rec.get("lesson"): continue
+        if not (rec.get("lesson") and rec.get("valid")): continue
         out = output_string(rec["lesson"])
         for c in CRITERIA:
             p = os.path.join(outdir, "judge", "prompts", c); os.makedirs(p, exist_ok=True)
@@ -51,10 +51,10 @@ def export(outdir):
     return n
 
 def ingest(outdir):
-    """key -> {criterion: bool}; unparseable or missing replies are FAIL and counted."""
+    """Only lessons that passed the contract are judged. key -> {criterion: bool}; unparseable or missing replies are FAIL and counted."""
     res, bad, missing = {}, 0, 0
     for key, rec in _lessons(outdir).items():
-        if not rec.get("lesson"): continue
+        if not (rec.get("lesson") and rec.get("valid")): continue
         out = output_string(rec["lesson"]); r = {}
         for c in CRITERIA:
             f = os.path.join(outdir, "judge", "verdicts", c, key + ".txt")

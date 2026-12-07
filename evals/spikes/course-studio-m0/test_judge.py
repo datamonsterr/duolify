@@ -18,7 +18,7 @@ class T(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             les = {"title": "t", "slides": []}
             os.makedirs(f"{d}/lessons")
-            json.dump({"input": {"x": 1}, "lesson": les}, open(f"{d}/lessons/b_duo__c01.json", "w"))
+            json.dump({"input": {"x": 1}, "lesson": les, "valid": True}, open(f"{d}/lessons/b_duo__c01.json", "w"))
             n = judge.export(d)
             self.assertEqual(n, 5)
             out = judge.output_string(les)
