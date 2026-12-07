@@ -105,6 +105,12 @@ mise run client:e2e-stack         # all flows; E2E_FLOW="F1|F2" for a subset
 mise run client:e2e-stack-down    # delete containers and volumes
 ```
 
+For local browser/QA runs on hosts where `/tmp` is a RAM `tmpfs`, wrap commands with
+`mise run qa:run -- <command>` (for example `mise run qa:run -- mise run client:e2e`) to
+inherit disk `TMPDIR`, reuse managed Playwright/pnpm/Go caches, and clean up disposable
+`QA_SCRATCH_DIR` automatically when the command exits (`--keep-scratch` or
+`--keep-on-failure` retains it for debugging).
+
 Sign-in codes come from the API's development log mailer (`infra/e2e/stack.sh code
 <email>`). Live provider: `OPENROUTER_API_KEY=... E2E_LIVE=1 mise run
 client:e2e-stack-up`, then run the suite with `E2E_LIVE=1` (longer timeouts); the key is

@@ -54,6 +54,7 @@ To learn from an existing app, use the `reverse-to-spec` skill: evidence, produc
 - Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`, `ci:`).
 - Tests run in CI. Run only the focused task for the area you change locally.
 - A task is done when its PR is merged into `main`. Remove its worktree afterwards (`git worktree remove <path>`, never `--force`).
+- Local QA disk hygiene: never place ad hoc QA clones, caches, Playwright browsers, or pnpm stores under `/tmp` (often a RAM `tmpfs`). Wrap local QA commands with `mise run qa:run -- <command>` (e.g., `mise run qa:run -- mise run client:e2e`): it inherits a disk-backed `TMPDIR` (falling back to `${XDG_CACHE_HOME:-$HOME/.cache}/duolify-qa/tmp` if unset or `tmpfs`), reuses managed Playwright/pnpm/Go caches (`PLAYWRIGHT_BROWSERS_PATH`, `pnpm_config_store_dir`, `GOCACHE`, `GOMODCACHE`), isolates `GOTMPDIR`/`TMPDIR` in `QA_SCRATCH_DIR`, and deletes only that scratch directory on exit while preserving working trees, results, and caches (use `--keep-scratch` / `QA_KEEP_SCRATCH=1` or `--keep-on-failure` / `QA_KEEP_ON_FAILURE=1` to inspect it).
 
 ## CI/CD Resource & Push Policy
 This account shares 40 concurrent GitHub Actions slots across all repos and a 3,000 min/month private-repo budget. Treat CI as a final verification gate, NOT a scratchpad.
