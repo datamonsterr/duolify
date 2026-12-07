@@ -64,6 +64,9 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           EVAL_PRICING_URL: http://127.0.0.1:4721/v1/pricing
           EVAL_BUDGET_USD: ${{ inputs.budget_usd }}
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_HOST: ${{ secrets.POSTHOG_HOST }}
+          APP_VERSION: ${{ github.sha }}
       - name: mise run engine:promote
         if: steps.credentials.outputs.enabled == 'true'
         run: mise run engine:promote ../evals/reports/latest.json

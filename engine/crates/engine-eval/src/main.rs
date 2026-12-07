@@ -1,8 +1,9 @@
 use anyhow::{Context, Result, bail};
 use engine_eval::{
-    Case, EvalReport, Runner, TaskRegistry, Thresholds, budget_from_args, emit_eval_run_completed,
-    fetch_dataset_with_mirror, generate_json_report, generate_markdown_report, is_pinned_commit,
-    mode_from_args, sample_limit_from_args, select_cases,
+    Case, EvalReport, Runner, TaskRegistry, Thresholds, budget_from_args,
+    emit_ai_cost_budget_alert, emit_eval_run_completed, fetch_dataset_with_mirror,
+    generate_json_report, generate_markdown_report, is_pinned_commit, mode_from_args,
+    sample_limit_from_args, select_cases,
 };
 use std::path::PathBuf;
 
@@ -486,6 +487,17 @@ async fn main() -> Result<()> {
     }
 
     if report.budget_exceeded {
+        if let Err(err) = emit_ai_cost_budget_alert(
+            &posthog_host,
+            &posthog_key,
+            "eval_run",
+            report.total_cost_usd,
+            budget.unwrap_or_default(),
+        )
+        .await
+        {
+            eprintln!("warning: failed to emit ai_cost_budget_alert: {err}");
+        }
         eprintln!(
             "eval failed: evaluation budget exceeded (${:.6} >= ${:.6})",
             report.total_cost_usd,
