@@ -40,6 +40,9 @@ type Recovery = {
   schema_version: 1;
   session: BuilderSession;
   pending?: Pending;
+  /** Answers saved on screen but still waiting behind another request. Journaled when the
+   * learner makes them, so a reload replays them after `pending` instead of dropping them. */
+  queued?: Record<string, unknown>;
 };
 const stored = memory as Map<string, Recovery>;
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -130,10 +133,25 @@ export function createBuilderSessionStore({
   if (cached?.session.session_id !== sessionId) cached = null;
   let queue: Promise<unknown> = Promise.resolve();
   const detailEdits = new Map<string, { value: unknown }>();
-  const remember = (session: BuilderSession, pending?: Pending) => {
-    cached = { schema_version: 1, session, ...(pending ? { pending } : {}) };
+  const remember = (
+    session: BuilderSession,
+    pending?: Pending,
+    queued = cached?.queued,
+  ) => {
+    cached = {
+      schema_version: 1,
+      session,
+      ...(pending ? { pending } : {}),
+      ...(queued && Object.keys(queued).length ? { queued } : {}),
+    };
     write(key, cached);
     return structuredClone(session);
+  };
+  // Journal an edit before it waits for its turn in the queue (#528).
+  const enqueue = (answers: Record<string, unknown>) => {
+    if (!cached) return;
+    cached.queued = { ...cached.queued, ...structuredClone(answers) };
+    write(key, cached);
   };
   async function load(): Promise<BuilderSession | null> {
     try {
@@ -194,19 +212,34 @@ export function createBuilderSessionStore({
   }
   async function writeAnswers(answers: Record<string, unknown>) {
     if (!cached) throw new Error("Builder session unavailable");
-    remember(cached.session, {
-      answers: structuredClone(answers),
-      revision: cached.session.revision,
-      key: crypto.randomUUID(),
-    });
+    // The write takes over its journaled fields unless a newer edit has replaced them.
+    const queued = { ...cached.queued };
+    for (const [field, value] of Object.entries(answers))
+      if (JSON.stringify(queued[field]) === JSON.stringify(value))
+        delete queued[field];
+    remember(
+      cached.session,
+      {
+        answers: structuredClone(answers),
+        revision: cached.session.revision,
+        key: crypto.randomUUID(),
+      },
+      queued,
+    );
     return (await flush())!;
+  }
+  /** Replay the in-flight write, then any journaled edits against the head it returns. */
+  async function drain(): Promise<BuilderSession | null> {
+    const flushed = await flush();
+    if (!cached?.queued || cached.pending) return flushed;
+    return writeAnswers(cached.queued);
   }
   function transition(method: "POST" | "PUT", name: string, body: unknown) {
     return serialize(async () => {
       if (!cached) await load();
       if (!cached) throw new Error("Builder session unavailable");
-      if (cached.pending && !cached.pending.conflicted) await flush();
-      const head = cached.session;
+      if (!cached.pending?.conflicted) await drain();
+      const head = cached!.session;
       try {
         return remember(
           await request<BuilderSession>(`${path}/${name}`, method, body, {
@@ -231,6 +264,7 @@ export function createBuilderSessionStore({
     current: () => (cached ? structuredClone(cached.session) : null),
     pendingAnswers: () => ({
       ...structuredClone(cached?.pending?.answers),
+      ...structuredClone(cached?.queued),
       ...Object.fromEntries(
         Array.from(detailEdits, ([field, edit]) => [field, edit.value]),
       ),
@@ -239,6 +273,7 @@ export function createBuilderSessionStore({
       const edit =
         detail === undefined ? undefined : { value: answers[detail] };
       if (detail !== undefined && edit) detailEdits.set(detail, edit);
+      enqueue(answers);
       const isLatest = () =>
         detail === undefined || detailEdits.get(detail) === edit;
       return serialize(async () => {
@@ -263,7 +298,7 @@ export function createBuilderSessionStore({
         if (detail !== undefined && isLatest()) detailEdits.delete(detail);
       });
     },
-    flush: () => serialize(flush),
+    flush: () => serialize(drain),
     /** Server-owned transitions: `confirm-details` records the confirmed brief, `plan` drafts
      * the plan, `create` saves the course and starts the free lesson 1 preview, `stop` ends that
      * job at its next checkpoint and `retry` resumes it. Each flushes pending answers first and
