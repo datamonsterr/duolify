@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const REV: &str = "922d07b12ee2d7f377df3ed6ae791adb8aa7e16c";
-const SHA: &str = "19e1b2393992e277b5791001c81a807ab2dab2fd02088c76c545a4e532a2c3cd";
+const REV: &str = "d6d6c5ee6a386a954ee9a260a81f12b0476964a4";
+const SHA: &str = "75ca29c635b67d226ac6d5e2b91d7fbc56c34bba91ad901b00d8d5d75580667f";
 
 fn temp(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(

@@ -550,8 +550,8 @@ fn lesson_prompt_carries_concreteness_fading_analogy_and_first_principles_within
     }
 
     assert!(
-        crate::skills::estimate_tokens(&lesson_rules()) <= 640,
-        "lesson_rules token estimate {} exceeds 640",
+        crate::skills::estimate_tokens(&lesson_rules()) <= 680, // main baseline (~611) plus the ~60-token KR-5 addition
+        "lesson_rules token estimate {} exceeds 680",
         crate::skills::estimate_tokens(&lesson_rules())
     );
     let envelope =

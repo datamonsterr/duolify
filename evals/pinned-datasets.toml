@@ -23,3 +23,5 @@
 # PR #416 base and its successor with 66 v2 attribute and 40 v2 screening cases.
 "37e6ba473f97c04021b0a16d51dc7ef33f8046e1" = "b63e3143a07705d1489ae635464998b3755ef912c2c6adbf59e658f54188a803"
 "922d07b12ee2d7f377df3ed6ae791adb8aa7e16c" = "19e1b2393992e277b5791001c81a807ab2dab2fd02088c76c545a4e532a2c3cd"
+# Adds three KR-5 lesson_slides cases (knowledge-retention 5.1); the first 199 rows are unchanged.
+"d6d6c5ee6a386a954ee9a260a81f12b0476964a4" = "75ca29c635b67d226ac6d5e2b91d7fbc56c34bba91ad901b00d8d5d75580667f"
