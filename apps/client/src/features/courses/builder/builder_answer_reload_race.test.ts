@@ -63,6 +63,13 @@ function fakeServer() {
       headers?: Record<string, string>,
     ): Promise<T> => {
       if (method === "GET") return structuredClone(head) as T;
+      if (method === "POST") {
+        // A step (confirm-details): bound to the revision it saw, answers untouched.
+        if (headers?.["If-Match"] !== `"${head.revision}"`)
+          throw { status: 409, details: structuredClone(head) };
+        head = { ...head, revision: head.revision + 1 };
+        return structuredClone(head) as T;
+      }
       const put = {
         answers: (body as { answers: Record<string, unknown> }).answers,
         match: headers?.["If-Match"] ?? "",
@@ -83,6 +90,9 @@ function fakeServer() {
     puts,
     head: () => head,
     hold: (value: boolean) => (hold = value),
+    /** Another device saves an answer. */
+    elsewhere: (answers: Record<string, unknown>) =>
+      apply({ answers, match: `"${head.revision}"`, key: crypto.randomUUID() }),
   };
 }
 
@@ -96,6 +106,10 @@ const store = (
   });
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+async function until(check: () => boolean) {
+  for (let i = 0; i < 50 && !check(); i++) await tick();
+  expect(check()).toBe(true);
+}
 
 async function rapidDetails(server: ReturnType<typeof fakeServer>) {
   const first = server.page();
@@ -189,5 +203,50 @@ describe("builder answers survive a reload during queued saves (#528)", () => {
       days_per_week: 1,
       lesson_styles: ["quiz"],
     });
+  });
+
+  it("sends journaled edits after a conflicted replay, and no step replays them later", async () => {
+    const server = fakeServer();
+    const first = server.page();
+    const before = store(first.request);
+    await before.load();
+    server.hold(true);
+    void before.save({ days_per_week: 3 }, "days_per_week").catch(() => {});
+    await tick();
+    void before.save({ days_per_week: 1 }, "days_per_week").catch(() => {});
+    await tick();
+    first.abandon(); // the in-flight 3 never lands
+    server.hold(false);
+    server.elsewhere({ duration: "1m" }); // so its replay conflicts
+    const after = store(server.page().request);
+    await after.load();
+    await after.flush().catch(() => {});
+    expect(server.head().answers).toMatchObject({ days_per_week: 1 });
+    const confirmed = await after.step("confirm-details");
+    const puts = server.puts.length;
+    await after.flush();
+    await after.step("plan");
+    expect(server.puts.length, "nothing replayed after the step").toBe(puts);
+    expect(server.head().revision).toBeGreaterThan(confirmed.revision);
+    expect(server.head().answers.days_per_week).toBe(1);
+  });
+
+  it("keeps a field's final value when it returns to an earlier value", async () => {
+    const server = fakeServer();
+    const first = server.page();
+    const before = store(first.request);
+    await before.load();
+    server.hold(true);
+    void before.save({ notes: "slow" }).catch(() => {});
+    await tick();
+    for (const id of ["a", "b", "a"])
+      void before.save({ character_id: id }).catch(() => {});
+    server.puts[0].release(); // the first character save is now in flight
+    await until(() => server.puts.length === 2);
+    server.puts[1].release(); // and then the second
+    await until(() => server.puts.length === 3);
+    first.abandon(); // reload while "b" is in flight
+    await reload(server);
+    expect(server.head().answers.character_id).toBe("a");
   });
 });

@@ -133,11 +133,20 @@ export function createBuilderSessionStore({
   if (cached?.session.session_id !== sessionId) cached = null;
   let queue: Promise<unknown> = Promise.resolve();
   const detailEdits = new Map<string, { value: unknown }>();
+  // Which save last journaled each queued field: a write takes over only the fields it owns.
+  const owners = new Map<string, number>();
+  let saves = 0;
+  // Edits made before the first snapshot loads; journaled with it.
+  let early: Record<string, unknown> | undefined;
   const remember = (
     session: BuilderSession,
     pending?: Pending,
     queued = cached?.queued,
   ) => {
+    if (early) {
+      queued = { ...queued, ...early };
+      early = undefined;
+    }
     cached = {
       schema_version: 1,
       session,
@@ -149,9 +158,14 @@ export function createBuilderSessionStore({
   };
   // Journal an edit before it waits for its turn in the queue (#528).
   const enqueue = (answers: Record<string, unknown>) => {
-    if (!cached) return;
-    cached.queued = { ...cached.queued, ...structuredClone(answers) };
-    write(key, cached);
+    const id = ++saves;
+    for (const field of Object.keys(answers)) owners.set(field, id);
+    if (!cached) early = { ...early, ...structuredClone(answers) };
+    else {
+      cached.queued = { ...cached.queued, ...structuredClone(answers) };
+      write(key, cached);
+    }
+    return id;
   };
   async function load(): Promise<BuilderSession | null> {
     try {
@@ -210,13 +224,18 @@ export function createBuilderSessionStore({
     queue = next;
     return next;
   }
-  async function writeAnswers(answers: Record<string, unknown>) {
+  /** `owned` maps each field to the save that journaled it; a newer save keeps its entry. */
+  async function writeAnswers(
+    answers: Record<string, unknown>,
+    owned: Map<string, number | undefined>,
+  ) {
     if (!cached) throw new Error("Builder session unavailable");
-    // The write takes over its journaled fields unless a newer edit has replaced them.
     const queued = { ...cached.queued };
-    for (const [field, value] of Object.entries(answers))
-      if (JSON.stringify(queued[field]) === JSON.stringify(value))
+    for (const field of Object.keys(answers))
+      if (owners.get(field) === owned.get(field)) {
         delete queued[field];
+        owners.delete(field);
+      }
     remember(
       cached.session,
       {
@@ -228,17 +247,32 @@ export function createBuilderSessionStore({
     );
     return (await flush())!;
   }
-  /** Replay the in-flight write, then any journaled edits against the head it returns. */
+  /** Replay the in-flight write, then send the journaled edits against the head it returns. A
+   * conflicted replay already holds the canonical head; the newer journaled edits still go,
+   * like a fresh Details edit after a conflict, so no later step can replay them over itself. */
   async function drain(): Promise<BuilderSession | null> {
-    const flushed = await flush();
-    if (!cached?.queued || cached.pending) return flushed;
-    return writeAnswers(cached.queued);
+    let conflict: unknown;
+    let head: BuilderSession | null = null;
+    try {
+      head = await flush();
+    } catch (error) {
+      if (statusOf(error) !== 409) throw error;
+      conflict = error;
+    }
+    const queued = cached?.queued;
+    if (queued && (!cached?.pending || cached.pending.conflicted))
+      head = await writeAnswers(
+        queued,
+        new Map(Object.keys(queued).map((field) => [field, owners.get(field)])),
+      );
+    if (conflict) throw conflict;
+    return head;
   }
   function transition(method: "POST" | "PUT", name: string, body: unknown) {
     return serialize(async () => {
       if (!cached) await load();
       if (!cached) throw new Error("Builder session unavailable");
-      if (!cached.pending?.conflicted) await drain();
+      await drain();
       const head = cached!.session;
       try {
         return remember(
@@ -273,7 +307,8 @@ export function createBuilderSessionStore({
       const edit =
         detail === undefined ? undefined : { value: answers[detail] };
       if (detail !== undefined && edit) detailEdits.set(detail, edit);
-      enqueue(answers);
+      const id = enqueue(answers);
+      const owned = new Map(Object.keys(answers).map((field) => [field, id]));
       const isLatest = () =>
         detail === undefined || detailEdits.get(detail) === edit;
       return serialize(async () => {
@@ -289,10 +324,12 @@ export function createBuilderSessionStore({
         }
         if (!isLatest()) return cached?.session ?? null;
         try {
-          return await writeAnswers(answers);
+          return await writeAnswers(answers, owned);
         } catch (error) {
           if (detail === undefined || statusOf(error) !== 409) throw error;
-          return isLatest() ? writeAnswers(answers) : (cached?.session ?? null);
+          return isLatest()
+            ? writeAnswers(answers, owned)
+            : (cached?.session ?? null);
         }
       }).finally(() => {
         if (detail !== undefined && isLatest()) detailEdits.delete(detail);
