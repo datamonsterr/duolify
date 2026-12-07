@@ -28,5 +28,6 @@
 | [0026](0026-cloudflare-offload-and-melotts.md) | Cloudflare offload and the MeloTTS decision | Accepted for implementation planning |
 | [0029](0029-lesson-assignments-outside-slide-bundle.md) | Lesson assignments live outside the Slide bundle, scheduled on the media clock | Accepted |
 | [0030](0030-llm-text-tasks-on-zai.md) | LLM text tasks on Z.ai (glm-5.3-flash), OpenRouter selectable by environment | Accepted |
+| [0031](0031-course-studio-duo-scene-document.md) | Course Studio: `.duo` scene document is the authored lesson source | Proposed |
 
 New ADR: copy the newest file, increase the number, keep it under one page.
