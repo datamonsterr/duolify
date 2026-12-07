@@ -118,11 +118,15 @@ check is critical). They cover:
   fallback, double failure, and cost ceilings.
 
 The same rows run live through `live::evaluate` (`course_plan`, `builder_revision`) with the production
-prompt, validator and bounded runner. Publishing these rows to `datamonsterr/duolify-golden` is pending:
-it needs a provisioned `HF_TOKEN` and the logged-in `hf` CLI. Until a new revision and digest are pinned
-in `pinned-datasets.toml`, the pinned dataset has no `course_plan` or `builder_revision` case, so those two
-launch tasks stay closed in `evidence --require-launch`. Do not add the rows to
-`datasets/duolify-golden/golden.jsonl` without publishing and pinning that exact revision.
+prompt, validator and bounded runner. Eighteen live Course Builder rows (`live-course-plan-*` and
+`live-builder-revision-*`: seven `course_plan`, eleven `builder_revision`, with checks a correct live
+answer can meet) are published in revision `ad1eb42d53226e69497c2965567399ce0ef627a9` (217 cases, see
+below), pinned in `pinned-datasets.toml`, so both launch tasks need passing live evidence. The recorded
+fault rows (outage, wrong count, rejected answers) stay in `fixtures/golden.sample.jsonl`, where the
+mock run replays them. Large plans
+(more Lessons than one answer holds) run as two parallel sections; a section whose answer fails
+validation or misses slots is retried up to `builder_plan::SECTION_MAX_ATTEMPTS` (3) times inside the
+same time budget and its half of the USD ceiling. Every other call keeps the two-attempt launch policy.
 
 ### Refreshing promotion evidence
 
@@ -280,6 +284,10 @@ that must end the reply without replay. They test transport policy, not model qu
 covering the configured route (`LLM_BASE_URL`).
 
 ## Live set (`datamonsterr/duolify-golden`)
+
+Revision `ad1eb42d53226e69497c2965567399ce0ef627a9` (branch `characters-prompt-pose`, 217 cases) appends the
+18 live Course Builder cases above to the 199 unchanged rows of the previous pin. It supersedes the unpinned
+`7817fde8`, which had appended the recorded fixture rows instead.
 
 The 199-case v2 Character revision `922d07b12ee2d7f377df3ed6ae791adb8aa7e16c`
 extends PR #416's 93 unchanged cases with 66 `character_spec` attribute-mapping

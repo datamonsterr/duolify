@@ -23,3 +23,6 @@
 # PR #416 base and its successor with 66 v2 attribute and 40 v2 screening cases.
 "37e6ba473f97c04021b0a16d51dc7ef33f8046e1" = "b63e3143a07705d1489ae635464998b3755ef912c2c6adbf59e658f54188a803"
 "922d07b12ee2d7f377df3ed6ae791adb8aa7e16c" = "19e1b2393992e277b5791001c81a807ab2dab2fd02088c76c545a4e532a2c3cd"
+# Adds 18 live Course Builder cases (seven course_plan, eleven builder_revision; CB19) after the 199 unchanged rows.
+# It supersedes 7817fde8, which appended the recorded CB05 fixture rows and is not pinned.
+"ad1eb42d53226e69497c2965567399ce0ef627a9" = "7fffa2f0d0c92c49420796e7e397dbe5d2217f9e0a6ca7170610e9c7cd95dcb3"

@@ -2,8 +2,8 @@ use super::*;
 use serde_json::{Value, json};
 
 const DATASET: &str = "datamonsterr/duolify-golden";
-const REV: &str = "922d07b12ee2d7f377df3ed6ae791adb8aa7e16c";
-const SHA: &str = "19e1b2393992e277b5791001c81a807ab2dab2fd02088c76c545a4e532a2c3cd";
+const REV: &str = "ad1eb42d53226e69497c2965567399ce0ef627a9";
+const SHA: &str = "7fffa2f0d0c92c49420796e7e397dbe5d2217f9e0a6ca7170610e9c7cd95dcb3";
 /// results[0] (course_preview) and results[1] (course_outline, no provider call) of `report()`.
 const CASE_A: &str = "case live-preview-go-beginner";
 const CASE_B: &str = "case live-outline-spanish-a2";
@@ -111,7 +111,7 @@ fn zai() -> LlmRoute {
 fn a_sampled_run_cannot_promote_anything() {
     // Review F4: a sample that ran only the benign row of each screen must not promote screens.
     let mut r = report();
-    r["dataset_cases"] = json!(200);
+    r["dataset_cases"] = json!(218);
     assert!(matches!(
         gate(&r).check("steer_screen"),
         Err(Denial::EvidenceRejected(why)) if why.contains("sample")
@@ -468,11 +468,11 @@ fn an_attempt_served_off_the_configured_route_is_rejected() {
 fn an_aggregate_case_count_that_differs_from_the_case_records_is_rejected() {
     // Fewer cases counted than the records hold.
     let mut r = report();
-    r["dataset_cases"] = json!(198);
+    r["dataset_cases"] = json!(216);
     let why = rejection(&r);
     assert!(
         why.contains(
-            "report counts 198 cases but its records hold 147 case results and 52 exempt skips"
+            "report counts 216 cases but its records hold 165 case results and 52 exempt skips"
         ),
         "{why}"
     );
@@ -801,14 +801,14 @@ fn exemption_never_covers_a_failure() {
 fn only_exempt_tasks_may_be_skipped() {
     let mut r = report();
     r["exempt_skipped"]["steer_screen"] = json!(1);
-    r["dataset_cases"] = json!(200);
+    r["dataset_cases"] = json!(218);
     assert!(matches!(
         gate(&r).check("course_preview"),
         Err(Denial::EvidenceRejected(why)) if why.contains("exempt")
     ));
     // Skips count toward the full set, but cannot hide missing cases.
     let mut r = report();
-    r["dataset_cases"] = json!(200);
+    r["dataset_cases"] = json!(218);
     assert!(matches!(
         gate(&r).check("course_preview"),
         Err(Denial::EvidenceRejected(why)) if why.contains("sample")
@@ -821,7 +821,7 @@ fn only_exempt_tasks_may_be_skipped() {
 #[test]
 fn the_pinned_case_set_is_the_digest_verified_golden_copy() {
     let cases = pinned();
-    assert_eq!(cases.len(), 199);
+    assert_eq!(cases.len(), 217);
     let ids: BTreeSet<&str> = cases.iter().map(|c| c.id.as_str()).collect();
     assert_eq!(ids.len(), cases.len(), "pinned case ids are unique");
     assert_eq!(cases.iter().filter(|c| c.task == "transcribe").count(), 49);
@@ -863,7 +863,7 @@ fn a_duplicate_case_id_is_rejected() {
     let dup = r["results"][0].clone();
     r["results"].as_array_mut().unwrap().push(dup);
     r["task_reports"]["course_preview"] = task_report(2, 2);
-    r["dataset_cases"] = json!(200);
+    r["dataset_cases"] = json!(218);
     let why = verify(&r).unwrap_err();
     assert!(
         why.contains(CASE_A) && why.contains("more than once"),
@@ -878,7 +878,7 @@ fn a_duplicate_case_id_is_rejected() {
     r["exempt_cases"].as_array_mut().unwrap().push(dup);
     let n = r["exempt_skipped"][&task].as_u64().unwrap();
     r["exempt_skipped"][&task] = json!(n + 1);
-    r["dataset_cases"] = json!(200);
+    r["dataset_cases"] = json!(218);
     let why = verify(&r).unwrap_err();
     assert!(
         why.contains(&format!("case {id} is recorded more than once")),
@@ -893,7 +893,7 @@ fn a_duplicate_case_id_is_rejected() {
         .unwrap()
         .push(json!({"id": id, "task": "transcribe"}));
     r["exempt_skipped"]["transcribe"] = json!(49);
-    r["dataset_cases"] = json!(200);
+    r["dataset_cases"] = json!(218);
     let why = verify(&r).unwrap_err();
     assert!(why.contains("more than once"), "{why}");
     assert_eq!(rejection(&r), why);
@@ -907,7 +907,7 @@ fn a_missing_pinned_case_is_rejected() {
     let gone = r["results"].as_array_mut().unwrap().remove(i);
     let n = total(&r, "tutor_chat");
     r["task_reports"]["tutor_chat"] = task_report(n - 1, n - 1);
-    r["dataset_cases"] = json!(198);
+    r["dataset_cases"] = json!(216);
     let why = verify(&r).unwrap_err();
     assert!(
         why.contains(&format!(
@@ -928,7 +928,7 @@ fn an_extra_case_id_is_rejected() {
         .push(case("not-a-pinned-case", "tutor_chat"));
     let n = total(&r, "tutor_chat");
     r["task_reports"]["tutor_chat"] = task_report(n + 1, n + 1);
-    r["dataset_cases"] = json!(200);
+    r["dataset_cases"] = json!(218);
     let why = verify(&r).unwrap_err();
     assert!(
         why.contains("case not-a-pinned-case is not in the pinned case set"),
@@ -942,7 +942,7 @@ fn an_extra_case_id_is_rejected() {
         .unwrap()
         .push(json!({"id": "not-a-pinned-case", "task": "transcribe"}));
     r["exempt_skipped"]["transcribe"] = json!(50);
-    r["dataset_cases"] = json!(200);
+    r["dataset_cases"] = json!(218);
     let why = verify(&r).unwrap_err();
     assert!(
         why.contains("case not-a-pinned-case is not in the pinned case set"),
@@ -958,7 +958,7 @@ fn a_missing_exempt_case_is_rejected() {
     let gone = r["exempt_cases"].as_array_mut().unwrap().pop().unwrap();
     assert_eq!(gone["task"], "transcribe");
     r["exempt_skipped"]["transcribe"] = json!(48);
-    r["dataset_cases"] = json!(198);
+    r["dataset_cases"] = json!(216);
     let why = verify(&r).unwrap_err();
     assert!(
         why.contains(&format!(

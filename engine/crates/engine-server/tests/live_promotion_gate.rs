@@ -17,8 +17,8 @@ use wiremock::{
     Mock, MockServer, Request as Received, Respond, ResponseTemplate, matchers::method,
 };
 
-const REV: &str = "922d07b12ee2d7f377df3ed6ae791adb8aa7e16c";
-const SHA: &str = "19e1b2393992e277b5791001c81a807ab2dab2fd02088c76c545a4e532a2c3cd";
+const REV: &str = "ad1eb42d53226e69497c2965567399ce0ef627a9";
+const SHA: &str = "7fffa2f0d0c92c49420796e7e397dbe5d2217f9e0a6ca7170610e9c7cd95dcb3";
 const SCREENS: [&str; 4] = [
     "steer_screen",
     "character_screen",
@@ -400,12 +400,14 @@ async fn fixture_router_is_unchanged_without_evidence() {
     assert!(r.allowed);
 }
 
-/// CB19: ReviseLesson shares the Lesson pipeline (`lesson_slides`, which passes here) but is also
-/// gated on its own `builder_revision` task; refused calls reach no provider.
+/// CB19: ReviseLesson shares the Lesson pipeline (`lesson_slides`) but is also gated on its own
+/// `builder_revision` task. Its cases are pinned (revision ad1eb42d), so a run whose
+/// `builder_revision` case fails is rejected as a whole; refused calls reach no provider.
 #[tokio::test]
 async fn revise_lesson_stays_closed_until_builder_revision_passes() {
     let fp = engine_core::promotion::fingerprint();
-    let (svc, server) = live(Gate::from_report(&report(&fp, &[]), &fp), false).await;
+    let gate = Gate::from_report(&report(&fp, &["builder_revision"]), &fp);
+    let (svc, server) = live(gate, false).await;
     let status = svc
         .revise_lesson(Request::new(pb::ReviseLessonRequest {
             lesson: Some(pb::LessonRef {
@@ -422,7 +424,8 @@ async fn revise_lesson_stays_closed_until_builder_revision_passes() {
         .await
         .err()
         .expect("a revision without builder_revision evidence is refused");
-    assert_typed(&status, "promotion_task_not_passed", "builder_revision");
+    // The rejected run already closes the shared Lesson pipeline, which is checked first.
+    assert_typed(&status, "promotion_evidence_rejected", "lesson_slides");
     assert!(server.received_requests().await.unwrap().is_empty());
 }
 
