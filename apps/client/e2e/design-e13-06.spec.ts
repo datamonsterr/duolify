@@ -97,7 +97,7 @@ for (const width of [1280, 360]) {
     const brand =
       width >= 768
         ? page.locator('.sidebar a[data-brand="true"]')
-        : page.locator('.mobile-header a[data-brand="true"]');
+        : page.locator('.shell-header a[data-brand="true"]');
     await expect(brand).toBeVisible();
     await expect(brand).toContainText("duolify");
 

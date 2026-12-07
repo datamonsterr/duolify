@@ -10,7 +10,9 @@ export const navigation = [
   { id: "settings", label: "Settings", to: "/settings", icon: "settings" },
 ] as const;
 export const learningNavigation = navigation.filter((item) =>
-  ["learn", "courses", "notes"].includes(item.id),
+  ["learn", "courses", "friends", "leagues", "notes", "bookmarks"].includes(
+    item.id,
+  ),
 );
 export const accountNavigation = navigation.filter((item) =>
   ["credits", "profile", "settings"].includes(item.id),

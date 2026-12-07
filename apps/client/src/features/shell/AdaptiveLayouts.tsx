@@ -8,18 +8,21 @@ import {
 } from "react";
 
 const query = "(width < 48rem)";
-function subscribe(callback: () => void) {
-  const media = window.matchMedia?.(query);
-  media?.addEventListener("change", callback);
-  return () => media?.removeEventListener("change", callback);
-}
-export function useMobileLayout() {
+// The support rail (N2) needs 224px sidebar + 280px rail + a readable main column.
+const railQuery = "(width >= 75rem)";
+function useMedia(media: string) {
   return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia?.(query).matches ?? false,
+    (callback) => {
+      const list = window.matchMedia?.(media);
+      list?.addEventListener("change", callback);
+      return () => list?.removeEventListener("change", callback);
+    },
+    () => window.matchMedia?.(media).matches ?? false,
     () => false,
   );
 }
+export const useMobileLayout = () => useMedia(query);
+export const useRailLayout = () => useMedia(railQuery);
 
 // Children remain in one DOM tree. Feature owners retain business/draft state.
 export function ResponsivePanel({
