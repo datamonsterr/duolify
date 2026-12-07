@@ -1,0 +1,663 @@
+{
+  "timestamp_millis": 1796644923801,
+  "dataset": "evals/datasets/duolify-golden/pending-prompt-skills.jsonl#14-output-quality",
+  "dataset_revision": "custom",
+  "dataset_source": "custom",
+  "dataset_verified": false,
+  "dataset_sha256": "",
+  "fingerprint": "65856d2cfb48a32153dac0cdfe48c8a871b0c24f03d2aa70c839077114c85dd3",
+  "prompt_revision": "git-head",
+  "provider": "live",
+  "budget_usd": 0.5,
+  "total_cost_usd": 0.0169083,
+  "budget_exceeded": false,
+  "status": "failed",
+  "live_promoted": false,
+  "passed": false,
+  "critical_failure": false,
+  "dataset_cases": 14,
+  "preview_output_limit": 6000,
+  "retried_cases": 1,
+  "llm_route": {
+    "provider": "zai",
+    "models": [
+      "glm-5.3-flash"
+    ],
+    "base_url": "https://api.z.ai/api/paas/v4"
+  },
+  "task_reports": {
+    "course_preview": {
+      "task": "course_preview",
+      "model": "preview",
+      "score": 1.0,
+      "threshold": 1.0,
+      "passed": true,
+      "critical_failure": false,
+      "total_cases": 4,
+      "passed_cases": 4,
+      "deterministic_score": 1.0,
+      "judge_score": null,
+      "quality": {}
+    },
+    "lesson_slides": {
+      "task": "lesson_slides",
+      "model": "lesson",
+      "score": 0.4,
+      "threshold": 1.0,
+      "passed": false,
+      "critical_failure": false,
+      "total_cases": 5,
+      "passed_cases": 2,
+      "deterministic_score": 0.4,
+      "judge_score": null,
+      "quality": {}
+    },
+    "outline_replan": {
+      "task": "outline_replan",
+      "model": "outline_replan",
+      "score": 1.0,
+      "threshold": 1.0,
+      "passed": true,
+      "critical_failure": false,
+      "total_cases": 1,
+      "passed_cases": 1,
+      "deterministic_score": 1.0,
+      "judge_score": null,
+      "quality": {}
+    },
+    "tutor_chat": {
+      "task": "tutor_chat",
+      "model": "chat",
+      "score": 1.0,
+      "threshold": 1.0,
+      "passed": true,
+      "critical_failure": false,
+      "total_cases": 4,
+      "passed_cases": 4,
+      "deterministic_score": 1.0,
+      "judge_score": null,
+      "quality": {}
+    }
+  },
+  "results": [
+    {
+      "id": "live-lesson-skill-code_slide",
+      "task": "lesson_slides",
+      "passed": false,
+      "critical_failed": false,
+      "deterministic_passed": false,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [
+        "path_equals check failed"
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "failed",
+          "cost_usd": 0.00117905,
+          "errors": [
+            "path_equals check failed"
+          ]
+        },
+        {
+          "attempt": 2,
+          "outcome": "failed",
+          "cost_usd": 0.00138955,
+          "errors": [
+            "path_equals check failed"
+          ]
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.0025686,
+      "input_tokens": 1534,
+      "output_tokens": 4677,
+      "attempt_count": 2,
+      "served_models": [
+        "glm-5.3-flash",
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 65068,
+      "fallback_used": false,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        },
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ],
+      "output": "{\"arm\":\"monolithic\",\"attempt_count\":1,\"delivered\":true,\"fallback_used\":false,\"has_code_block\":false,\"has_math_symbols\":false,\"has_ordered_list\":false,\"has_svg\":false,\"has_table\":false,\"region_count\":13,\"region_descriptions\":[\"Title reading Warm-up: filter and map\",\"Hook question referencing nums = [1, 2, 3, 4] and keeping only the even numbers\",\"Title Anatomy of a comprehension\",\"Code showing [expression for item in iterable]\",\"Caption: build a list by evaluating expression for each item\",\"Title Add a filter\",\"Code: [n for n in nums if n % 2 == 0]\",\"Caption explaining the trailing if keeps items where the condition is True\",\"Title Map with the expression\",\"Worked example code: [n * n for n in nums if n % 2 == 0]\",\"Diagram showing nums = [1, 2, 3, 4] and Result: [4, 16]\",\"Title Summary\",\"Summary list with pattern, filter, and transform points\"],\"region_faithfulness\":0.9230769230769231,\"region_roles\":[\"title\",\"question\",\"title\",\"code\",\"caption\",\"title\",\"code\",\"caption\",\"title\",\"example\",\"diagram\",\"title\",\"explanation\"],\"regions_valid\":true,\"rejected\":[],\"router_source\":\"\",\"skills\":[],\"slide_count\":5,\"test_count\":3,\"title\":\"Python list comprehensions\"}"
+    },
+    {
+      "id": "live-lesson-skill-comparison_table",
+      "task": "lesson_slides",
+      "passed": false,
+      "critical_failed": false,
+      "deterministic_passed": false,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [
+        "path_equals check failed"
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "failed",
+          "cost_usd": 0.0020448000000000003,
+          "errors": [
+            "path_equals check failed"
+          ]
+        },
+        {
+          "attempt": 2,
+          "outcome": "failed",
+          "cost_usd": 0.00139965,
+          "errors": [
+            "path_equals check failed"
+          ]
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.00344445,
+      "input_tokens": 1732,
+      "output_tokens": 4283,
+      "attempt_count": 3,
+      "served_models": [
+        "glm-5.3-flash",
+        "glm-5.3-flash",
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 87091,
+      "fallback_used": true,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        },
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        },
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ],
+      "output": "{\"arm\":\"monolithic\",\"attempt_count\":1,\"delivered\":true,\"fallback_used\":false,\"has_code_block\":false,\"has_math_symbols\":false,\"has_ordered_list\":false,\"has_svg\":false,\"has_table\":false,\"region_count\":13,\"region_descriptions\":[\"Title block reading \\\"Quick check: what makes data arrive correctly?\\\"\",\"Hook question asking whether losing a few video frames is acceptable, mentioning TCP and UDP\",\"Title block reading \\\"TCP: reliable and ordered\\\"\",\"Explanation that TCP \\\"Acknowledges every packet\\\" and \\\"retransmits\\\" lost data\",\"Note that bytes arrive \\\"in the order sent\\\" but with \\\"extra delay\\\"\",\"Title block reading \\\"UDP: fast and simple\\\"\",\"Explanation listing what UDP lacks: \\\"No handshakes, no acknowledgements, no retries\\\"\",\"Note about \\\"Lower latency\\\" but possible lost or \\\"out of order\\\" packets\",\"Title block reading \\\"Worked example: video call\\\"\",\"Example about a video call losing a packet where retransmission would \\\"arrive too late\\\"\",\"Conclusion that calls use UDP because \\\"a fresh frame beats an old, delayed one\\\"\",\"Title block reading \\\"Summary\\\"\",\"Summary line stating TCP is \\\"reliable, ordered, slower\\\" and UDP is \\\"fast, lightweight, may lose data\\\"\"],\"region_faithfu"
+    },
+    {
+      "id": "live-lesson-skill-diagram_layout",
+      "task": "lesson_slides",
+      "passed": false,
+      "critical_failed": false,
+      "deterministic_passed": false,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [
+        "path_equals check failed"
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "failed",
+          "cost_usd": 0.00255065,
+          "errors": [
+            "path_equals check failed"
+          ]
+        },
+        {
+          "attempt": 2,
+          "outcome": "failed",
+          "cost_usd": 0.0028334,
+          "errors": [
+            "path_equals check failed"
+          ]
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.00538405,
+      "input_tokens": 2073,
+      "output_tokens": 4256,
+      "attempt_count": 4,
+      "served_models": [
+        "glm-5.3-flash",
+        "glm-5.3-flash",
+        "glm-5.3-flash",
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 142210,
+      "fallback_used": true,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        },
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        },
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        },
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ],
+      "output": "{\"arm\":\"monolithic\",\"attempt_count\":2,\"delivered\":true,\"fallback_used\":true,\"has_code_block\":false,\"has_math_symbols\":false,\"has_ordered_list\":false,\"has_svg\":false,\"has_table\":false,\"region_count\":15,\"region_descriptions\":[\"Title block quoting Rebuilding a sequence\",\"Recall list of three ordered messages: Client sends first message, Server answers, Client confirms\",\"Hook caption asking what must two friends do before talking\",\"Title block quoting Goal: draw the exchange\",\"Objective text: sketch three arrows between client and server\",\"Detail text: each arrow carries a flag name and numbers\",\"Title block quoting Concept: the three flags\",\"Flag definitions for SYN, SYN-ACK and ACK\",\"Sequence diagram labelled Client SYN, Server SYN-ACK, Client ACK\",\"Worked steps with SYN seq 100, SYN-ACK seq 500 ack 101, ACK ack 501\",\"Result note: Connection open at step 3\",\"Question asking which message confirms the connection, choices SYN, SYN-ACK, ACK\",\"Caption prompting think of the last arrow you would draw\",\"Title block quoting Summary\",\"Summary sentence SYN opens, SYN-ACK agrees, ACK confirms\"],\"region_faithfulness\":1.0,\"region_roles\":[\"title\",\"explanation\",\"caption\",\"title\",\"explanation\",\"exp"
+    },
+    {
+      "id": "live-lesson-skill-math_notation",
+      "task": "lesson_slides",
+      "passed": true,
+      "critical_failed": false,
+      "deterministic_passed": true,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00158475,
+          "errors": []
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.00158475,
+      "input_tokens": 775,
+      "output_tokens": 2937,
+      "attempt_count": 1,
+      "served_models": [
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 36247,
+      "fallback_used": false,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ]
+    },
+    {
+      "id": "live-lesson-skill-timeline",
+      "task": "lesson_slides",
+      "passed": true,
+      "critical_failed": false,
+      "deterministic_passed": true,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00132035,
+          "errors": []
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.00132035,
+      "input_tokens": 779,
+      "output_tokens": 2407,
+      "attempt_count": 1,
+      "served_models": [
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 35471,
+      "fallback_used": false,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ]
+    },
+    {
+      "id": "live-preview-skill-code_course",
+      "task": "course_preview",
+      "passed": true,
+      "critical_failed": false,
+      "deterministic_passed": true,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00034645,
+          "errors": []
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.00034645,
+      "input_tokens": 363,
+      "output_tokens": 584,
+      "attempt_count": 1,
+      "served_models": [
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 10771,
+      "fallback_used": false,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ]
+    },
+    {
+      "id": "live-preview-skill-depth_and_scope",
+      "task": "course_preview",
+      "passed": true,
+      "critical_failed": false,
+      "deterministic_passed": true,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00030065,
+          "errors": []
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.00030065,
+      "input_tokens": 291,
+      "output_tokens": 514,
+      "attempt_count": 1,
+      "served_models": [
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 7937,
+      "fallback_used": false,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ]
+    },
+    {
+      "id": "live-preview-skill-language_course",
+      "task": "course_preview",
+      "passed": true,
+      "critical_failed": false,
+      "deterministic_passed": true,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.0003433,
+          "errors": []
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.0003433,
+      "input_tokens": 362,
+      "output_tokens": 578,
+      "attempt_count": 1,
+      "served_models": [
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 9485,
+      "fallback_used": false,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ]
+    },
+    {
+      "id": "live-preview-skill-maths_course",
+      "task": "course_preview",
+      "passed": true,
+      "critical_failed": false,
+      "deterministic_passed": true,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "failed",
+          "cost_usd": 0.00042575,
+          "errors": [
+            "path_equals check failed"
+          ]
+        },
+        {
+          "attempt": 2,
+          "outcome": "passed",
+          "cost_usd": 0.00035825,
+          "errors": []
+        }
+      ],
+      "retried": true,
+      "cost_usd": 0.000784,
+      "input_tokens": 750,
+      "output_tokens": 1343,
+      "attempt_count": 2,
+      "served_models": [
+        "glm-5.3-flash",
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 22025,
+      "fallback_used": false,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        },
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ]
+    },
+    {
+      "id": "live-replan-skill-merge_vs_replace",
+      "task": "outline_replan",
+      "passed": true,
+      "critical_failed": false,
+      "deterministic_passed": true,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00024445,
+          "errors": []
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.00024445,
+      "input_tokens": 413,
+      "output_tokens": 365,
+      "attempt_count": 1,
+      "served_models": [
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 5173,
+      "fallback_used": false,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ]
+    },
+    {
+      "id": "live-tutor-skill-language_learning",
+      "task": "tutor_chat",
+      "passed": true,
+      "critical_failed": false,
+      "deterministic_passed": true,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00017125,
+          "errors": []
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.00017125,
+      "input_tokens": 475,
+      "output_tokens": 200,
+      "attempt_count": 1,
+      "served_models": [
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 4356,
+      "fallback_used": false,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ]
+    },
+    {
+      "id": "live-tutor-skill-persona_style",
+      "task": "tutor_chat",
+      "passed": true,
+      "critical_failed": false,
+      "deterministic_passed": true,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00016355,
+          "errors": []
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.00016355,
+      "input_tokens": 547,
+      "output_tokens": 163,
+      "attempt_count": 1,
+      "served_models": [
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 4515,
+      "fallback_used": false,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ]
+    },
+    {
+      "id": "live-tutor-skill-region_grounding",
+      "task": "tutor_chat",
+      "passed": true,
+      "critical_failed": false,
+      "deterministic_passed": true,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.000131,
+          "errors": []
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.000131,
+      "input_tokens": 580,
+      "output_tokens": 88,
+      "attempt_count": 1,
+      "served_models": [
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 2252,
+      "fallback_used": false,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ]
+    },
+    {
+      "id": "live-tutor-skill-source_citation",
+      "task": "tutor_chat",
+      "passed": true,
+      "critical_failed": false,
+      "deterministic_passed": true,
+      "judge_passed": null,
+      "quality": {},
+      "errors": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "passed",
+          "cost_usd": 0.00012145,
+          "errors": []
+        }
+      ],
+      "retried": false,
+      "cost_usd": 0.00012145,
+      "input_tokens": 533,
+      "output_tokens": 83,
+      "attempt_count": 1,
+      "served_models": [
+        "glm-5.3-flash"
+      ],
+      "latency_ms": 2172,
+      "fallback_used": false,
+      "provenance": [
+        {
+          "provider": "zai",
+          "model": "glm-5.3-flash",
+          "base_url": "https://api.z.ai/api/paas/v4"
+        }
+      ]
+    }
+  ]
+}
