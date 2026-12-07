@@ -23,6 +23,20 @@ import {
   useMascotAppearance,
 } from "../../components/mascot";
 
+const SR_ONLY: React.CSSProperties = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  padding: 0,
+  margin: "-1px",
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+  border: 0,
+};
+const reviewNoteId = "lt-review-note";
+
 export interface QuestionItem {
   question_id: string;
   topic_id: string;
@@ -970,29 +984,51 @@ export function LessonTest({
       ) : (
         <main>
           {currentQuestion.kind === "review" && (
-            <div style={{ marginBottom: "12px" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "baseline",
+                flexWrap: "wrap",
+                gap: "8px",
+                marginBottom: "8px",
+              }}
+            >
               <span
                 data-review-label
-                title={t("lt.review_note")}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
-                  padding: "6px 10px",
-                  borderRadius: "12px",
-                  backgroundColor: "#E6F4FF",
-                  color: "#0B5A94",
-                  fontWeight: 900,
-                  fontSize: "13px",
+                  gap: "4px",
+                  padding: "2px 8px",
+                  borderRadius: "8px",
+                  backgroundColor: "var(--info-bg)",
+                  color: "var(--info)",
+                  fontWeight: 800,
+                  fontSize: "12px",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.6px",
                 }}
               >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 12a9 9 0 1 0 3-6.7" />
+                  <path d="M3 4v5h5" />
+                  <path d="M12 8v4l3 2" />
+                </svg>
                 {t("lt.review_label")}
               </span>
               <span
-                style={{
-                  marginInlineStart: "8px",
-                  fontSize: "13px",
-                  color: "var(--muted)",
-                }}
+                id={`${reviewNoteId}`}
+                style={{ fontSize: "13px", color: "var(--muted)" }}
               >
                 {t("lt.review_note")}
               </span>
@@ -1022,6 +1058,9 @@ export function LessonTest({
           )}
 
           <h2
+            aria-describedby={
+              currentQuestion.kind === "review" ? reviewNoteId : undefined
+            }
             style={{
               fontSize: "22px",
               fontWeight: 900,
@@ -1056,9 +1095,7 @@ export function LessonTest({
               gap: "12px",
             }}
           >
-            <legend style={{ position: "absolute", left: "-9999px" }}>
-              Question choices
-            </legend>
+            <legend style={SR_ONLY}>Question choices</legend>
             {currentQuestion.choices.map((choice, idx) => {
               const isSelected = selectedChoice === idx;
               const isWrong = feedback && !feedback.correct && isSelected;
@@ -1206,6 +1243,18 @@ export function LessonTest({
                 >
                   {feedback.correct ? "Correct!" : "Not quite — here's why"}
                 </div>
+                {currentQuestion.kind === "review" && !feedback.correct && (
+                  <p
+                    data-review-no-effect
+                    style={{
+                      margin: "0 0 4px",
+                      fontSize: "14px",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {t("lt.review_no_effect")}
+                  </p>
+                )}
                 {feedback.explanation && (
                   <p
                     style={{

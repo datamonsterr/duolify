@@ -41,6 +41,16 @@ describe("Non-gating review questions", () => {
     // Progress counts only the Lesson's own topics.
     expect(screen.getByText("Resolved 0 of 1")).toBeDefined();
     expect(screen.getByText("Review")).toBeDefined();
+    const label = document.querySelector<HTMLElement>("[data-review-label]")!;
+    expect(label.getAttribute("title")).toBeNull();
+    expect(label.style.backgroundColor).toBe("var(--info-bg)");
+    expect(label.style.color).toBe("var(--info)");
+    const h2 = screen.getByRole("heading", { level: 2 });
+    const noteId = h2.getAttribute("aria-describedby")!;
+    expect(document.getElementById(noteId)?.textContent).toBe(
+      en["lt.review_note"],
+    );
+    expect(document.querySelector("legend")?.style.left).not.toBe("-9999px");
     expect(screen.queryByText(/Retry variant/)).toBeNull();
 
     fireEvent.click(screen.getByLabelText("Clouds"));
@@ -49,6 +59,7 @@ describe("Non-gating review questions", () => {
       expect(screen.getByText(/Not quite — here's why/i)).toBeDefined(),
     );
     expect(screen.getByText("Stars shine bright.")).toBeDefined();
+    expect(screen.getByText("No effect on passing.")).toBeDefined();
     expect(screen.getByText("Resolved 0 of 1")).toBeDefined();
 
     // Not a retry: the next question is the Lesson's own, with no review label.

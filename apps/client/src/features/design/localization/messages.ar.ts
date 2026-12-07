@@ -522,4 +522,5 @@ export const ar: Record<MessageId, Message> = {
   "imm.swipe_close": "اسحب للإغلاق",
   "lt.review_label": "مراجعة",
   "lt.review_note": "من درس سابق. لا تُحتسب ضمن النجاح.",
+  "lt.review_no_effect": "لا تأثير على النجاح.",
 };
