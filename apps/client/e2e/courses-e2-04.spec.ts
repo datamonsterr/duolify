@@ -260,7 +260,10 @@ for (const mobile of [false, true]) {
 
     // 8. Navigate to Courses catalog to test course removal
     await page.goto("/courses");
-    await expect(page.getByText("My Preserved Unit")).toBeVisible();
+    // The phone header switcher shows the active course too; assert the list entry in main.
+    await expect(
+      page.getByRole("main").getByText("My Preserved Unit"),
+    ).toBeVisible();
 
     // Remove course flow
     const removeBtn = page.getByRole("button", {

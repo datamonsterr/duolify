@@ -348,17 +348,18 @@ select:focus-visible {
   .app-frame:not(.focused-frame) > .shell-header {
     grid-column: 1;
     grid-row: 1;
-    flex-wrap: nowrap;
     padding: max(var(--space-3), env(safe-area-inset-top)) var(--space-4)
       var(--space-3);
   }
   .header-stats .stat-goal {
     display: none;
   }
+  .app-main {
+    padding: var(--space-4);
+  }
   .app-frame:not(.focused-frame) > .app-main {
     grid-column: 1;
     grid-row: 2;
-    padding: var(--space-4);
   }
   .bottom-tabs {
     grid-row: 3;

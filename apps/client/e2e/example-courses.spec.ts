@@ -89,7 +89,7 @@ for (const mobile of [false, true]) {
       page.getByRole("button", { name: "Start JavaScript Essentials" }),
     ).toHaveCount(0);
     await expect(
-      page.getByRole("link", { name: "JavaScript Essentials" }),
+      page.getByRole("link", { name: "JavaScript Essentials", exact: true }),
     ).toHaveCount(1);
     await expect(page.locator(".example-courses article")).toHaveCount(1);
     await page
