@@ -7,11 +7,11 @@
 - [ ] 1.6 Owner reviews the canvas; then file the epic and run `/to-tickets` (one sub-issue per UI-n)
 
 ## 2. UI-2 Foundations (first)
-- [ ] 2.1 E2E: no label wraps mid-word at 390 and 1440 on the audited routes; enabled tabs and secondary buttons have no dashed outline
-- [ ] 2.2 Integration: style lint fails on new color, font-size, radius or shadow literals outside token files
-- [ ] 2.3 Unit: emoji scan of non-test TSX returns 0; `Icon` names cover the replaced glyphs
-- [ ] 2.4 Code: replace literals with tokens (worst files first), emoji and glyphs with `Icon`, button and tab label wrapping, select and range styling
-- [ ] 2.5 Bug on main: add `.btn.sec:hover:not(:disabled){background:var(--raised)}` (`styles.css:872-883`) so secondary buttons keep a readable surface on hover; component test asserts the hover background is not `--primary-hover`
+- [x] 2.1 E2E: no label wraps mid-word at 390 and 1440 on the audited routes; enabled tabs and secondary buttons have no dashed outline
+- [x] 2.2 Integration: style lint fails on new color, font-size, radius or shadow literals outside token files
+- [x] 2.3 Unit: emoji scan of non-test TSX returns 0; `Icon` names cover the replaced glyphs
+- [x] 2.4 Code: replace literals with tokens (worst files first), emoji and glyphs with `Icon`, button and tab label wrapping, select and range styling
+- [x] 2.5 Bug on main: add `.btn.sec:hover:not(:disabled){background:var(--raised)}` (`styles.css:872-883`) so secondary buttons keep a readable surface on hover; component test asserts the hover background is not `--primary-hover`
 
 ## 3. UI-1 Shell
 - [ ] 3.1 E2E: desktop sidebar lists every IA destination with `aria-current`; support rail at 1440 and hidden at 1100; More lists the rest on phone

@@ -15,7 +15,7 @@ test("a learner opens a course and proceeds to the lesson test", async ({
   await expect(page.getByText("Slide 1 of 3")).toBeVisible();
   const timeline = page.getByRole("slider", { name: "Slide time" });
   await expect(timeline).toBeVisible();
-  await expect(timeline).toHaveCSS("accent-color", "rgb(22, 119, 201)");
+  await expect(timeline).toHaveCSS("appearance", "none");
   await expect(
     page.getByRole("progressbar", { name: "Lesson slides" }).locator("span"),
   ).toHaveCSS("background-color", "rgb(31, 122, 13)");

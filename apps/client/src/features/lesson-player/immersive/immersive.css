@@ -289,6 +289,9 @@ html[data-imm-rotated="true"] .player.immersive .ui-toast-host {
 .imm-btn[aria-current="true"] {
   border-color: var(--primary);
 }
+.imm-btn[aria-pressed="true"] [data-icon="bookmark"] {
+  fill: currentColor;
+}
 .imm-btn:disabled {
   opacity: 0.5;
   cursor: default;

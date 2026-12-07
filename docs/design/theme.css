@@ -1,6 +1,7 @@
 /* Review snippet only; import Tailwind separately when integrating. Generated mapping of tokens.json. */
 :root {
   color-scheme: light;
+  --scrim: #000000;
   --canvas: #f7f9f4;
   --surface: #ffffff;
   --raised: #ddf1ff;
@@ -21,7 +22,7 @@
   --warning-bg: #fff1d1;
   --line: #7a7a7a;
   --focus: #1677c9;
-  --secondary: #1677c9;
+  --secondary: #1667ab;
   --secondary-edge: #0f5a99;
   --on-secondary: #ffffff;
   --info: #0d5592;
@@ -91,10 +92,13 @@
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --elevation-flat: 0 0 0 0 var(--primary-edge);
   --elevation-press: 0 var(--size-press-depth) 0 0 var(--primary-edge);
+  --elevation-sheet: 0 calc(-1 * var(--space-1)) var(--space-5)
+    color-mix(in srgb, var(--scrim) 15%, transparent);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
+  --scrim: #000000;
   --canvas: #131f24;
   --surface: #1c2b31;
   --raised: #26383f;
@@ -133,6 +137,7 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --scrim: #000000;
   --canvas: #131f24;
   --surface: #1c2b31;
   --raised: #26383f;
@@ -169,6 +174,7 @@
   --border-decorative: #2e4148;
 }
 @theme inline {
+  --color-scrim: var(--scrim);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-raised: var(--raised);

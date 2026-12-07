@@ -5,7 +5,7 @@
   margin-inline: auto;
   padding: var(--space-6);
 }
-.guided-demo :is(p, span, label, button, a, li, textarea, input) {
+.guided-demo :is(p, span, label, a, li, textarea, input):not(button *) {
   overflow-wrap: anywhere;
 }
 .guided-demo-top,
@@ -304,7 +304,6 @@
   cursor: grab;
 }
 .outline-controls [aria-disabled="true"] {
-  border-style: dashed;
   color: var(--muted);
 }
 .outline-proposal li {

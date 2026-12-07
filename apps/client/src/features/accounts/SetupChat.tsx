@@ -1,6 +1,8 @@
+import { Icon } from "../design/Icon";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../design/Button";
+import { useUiPreferences } from "../design/localization/Preferences";
 import { LearnerContextEditor } from "./LearnerContextEditor";
 import {
   contextValues,
@@ -67,6 +69,7 @@ export function SetupChat({
   chatClient = profileApi.setupChat,
   onExport,
 }: SetupChatProps) {
+  const { t } = useUiPreferences();
   const [draft, setDraft] = useState<ContextFields>(() =>
     contextValues(profile),
   );
@@ -555,7 +558,15 @@ export function SetupChat({
                   className={`step-nav-item ${isCurrent ? "current" : ""} ${isDone ? "done" : ""}`}
                   aria-current={isCurrent ? "step" : undefined}
                 >
-                  <span className="m">{isDone ? "✓" : stepNum}</span>
+                  <span className="m">
+                    {isDone ? (
+                      <span role="img" aria-label={t("path.completed")}>
+                        <Icon name="check" />
+                      </span>
+                    ) : (
+                      stepNum
+                    )}
+                  </span>
                   {STEP_NAMES[stKey]}
                 </div>
               );

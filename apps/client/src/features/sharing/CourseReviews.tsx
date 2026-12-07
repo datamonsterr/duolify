@@ -1,3 +1,4 @@
+import { Icon } from "../design/Icon";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import {
   Suspense,
@@ -180,9 +181,12 @@ export function CourseReviews({
         <>
           <p className="market-meta">
             {t("review.count", { count: data.rating_count })}
-            {data.rating_average !== null
-              ? ` · ★ ${number(data.rating_average)}`
-              : ""}
+            {data.rating_average !== null && (
+              <>
+                {" · "}
+                <Icon name="star" /> {number(data.rating_average)}
+              </>
+            )}
           </p>
           {data.owner ? (
             <p data-testid="review-gate">{t("review.owner")}</p>
@@ -251,7 +255,7 @@ export function CourseReviews({
                         checked={stars === n}
                         onChange={() => setStars(n)}
                       />
-                      <span aria-hidden="true">★</span>
+                      <Icon name="star" />
                       <span>{n}</span>
                     </label>
                   ))}
@@ -307,7 +311,7 @@ export function CourseReviews({
                   <strong dir="auto">
                     {t("review.item", {
                       author: r.author,
-                      stars: "★".repeat(r.stars),
+                      stars: t("review.star_label", { count: r.stars }),
                       version: r.version,
                     })}
                   </strong>

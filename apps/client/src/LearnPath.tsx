@@ -1,3 +1,4 @@
+import { Icon } from "./features/design/Icon";
 import { closeOnEscape } from "./features/hotkeys/escape";
 import { CourseUpdate } from "./features/sharing/CourseUpdate";
 import { MissingLessons } from "./features/sharing/MissingLessons";
@@ -458,7 +459,7 @@ export function LearnPath({ courseId }: { courseId: string }) {
                         search={{ returnTo }}
                         aria-label={t("path.start", { name: lesson.title })}
                       >
-                        ▶
+                        <Icon name="play" />
                       </Link>
                       <span className="path-start" aria-hidden="true">
                         {t("path.start_short")}
@@ -471,7 +472,7 @@ export function LearnPath({ courseId }: { courseId: string }) {
                       disabled={preparingId === lesson.id}
                       aria-label={`Lesson ${index + 1}, ${lesson.title}, ready to prepare`}
                     >
-                      {preparingId === lesson.id ? "…" : "▶"}
+                      {preparingId === lesson.id ? "…" : <Icon name="play" />}
                     </button>
                   ) : lesson.state === "generating" && tracerEnabled ? (
                     <span
@@ -479,7 +480,7 @@ export function LearnPath({ courseId }: { courseId: string }) {
                       role="img"
                       aria-label={`Lesson ${index + 1}, preparing`}
                     >
-                      ⏳
+                      <Icon name="hourglass" />
                     </span>
                   ) : lesson.state === "ready_to_generate" ? (
                     <button
@@ -487,7 +488,7 @@ export function LearnPath({ courseId }: { courseId: string }) {
                       disabled
                       aria-label={`Ready to generate: ${lesson.title}`}
                     >
-                      ▶
+                      <Icon name="play" />
                     </button>
                   ) : lesson.state === "done" ? (
                     <Link
@@ -500,7 +501,7 @@ export function LearnPath({ courseId }: { courseId: string }) {
                         name: lesson.title,
                       })}
                     >
-                      ✓
+                      <Icon name="check" />
                     </Link>
                   ) : (
                     <span
@@ -511,14 +512,7 @@ export function LearnPath({ courseId }: { courseId: string }) {
                         name: lesson.title,
                       })}
                     >
-                      <svg
-                        className="node-icon"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                      >
-                        <rect x="4" y="10" width="16" height="11" rx="2" />
-                        <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
-                      </svg>
+                      <Icon name="lock" />
                     </span>
                   )}
                   <div>

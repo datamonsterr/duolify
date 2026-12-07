@@ -198,10 +198,15 @@ it("keeps shared dimensions, typography, motion, opacity and breakpoint mappings
     expect(declarations[`ease-${name}`]).toBe(
       `cubic-bezier(${token.$value.join(", ")})`,
     );
-  for (const [name, token] of Object.entries(tokens.elevation))
+  for (const name of ["flat", "press"] as const) {
+    const token = tokens.elevation[name];
     expect(declarations[`elevation-${name}`]).toBe(
       `0 ${token.$value.offsetY.value === 0 ? "0" : "var(--size-press-depth)"} 0 0 var(--primary-edge)`,
     );
+  }
+  expect(declarations["elevation-sheet"].replace(/\s+/g, " ")).toBe(
+    `0 calc(-1 * var(--space-1)) var(--space-5) color-mix(in srgb, var(--scrim) ${tokens.elevation.sheet.$value.color.alpha * 100}%, transparent)`,
+  );
   for (const [name, alias] of [
     ["phone", "sm"],
     ["sidebar", "md"],

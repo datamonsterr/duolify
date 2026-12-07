@@ -108,7 +108,6 @@
 .gc-skip {
   color: var(--muted);
   background: transparent;
-  border-style: dashed;
   font: inherit;
   font-weight: var(--weight-strong);
 }
@@ -181,6 +180,15 @@
   inset: 0;
   margin: 0;
   cursor: pointer;
+}
+.gc-chip > span:has(> .nav-icon) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.gc-chip .nav-icon {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
 }
 .gc-chip:has(input:checked) {
   color: var(--info);

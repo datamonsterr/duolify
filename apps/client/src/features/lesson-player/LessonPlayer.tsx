@@ -1,3 +1,4 @@
+import { Icon } from "../design/Icon";
 import "./lesson-player.css";
 import { PlayerCompanion } from "../../components/mascot";
 import { invalidateCourseProgress } from "../../lib/courseQueries";
@@ -9,6 +10,7 @@ import { useUiPreferences } from "../design/localization/Preferences";
 import { triggerFeedbackCue } from "../design/feedback/feedbackBridge";
 import {
   Suspense,
+  type CSSProperties,
   lazy,
   useCallback,
   useEffect,
@@ -387,7 +389,7 @@ function TracerLessonPlayer({
   if (finished)
     return (
       <div className="complete">
-        <div className="big-star">✦</div>
+        <Icon name="sparkle" className="big-star" />
         <h1>Lesson complete!</h1>
         <p>Wonderful work. Your universe just got a little bigger.</p>
         <Link to={exitPath}>Back to your path</Link>
@@ -524,6 +526,11 @@ function TracerLessonPlayer({
               max={3000}
               step={100}
               value={slideTime}
+              style={
+                {
+                  "--range-fill": `${(slideTime / 3000) * 100}%`,
+                } as CSSProperties
+              }
               aria-label="Slide time"
               aria-valuetext={`${Math.floor(slideTime / 1000)}:${String(Math.floor((slideTime % 1000) / 100)).padStart(2, "0")} of 0:03`}
               onChange={(event) => {
@@ -1893,6 +1900,11 @@ function SlidePlayback({
               max={effectiveDuration}
               step={100}
               value={Math.round(playback.time)}
+              style={
+                {
+                  "--range-fill": `${(playback.time / Math.max(1, effectiveDuration)) * 100}%`,
+                } as CSSProperties
+              }
               aria-label="Slide time"
               aria-valuetext={`${(playback.time / 1000).toFixed(1)} of ${(effectiveDuration / 1000).toFixed(1)} seconds`}
               disabled={disabled}
@@ -2021,7 +2033,7 @@ function SlidePlayback({
             boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
           }}
         >
-          <span style={{ fontSize: 16 }}>🔖</span>
+          <Icon name="bookmark" />
           <span style={{ flex: 1, fontWeight: 700 }}>{toastMessage}</span>
           <button
             type="button"

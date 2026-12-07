@@ -206,9 +206,13 @@
   margin-inline: auto;
   margin-block: var(--space-6);
 }
-.welcome-block .duo-button {
-  inline-size: 100%;
-  min-block-size: var(--size-target);
+@media (width >= 48rem) {
+  .auth-copy form .duo-button {
+    align-self: flex-start;
+  }
+  .welcome-block .duo-button {
+    align-self: center;
+  }
 }
 .welcome-block .auth-check {
   justify-content: flex-start;

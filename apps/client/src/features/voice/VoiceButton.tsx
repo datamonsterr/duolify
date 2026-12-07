@@ -1,3 +1,4 @@
+import { Icon } from "../design/Icon";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import {
   lazy,
@@ -121,7 +122,7 @@ function VoiceTextButton({
         onKeyUp={(event) => key(event, false)}
         onBlur={() => recording && !voice.toggled && voice.slideOff()}
       >
-        <span aria-hidden="true">{recording ? "●" : "🎤"}</span>
+        <Icon name={recording ? "stop" : "microphone"} />
         <span>
           {transcribing
             ? t("voice.transcribing")

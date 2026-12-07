@@ -1,3 +1,4 @@
+import { Icon } from "../design/Icon";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import {
   useEffect,
@@ -912,7 +913,7 @@ export function TutorChat({
                   )}
                   disabled={!canSend}
                 >
-                  <span aria-hidden="true">➤</span>
+                  <Icon name="send" />
                 </button>
               )}
             </div>
