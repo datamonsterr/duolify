@@ -21,13 +21,13 @@ Can GLM (`glm-5.3-flash` on Z.ai, ADR 0030, `reasoning_effort: low`) author a le
 
 ## Results
 
-Run 1 (`results.json`), n=20 per mode:
+Run 1 (`results.json`), n=20 per mode. The judge score is the mean pass fraction over R2, R4, R5, R6, R7 and covers only lessons that passed the contract, so it is conditional on validity (counting an invalid lesson as 0 gives a 0.70, b 0.26, c 0.74).
 
 | mode | valid first pass | valid after self-correct | judge (ADR 0027, R2 R4 R5 R6 R7) | USD / lesson | latency p50 / p95 (s) | tool calls mean / p50 / p95 |
 |---|---|---|---|---|---|---|
-| (a) HTML, today | 45% | 75% | pending | 0.0026 | 37.0 / 131.6 | n/a |
-| (b) `.duo` single-shot | 0% | 55% | pending | 0.0025 | 36.1 / 45.3 | n/a |
-| (c) `.duo` tool loop | 95% | 95% | pending | 0.0165 | 88.8 / 117.6 | 51.6 / 53 / 60 |
+| (a) HTML, today | 45% | 75% | 0.93 (n=15) | 0.0026 | 37.0 / 131.6 | n/a |
+| (b) `.duo` single-shot | 0% | 55% | 0.47 (n=11) | 0.0025 | 36.1 / 45.3 | n/a |
+| (c) `.duo` tool loop | 95% | 95% | 0.78 (n=19) | 0.0165 | 88.8 / 117.6 | 51.6 / 53 / 60 |
 
 Run 2 (`results-run2.json`, repeat):
 
@@ -72,24 +72,43 @@ Where each mode fails after self-correct:
 
 Compiled samples are in `evals/spikes/course-studio-m0/samples/` (`a_html__go-slices-beginner.json`, `b_duo__routing-c03.json`, `c_tools__routing-c03.json`, `c_tools__go-slices-beginner.json`). Each is the exact lesson JSON that goes to the judge.
 
-## Judge (pending)
+## Judge
 
-The ADR 0027 judge columns are pending. The prompt and parse rules are ported from `engine-eval/src/rubric.rs` (`prompt`, strict `parse_verdict` with the evidence-quote rule; criteria R2, R4, R5, R6, R7; R8 is not applicable to a single lesson). The owner decided the judge is Claude Haiku (`claude-haiku-5-5`) run through Claude Code subagents rather than the API (the Anthropic API key had no credit when checked), so scores may differ slightly from production judging. All judge prompts and the exact lesson JSON strings are saved (`out/judge/prompts/<criterion>/<mode>__<brief>.txt`, 225 files for the 45 lessons that passed the contract in run 1), so an API rerun is one command: `run.py judge --judge-provider anthropic --judge-model claude-haiku-5-5`. `run.py judge-ingest --source claude-code-subagent` applies `parse_verdict` to saved replies and writes the pass fraction per mode and per criterion into `results.json` and `RESULTS.md`. Only lessons that passed the contract are judged (the all-20 score counts the others as 0); unparseable replies count as FAIL.
+ADR 0027 criteria R2, R4, R5, R6, R7 (R8 is not applicable to one lesson), exact `rubric.rs` prompt and strict `parse_verdict` (JSON, evidence is a quote of the output, PASS or FAIL). The judge ran as Claude Haiku (`claude-haiku-5-5`) inside Claude Code subagents, not through the API, so scores may differ slightly from production judging. One subagent judged each criterion x mode, and the filenames exposed the mode to the judge (a possible bias; none of the prompt text names it). It judged only the 45 run-1 lessons that passed the contract (a 15, b 11, c 19), 225 verdicts, 0 unparseable. The prompts and lesson strings are saved (`out/judge/prompts/`) for an API rerun: `run.py judge --judge-provider anthropic --judge-model claude-haiku-5-5`.
 
-## Recommendation (provisional, non-judge metrics only)
+Pass rate per criterion (judged lessons only):
 
-Recommend (b), with the quiz variants taken away from the model: the scene format itself worked in both modes (scene-only validity 95% to 100% in (b), 100% in (c)), and (b) costs the same as today's pipeline and answers in about 35 s, while (c) costs 6.4 times as much and takes 2.4 times as long.
+| mode | n | R2 prerequisites | R4 hook first | R5 worked example | R6 wrong-answer feedback | R7 distractors | mean |
+|---|---|---|---|---|---|---|---|
+| (a) | 15 | 0.93 | 1.00 | 0.87 | 0.93 | 0.93 | 0.93 |
+| (b) | 11 | 0.82 | 0.09 | 0.64 | 0.00 | 0.82 | 0.47 |
+| (c) | 19 | 0.95 | 1.00 | 1.00 | 0.00 | 0.95 | 0.78 |
 
-Reasoning and caveats:
+Observations, each checked against the saved outputs:
 
-- (c) is the only mode near the spec's first-pass gate (95% and 90% against 95%), but no mode reaches 99% after self-correct, and (c) fails two other gates: cost per lesson is 6.4x today's (gate 1.2x) and latency p50 is 80 to 89 s (gate 60 s). Its tool-call p95 sits at the cap of 60.
-- (b)'s validity problem is not the scene format. Every remaining failure is `variant_pool` (the model must copy the source choice strings in a new order and keep the answer index on the same text), a sub-task production already patches in part (`prepare_lesson`). Deriving variants in the compiler (a deterministic reorder of the source choices) removes it; scene-only validity is the measured upper bound of what (b) would then reach. That fix was not measured end to end, so the (b) recommendation rests on that assumption. If it does not hold, (c) is the fallback, or (c) only for a lesson that still fails after one (b) repair.
-- (a) is also hurt by the quiz contract (topic and variant checks), not by layout.
-- The judge can change the order. If the .duo lessons judge clearly below (a) on R2, R4, R5 (pedagogy), the format does not pay for itself whatever its validity. This needs the pending judge.
-- n=20 per mode, two runs. Run to run, valid-after-correct moved by 5 to 10 points, so differences of one or two briefs are noise. The gap between (a)/(b) and 99% is larger than that noise on both runs.
-- Presets are minimal (4 layouts, 1 chart) and the compiler is only good enough to judge: the HTML was not rendered or screenshotted here, so look and motion quality are unjudged. The compiler sanitizes text (HTML-significant characters become look-alike Unicode, a zero-width space breaks words the engine's static check rejects); production would need a real escaping step.
-- The (a) repair message is paraphrased (the exact production wording was not copied). The (b) and (c) prompts were written once and not tuned; (c)'s `calls_left` hint and `pose` default were added after a 2-brief smoke test.
-- Z.ai documents only `json_object` (no `json_schema`) and only `tool_choice: auto`, so schema adherence is by prompt plus validation in both (b) and (c).
+- **R6 is 0 for both `.duo` modes (0/11 and 0/19) against 14/15 for (a).** It is the same in (b) and (c), so it is not a mode effect. The `.duo` test item has one `explanation` string (as does the (a) test item), and the model wrote it about the right answer only: 15.0 words on average in (b), 16.3 in (c), against 25.9 in (a), whose explanations also say why each wrong choice is wrong. So the schema does not ask for per-choice feedback and the prompt alone did not get it. Recommendation: the v1 schema gets a per-choice `rationale` on every test item (and variant), required, instead of one free `explanation`.
+- **R4 is 1/11 for (b), and that figure is not reliable.** It is not a compiler or ordering bug: the first slide of all 11 judged (b) lessons is the `title_hook` hook scene (10 of 11 contain a question), same as in (c) (19/19). But 10 of 11 (b) R4 verdicts quote the last slide ("Summary") as evidence, while every (a) and (c) verdict quotes slide 0. The (b) R4 verdicts need a rejudge, ideally with blind filenames. The (b) mean is understated until then (R4 at 0.09 costs it about 0.18 of the mean).
+- **Wrong keys in variants are a model problem, not a compiler bug.** Variants are written by the model in both modes (`test_set` arguments in (c), the doc in (b)); the compiler only copies them (the production-style fix-up that points `answer_index` at the source's correct text changed 0 of 33 variants in (b) and 0 of 60 in (c)). I checked the 7 variants the R7 judge flagged in (c): code-python-comprehension `q-syntax-v` and `q-pitfalls-v` (different input list, same answer text), compound-interest `q6v` (asks about simple interest, keeps the compound formula as the key), routing-c06 `q2v` (a 3 pm greeting keeps "Buenos días") and `q3v`, routing-c07 `q1v` ("why leaves look green" keeps "Red and blue light") and `q2v` (asks for inputs, keeps the products). In each, the model changed what is asked while the production rule (same choice strings, key on the same correct text) forces the old key; the validator cannot see it. This hits the quiz contract, which is shared with (a), so (a) can have it too (the judge flagged 1 of 15 on R7). Key correctness matters more than format validity here: variants should be reworded questions only (same data, same key), or carry their own `rationale` and key and go through a check, not be fixed by a text-equality rule.
+- **Conditional on validity:** (b) is judged on its 11 best lessons and (c) on 19 of 20, so (c)'s score covers a wider set.
+
+## Recommendation
+
+**Recommend (c), the tool loop: it is the only `.duo` mode that is valid (95% and 90% on the two runs against 55% and 45%), and it judges at or above today's HTML on R2, R4, R5 and R7 (0.95, 1.00, 1.00, 0.95 against 0.93, 1.00, 0.87, 0.93), for about 6 times today's cost and 2.4 times its latency.**
+
+This changes my provisional answer from (b) to (c), because the judge showed (b)'s lessons are worse for more than the variant failure:
+
+- Quality (conditional on validity): (c) 0.78 mean, (b) 0.47, (a) 0.93. Removing R6 (a schema gap shared by both `.duo` modes, see above) leaves (a) 0.93, (c) 0.97, (b) 0.59 (0.76 without the disputed R4 too). For (b), R5 (worked example before the check) is 0.64 against 1.00 for (c), and R2 is 0.82. R4 for (b) is disputed and should be rejudged before it is read.
+- Validity: (b)'s failures are all `variant_pool` and would go away if the compiler derived variants, but that fix does not close the quality gap (R5, R2).
+- Gates (spec section 12): (c) misses cost (about $0.0165 per lesson against $0.0026 today, gate 1.2 times) and p50 latency (80 to 89 s against 60 s), and its tool calls reach the 60 cap (p95 60; 1 to 2 lessons in 20 capped). (b) meets cost and latency but not validity. No mode reaches 99% after self-correct. The cost and calls are an M2 design problem: typed shortcuts that add a whole scene in one call would cut the mean of 51.6 calls, and the cap, a lot, but this was not tested.
+- If the owner weighs the cost and latency gates above quality, (b) is the cheap path, but it needs the rejudge of R4 and a fix for the variants before it can be trusted.
+
+Caveats:
+
+- n=20 per mode and two generation runs. Run to run, valid-after-correct moved by 5 to 10 points. The judge covered run 1 only, one verdict per criterion and lesson, on 11 to 19 lessons per mode, so differences of 0.1 are within noise.
+- The judge was Claude Haiku through Claude Code subagents (not the production API route), with the mode visible in the filenames. R4 for (b) looks like a judge error and was not rerun.
+- The prompts for (b) and (c) are untuned (one pass each). The (a) repair message is paraphrased. The compiler is only good enough to judge, and its HTML was not rendered, so look and motion are unjudged (the judge read the HTML and the text, not a screenshot).
+- Z.ai documents only `json_object` and `tool_choice: auto`, so schema adherence is by prompt plus validation in both (b) and (c).
+- The (c) "valid first" figure is taken at the first `finish`, after the model's own `validate` calls.
 
 ## Reproduce
 
