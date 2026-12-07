@@ -1,6 +1,11 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { apiBase } from "./servers";
 import { test, expect } from "./accounts-fixture";
+import {
+  chooseCourseAction,
+  courseMenuTrigger,
+  openCourseMenu,
+} from "./course-menu";
 
 type Variant = "safe" | "unsafe" | "private" | "pii" | "down";
 // Marker the API seeds into notes/chat/answers for the "private" variant.
@@ -51,10 +56,8 @@ async function proxyCourses(page: Page, request: APIRequestContext) {
 
 async function open(page: Page, course: string) {
   await page.goto(`/course/${course}`);
-  const trigger = page.getByRole("button", {
-    name: "Preview publication draft",
-  });
-  await trigger.click();
+  const trigger = courseMenuTrigger(page);
+  await chooseCourseAction(page, "Preview publication draft");
   const dialog = page.getByRole("dialog", {
     name: "Preview publication draft",
   });
@@ -165,7 +168,9 @@ for (const [label, size] of [
       await expect(dialog).toBeHidden();
       // Private learning is untouched.
       await expect(
-        page.getByRole("link", { name: "Course Cast" }),
+        (await openCourseMenu(page)).getByRole("menuitem", {
+          name: "Course Cast",
+        }),
       ).toBeVisible();
     });
 
@@ -180,9 +185,7 @@ for (const [label, size] of [
       await page.route("**/publication-drafts", (route) => route.abort(), {
         times: 1,
       });
-      await page
-        .getByRole("button", { name: "Preview publication draft" })
-        .click();
+      await chooseCourseAction(page, "Preview publication draft");
       const dialog = page.getByRole("dialog");
       await expect(dialog).toContainText("Couldn't reach Duolify");
       await dialog.getByRole("button", { name: "Try again" }).click();
@@ -200,10 +203,11 @@ test("keyboard: focus moves into the dialog, stays inside and returns on Escape"
   const course = await seed(request, headers, "safe");
   await proxyCourses(page, request);
   await page.goto(`/course/${course}`);
-  const trigger = page.getByRole("button", {
-    name: "Preview publication draft",
-  });
+  // Keyboard flow: trigger, Enter opens the menu on Share course, ArrowDown to Preview, Enter.
+  const trigger = courseMenuTrigger(page);
   await trigger.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", {
     name: "Preview publication draft",

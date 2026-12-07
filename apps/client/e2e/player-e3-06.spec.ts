@@ -1,5 +1,6 @@
 import { test, expect, resetTokens } from "./accounts-fixture";
 import { apiBase } from "./servers";
+import { openCourseMenu } from "./course-menu";
 
 test.use({ hasTouch: true });
 resetTokens();
@@ -66,12 +67,14 @@ for (const width of [1280, 390]) {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
     // 5. Entitled learner sees and activates the "Download library" / "Download course" control
-    const downloadBtn = page.getByRole("button", {
-      name: /download course|download library/i,
+    // The action lives in the course overflow menu (N1).
+    const menu = await openCourseMenu(page);
+    const downloadBtn = menu.getByRole("menuitem", {
+      name: /download course|download library|update offline library/i,
     });
     await expect(downloadBtn).toBeVisible();
 
-    // Focus and keyboard accessibility check
+    // The menu moves focus onto its first item and arrow keys reach the download item.
     await downloadBtn.focus();
     await expect(downloadBtn).toBeFocused();
 
@@ -153,9 +156,10 @@ for (const width of [1280, 390]) {
     // 8. Expired subscription:
     // A) Attempting new bulk library download is refused (403 subscription_required)
     await page.goto(course_id ? `/course/${course_id}` : "/");
-    const downloadAgainBtn = page.getByRole("button", {
-      name: /download course|download library/i,
-    });
+    const downloadAgainBtn = (await openCourseMenu(page)).getByRole(
+      "menuitem",
+      { name: /download course|download library|update offline library/i },
+    );
     if (await downloadAgainBtn.isVisible()) {
       await downloadAgainBtn.click();
       await expect(

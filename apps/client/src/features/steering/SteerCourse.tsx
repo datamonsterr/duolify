@@ -1,18 +1,30 @@
 import { closeOnEscape } from "../hotkeys/escape";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { guidedEnabled } from "../guided-chat/flags";
 import { Sheet } from "../design/sheet/Sheet";
 import { Button } from "../design/Button";
 import { InstructionPanel } from "./InstructionPanel";
 import { useMobile } from "./useMobile";
 import { ReplanPanel, type ReplanState } from "./ReplanPanel";
-export function SteerCourse({ courseId }: { courseId: string }) {
-  const [open, setOpen] = useState(false);
-  const [replan, setReplan] = useState(false);
-  const [started, setStarted] = useState(false);
+/** The steering sheet. The entry chips live on the unit banner and pass `open`, `onClose` and their own ref. */
+export function SteerCourse({
+  courseId,
+  open,
+  onClose,
+  trigger,
+  startAtReplan = false,
+}: {
+  courseId: string;
+  open: boolean;
+  onClose: () => void;
+  trigger: RefObject<HTMLButtonElement | null>;
+  /** Open on the re-plan panel (the Outline chip). */
+  startAtReplan?: boolean;
+}) {
+  const [replan, setReplan] = useState(startAtReplan);
+  const [started, setStarted] = useState(startAtReplan);
   const [replanState, setReplanState] = useState<ReplanState>({});
   const replanTrigger = useRef<HTMLButtonElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const mobile = useMobile();
   useEffect(() => {
     if (!open || mobile) return;
@@ -20,28 +32,20 @@ export function SteerCourse({ courseId }: { courseId: string }) {
       closeOnEscape(
         event,
         () => {
-          setOpen(false);
+          onClose();
           trigger.current?.focus();
         },
         "learn",
       );
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, mobile]);
+  }, [open, mobile, onClose, trigger]);
   function close() {
-    setOpen(false);
+    onClose();
     trigger.current?.focus();
   }
   return (
     <div className="steering-workspace">
-      <Button
-        variant="secondary"
-        ref={trigger}
-        aria-expanded={open}
-        onClick={() => setOpen(true)}
-      >
-        Steer course
-      </Button>
       {open && (
         <Sheet
           open

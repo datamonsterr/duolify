@@ -1,6 +1,7 @@
 import type { APIRequestContext, Browser, Page } from "@playwright/test";
 import { apiBase, webBase } from "./servers";
 import { test, expect } from "./accounts-fixture";
+import { chooseCourseAction } from "./course-menu";
 
 // The old forms stay one release behind the `rest` flag; this spec covers them.
 test.beforeEach(async ({ page }) => {
@@ -79,7 +80,7 @@ async function visitor(
 
 async function openShare(page: Page, course: string) {
   await page.goto(`/course/${course}`);
-  await page.getByRole("button", { name: "Share course" }).click();
+  await chooseCourseAction(page, "Share course");
   const dialog = page.getByRole("dialog", { name: /^Share/ });
   await expect(dialog).toBeVisible();
   return dialog;

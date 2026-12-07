@@ -1,5 +1,6 @@
 import { test, expect } from "./accounts-fixture";
 import { apiBase } from "./servers";
+import { chooseCourseAction, courseMenuTrigger } from "./course-menu";
 
 // The old forms stay one release behind the `rest` flag; this spec covers them.
 test.beforeEach(async ({ page }) => {
@@ -318,10 +319,8 @@ for (const width of [1280, 390]) {
           builds++;
       });
       await page.goto(`/course/${course_id}`);
-      const opener = page.getByRole("button", {
-        name: "Preview publication draft",
-      });
-      await opener.click();
+      const opener = courseMenuTrigger(page);
+      await chooseCourseAction(page, "Preview publication draft");
       const dialog = page.getByRole("dialog", {
         name: "Preview publication draft",
       });
@@ -351,9 +350,7 @@ for (const width of [1280, 390]) {
       expect(builds).toBe(1);
       await page.keyboard.press("Escape");
       await expect(opener).toBeFocused();
-      await page
-        .getByRole("button", { name: "Share course", exact: true })
-        .click();
+      await chooseCourseAction(page, "Share course");
       const share = page.getByRole("dialog", {
         name: "Share course",
         exact: true,

@@ -6,6 +6,7 @@ import type {
 } from "@playwright/test";
 import { apiBase, webBase } from "./servers";
 import { test, expect } from "./accounts-fixture";
+import { chooseCourseAction } from "./course-menu";
 
 type Tokens = { access_token: string };
 type Who = { headers: { Authorization: string }; tokens: Tokens };
@@ -196,7 +197,7 @@ for (const mobile of [false, true]) {
 
     const { page, context } = await pageAs(browser, request, owner, mobile);
     await page.goto(`/course/${course}`);
-    await page.getByTestId("share-course").click();
+    await chooseCourseAction(page, "Share course");
     const panel = page.getByTestId("share-course-panel");
     await panel.getByRole("button", { name: "Unpublish course" }).click();
     const dialog = page.getByRole("dialog", { name: "Unpublish this course?" });
@@ -342,7 +343,7 @@ test("unpublish dialog states: offline error recovers on retry, keyboard escape 
   const { page, context } = await pageAs(browser, request, owner, true);
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.goto(`/course/${course}`);
-  await page.getByTestId("share-course").click();
+  await chooseCourseAction(page, "Share course");
   const panel = page.getByTestId("share-course-panel");
   await panel.getByRole("button", { name: "Unpublish course" }).click();
   await page.keyboard.press("Escape");
