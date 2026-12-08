@@ -912,14 +912,22 @@ fn ambiguous_timeline_targets_are_left_for_the_validator_to_reject() {
             r#"<div id="root"><h1 data-slot="top">A</h1><template><p id="top">B</p></template></div>"#,
             "top",
         ),
+        // The slot element's own id is also used by another element.
+        (
+            r#"<div id="root"><p id="title">Other</p><h1 data-slot="top" id="title">A</h1></div>"#,
+            "top",
+        ),
+        // An entity-encoded id the tag scan cannot compare.
+        (
+            r#"<div id="root"><p id="to&#112;">Other</p><h1 data-slot="top">A</h1></div>"#,
+            "top",
+        ),
     ] {
         let raw = slot_target_lesson(html, target);
-        let prepared = prepare_lesson(&raw).unwrap_or(raw);
-        assert!(
-            check_generated(&prepared, &[], "")
-                .unwrap_err()
-                .contains("timeline step 0: target"),
-            "{html}"
-        );
+        let prepared = prepare_lesson(&raw).unwrap_or(raw.clone());
+        let v: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+        assert_eq!(v["slides"][0]["html"], html, "{html}");
+        assert_eq!(v["slides"][0]["timeline"][0]["target"], target, "{html}");
+        assert!(check_generated(&prepared, &[], "").is_err(), "{html}");
     }
 }

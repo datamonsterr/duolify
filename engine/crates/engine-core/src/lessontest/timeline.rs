@@ -204,7 +204,12 @@ pub fn anchor_slot_targets(slide: &mut Value) -> bool {
                 .map(|m| m.as_str().to_owned())
         })
     };
-    let Some(html) = slide["html"].as_str().map(str::to_owned) else {
+    // An entity could spell an id the tag scan cannot compare (and fails the slide check anyway).
+    let Some(html) = slide["html"]
+        .as_str()
+        .filter(|h| !h.contains('&'))
+        .map(str::to_owned)
+    else {
         return false;
     };
     // (name position, data-slot, id) of every start tag, comments and templates included, so
@@ -242,8 +247,14 @@ pub fn anchor_slot_targets(slide: &mut Value) -> bool {
         let (Some((at, _, own)), None) = (owners.next(), owners.next()) else {
             continue;
         };
+        let id_uses = |id: &str| {
+            tags.iter()
+                .filter(|(_, _, i)| i.as_deref() == Some(id))
+                .count()
+        };
         match own {
-            Some(own) => step["target"] = json!(own),
+            Some(own) if id_uses(own) == 1 => step["target"] = json!(own),
+            Some(_) => continue,
             None => {
                 if !inserts.iter().any(|(p, _)| p == at) {
                     inserts.push((*at, target));
