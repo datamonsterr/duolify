@@ -1,0 +1,469 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "interest",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:light@1",
+        "palette": {
+          "canvas": "color.light.canvas",
+          "ink": "color.light.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:title@1",
+          "layout:title-body@1",
+          "layout:chart@1"
+        ],
+        "backgrounds": [
+          "bg:lab@1"
+        ],
+        "widgets": [
+          "widget:chart-bar@1"
+        ],
+        "cast": [
+          {
+            "member": "buo",
+            "voice": "default"
+          }
+        ],
+        "motion": {
+          "enter": [
+            "anim:reveal@1",
+            "anim:slide-in@1",
+            "anim:typewriter@1"
+          ],
+          "emphasis": [
+            "anim:highlight@1",
+            "anim:underline@1",
+            "anim:pulse@1"
+          ],
+          "transitions": [
+            "transition:fade@1",
+            "transition:reveal@1"
+          ],
+          "speeds": [
+            "normal",
+            "fast"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 12
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    },
+    {
+      "from_lesson": 2,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:dark@1",
+        "palette": {
+          "canvas": "color.dark.canvas",
+          "ink": "color.dark.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:formula@1",
+          "layout:table@1"
+        ],
+        "backgrounds": [
+          "bg:desk@1"
+        ],
+        "widgets": [
+          "widget:formula@1",
+          "widget:formula-steps@1",
+          "widget:table@1",
+          "widget:table-compare@1"
+        ],
+        "cast": [
+          {
+            "member": "buo",
+            "voice": "default"
+          }
+        ],
+        "motion": {
+          "enter": [
+            "anim:reveal@1",
+            "anim:slide-in@1",
+            "anim:typewriter@1"
+          ],
+          "emphasis": [
+            "anim:highlight@1",
+            "anim:underline@1",
+            "anim:pulse@1"
+          ],
+          "transitions": [
+            "transition:fade@1",
+            "transition:reveal@1"
+          ],
+          "speeds": [
+            "normal",
+            "fast"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 12
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    }
+  ],
+  "cast": [
+    {
+      "id": "buo",
+      "character": "char:buo@1"
+    }
+  ],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "basics",
+      "scenes": [
+        {
+          "id": "open",
+          "layout": "layout:title@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Two ways to earn interest"
+            },
+            {
+              "kind": "character",
+              "id": "guide",
+              "region": "guide",
+              "member": "buo",
+              "expression": "happy"
+            }
+          ],
+          "cast": [
+            "buo"
+          ],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "buo",
+              "text": "Start with the same balance."
+            }
+          ],
+          "timeline": [
+            {
+              "at": 0,
+              "target": "guide",
+              "animation": "anim:reveal@1"
+            }
+          ],
+          "transition_out": "transition:fade@1"
+        },
+        {
+          "id": "define",
+          "layout": "layout:title-body@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Interest grows a balance"
+            },
+            {
+              "kind": "text",
+              "id": "definition",
+              "region": "main",
+              "role": "body",
+              "text": "Simple interest uses the starting balance each time."
+            },
+            {
+              "kind": "text",
+              "id": "tip",
+              "region": "note",
+              "role": "callout",
+              "text": "Compound interest uses the new balance."
+            },
+            {
+              "kind": "text",
+              "id": "caption",
+              "region": "caption",
+              "role": "caption",
+              "text": "Both balances begin at 100 dollars."
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Interest grows a balance."
+            }
+          ],
+          "timeline": [
+            {
+              "at": "d1.start",
+              "target": "definition",
+              "animation": "anim:slide-in@1"
+            },
+            {
+              "at": "d1.end",
+              "target": "tip",
+              "animation": "anim:typewriter@1"
+            }
+          ]
+        },
+        {
+          "id": "compare",
+          "layout": "layout:chart@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Compare the balances"
+            },
+            {
+              "kind": "chart",
+              "id": "balances",
+              "region": "main",
+              "preset": "widget:chart-bar@1",
+              "chart_type": "bar",
+              "title": "Compound vs Simple",
+              "x_axis": {
+                "label": "Time",
+                "unit": "years"
+              },
+              "y_axis": {
+                "label": "Balance",
+                "unit": "USD"
+              },
+              "series": [
+                {
+                  "name": "Compound",
+                  "values": [
+                    110,
+                    121,
+                    133.1
+                  ]
+                },
+                {
+                  "name": "Simple",
+                  "values": [
+                    110,
+                    120,
+                    130
+                  ]
+                }
+              ],
+              "legend": [
+                "Compound",
+                "Simple"
+              ]
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Read the balances from left to right."
+            },
+            {
+              "id": "d2",
+              "speaker": "narrator",
+              "text": "Compare compound interest with simple interest."
+            }
+          ],
+          "timeline": [
+            {
+              "at": "d2.word:compound",
+              "target": "balances",
+              "animation": "anim:highlight@1"
+            }
+          ],
+          "checkpoint": "balances-check"
+        }
+      ]
+    },
+    {
+      "id": "practice",
+      "scenes": [
+        {
+          "id": "formula",
+          "layout": "layout:formula@1",
+          "background": "bg:desk@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Write the rule"
+            },
+            {
+              "kind": "formula",
+              "id": "rule",
+              "region": "main",
+              "preset": "widget:formula@1",
+              "latex": "A = P(1 + r)^t"
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Write the rule."
+            }
+          ],
+          "timeline": [],
+          "transition_out": "transition:reveal@1"
+        },
+        {
+          "id": "derive",
+          "layout": "layout:formula@1",
+          "background": "bg:desk@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Apply the rule"
+            },
+            {
+              "kind": "formula_steps",
+              "id": "derivation",
+              "region": "main",
+              "preset": "widget:formula-steps@1",
+              "latex": [
+                "A = P(1 + r)^t",
+                "A = 100(1.1)^2",
+                "A = 121"
+              ],
+              "terms": [
+                {
+                  "id": "term:amount",
+                  "latex": "A"
+                }
+              ],
+              "highlight": "term:amount"
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Apply the rule."
+            }
+          ],
+          "timeline": [
+            {
+              "at": "d1.start",
+              "target": "term:amount",
+              "animation": "anim:underline@1"
+            }
+          ]
+        },
+        {
+          "id": "recap",
+          "layout": "layout:table@1",
+          "background": "bg:desk@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Read the results"
+            },
+            {
+              "kind": "table",
+              "id": "results",
+              "region": "main",
+              "preset": "widget:table@1",
+              "columns": [
+                "Year",
+                "Balance"
+              ],
+              "rows": [
+                [
+                  "1",
+                  "110 USD"
+                ],
+                [
+                  "2",
+                  "121 USD"
+                ]
+              ],
+              "highlight": [
+                {
+                  "row": 1,
+                  "column": 1
+                }
+              ],
+              "reveal": "row"
+            },
+            {
+              "kind": "table_compare",
+              "id": "methods",
+              "region": "extra",
+              "preset": "widget:table-compare@1",
+              "a": "Compound",
+              "b": "Simple",
+              "criteria": [
+                {
+                  "label": "Year two",
+                  "a": "121 USD",
+                  "b": "120 USD"
+                }
+              ]
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Read the results."
+            }
+          ],
+          "timeline": [
+            {
+              "at": 0,
+              "target": "results",
+              "animation": "anim:pulse@1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exams": [
+    "interest-mid",
+    "interest-final"
+  ]
+}

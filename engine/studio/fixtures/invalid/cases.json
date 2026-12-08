@@ -1,0 +1,737 @@
+[
+  {
+    "id": "unknown_field",
+    "path": "/lessons/0/scenes/0/extra~1key~0",
+    "code": "schema.invalid",
+    "issue_path": "/lessons/0/scenes/0/extra~1key~0",
+    "schema_valid": false,
+    "serde_valid": false,
+    "value": false
+  },
+  {
+    "id": "unknown_enum",
+    "path": "/lessons/0/scenes/2/elements/1/chart_type",
+    "code": "schema.invalid",
+    "issue_path": "/lessons/0/scenes/2/elements/1/chart_type",
+    "schema_valid": false,
+    "serde_valid": false,
+    "value": "pie"
+  },
+  {
+    "id": "schema_version",
+    "path": "/schema",
+    "code": "schema.invalid",
+    "issue_path": "/schema",
+    "schema_valid": false,
+    "serde_valid": false,
+    "value": "duolify.studio/course@2"
+  },
+  {
+    "id": "title_cap",
+    "path": "/lessons/0/scenes/0/elements/0/text",
+    "code": "text.too_long",
+    "issue_path": "/lessons/0/scenes/0/elements/0/text",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": "ộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộộ"
+  },
+  {
+    "id": "body_cap",
+    "path": "/lessons/0/scenes/1/elements/1/text",
+    "code": "text.too_long",
+    "issue_path": "/lessons/0/scenes/1/elements/1/text",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": "ậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậậ"
+  },
+  {
+    "id": "caption_cap",
+    "path": "/lessons/0/scenes/1/elements/3/text",
+    "code": "text.too_long",
+    "issue_path": "/lessons/0/scenes/1/elements/3/text",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+    "id": "cell_cap",
+    "path": "/lessons/1/scenes/2/elements/1/rows/0/0",
+    "code": "text.too_long",
+    "issue_path": "/lessons/1/scenes/2/elements/1/rows/0/0",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+    "id": "dialog_cap",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.too_long",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+    "id": "markup_0",
+    "path": "/lessons/0/scenes/0/elements/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/elements/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "<"
+  },
+  {
+    "id": "markup_1",
+    "path": "/lessons/0/scenes/0/elements/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/elements/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": ">"
+  },
+  {
+    "id": "markup_2",
+    "path": "/lessons/0/scenes/0/elements/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/elements/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "A & B"
+  },
+  {
+    "id": "markup_3",
+    "path": "/lessons/0/scenes/0/elements/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/elements/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "A \\ B"
+  },
+  {
+    "id": "markup_4",
+    "path": "/lessons/0/scenes/0/elements/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/elements/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "See //site"
+  },
+  {
+    "id": "markup_5",
+    "path": "/lessons/0/scenes/0/elements/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/elements/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "www.example.com"
+  },
+  {
+    "id": "markup_6",
+    "path": "/lessons/0/scenes/0/elements/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/elements/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "scheme:value"
+  },
+  {
+    "id": "markup_7",
+    "path": "/lessons/0/scenes/0/elements/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/elements/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "color: red;"
+  },
+  {
+    "id": "markup_8",
+    "path": "/lessons/0/scenes/0/elements/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/elements/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "{}"
+  },
+  {
+    "id": "markup_9",
+    "path": "/lessons/0/scenes/0/elements/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/elements/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "example.com/path"
+  },
+  {
+    "id": "unpinned",
+    "path": "/lessons/0/scenes/0/background",
+    "code": "id.unpinned",
+    "issue_path": "/lessons/0/scenes/0/background",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "bg:lab"
+  },
+  {
+    "id": "unknown_version",
+    "path": "/lessons/0/scenes/0/background",
+    "code": "id.unknown",
+    "issue_path": "/lessons/0/scenes/0/background",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "bg:lab@9"
+  },
+  {
+    "id": "wrong_kind",
+    "path": "/lessons/0/scenes/0/background",
+    "code": "id.unknown",
+    "issue_path": "/lessons/0/scenes/0/background",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "theme:light@1"
+  },
+  {
+    "id": "unknown_registry",
+    "path": "/registry",
+    "code": "id.unknown",
+    "issue_path": "/registry",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": 2
+  },
+  {
+    "id": "unknown_region",
+    "path": "/lessons/0/scenes/2/elements/1/region",
+    "code": "id.unknown",
+    "issue_path": "/lessons/0/scenes/2/elements/1/region",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "side"
+  },
+  {
+    "id": "unknown_target",
+    "path": "/lessons/0/scenes/2/timeline/0/target",
+    "code": "id.unknown",
+    "issue_path": "/lessons/0/scenes/2/timeline/0/target",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "ghost"
+  },
+  {
+    "id": "duplicate_dom_id",
+    "path": "/lessons/0/scenes/2/elements/1/id",
+    "code": "id.duplicate",
+    "issue_path": "/lessons/0/scenes/2/elements/1/id",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "heading"
+  },
+  {
+    "id": "exam_field",
+    "path": "/lessons/0/scenes/0/checkpoint",
+    "code": "exam.content_in_scene",
+    "issue_path": "/lessons/0/scenes/0/checkpoint/answer_key",
+    "schema_valid": false,
+    "serde_valid": false,
+    "value": {
+      "id": "test",
+      "answer_key": "secret"
+    }
+  },
+  {
+    "id": "exam_pattern",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "exam.content_in_scene",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "Which one?\nA) One\nB) Two"
+  },
+  {
+    "id": "exam_pointer",
+    "path": "/exams/0",
+    "code": "exam.content_in_scene",
+    "issue_path": "/exams/0/question",
+    "schema_valid": false,
+    "serde_valid": false,
+    "value": {
+      "question": "Which one?"
+    }
+  },
+  {
+    "id": "m0_chart_defect",
+    "path": "/lessons/0/scenes/2/elements/1/series",
+    "code": "chart.title_data_mismatch",
+    "issue_path": "/lessons/0/scenes/2/elements/1/title",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": [
+      {
+        "name": "Simple",
+        "values": [
+          110,
+          120,
+          130
+        ]
+      }
+    ],
+    "detail_contains": "Compound"
+  },
+  {
+    "id": "unknown_legend",
+    "path": "/lessons/0/scenes/2/elements/1/legend/1",
+    "code": "chart.title_data_mismatch",
+    "issue_path": "/lessons/0/scenes/2/elements/1/legend/1",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "Other",
+    "detail_contains": "Other"
+  },
+  {
+    "id": "unrelated_data",
+    "path": "/lessons/0/scenes/2/elements/1/title",
+    "code": "chart.title_data_mismatch",
+    "issue_path": "/lessons/0/scenes/2/elements/1/title",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "Compound and Unknown",
+    "detail_contains": "Unknown"
+  },
+  {
+    "id": "compared_with",
+    "path": "/lessons/0/scenes/2/elements/1/title",
+    "code": "chart.title_data_mismatch",
+    "issue_path": "/lessons/0/scenes/2/elements/1/title",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "Compound compared with Unknown",
+    "detail_contains": "Unknown"
+  },
+  {
+    "id": "too_many_series",
+    "path": "/lessons/0/scenes/2/elements/1/series",
+    "code": "chart.too_many_series",
+    "issue_path": "/lessons/0/scenes/2/elements/1/series",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": [
+      {
+        "name": "Compound",
+        "values": [
+          1
+        ]
+      },
+      {
+        "name": "Simple",
+        "values": [
+          1
+        ]
+      },
+      {
+        "name": "C",
+        "values": [
+          1
+        ]
+      },
+      {
+        "name": "D",
+        "values": [
+          1
+        ]
+      },
+      {
+        "name": "E",
+        "values": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "id": "missing_label",
+    "path": "/lessons/0/scenes/2/elements/1/x_axis/label",
+    "code": "chart.axis_unlabelled",
+    "issue_path": "/lessons/0/scenes/2/elements/1/x_axis/label",
+    "schema_valid": true,
+    "serde_valid": true,
+    "remove": true
+  },
+  {
+    "id": "empty_unit",
+    "path": "/lessons/0/scenes/2/elements/1/y_axis/unit",
+    "code": "chart.axis_unlabelled",
+    "issue_path": "/lessons/0/scenes/2/elements/1/y_axis/unit",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": " "
+  },
+  {
+    "id": "too_many_rows",
+    "path": "/lessons/1/scenes/2/elements/1/rows",
+    "code": "table.too_many_rows",
+    "issue_path": "/lessons/1/scenes/2/elements/1/rows",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": [
+      [
+        "1",
+        "2"
+      ],
+      [
+        "1",
+        "2"
+      ],
+      [
+        "1",
+        "2"
+      ],
+      [
+        "1",
+        "2"
+      ],
+      [
+        "1",
+        "2"
+      ],
+      [
+        "1",
+        "2"
+      ],
+      [
+        "1",
+        "2"
+      ],
+      [
+        "1",
+        "2"
+      ],
+      [
+        "1",
+        "2"
+      ]
+    ],
+    "detail_contains": "split"
+  },
+  {
+    "id": "too_many_columns",
+    "path": "/lessons/1/scenes/2/elements/1/columns",
+    "code": "table.too_many_columns",
+    "issue_path": "/lessons/1/scenes/2/elements/1/columns",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G"
+    ]
+  },
+  {
+    "id": "missing_header",
+    "path": "/lessons/1/scenes/2/elements/1/columns",
+    "code": "table.header_required",
+    "issue_path": "/lessons/1/scenes/2/elements/1/columns",
+    "schema_valid": true,
+    "serde_valid": true,
+    "remove": true
+  },
+  {
+    "id": "table_compare_rows",
+    "path": "/lessons/1/scenes/2/elements/2/criteria",
+    "code": "table.too_many_rows",
+    "issue_path": "/lessons/1/scenes/2/elements/2/criteria",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": [
+      {
+        "label": "Name",
+        "a": "A",
+        "b": "B"
+      },
+      {
+        "label": "Name",
+        "a": "A",
+        "b": "B"
+      },
+      {
+        "label": "Name",
+        "a": "A",
+        "b": "B"
+      },
+      {
+        "label": "Name",
+        "a": "A",
+        "b": "B"
+      },
+      {
+        "label": "Name",
+        "a": "A",
+        "b": "B"
+      },
+      {
+        "label": "Name",
+        "a": "A",
+        "b": "B"
+      },
+      {
+        "label": "Name",
+        "a": "A",
+        "b": "B"
+      },
+      {
+        "label": "Name",
+        "a": "A",
+        "b": "B"
+      },
+      {
+        "label": "Name",
+        "a": "A",
+        "b": "B"
+      }
+    ]
+  },
+  {
+    "id": "off_lock_layout",
+    "path": "/lessons/0/scenes/0/layout",
+    "code": "style.off_lock",
+    "issue_path": "/lessons/0/scenes/0/layout",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "layout:formula@1",
+    "detail_contains": "layout:formula@1"
+  },
+  {
+    "id": "off_lock_background",
+    "path": "/lessons/0/scenes/0/background",
+    "code": "style.off_lock",
+    "issue_path": "/lessons/0/scenes/0/background",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "bg:desk@1",
+    "detail_contains": "bg:desk@1"
+  },
+  {
+    "id": "off_lock_transition",
+    "path": "/style_locks/0/lock/motion/transitions",
+    "code": "style.off_lock",
+    "issue_path": "/lessons/0/scenes/0/transition_out",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": [],
+    "detail_contains": "transition:fade@1"
+  },
+  {
+    "id": "off_lock_animation",
+    "path": "/style_locks/0/lock/motion/emphasis",
+    "code": "style.off_lock",
+    "issue_path": "/lessons/0/scenes/2/timeline/0/animation",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": [],
+    "detail_contains": "anim:highlight@1"
+  },
+  {
+    "id": "off_lock_widget",
+    "path": "/style_locks/0/lock/widgets",
+    "code": "style.off_lock",
+    "issue_path": "/lessons/0/scenes/2/elements/1/preset",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": [],
+    "detail_contains": "widget:chart-bar@1"
+  },
+  {
+    "id": "invalid_cue",
+    "path": "/lessons/0/scenes/2/timeline/0/at",
+    "code": "cue.invalid",
+    "issue_path": "/lessons/0/scenes/2/timeline/0/at",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "d2.word:two words"
+  },
+  {
+    "id": "unknown_line",
+    "path": "/lessons/0/scenes/2/timeline/0/at",
+    "code": "cue.invalid",
+    "issue_path": "/lessons/0/scenes/2/timeline/0/at",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "d8.start",
+    "detail_contains": "d8"
+  },
+  {
+    "id": "absent_word",
+    "path": "/lessons/0/scenes/2/timeline/0/at",
+    "code": "cue.word_missing",
+    "issue_path": "/lessons/0/scenes/2/timeline/0/at",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "d2.word:absent",
+    "detail_contains": "absent"
+  },
+  {
+    "id": "too_many_steps",
+    "path": "/lessons/0/scenes/0/timeline",
+    "code": "timeline.too_many_steps",
+    "issue_path": "/lessons/0/scenes/0/timeline",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": [
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      },
+      {
+        "at": 0,
+        "target": "guide",
+        "animation": "anim:reveal@1"
+      }
+    ]
+  },
+  {
+    "id": "invalid_term",
+    "path": "/lessons/1/scenes/1/elements/1/highlight",
+    "code": "id.unknown",
+    "issue_path": "/lessons/1/scenes/1/elements/1/highlight",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "term:other"
+  },
+  {
+    "id": "unsafe_formula",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\def\\author{X}",
+    "detail_contains": "\\def"
+  },
+  {
+    "id": "unsafe_formula_step",
+    "path": "/lessons/1/scenes/1/elements/1/latex/1",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/1/elements/1/latex/1",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\htmlClass{evil}{X}",
+    "detail_contains": "\\htmlClass"
+  }
+]
