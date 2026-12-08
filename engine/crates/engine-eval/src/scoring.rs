@@ -1013,7 +1013,7 @@ mod tests {
     }
 
     const GOLDEN: &str = "datamonsterr/duolify-golden";
-    const REV: &str = "a6495099344cf92baf969d6ba365f31ef7d4d2d0";
+    const REV: &str = "c27b6e45370bcdb286066bd5e472b222b4bf7219";
     /// results[0] of `pinned_report()`, a `course_preview` case.
     const CASE_A: &str = "case live-preview-go-beginner";
 
