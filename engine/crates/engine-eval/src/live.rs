@@ -18,12 +18,13 @@ pub struct Live {
 }
 
 /// Tasks whose live cases go through production builders here (screens run in the runner).
-pub const TASKS: [&str; 16] = [
+pub const TASKS: [&str; 17] = [
     "input_guard",
     "skill_router",
     "course_preview",
     "course_outline",
     "lesson_slides",
+    "lesson_interactions",
     "lesson_test",
     "tutor_chat",
     "note_enrich",
@@ -194,6 +195,57 @@ pub async fn evaluate(
     preview_limit: Option<u32>,
 ) -> Result<Live> {
     match task {
+        "lesson_interactions" => {
+            use engine_core::lessontest::interactions;
+            let lesson = input["lesson"].clone();
+            let slide_count = lesson["slides"].as_array().map_or(0, Vec::len);
+            let plan = input
+                .get("plan")
+                .cloned()
+                .or_else(|| lesson.get("plan").cloned());
+            let locale = input["locale"]
+                .as_str()
+                .or_else(|| input["learner"]["locale"].as_str())
+                .unwrap_or_default()
+                .to_owned();
+            let ctx = interactions::Context {
+                lesson,
+                plan,
+                locale,
+            };
+            let outcome =
+                interactions::generate(router, &ctx, &limits(input, 8000, 1200, 30000)).await;
+            let delivered = outcome.interactions.is_some();
+            let (interactions_valid, slide_index_in_bounds, guess_before_explain) = match &outcome
+                .interactions
+            {
+                Some(items) => {
+                    let value = serde_json::to_value(items)?;
+                    let parsed = interactions::parse_generated(&value, slide_count).is_ok();
+                    let in_bounds = items.guess_first.slide_index < slide_count
+                        && items.explain_why.slide_index < slide_count;
+                    let ordered = items.guess_first.slide_index <= items.explain_why.slide_index;
+                    (parsed, in_bounds, ordered)
+                }
+                None => (false, false, false),
+            };
+            let reason = outcome.unavailable_reason.map_or("", |r| r.code());
+            Ok(Live {
+                text: json!({
+                    "delivered": delivered,
+                    "interactions_valid": interactions_valid,
+                    "slide_index_in_bounds": slide_index_in_bounds,
+                    "guess_before_explain": guess_before_explain,
+                    "unavailable_reason": reason,
+                    "attempt_count": outcome.attempts.len(),
+                    "fallback_used": outcome.attempts.iter().any(|a| a.fallback_used),
+                    "interactions": outcome.interactions,
+                })
+                .to_string(),
+                attempts: outcome.attempts,
+                completion: outcome.completion,
+            })
+        }
         "free_text_grade" => {
             use engine_core::chat::grade;
             let ctx: grade::Context = serde_json::from_value(input["grade"].clone())?;
@@ -449,7 +501,6 @@ pub async fn evaluate(
                     "region_roles": roles,
                     "slide_count": lesson["slides"].as_array().map_or(0, Vec::len),
                     "test_count": lesson["test"].as_array().map_or(0, Vec::len),
-                    "interactions_valid": engine_core::lessontest::interactions::parse(&lesson).is_ok(),
                     "title": lesson["title"],
                     "arm": if routed { "routed" } else { "monolithic" },
                     "skills": skills,

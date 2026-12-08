@@ -2426,17 +2426,17 @@ impl Runner {
             {
                 if canonical == "lesson_test_variant" {
                     evaluate_retry_variants(&case.input).await?
-                } else if canonical == "lesson_slides"
-                    && case.input["recorded"]
-                        .as_array()
-                        .and_then(|r| r.first())
-                        .is_some_and(serde_json::Value::is_string)
-                {
-                    // KR-2 interaction rows: a recorded Lesson of each length, checked as delivered.
-                    case.input["recorded"][0]
-                        .as_str()
-                        .context("recorded lesson")?
-                        .to_owned()
+                } else if canonical == "lesson_interactions" {
+                    let recorded: Vec<Option<engine_core::Completion>> =
+                        serde_json::from_value(case.input["recorded"].clone())?;
+                    let provider = Arc::new(RecordedCredits(Mutex::new(recorded.into())));
+                    let replay = engine_core::ProviderRouter::new(provider.clone(), provider)?;
+                    let run =
+                        crate::live::evaluate("lesson_interactions", &case.input, &replay, None)
+                            .await?;
+                    _attempts = run.attempts;
+                    primary_completion = run.completion;
+                    run.text
                 } else if canonical == "course_outline" {
                     evaluate_course_outline(&case.input).await?
                 } else if canonical == "course_preview" {
@@ -2446,9 +2446,11 @@ impl Runner {
                         serde_json::from_value(case.input["recorded"].clone())?;
                     let provider = Arc::new(RecordedCredits(Mutex::new(recorded.into())));
                     let replay = engine_core::ProviderRouter::new(provider.clone(), provider)?;
-                    crate::live::evaluate("lesson_slides", &case.input, &replay, None)
-                        .await?
-                        .text
+                    let run =
+                        crate::live::evaluate("lesson_slides", &case.input, &replay, None).await?;
+                    _attempts = run.attempts;
+                    primary_completion = run.completion;
+                    run.text
                 } else if case.task == "outline_chat_change" {
                     evaluate_outline_change(&case.input).await?
                 } else if case.task == "credit_envelope" {
@@ -2687,10 +2689,6 @@ impl Runner {
                     "field" => serde_json::from_str::<serde_json::Value>(&response_text)
                         .ok()
                         .is_some_and(|v| v.get(check.value.as_deref().unwrap_or("")).is_some()),
-                    // KR-2: the three checkpoint interactions are present and well-formed.
-                    "interactions" => serde_json::from_str::<serde_json::Value>(&response_text)
-                        .ok()
-                        .is_some_and(|v| engine_core::lessontest::interactions::parse(&v).is_ok()),
                     "slide" => serde_json::from_str::<serde_json::Value>(&response_text)
                         .ok()
                         .and_then(|v| v["html"].as_str().map(str::to_owned))
@@ -3204,8 +3202,7 @@ mod tests {
             "test": [{"question_id": "q", "topic_id": "t", "prompt": "What is a slice?", "choices": ["A view", "A copy"],
                 "answer_index": 0, "explanation": "A view."}],
             "variant_pool": [{"topic_id": "t", "variants": [{"question_id": "q-v", "topic_id": "t", "variant_of": "q",
-                "prompt": "Which describes a slice?", "choices": ["A copy", "A view"], "answer_index": 1, "explanation": "A view."}]}],
-            "interactions": engine_core::lessontest::interactions::sample(1)
+                "prompt": "Which describes a slice?", "choices": ["A copy", "A view"], "answer_index": 1, "explanation": "A view."}]}]
         })
         .to_string();
         let router = live_router(&[

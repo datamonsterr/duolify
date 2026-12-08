@@ -29,6 +29,7 @@ pub fn model_route_for_task(task: &str) -> String {
         "course_preview" => "preview".to_string(),
         "course_outline" => engine_core::courses::outline::PLAN_ROUTE.to_string(),
         "lesson_slides" => "lesson".to_string(),
+        "lesson_interactions" => "chat".to_string(),
         "lesson_test" => "lesson".to_string(),
         "tutor_chat" => "chat".to_string(),
         "note_enrich" => "note".to_string(),
@@ -72,6 +73,7 @@ impl Default for TaskRegistry {
         registered_extensions.insert("input_guard".to_string());
         registered_extensions.insert("skill_router".to_string());
         registered_extensions.insert("free_text_grade".to_string());
+        registered_extensions.insert("lesson_interactions".to_string());
         for task in [
             "steer_screen",
             "steer_lesson",
