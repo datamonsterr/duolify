@@ -2,8 +2,8 @@ use super::*;
 use serde_json::{Value, json};
 
 const DATASET: &str = "datamonsterr/duolify-golden";
-const REV: &str = "ad36aafe40b5d2ad3caee8d36a54a8b456788721";
-const SHA: &str = "df4de5994fbc43eb671981a1e3934ba652bcf0e5227e547eafb0723efb9854a6";
+const REV: &str = "c4d534c41c5566c7b55b8a8617d5d18800fd262c";
+const SHA: &str = "586bd262cdfa21cb6e72c2a3812b5f87b2c2cd3e4a156f30bde30ff1c12c0d05";
 /// results[0] (course_preview) and results[1] (course_outline, no provider call) of `report()`.
 const CASE_A: &str = "case live-preview-go-beginner";
 const CASE_B: &str = "case live-outline-spanish-a2";

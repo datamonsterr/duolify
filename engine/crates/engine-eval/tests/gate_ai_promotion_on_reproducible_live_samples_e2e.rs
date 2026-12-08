@@ -665,8 +665,8 @@ fn promotion_gate_cli_subcommand_verifies_report() {
 /// recorded skip, and the aggregates are what those records sum to.
 fn pinned_valid_report() -> serde_json::Value {
     const DATASET: &str = "datamonsterr/duolify-golden";
-    const REV: &str = "ad36aafe40b5d2ad3caee8d36a54a8b456788721";
-    const SHA: &str = "df4de5994fbc43eb671981a1e3934ba652bcf0e5227e547eafb0723efb9854a6";
+    const REV: &str = "c4d534c41c5566c7b55b8a8617d5d18800fd262c";
+    const SHA: &str = "586bd262cdfa21cb6e72c2a3812b5f87b2c2cd3e4a156f30bde30ff1c12c0d05";
     let cases = engine_core::promotion::pinned_cases(DATASET, REV).unwrap();
     let mut report = serde_json::json!({
         "timestamp_millis": 1000, "dataset": DATASET, "dataset_revision": REV,
