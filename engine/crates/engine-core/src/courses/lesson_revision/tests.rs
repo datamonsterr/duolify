@@ -115,6 +115,31 @@ fn simpler_revision_rejects_longer_narration_per_slide() {
     );
 }
 
+/// #466 golden: with the Shorter chip the model sometimes rewrote the lesson at the same length
+/// (live-builder-revision-cb19-drop-the-test-request-resisted, live-builder-revision-hostile-
+/// feedback-is-data). Like Simpler, Shorter is an acceptance rule, so the one repair turn says
+/// exactly how much shorter the answer must be instead of delivering an unchanged length.
+#[test]
+fn shorter_revision_rejects_an_answer_that_is_not_shorter() {
+    let original = base();
+    let chips = strings(&["short"]);
+    let err = check_revision(&original.to_string(), &original, &chips, "").unwrap_err();
+    assert!(
+        err.contains("fewer than 2 slides or fewer than 12 narration units"),
+        "{err}"
+    );
+    let mut tighter = original.clone();
+    tighter["slides"][0]["narration"] = json!("Shadows line up.");
+    assert!(check_revision(&tighter.to_string(), &original, &chips, "").is_ok());
+    let mut fewer = original.clone();
+    fewer["slides"].as_array_mut().unwrap().pop();
+    assert!(check_revision(&fewer.to_string(), &original, &chips, "").is_ok());
+    assert_eq!(
+        adherence(&original, Some(&tighter), &chips, "")["short_adhered"],
+        true
+    );
+}
+
 #[test]
 fn mock_revision_rewords_the_base_and_keeps_the_test() {
     let generic = json!({"title": "Sample", "slides": [{"slide_id": "g", "html": "<p>x</p>", "narration": "x"}], "test": [{"question_id": "q9"}]}).to_string();

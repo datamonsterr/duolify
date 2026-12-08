@@ -111,6 +111,13 @@ pub fn check_revision(
             "a simpler revision needs at most {limit} narration units across {slides} slides; shorten the narration while keeping all taught topics"
         ));
     }
+    if chips.iter().any(|chip| chip == "short") && !shorter_adhered(base, &v) {
+        return Err(format!(
+            "a shorter revision needs fewer than {} slides or fewer than {} narration units; cut narration or merge slides while keeping every taught topic",
+            slide_count(base),
+            narration_units(base)
+        ));
+    }
     if voice_only(chips, feedback) {
         let (new, old) = (
             v["slides"].as_array().cloned().unwrap_or_default(),
@@ -137,6 +144,10 @@ fn slide_count(lesson: &Value) -> usize {
 
 fn simpler_narration_limit(base: &Value, slides: usize) -> usize {
     narration_units(base) * slides / slide_count(base).max(1)
+}
+
+fn shorter_adhered(base: &Value, revised: &Value) -> bool {
+    narration_units(revised) < narration_units(base) || slide_count(revised) < slide_count(base)
 }
 
 fn simpler_adhered(base: &Value, revised: &Value) -> bool {
@@ -203,6 +214,11 @@ pub fn mock_revised(input: &str, generic: &str) -> Option<String> {
             .iter()
             .any(|change| change.as_str() == chip_instruction("simple"))
     });
+    let short = changes.as_array().is_some_and(|changes| {
+        changes
+            .iter()
+            .any(|change| change.as_str() == chip_instruction("short"))
+    });
     let mut lesson: Value = serde_json::from_str(generic).ok()?;
     // The prompt carries the base in its stored (protobuf) shape; the answer must use the lesson
     // JSON shape, so only the text fields are carried over onto the fixture's own slide.
@@ -212,7 +228,11 @@ pub fn mock_revised(input: &str, generic: &str) -> Option<String> {
         let mut slide = template.clone();
         let narration = old["narration"].as_str().unwrap_or_default();
         slide["slide_id"] = old["slide_id"].clone();
-        let revised = if simple {
+        let revised = if short {
+            // Shorter is an acceptance rule: drop the last word of each narration.
+            let words: Vec<&str> = narration.split_whitespace().collect();
+            json!(words[..words.len().saturating_sub(1).max(1).min(words.len())].join(" "))
+        } else if simple {
             json!(narration)
         } else {
             json!(format!("{narration} Revised for you."))
@@ -275,7 +295,7 @@ pub fn adherence(base: &Value, revised: Option<&Value>, chips: &[String], feedba
         "unavailable": false,
         "test_kept": tests(new) > 0,
         "retry_pool_kept": pooled,
-        "short_adhered": ok("short", narration_units(new) < narration_units(base) || slide_count(new) < slide_count(base)),
+        "short_adhered": ok("short", shorter_adhered(base, new)),
         "examples_adhered": ok("ex", examples(new) > examples(base)),
         "simple_adhered": ok("simple", simpler_adhered(base, new)),
         "voice_adhered": ok("voice", slide_count(new) == slide_count(base) && kept_ids),
