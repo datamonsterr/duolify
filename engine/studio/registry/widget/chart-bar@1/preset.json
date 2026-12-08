@@ -1,0 +1,42 @@
+{
+  "id": "widget:chart-bar@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Compare labelled quantitative series",
+  "slots": {
+    "chart_type": {
+      "type": "enum",
+      "required": true
+    },
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "x_axis": {
+      "type": "object",
+      "required": true
+    },
+    "y_axis": {
+      "type": "object",
+      "required": true
+    },
+    "series": {
+      "type": "list",
+      "required": true
+    },
+    "legend": {
+      "type": "list",
+      "required": false
+    },
+    "title_series": {
+      "type": "list",
+      "required": false
+    }
+  },
+  "limits": {
+    "series": 4,
+    "title": 60
+  },
+  "variants": [],
+  "renderer": "chart.bar"
+}

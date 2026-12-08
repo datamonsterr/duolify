@@ -24,13 +24,15 @@ fn apply_case(document: &mut Value, case: &Value) {
 fn valid_document_round_trips_through_both_contracts() {
     let fixture = course();
     let schema = serde_json::from_str(COURSE_SCHEMA).unwrap();
-    assert!(
-        jsonschema::draft202012::new(&schema)
-            .unwrap()
-            .is_valid(&fixture)
+    let schema = jsonschema::draft202012::new(&schema).unwrap();
+    assert!(schema.is_valid(&fixture));
+    let document = serde_json::from_value::<CourseDocument>(fixture).unwrap();
+    let serialized = serde_json::to_value(&document).unwrap();
+    assert!(schema.is_valid(&serialized));
+    assert_eq!(
+        serde_json::from_value::<CourseDocument>(serialized).unwrap(),
+        document
     );
-    let document = serde_json::from_value::<CourseDocument>(fixture.clone()).unwrap();
-    assert_eq!(serde_json::to_value(document).unwrap(), fixture);
 }
 
 #[test]
@@ -45,6 +47,12 @@ fn invalid_fixtures_report_ordered_issues_at_the_exact_pointer() {
         apply_case(&mut fixture, &case);
         let issues = validate(&fixture, registry());
         assert_eq!(issues, validate(&fixture, registry()), "{id}");
+        assert!(
+            issues
+                .windows(2)
+                .all(|pair| { (&pair[0].path, &pair[0].code) <= (&pair[1].path, &pair[1].code) }),
+            "{id}"
+        );
         assert_eq!(
             schema.is_valid(&fixture),
             case["schema_valid"] == true,

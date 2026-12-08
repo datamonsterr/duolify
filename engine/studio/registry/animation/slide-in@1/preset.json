@@ -1,0 +1,15 @@
+{
+  "id": "anim:slide-in@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Slide an element into view",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "slide_in",
+    "dur": 400,
+    "speed": "normal",
+    "family": "enter"
+  }
+}

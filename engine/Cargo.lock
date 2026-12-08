@@ -535,7 +535,10 @@ dependencies = [
 name = "engine-studio"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "engine-core",
  "jsonschema",
+ "regex",
  "serde",
  "serde_json",
 ]

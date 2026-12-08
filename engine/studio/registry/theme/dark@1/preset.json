@@ -1,0 +1,13 @@
+{
+  "id": "theme:dark@1",
+  "version": 1,
+  "kind": "theme",
+  "purpose": "Use the design system dark canvas and ink tokens",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "palette": {
+    "canvas": "color.dark.canvas",
+    "ink": "color.dark.text"
+  }
+}

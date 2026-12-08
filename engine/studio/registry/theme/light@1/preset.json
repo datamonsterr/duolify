@@ -1,0 +1,13 @@
+{
+  "id": "theme:light@1",
+  "version": 1,
+  "kind": "theme",
+  "purpose": "Use the design system light canvas and ink tokens",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "palette": {
+    "canvas": "color.light.canvas",
+    "ink": "color.light.text"
+  }
+}

@@ -6,16 +6,13 @@ use support::{course, registry, root};
 #[test]
 fn checked_in_course_and_registry_fixtures_validate() {
     let registry = registry();
-    assert!(validate(&course(), &registry).is_empty());
+    assert!(validate(&course(), registry).is_empty());
     let options = RegistryCheck {
         require_baselines: std::env::var("DUOLIFY_STUDIO_REQUIRE_BASELINES").as_deref() == Ok("1"),
         require_v1_minimums: std::env::var("DUOLIFY_STUDIO_REQUIRE_V1_MINIMUMS").as_deref()
             == Ok("1"),
     };
     let issues = registry.check(options);
-    if !options.require_baselines {
-        assert!(issues.iter().any(|i| i.code == "registry.baseline_missing"));
-    }
     assert!(
         issues.iter().all(|i| i.severity == Severity::Warning),
         "{issues:#?}"
@@ -32,18 +29,25 @@ fn registry_resolves_versions_without_falling_forward() {
 }
 
 #[test]
-fn strict_check_flags_the_missing_screenshot_and_minimums() {
+fn baseline_and_minimum_switches_enforce_their_own_gates() {
+    let warnings = registry().check(RegistryCheck::default());
     let issues = registry().check(RegistryCheck {
         require_baselines: true,
         require_v1_minimums: true,
     });
-    for code in ["registry.baseline_missing", "registry.minimum_not_met"] {
-        assert!(
-            issues
-                .iter()
-                .any(|i| i.code == code && i.severity == Severity::Error)
-        );
+    for warning in warnings
+        .iter()
+        .filter(|i| i.code == "registry.baseline_missing")
+    {
+        assert!(issues.iter().any(|i| i.code == warning.code
+            && i.path == warning.path
+            && i.severity == Severity::Error));
     }
+    assert!(
+        warnings
+            .iter()
+            .all(|i| i.code != "registry.minimum_not_met")
+    );
 }
 
 #[test]

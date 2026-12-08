@@ -1,0 +1,4 @@
+# Offline M2 input. The Studio agent and live scoring are introduced in #500.
+minimum_cases = 20
+schema_valid_first_pass = 0.95
+schema_valid_after_self_correct = 0.99

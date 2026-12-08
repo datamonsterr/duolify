@@ -26,11 +26,12 @@
           "bg:lab@1"
         ],
         "widgets": [
-          "widget:chart-bar@1"
+          "widget:chart-bar@1",
+          "widget:chart-line@1"
         ],
         "cast": [
           {
-            "member": "buo",
+            "member": "moss",
             "voice": "default"
           }
         ],
@@ -92,7 +93,7 @@
         ],
         "cast": [
           {
-            "member": "buo",
+            "member": "moss",
             "voice": "default"
           }
         ],
@@ -129,8 +130,8 @@
   ],
   "cast": [
     {
-      "id": "buo",
-      "character": "char:buo@1"
+      "id": "moss",
+      "character": "char:moss@1"
     }
   ],
   "storyline": "story:discovery@1",
@@ -154,17 +155,17 @@
               "kind": "character",
               "id": "guide",
               "region": "guide",
-              "member": "buo",
+              "member": "moss",
               "expression": "happy"
             }
           ],
           "cast": [
-            "buo"
+            "moss"
           ],
           "script": [
             {
               "id": "d1",
-              "speaker": "buo",
+              "speaker": "moss",
               "text": "Start with the same balance."
             }
           ],
@@ -304,6 +305,72 @@
             }
           ],
           "checkpoint": "balances-check"
+        },
+        {
+          "id": "trend",
+          "layout": "layout:chart@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "See how interest grows"
+            },
+            {
+              "kind": "chart",
+              "id": "balances",
+              "region": "main",
+              "preset": "widget:chart-line@1",
+              "chart_type": "line",
+              "title": "Compound vs Simple",
+              "x_axis": {
+                "label": "Time",
+                "unit": "years"
+              },
+              "y_axis": {
+                "label": "Balance",
+                "unit": "USD"
+              },
+              "series": [
+                {
+                  "name": "Compound",
+                  "values": [
+                    110,
+                    121,
+                    133.1
+                  ]
+                },
+                {
+                  "name": "Simple",
+                  "values": [
+                    110,
+                    120,
+                    130
+                  ]
+                }
+              ],
+              "legend": [
+                "Compound",
+                "Simple"
+              ]
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Read the balances from left to right."
+            },
+            {
+              "id": "d2",
+              "speaker": "narrator",
+              "text": "Compare compound interest with simple interest."
+            }
+          ],
+          "timeline": []
         }
       ]
     },
@@ -360,7 +427,7 @@
               "preset": "widget:formula-steps@1",
               "latex": [
                 "A = P(1 + r)^t",
-                "A = 100(1.1)^2",
+                "A = 100 \\cdot 1.1^2",
                 "A = 121"
               ],
               "terms": [

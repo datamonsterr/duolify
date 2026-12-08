@@ -1,0 +1,41 @@
+{
+  "id": "layout:chart@1",
+  "version": 1,
+  "kind": "layout",
+  "purpose": "Give a chart the primary region",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "regions": {
+    "title": {
+      "required": true,
+      "1280x720": {
+        "x": 96,
+        "y": 45,
+        "width": 1088,
+        "height": 92
+      },
+      "360x640": {
+        "x": 24,
+        "y": 36,
+        "width": 312,
+        "height": 78
+      }
+    },
+    "main": {
+      "required": true,
+      "1280x720": {
+        "x": 96,
+        "y": 161,
+        "width": 1088,
+        "height": 490
+      },
+      "360x640": {
+        "x": 24,
+        "y": 132,
+        "width": 312,
+        "height": 450
+      }
+    }
+  }
+}
