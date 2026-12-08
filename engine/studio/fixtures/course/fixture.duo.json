@@ -430,6 +430,12 @@
                 "A = 100 \\cdot 1.1^2",
                 "A = 121"
               ],
+              "terms": [
+                {
+                  "id": "term:amount",
+                  "latex": "A"
+                }
+              ],
               "highlight": "term:amount"
             }
           ],

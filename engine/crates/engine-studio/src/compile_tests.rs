@@ -90,9 +90,7 @@ fn formulas_reject_disallowed_commands_and_strict_parse_errors() {
     ] {
         let (mut document, registry) = inputs();
         document["lessons"][1]["scenes"][0]["elements"][1]["latex"] = latex.into();
-        let error = compile(&document, &registry)
-            .err()
-            .expect("invalid latex compiled");
+        let error = compile(&document, &registry).expect_err("invalid latex compiled");
         assert!(
             error.issues.iter().any(|issue| {
                 issue.code == code && issue.path == "/lessons/1/scenes/0/elements/1/latex"
@@ -104,7 +102,11 @@ fn formulas_reject_disallowed_commands_and_strict_parse_errors() {
 
 #[test]
 fn formula_states_target_the_term_and_fit_the_player_timeline() {
-    let (document, registry) = inputs();
+    let (mut document, registry) = inputs();
+    document["lessons"][1]["scenes"][1]["elements"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("terms");
     let output = compile(&document, &registry).unwrap();
     let manifest: Value =
         serde_json::from_slice(&output.files["lessons/practice/manifest.json"]).unwrap();

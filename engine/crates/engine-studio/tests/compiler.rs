@@ -75,9 +75,7 @@ fn fixture_matches_committed_bytes_and_publication_keys() {
 fn unresolved_reference_refuses_output_with_json_pointer() {
     let mut document = course();
     document["lessons"][0]["scenes"][0]["layout"] = "layout:missing@1".into();
-    let error = compile(&document, registry())
-        .err()
-        .expect("invalid layout compiled");
+    let error = compile(&document, registry()).expect_err("invalid layout compiled");
     assert!(
         error.issues.iter().any(|issue| {
             issue.code == "id.unknown" && issue.path == "/lessons/0/scenes/0/layout"
@@ -111,9 +109,7 @@ fn compiler_refuses_documents_beyond_publication_limits() {
         ),
     ] {
         assert!(engine_studio::validate(&document, registry()).is_empty());
-        let error = compile(&document, registry())
-            .err()
-            .expect("unpublishable document compiled");
+        let error = compile(&document, registry()).expect_err("unpublishable document compiled");
         assert!(
             error
                 .issues
