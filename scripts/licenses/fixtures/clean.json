@@ -12,7 +12,10 @@
         "text": "MIT License\n\nCopyright (c) Meta Platforms, Inc.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy"
       }
     ],
-    "notices": []
+    "notices": [],
+    "kind": "prod",
+    "source": "npm",
+    "licenseSource": "declared"
   },
   {
     "ecosystem": "npm",
@@ -32,7 +35,10 @@
         "file": "NOTICE",
         "text": "DOMPurify\nCopyright 2024 Cure53"
       }
-    ]
+    ],
+    "kind": "prod",
+    "source": "npm",
+    "licenseSource": "declared"
   },
   {
     "ecosystem": "cargo",
@@ -42,7 +48,10 @@
     "version": "1.0.0",
     "license": "MPL-2.0",
     "licenseTexts": [],
-    "notices": []
+    "notices": [],
+    "kind": "prod",
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "licenseSource": "declared"
   },
   {
     "ecosystem": "cargo",
@@ -52,7 +61,10 @@
     "version": "1.0.0",
     "license": "MIT/Apache-2.0",
     "licenseTexts": [],
-    "notices": []
+    "notices": [],
+    "kind": "prod",
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "licenseSource": "declared"
   },
   {
     "ecosystem": "go",
@@ -62,6 +74,12 @@
     "version": "v1.0.0",
     "license": "NOASSERTION",
     "licenseTexts": [],
-    "notices": []
+    "notices": [],
+    "kind": "prod",
+    "source": "go",
+    "licenseSource": "none",
+    "binaries": [
+      "api"
+    ]
   }
 ]

@@ -11,9 +11,9 @@ description = "Syntax-check the licence scripts"
 run = "for f in scripts/licenses/*.mjs; do node --check \"$f\"; done"
 
 ["licenses:fetch"]
-description = "Make every lockfile's packages available offline (pnpm store, cargo registry, Go module cache); never modifies a lockfile"
+description = "Make every lockfile's packages available offline, including every os/cpu variant of npm packages; never modifies a lockfile"
 run = [
-  "pnpm install --frozen-lockfile --ignore-scripts",
+  "node scripts/licenses/cli.mjs fetch",
   "cargo fetch --locked --manifest-path engine/Cargo.toml",
   "cargo fetch --locked --manifest-path apps/client/src-tauri/Cargo.toml",
   "go mod download -C services/api",

@@ -1,50 +1,93 @@
 #!/usr/bin/env node
 // Usage:
-//   node scripts/licenses/cli.mjs check              licence + grammar policy over the real lockfiles
+//   node scripts/licenses/cli.mjs fetch [--force]    install every platform variant of the pnpm lockfile
+//                                                    (--force relinks an existing node_modules that lacks them)
+//   node scripts/licenses/cli.mjs check              licence + grammar + MPL integrity policy over the real lockfiles
 //   node scripts/licenses/cli.mjs notices [--check]  write (or verify) apps/client/public/open-source-notices.html
-// Test hook: --inventory <file.json> reads a prepared inventory instead of running the collectors.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+// Test hook: --world <file.json> reads a prepared world instead of running the collectors. A world is
+// { inventory, problems?, derivedGrammars?, cargoManifests?, goMods?, dockerfiles? }, or just an inventory array.
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { collectAll } from "./collect.mjs";
-import { checkGrammars, checkInventory, renderNotices } from "./lib.mjs";
+import { fileURLToPath } from "node:url";
+import { collectAll, lockPlatforms } from "./collect.mjs";
+import { checkDockerGoInstalls, checkGrammars, checkInventory, checkMplIntegrity, renderNotices } from "./lib.mjs";
 
-const root = resolve(process.env.LICENSES_ROOT ?? ".");
 export const NOTICES_PATH = "apps/client/public/open-source-notices.html";
 
-const readJson = (rel) => JSON.parse(readFileSync(join(root, rel), "utf8"));
+const readJson = (root, rel) => JSON.parse(readFileSync(join(root, rel), "utf8"));
 
-function loadInventory(args) {
-  const i = args.indexOf("--inventory");
-  return i >= 0 ? JSON.parse(readFileSync(args[i + 1], "utf8")) : collectAll(root);
+function normaliseWorld(w) {
+  const world = Array.isArray(w) ? { inventory: w } : w;
+  return { problems: [], derivedGrammars: [], cargoManifests: [], goMods: [], dockerfiles: [], ...world };
 }
 
-export function runCheck(inventory, policy, grammars) {
-  const { violations, policyErrors, staleOverrides, results } = checkInventory(inventory, policy);
-  const grammarViolations = checkGrammars(grammars);
+async function loadWorld(root, policy, args) {
+  const i = args.indexOf("--world");
+  return normaliseWorld(i >= 0 ? JSON.parse(readFileSync(args[i + 1], "utf8")) : await collectAll(root, policy));
+}
+
+export function canonicalTexts(root) {
+  const dir = join(root, "licenses/texts");
+  const out = {};
+  if (existsSync(dir)) for (const f of readdirSync(dir).sort()) if (f.endsWith(".txt")) out[f.slice(0, -4)] = readFileSync(join(dir, f), "utf8");
+  return out;
+}
+
+export function runCheck(world, policy, grammars) {
+  const w = normaliseWorld(world);
+  const { violations, policyErrors, staleOverrides, results } = checkInventory(w.inventory, policy);
+  const mpl = checkMplIntegrity(w.inventory, w, policy);
+  const docker = checkDockerGoInstalls(w.dockerfiles, policy.goImages ?? []);
+  const grammarViolations = checkGrammars(grammars, w.derivedGrammars);
   const lines = [];
   for (const e of policyErrors) lines.push(`policy error: ${e}`);
-  for (const v of violations) lines.push(`FAIL ${v.ecosystem}/${v.area} ${v.name}@${v.version} [${v.license}]: ${v.reason}`);
+  for (const e of w.problems) lines.push(`FAIL ${e}`);
+  for (const e of docker) lines.push(`FAIL ${e}`);
+  for (const v of [...violations, ...mpl]) lines.push(`FAIL ${v.ecosystem}/${v.area} ${v.name}@${v.version} [${v.license}]: ${v.reason}`);
   for (const v of grammarViolations) lines.push(`FAIL grammar ${v.name} [${v.license}]: ${v.reason}`);
-  for (const o of staleOverrides) lines.push(`warning: override for ${o.ecosystem}/${o.name} matches no package`);
-  const failed = policyErrors.length + violations.length + grammarViolations.length;
+  for (const o of staleOverrides) lines.push(`warning: policy entry for ${o.ecosystem}/${o.name}@${o.version} matches no package`);
+  const failed = policyErrors.length + w.problems.length + docker.length + violations.length + mpl.length + grammarViolations.length;
   lines.push(
     failed
-      ? `licence check failed: ${violations.length} package, ${grammarViolations.length} grammar, ${policyErrors.length} policy problem(s)`
-      : `licence check ok: ${results.length} packages, ${(grammars.grammars ?? []).length} grammars`,
+      ? `licence check failed: ${violations.length + mpl.length} package, ${grammarViolations.length} grammar, ${policyErrors.length + w.problems.length + docker.length} policy/discovery problem(s)`
+      : `licence check ok: ${results.length} packages, ${(grammars.grammars ?? []).length + w.derivedGrammars.length} grammars`,
   );
   return { failed, text: lines.join("\n") };
 }
 
-function main(argv) {
+export function buildNotices(world, policy, texts, grammars) {
+  const w = normaliseWorld(world);
+  const all = [...(grammars.grammars ?? []), ...w.derivedGrammars];
+  return renderNotices(w.inventory, policy, { texts, grammars: all });
+}
+
+export async function main(argv, root = resolve(process.env.LICENSES_ROOT ?? ".")) {
   const [cmd, ...args] = argv;
-  const policy = readJson("licenses/policy.json");
+  const policy = readJson(root, "licenses/policy.json");
+  const grammars = readJson(root, "licenses/grammars.json");
+  if (cmd === "fetch") {
+    const p = lockPlatforms(readFileSync(join(root, "pnpm-lock.yaml"), "utf8"));
+    const list = (k) => ["current", ...p[k]].join(",");
+    execFileSync("pnpm", ["install", "--frozen-lockfile", "--ignore-scripts", ...(args.includes("--force") ? ["--force"] : []), "--os", list("os"), "--cpu", list("cpu"), "--libc", list("libc")], {
+      cwd: root,
+      stdio: "inherit",
+    });
+    return 0;
+  }
   if (cmd === "check") {
-    const { failed, text } = runCheck(loadInventory(args), policy, readJson("licenses/grammars.json"));
+    const { failed, text } = runCheck(await loadWorld(root, policy, args), policy, grammars);
     console.log(text);
     return failed ? 1 : 0;
   }
   if (cmd === "notices") {
-    const page = renderNotices(loadInventory(args), policy);
+    let page;
+    try {
+      page = buildNotices(await loadWorld(root, policy, args), policy, canonicalTexts(root), grammars);
+    } catch (e) {
+      console.error(`cannot generate notices: ${e.message}`);
+      return 1;
+    }
     const target = join(root, NOTICES_PATH);
     if (args.includes("--check")) {
       if (!existsSync(target) || readFileSync(target, "utf8") !== page) {
@@ -58,8 +101,11 @@ function main(argv) {
     console.log(`wrote ${NOTICES_PATH} (${page.length} bytes)`);
     return 0;
   }
-  console.error("usage: cli.mjs check | notices [--check] [--inventory file]");
+  console.error("usage: cli.mjs fetch | check | notices [--check] [--world file]");
   return 2;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exit(main(process.argv.slice(2)));
+const self = fileURLToPath(import.meta.url);
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(self)) {
+  main(process.argv.slice(2)).then((code) => process.exit(code));
+}

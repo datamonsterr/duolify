@@ -158,17 +158,22 @@ jobs:
             licenses:
               - 'licenses/**'
               - 'scripts/licenses/**'
-              - 'apps/client/public/open-source-notices.html'
+              - 'apps/client/public/**'
+              - 'apps/client/src/**'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
               - 'package.json'
-              - 'apps/client/package.json'
-              - 'edge/package.json'
-              - 'engine/Cargo.*'
-              - 'engine/crates/*/Cargo.toml'
-              - 'apps/client/src-tauri/Cargo.*'
+              - '.npmrc'
+              - '**/package.json'
+              - '**/Cargo.toml'
+              - '**/Cargo.lock'
+              - '.cargo/**'
               - 'services/api/go.*'
+              - 'services/api/**/*.go'
+              - '**/Dockerfile*'
               - '.mise/tasks/licenses.toml'
+              - '.github/workflows/_checks.yml'
+              - '.github/actions/setup-tools/**'
               - *tooling
             infra:
               - 'infra/**'
@@ -408,7 +413,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.licenses == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     concurrency:
       group: licenses-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
@@ -425,7 +430,7 @@ jobs:
         timeout-minutes: 2
       - name: mise run licenses:fetch
         run: mise run licenses:fetch
-        timeout-minutes: 6
+        timeout-minutes: 12
       - name: mise run licenses:check
         run: mise run licenses:check
         timeout-minutes: 2

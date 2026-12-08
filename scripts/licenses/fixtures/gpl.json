@@ -1,7 +1,70 @@
 [
-  { "ecosystem": "npm", "area": "client", "scope": "client", "name": "fine", "version": "1.0.0", "license": "MIT", "licenseTexts": [], "notices": [] },
-  { "ecosystem": "npm", "area": "client", "scope": "client", "name": "gpl-widget", "version": "2.0.0", "license": "GPL-3.0-or-later", "licenseTexts": [], "notices": [] },
-  { "ecosystem": "npm", "area": "client", "scope": "client", "name": "elkjs", "version": "0.12.2", "license": "EPL-2.0 OR GPL-3.0-or-later", "licenseTexts": [], "notices": [] },
-  { "ecosystem": "cargo", "area": "engine", "scope": "server", "name": "lgpl-only", "version": "0.1.0", "license": "LGPL-2.1-only", "licenseTexts": [], "notices": [] },
-  { "ecosystem": "go", "area": "api", "scope": "server", "name": "example.com/mystery", "version": "v1.0.0", "license": "NOASSERTION", "licenseTexts": [], "notices": [] }
+  {
+    "ecosystem": "npm",
+    "area": "client",
+    "scope": "client",
+    "name": "fine",
+    "version": "1.0.0",
+    "license": "MIT",
+    "licenseTexts": [],
+    "notices": [],
+    "kind": "prod",
+    "source": "npm",
+    "licenseSource": "declared"
+  },
+  {
+    "ecosystem": "npm",
+    "area": "client",
+    "scope": "client",
+    "name": "gpl-widget",
+    "version": "2.0.0",
+    "license": "GPL-3.0-or-later",
+    "licenseTexts": [],
+    "notices": [],
+    "kind": "prod",
+    "source": "npm",
+    "licenseSource": "declared"
+  },
+  {
+    "ecosystem": "npm",
+    "area": "client",
+    "scope": "client",
+    "name": "elkjs",
+    "version": "0.12.2",
+    "license": "EPL-2.0 OR GPL-3.0-or-later",
+    "licenseTexts": [],
+    "notices": [],
+    "kind": "prod",
+    "source": "npm",
+    "licenseSource": "declared"
+  },
+  {
+    "ecosystem": "cargo",
+    "area": "engine",
+    "scope": "server",
+    "name": "lgpl-only",
+    "version": "0.1.0",
+    "license": "LGPL-2.1-only",
+    "licenseTexts": [],
+    "notices": [],
+    "kind": "prod",
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "licenseSource": "declared"
+  },
+  {
+    "ecosystem": "go",
+    "area": "api",
+    "scope": "server",
+    "name": "example.com/mystery",
+    "version": "v1.0.0",
+    "license": "NOASSERTION",
+    "licenseTexts": [],
+    "notices": [],
+    "kind": "prod",
+    "source": "go",
+    "licenseSource": "none",
+    "binaries": [
+      "api"
+    ]
+  }
 ]

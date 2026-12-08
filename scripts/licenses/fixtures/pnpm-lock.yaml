@@ -1,0 +1,56 @@
+---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    configDependencies: {}
+
+packages:
+
+  '@pnpm/exe.android-arm64@12.18.0':
+    resolution: {integrity: sha512-x}
+    cpu: [arm64]
+    os: [android]
+
+snapshots:
+
+---
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+
+importers:
+
+  .: {}
+
+  apps/client:
+    dependencies:
+      react:
+        specifier: 1.0.0
+        version: 1.0.0
+
+  tools/new:
+    dependencies: {}
+
+packages:
+
+  '@esbuild/darwin-arm64@0.28.2':
+    resolution: {integrity: sha512-y}
+    engines: {node: '>=18'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@esbuild/linux-x64@0.28.2':
+    resolution: {integrity: sha512-z}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  react@1.0.0:
+    resolution: {integrity: sha512-r}
+
+snapshots:
+
+  react@1.0.0: {}
