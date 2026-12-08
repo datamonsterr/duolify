@@ -917,6 +917,11 @@ fn ambiguous_timeline_targets_are_left_for_the_validator_to_reject() {
             r#"<div id="root"><p id="title">Other</p><h1 data-slot="top" id="title">A</h1></div>"#,
             "top",
         ),
+        // The only slot element is inert template content.
+        (
+            r#"<div id="root"><template><p data-slot="top">A</p></template></div>"#,
+            "top",
+        ),
         // An unquoted value that only starts with the slot name.
         (
             r#"<div id="root"><h1 data-slot=top/foo>Stars</h1></div>"#,

@@ -205,10 +205,11 @@ pub fn anchor_slot_targets(slide: &mut Value) -> bool {
                 .map(|m| m.as_str().to_owned())
         })
     };
-    // An entity could spell an id the tag scan cannot compare (and fails the slide check anyway).
+    // An entity could spell an id the tag scan cannot compare, and template content is inert:
+    // either makes the tag scan disagree with the validator, so the slide is left alone.
     let Some(html) = slide["html"]
         .as_str()
-        .filter(|h| !h.contains('&'))
+        .filter(|h| !h.contains('&') && !h.to_ascii_lowercase().contains("<template"))
         .map(str::to_owned)
     else {
         return false;
