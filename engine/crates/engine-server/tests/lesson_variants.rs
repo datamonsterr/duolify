@@ -181,6 +181,51 @@ async fn lesson_without_pool_calls_real_retry_path() {
 }
 
 #[tokio::test]
+async fn generated_lesson_repairs_an_invalid_timeline_before_delivery() {
+    use futures::StreamExt;
+    let mut lesson = serde_json::json!({
+        "slides": [{
+            "slide_id": "s1", "duration_ms": 3000, "narration": "Stars shine.", "topic_ids": ["stars"],
+            "html": "<div id=\"root\"><p data-slot=\"body\" id=\"stars\">Stars</p></div>",
+            "regions": [{"slot": "body", "role": "explanation", "description": "Stars", "start_ms": 0, "end_ms": 0}],
+            "timeline": [{"at": 0, "target": "missing", "effect": "reveal", "dur": 100}]
+        }],
+        "test": [{"question_id": "q1", "topic_id": "stars", "prompt": source().prompt,
+            "choices": source().choices, "answer_index": 0, "explanation": "Fusion."}],
+        "variant_pool": [{"topic_id": "stars", "variants": serde_json::from_str::<serde_json::Value>(&variant()).unwrap()["variants"]}]
+    });
+    let rejected = lesson.to_string();
+    lesson["slides"][0]["timeline"] = serde_json::json!([
+        {"at": 0, "target": "stars", "effect": "reveal", "dur": 100},
+        {"at": {"cue": 1}, "target": "stars", "effect": "highlight", "dur": 400}
+    ]);
+    let (s, p) = service(vec![rejected, lesson.to_string()]);
+    let events = s
+        .generate_lesson(Request::new(pb::GenerateLessonRequest {
+            limits: Some(limits()),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .into_inner()
+        .collect::<Vec<_>>()
+        .await;
+    let delivered = events
+        .into_iter()
+        .find_map(|event| match event.unwrap().event {
+            Some(pb::generate_lesson_event::Event::Lesson(lesson)) => Some(lesson),
+            _ => None,
+        })
+        .expect("valid repair was not delivered");
+    let timeline = &delivered.slides[0].timeline;
+    assert_eq!(timeline.len(), 2);
+    assert_eq!(timeline[0].at, Some(pb::motion_step::At::AtMs(0)));
+    assert_eq!(timeline[1].at, Some(pb::motion_step::At::CueWordIndex(1)));
+    assert_eq!(timeline[1].effect, pb::MotionEffect::Highlight as i32);
+    assert_eq!(p.calls.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
 async fn lesson_quality_warning_is_reported_on_usage_without_repair() {
     use futures::StreamExt;
     use pb::generate_lesson_event::Event;

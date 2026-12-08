@@ -45,7 +45,8 @@ type ObjectSlide struct {
 	Explanation   string            `json:"explanation,omitempty"`
 	// Regions are declared by Lesson generation for region-grounded tutoring; they stay
 	// server-side (the public Slide projection has no regions). Absent on older Lessons.
-	Regions []Region `json:"regions,omitempty"`
+	Regions  []Region     `json:"regions,omitempty"`
+	Timeline []MotionStep `json:"timeline,omitempty"`
 }
 
 // ObjectManifest contains ordered immutable document references.
@@ -80,6 +81,7 @@ type Slide struct {
 	Explanation   string          `json:"explanation"`
 	// Segments are plain-text dialogue for pinned speakers, validated at job time.
 	Segments json.RawMessage `json:"segments,omitempty"`
+	Timeline []MotionStep    `json:"timeline,omitempty"`
 }
 
 // Manifest is the authorized lesson playback DTO.
@@ -118,6 +120,9 @@ func ValidateManifest(m ObjectManifest, origin string) error {
 			return errInvalid
 		}
 		if ValidateRegions(s.Regions, s.DurationMS) != nil {
+			return errInvalid
+		}
+		if ValidateTimeline(s.Timeline, s.DurationMS, s.NarrationText) != nil {
 			return errInvalid
 		}
 		seen[s.ID] = true

@@ -8,6 +8,8 @@ pub const MAX_CHOICES: usize = 6;
 pub const MIN_DURATION_MS: u32 = 1000;
 pub const MAX_DURATION_MS: u32 = 60000;
 
+pub mod timeline;
+
 pub fn validate_narration(narration: &str, duration_ms: u32) -> Result<()> {
     let trimmed = narration.trim();
     if trimmed.is_empty() {
@@ -196,6 +198,7 @@ pub fn validate_lesson(v: &serde_json::Value) -> Result<()> {
         };
         let narration = s["narration"].as_str().unwrap_or_default();
         validate_slide(html, duration_ms, narration)?;
+        timeline::steps(s).map_err(|e| anyhow::anyhow!("slide {}: {e}", s["slide_id"]))?;
 
         let topic_ids: Vec<String> = s["topic_ids"]
             .as_array()
@@ -346,8 +349,9 @@ pub fn lesson_prompt(context: &str) -> String {
 /// core of a routed one (`skills`).
 fn lesson_rules() -> String {
     format!(
-        "Generate a Motion HTML lesson with taught topic_ids. lesson_length (default medium): short 3 slides/2 questions, medium 5 slides/3 questions, long 8 slides/5 questions. Questions: question_id, topic_id, prompt, choices, answer_index, explanation. {LESSON_SHAPE}{regions}",
-        regions = crate::regions::shape()
+        "Generate a Motion HTML lesson with taught topic_ids. lesson_length (default medium): short 3 slides/2 questions, medium 5 slides/3 questions, long 8 slides/5 questions. Questions: question_id, topic_id, prompt, choices, answer_index, explanation. {LESSON_SHAPE}{regions}{timeline}",
+        regions = crate::regions::shape(),
+        timeline = timeline::PROMPT
     )
 }
 

@@ -2384,6 +2384,14 @@ impl Runner {
                     evaluate_course_outline(&case.input).await?
                 } else if canonical == "course_preview" {
                     evaluate_preview(&case.input).await?
+                } else if canonical == "lesson_slides" {
+                    let recorded: Vec<Option<engine_core::Completion>> =
+                        serde_json::from_value(case.input["recorded"].clone())?;
+                    let provider = Arc::new(RecordedCredits(Mutex::new(recorded.into())));
+                    let replay = engine_core::ProviderRouter::new(provider.clone(), provider)?;
+                    crate::live::evaluate("lesson_slides", &case.input, &replay, None)
+                        .await?
+                        .text
                 } else if case.task == "outline_chat_change" {
                     evaluate_outline_change(&case.input).await?
                 } else if case.task == "credit_envelope" {

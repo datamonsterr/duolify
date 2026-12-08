@@ -4,6 +4,21 @@ import type { ManifestSlide } from "../player/manifest";
 
 export const NARRATION_CACHE_NAME = "duolify-narration-v1";
 
+/** Reads timing without downloading or starting audio. */
+export async function fetchNarrationAlignment(url: string): Promise<unknown> {
+  if (typeof caches !== "undefined") {
+    try {
+      const cached = await caches.match(url, {
+        cacheName: NARRATION_CACHE_NAME,
+      });
+      if (cached) return await cached.json();
+    } catch {
+      // Offline cache is optional.
+    }
+  }
+  return session.request<unknown>(url);
+}
+
 /**
  * Fetches narration audio and alignment assets, utilizing the Cache API for offline replay.
  */

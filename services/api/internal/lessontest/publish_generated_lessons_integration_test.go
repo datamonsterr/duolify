@@ -6,9 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	pb "github.com/datamonsterr/duolify/services/api/gen/duolify/engine/v1"
+	"github.com/datamonsterr/duolify/services/api/internal/accounts"
 	"github.com/datamonsterr/duolify/services/api/internal/backuptest"
 	"github.com/datamonsterr/duolify/services/api/internal/lessontest"
 	"github.com/datamonsterr/duolify/services/api/internal/player"
@@ -51,8 +54,37 @@ func TestSettlementPublishesGeneratedLessonIntegration(t *testing.T) {
 	}
 }
 
+func TestTimelineSurvivesPublicationRetryIntegration(t *testing.T) {
+	f := newReviewFixture(t)
+	storage := new(playerfixture.MemoryObjects)
+	writer := &failingPublication{objects: storage, fail: true}
+	f.service = lessontest.New(lessontest.Options{Pool: f.db.Pool, Engine: f.engine, Financial: f.financial, Objects: writer, AssetOrigin: playerfixture.AssetOrigin})
+	id := f.prepare(t)
+	f.engine.lesson.Slides[0].Timeline = []*pb.MotionStep{
+		{At: &pb.MotionStep_AtMs{AtMs: 0}, Target: "root", Effect: pb.MotionEffect_MOTION_EFFECT_REVEAL, Dur: 100},
+		{At: &pb.MotionStep_CueWordIndex{CueWordIndex: 0}, Target: "root", Effect: pb.MotionEffect_MOTION_EFFECT_HIGHLIGHT, Dur: 400},
+	}
+	if err := f.service.RunLessonGeneration(t.Context(), id); err == nil || !strings.Contains(err.Error(), "manifest storage unavailable") {
+		t.Fatalf("expected interrupted publication, got %v", err)
+	}
+	writer.fail = false
+	f.engine.err = errors.New("provider must not run on retry")
+	if err := f.service.RunLessonGeneration(t.Context(), id); err != nil {
+		t.Fatalf("resume checkpoint: %v", err)
+	}
+	playerSvc := player.New(player.Options{Pool: f.db.Pool, Objects: storage, AssetOrigin: playerfixture.AssetOrigin})
+	req := httptest.NewRequestWithContext(accounts.WithLearnerID(t.Context(), f.owner), "GET", "/v1/lessons/"+f.lesson+"/manifest", nil)
+	req.SetPathValue("lesson", f.lesson)
+	res := httptest.NewRecorder()
+	playerSvc.ServeHTTP(res, req)
+	want := `"timeline":[{"at":0,"target":"root","effect":"reveal","dur":100},{"at":{"cue":0},"target":"root","effect":"highlight","dur":400}]`
+	if res.Code != 200 || !strings.Contains(res.Body.String(), want) {
+		t.Fatalf("manifest after retry: %d %s", res.Code, res.Body)
+	}
+}
+
 type failingPublication struct {
-	objects *player.S3
+	objects player.GeneratedWriter
 	fail    bool
 	check   func() error
 }
