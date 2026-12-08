@@ -626,3 +626,27 @@ fn lesson_prompt_carries_concreteness_fading_analogy_and_first_principles_within
         envelope.len()
     );
 }
+
+#[test]
+fn timeline_steps_reports_all_invalid_steps_with_available_ids_and_word_count() {
+    let slide = serde_json::json!({
+        "slide_id": "s2",
+        "html": "<div id=\"root\"><h1 id=\"heading\">Hi</h1><svg><path id=\"arc\"/></svg></div>",
+        "narration": "One two three.",
+        "duration_ms": 3000,
+        "timeline": [
+            {"at": 0, "target": "ghost", "effect": "highlight", "dur": 300},
+            {"at": {"cue": 5}, "target": "heading", "effect": "pulse", "dur": 300}
+        ]
+    });
+    let err = timeline::steps(&slide).err().unwrap().to_string();
+    assert!(err.contains("step 0") && err.contains("ghost"), "{err}");
+    assert!(
+        err.contains("\"arc\"") && err.contains("\"heading\""),
+        "{err}"
+    );
+    assert!(
+        err.contains("step 1") && err.contains("cue 5") && err.contains("3"),
+        "{err}"
+    );
+}

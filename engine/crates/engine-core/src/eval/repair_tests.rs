@@ -515,3 +515,123 @@ async fn a_fixed_repair_never_sends_the_rejected_output_back() {
         repair.message
     );
 }
+
+#[test]
+fn prepare_lesson_decodes_safe_html_entities_and_interaction_newlines_without_bypassing_obfuscation()
+ {
+    let mut lesson = serde_json::json!({
+        "slides": [{
+            "slide_id": "s1",
+            "html": "<div id=\"root\"><p data-slot=\"body\">A&nbsp;B &amp; C &mdash; x &lt; 5 and y &gt; 2 &#160; AT&amp;T &rarr; D</p></div>",
+            "narration": "A B and C.",
+            "duration_ms": 3000,
+            "topic_ids": ["t"],
+            "regions": [{"slot": "body", "role": "explanation", "description": "A B", "start_ms": 0, "end_ms": 0}]
+        }],
+        "test": [{"question_id": "q1", "topic_id": "t", "prompt": "?", "choices": ["a", "b"], "answer_index": 0, "explanation": "e"}],
+        "interactions": crate::lessontest::interactions::sample(1)
+    });
+    lesson["interactions"]["free_recall"]["model_answer"] =
+        serde_json::json!("Line one\nLine two &amp; &rarr; done");
+    let raw = lesson.to_string();
+    let fixed = crate::lessontest::prepare_lesson(&raw).unwrap();
+    crate::lessontest::check_generated(&fixed, &[], "").unwrap();
+    let parsed: serde_json::Value = serde_json::from_str(&fixed).unwrap();
+    assert_eq!(
+        parsed["slides"][0]["html"],
+        "<div id=\"root\"><p data-slot=\"body\">A B & C — x < 5 and y > 2   AT&T → D</p></div>"
+    );
+    assert_eq!(
+        parsed["interactions"]["free_recall"]["model_answer"],
+        "Line one Line two & → done"
+    );
+    assert!(crate::lessontest::prepare_lesson(&fixed).is_none());
+
+    // Obfuscated entities and tag-like &lt;script&gt; / double-encoded &amp;nbsp; must stay rejected.
+    for bad in [
+        "<div id=\"root\"><a data-slot=\"body\" href=\"&#106;avascript:alert(1)\">x</a></div>",
+        "<div id=\"root\"><p data-slot=\"body\">&lt;script&gt;alert(1)&lt;/script&gt;</p></div>",
+        "<div id=\"root\"><p data-slot=\"body\">A&amp;nbsp;B</p></div>",
+    ] {
+        let mut l = lesson.clone();
+        l["slides"][0]["html"] = serde_json::json!(bad);
+        let text =
+            crate::lessontest::prepare_lesson(&l.to_string()).unwrap_or_else(|| l.to_string());
+        assert!(
+            crate::lessontest::check_generated(&text, &[], "").is_err(),
+            "must still reject {bad}"
+        );
+    }
+}
+
+#[test]
+fn check_generated_reports_all_validation_failures_together() {
+    let mut lesson = serde_json::json!({
+        "slides": [
+            {
+                "slide_id": "s1",
+                "html": "<div id=\"root\"><p data-slot=\"body\" id=\"main\">A&nbsp;B</p></div>",
+                "narration": "One two.",
+                "duration_ms": 3000,
+                "topic_ids": ["t1"],
+                "timeline": [{"at": 0, "target": "missing_id", "effect": "highlight", "dur": 200}],
+                "regions": [
+                    {"slot": "body", "role": "explanation", "description": "A", "start_ms": 0, "end_ms": 0},
+                    {"slot": "left", "role": "example", "description": "B", "start_ms": 0, "end_ms": 0}
+                ]
+            }
+        ],
+        "test": [
+            {"question_id": "q1", "topic_id": "t1", "prompt": "P1?", "choices": ["a", "b"], "answer_index": 0, "explanation": "e"},
+            {"question_id": "q2", "topic_id": "t1", "prompt": "P2?", "choices": ["a", "b"], "answer_index": 0, "explanation": "e"}
+        ],
+        "interactions": crate::lessontest::interactions::sample(1)
+    });
+    lesson["interactions"]["free_recall"]["model_answer"] = serde_json::json!("<b>bold</b>");
+    let err = crate::lessontest::check_generated(&lesson.to_string(), &[], "").unwrap_err();
+    for expected in [
+        "&nbsp;",
+        "missing_id",
+        "\"main\"",
+        "distinct topic_id",
+        "\"t1\"",
+        "\"q2\"",
+        "overlap",
+        "no element in the html",
+        "free_recall.model_answer",
+    ] {
+        assert!(err.contains(expected), "missing {expected:?} in: {err}");
+    }
+}
+
+#[test]
+fn duplicate_topic_id_does_not_emit_misleading_variant_of_q1_error() {
+    let lesson = serde_json::json!({
+        "slides": [{
+            "slide_id": "s1",
+            "html": "<div id=\"root\"><p data-slot=\"body\">Fractions</p></div>",
+            "narration": "Add fractions with unlike denominators.",
+            "duration_ms": 3000,
+            "topic_ids": ["unlike-denominators"],
+            "regions": [{"slot": "body", "role": "explanation", "description": "Fractions", "start_ms": 0, "end_ms": 0}]
+        }],
+        "test": [
+            {"question_id": "q1", "topic_id": "unlike-denominators", "prompt": "Q1?", "choices": ["A", "B"], "answer_index": 0, "explanation": "A"},
+            {"question_id": "q2", "topic_id": "unlike-denominators", "prompt": "Q2?", "choices": ["C", "D"], "answer_index": 0, "explanation": "C"}
+        ],
+        "variant_pool": [{
+            "topic_id": "unlike-denominators",
+            "variants": [
+                {"question_id": "qv1", "topic_id": "unlike-denominators", "variant_of": "q1", "prompt": "V1?", "choices": ["B", "A"], "answer_index": 1, "explanation": "A"},
+                {"question_id": "qv2", "topic_id": "unlike-denominators", "variant_of": "q2", "prompt": "V2?", "choices": ["D", "C"], "answer_index": 1, "explanation": "C"}
+            ]
+        }],
+        "interactions": crate::lessontest::interactions::sample(1)
+    });
+    let err = crate::lessontest::check_generated(&lesson.to_string(), &[], "").unwrap_err();
+    assert!(err.contains("distinct topic_id"), "{err}");
+    assert!(
+        !err.contains("variant_of \"q1\""),
+        "misleading error: {err}"
+    );
+}

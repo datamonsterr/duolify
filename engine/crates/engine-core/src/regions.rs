@@ -205,8 +205,9 @@ pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, St
         ));
     }
     let html = slide["html"].as_str().unwrap_or_default();
+    let mut errors = Vec::new();
     if html.to_ascii_lowercase().contains("!important") {
-        return Err(
+        errors.push(
             "slide html must not use !important (the player places region elements in their slots)"
                 .into(),
         );
@@ -220,19 +221,21 @@ pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, St
         let id = slot;
         let Some(bbox) = cfg.slots.get(slot) else {
             let names: Vec<&str> = cfg.slots.keys().map(String::as_str).collect();
-            return Err(format!(
+            errors.push(format!(
                 "region slot {slot:?} is unknown; use one of {}",
                 names.join(", ")
             ));
+            continue;
         };
         if !seen.insert(slot) {
-            return Err(format!(
+            errors.push(format!(
                 "slot {slot} is used by more than one region; a slide uses each slot at most once"
             ));
+            continue;
         }
         let role = item["role"].as_str().unwrap_or_default();
         if !ROLES.contains(&role) {
-            return Err(format!(
+            errors.push(format!(
                 "region {id}: unknown role {role:?}; use one of {}",
                 ROLES.join(", ")
             ));
@@ -240,34 +243,36 @@ pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, St
         let description = item["description"].as_str().unwrap_or_default();
         let chars = description.trim().chars().count();
         if chars == 0 || description.chars().count() > cfg.max_description_chars {
-            return Err(format!(
+            errors.push(format!(
                 "region {id}: description must be 1 to {} characters",
                 cfg.max_description_chars
             ));
         }
         if let Some(why) = plain_text_violation(description) {
-            return Err(format!(
+            errors.push(format!(
                 "region {id}: description must be plain text without {why}"
             ));
         }
         let start = item["start_ms"].as_u64().unwrap_or(0);
         let end = item["end_ms"].as_u64().unwrap_or(0);
-        let window = if start == 0 && end == 0 {
-            None
+        let (window_ok, window) = if start == 0 && end == 0 {
+            (true, None)
         } else if start < end && end <= duration {
             match (u32::try_from(start), u32::try_from(end)) {
-                (Ok(start), Ok(end)) => Some((start, end)),
+                (Ok(start), Ok(end)) => (true, Some((start, end))),
                 _ => {
-                    return Err(format!(
+                    errors.push(format!(
                         "region {id}: start_ms and end_ms must fit in 32 bits (at most {})",
                         u32::MAX
                     ));
+                    (false, None)
                 }
             }
         } else {
-            return Err(format!(
+            errors.push(format!(
                 "region {id}: start_ms and end_ms must be 0 and 0 (whole slide) or 0 <= start_ms < end_ms <= duration_ms ({duration})"
             ));
+            (false, None)
         };
         let problem = match found.get(id) {
             None => Some("no element in the html has it"),
@@ -281,40 +286,50 @@ pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, St
             Some(_) => None,
         };
         if let Some(problem) = problem {
-            return Err(format!(
+            errors.push(format!(
                 "region {id}: the html needs exactly one element with data-slot=\"{id}\" inside the root element and not inside another slot's element, but {problem}"
             ));
         }
-        let region = Region {
-            id: id.to_owned(),
-            slot: slot.to_owned(),
-            role: role.to_owned(),
-            description: description.trim().to_owned(),
-            window,
-            bbox: *bbox,
-        };
-        if let Some(other) = out.iter().find(|o| {
-            windows_meet(o.window, region.window) && overlap(o.bbox, region.bbox) > cfg.max_overlap
-        }) {
-            return Err(format!(
-                "slots {} and {slot} overlap while both are visible; body covers left, right and the quarters, so use body alone or left with right, or disjoint start_ms/end_ms",
-                other.slot
-            ));
+        if window_ok {
+            let region = Region {
+                id: id.to_owned(),
+                slot: slot.to_owned(),
+                role: role.to_owned(),
+                description: description.trim().to_owned(),
+                window,
+                bbox: *bbox,
+            };
+            if let Some(other) = out.iter().find(|o| {
+                windows_meet(o.window, region.window)
+                    && overlap(o.bbox, region.bbox) > cfg.max_overlap
+            }) {
+                errors.push(format!(
+                    "slots {} and {slot} overlap while both are visible; body covers left, right and the quarters, so use body alone or left with right, or disjoint start_ms/end_ms",
+                    other.slot
+                ));
+            }
+            out.push(region);
         }
-        out.push(region);
+    }
+    if !errors.is_empty() {
+        return Err(errors.join("; "));
     }
     Ok(out)
 }
 
 /// Validates the regions of every Slide of a generated Lesson, naming the Slide for the repair.
 pub fn validate_lesson(lesson: &Value) -> Result<(), String> {
+    let mut errors = Vec::new();
     for slide in lesson["slides"].as_array().into_iter().flatten() {
-        slide_regions(slide).map_err(|e| {
-            format!(
+        if let Err(e) = slide_regions(slide) {
+            errors.push(format!(
                 "slide {}: {e}",
                 slide["slide_id"].as_str().unwrap_or_default()
-            )
-        })?;
+            ));
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors.join("; "));
     }
     Ok(())
 }

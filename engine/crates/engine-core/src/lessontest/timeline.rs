@@ -99,28 +99,59 @@ pub fn steps(slide: &Value) -> Result<Vec<Step>> {
         .unwrap_or_default()
         .split_whitespace()
         .count();
-    raw.iter()
-        .enumerate()
-        .map(|(index, item)| {
-            let step: Step = serde_json::from_value(item.clone())
-                .map_err(|err| anyhow::anyhow!("timeline step {index}: {err}"))?;
-            if step.target.is_empty() || !ids.contains(step.target.as_str()) {
-                bail!("timeline step {index}: target must be an element id in this slide");
+    let available_ids = || {
+        let mut sorted: Vec<&str> = ids.iter().copied().collect();
+        sorted.sort_unstable();
+        sorted
+    };
+    let mut steps = Vec::with_capacity(raw.len());
+    let mut errors = Vec::new();
+    for (index, item) in raw.iter().enumerate() {
+        let step: Step = match serde_json::from_value(item.clone()) {
+            Ok(step) => step,
+            Err(err) => {
+                errors.push(format!("timeline step {index}: {err}"));
+                continue;
             }
-            if !(MIN_DUR..=MAX_DUR).contains(&step.dur) {
-                bail!("timeline step {index}: dur must be {MIN_DUR} to {MAX_DUR} ms");
+        };
+        let mut step_ok = true;
+        if step.target.is_empty() || !ids.contains(step.target.as_str()) {
+            errors.push(format!(
+                "timeline step {index}: target {:?} must be an element id in this slide (available ids: {:?})",
+                step.target,
+                available_ids()
+            ));
+            step_ok = false;
+        }
+        if !(MIN_DUR..=MAX_DUR).contains(&step.dur) {
+            errors.push(format!(
+                "timeline step {index}: dur {} must be {MIN_DUR} to {MAX_DUR} ms",
+                step.dur
+            ));
+            step_ok = false;
+        }
+        match step.at {
+            At::Milliseconds(ms) if duration.is_none_or(|duration| u64::from(ms) > duration) => {
+                errors.push(format!(
+                    "timeline step {index}: at {ms} must be within duration_ms ({})",
+                    duration.unwrap_or(0)
+                ));
+                step_ok = false;
             }
-            match step.at {
-                At::Milliseconds(ms)
-                    if duration.is_none_or(|duration| u64::from(ms) > duration) =>
-                {
-                    bail!("timeline step {index}: at must be within duration_ms");
-                }
-                At::Cue { cue } if cue as usize >= words => {
-                    bail!("timeline step {index}: cue must be a zero-based narration word index");
-                }
-                _ => Ok(step),
+            At::Cue { cue } if cue as usize >= words => {
+                errors.push(format!(
+                    "timeline step {index}: cue {cue} must be a zero-based narration word index (narration has {words} words)"
+                ));
+                step_ok = false;
             }
-        })
-        .collect()
+            _ => {}
+        }
+        if step_ok {
+            steps.push(step);
+        }
+    }
+    if !errors.is_empty() {
+        bail!("{}", errors.join("; "));
+    }
+    Ok(steps)
 }
