@@ -2,7 +2,7 @@ import { useHotkeys } from "../hotkeys/useHotkeys";
 import { shortcutAria } from "../hotkeys/registry";
 import { invalidateCourseProgress } from "../../lib/courseQueries";
 import { CompletionXP } from "../gamification/DailyGoal";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useId } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { triggerFeedbackCue } from "../design/feedback/feedbackBridge";
 import { useShellSession } from "../shell/ShellSession";
@@ -10,13 +10,18 @@ import { version as appVersion } from "../../../package.json";
 import { session as authSession, AuthError } from "../accounts/session";
 import { track } from "../../lib/analytics";
 import { RouteUnavailable } from "../shell/RouteBoundary";
-import { useLessonTestTracerEnabled } from "../../lib/features";
+import {
+  useLessonTestTracerEnabled,
+  useConfidenceTapEnabled,
+} from "../../lib/features";
 import { CharacterReaction } from "../characters/CharacterReaction";
 import type { LessonCastSnapshot } from "../characters/types";
 import { AppLink, navigateTo } from "../../lib/navigation";
 import { TutorChat } from "../chat/TutorChat";
 import { TeachBack } from "./TeachBack";
+import { ConfidenceTap, type ConfidenceLevel } from "./ConfidenceTap";
 import { useUiPreferences } from "../design/localization/Preferences";
+import "../review/review.css";
 import {
   Mascot,
   emitMascotCue,
@@ -80,6 +85,7 @@ export interface QueuedOfflineAnswer {
   question_id: string;
   choice_index: number;
   choice_text?: string;
+  confidence?: ConfidenceLevel;
 }
 
 const queueStorageKey = (lessonId: string) =>
@@ -162,6 +168,7 @@ export interface LessonTestProps {
     questionId: string,
     choiceIndex: number,
     operationKey?: string,
+    confidence?: ConfidenceLevel,
   ) => Promise<AnswerResult>;
 }
 
@@ -181,6 +188,7 @@ export function LessonTest({
 }: LessonTestProps) {
   const session = useShellSession();
   const { t } = useUiPreferences();
+  const noAnswerId = useId();
   const effectiveCourseId = courseId || session.courseId() || "astronomy";
   const effectiveLessonId = lessonId || "sky";
 
@@ -196,6 +204,10 @@ export function LessonTest({
   const [queue, setQueue] = useState<QuestionItem[]>(initialQuestions);
   const [queueIndex, setQueueIndex] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
+  const [confidence, setConfidence] = useState<ConfidenceLevel>("none");
+  const [submittedConfidence, setSubmittedConfidence] =
+    useState<ConfidenceLevel>("none");
+  const confidenceTapEnabled = useConfidenceTapEnabled();
   const [feedback, setFeedback] = useState<AnswerResult | null>(null);
   const [pendingOffline, setPendingOffline] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -257,13 +269,20 @@ export function LessonTest({
     try {
       for (const item of queued) {
         const result =
-          onAnswer.length >= 3
+          onAnswer.length >= 4
             ? await onAnswer(
                 item.question_id,
                 item.choice_index,
                 item.operation_key,
+                item.confidence ?? "none",
               )
-            : await onAnswer(item.question_id, item.choice_index);
+            : onAnswer.length >= 3
+              ? await onAnswer(
+                  item.question_id,
+                  item.choice_index,
+                  item.operation_key,
+                )
+              : await onAnswer(item.question_id, item.choice_index);
         applyResult(result, item.question_id);
         // Remove only acknowledged operations so a partial replay is resumable.
         const remaining = getOfflineAnswers(effectiveLessonId).filter(
@@ -344,17 +363,26 @@ export function LessonTest({
     setIsSubmitting(true);
     setSubmissionError(null);
     const opKey = generateOperationKey();
+    const level: ConfidenceLevel = confidenceTapEnabled ? confidence : "none";
     try {
       if (onAnswer) {
         try {
           const result =
-            onAnswer.length >= 3
+            onAnswer.length >= 4
               ? await onAnswer(
                   currentQuestion.question_id,
                   selectedChoice,
                   opKey,
+                  level,
                 )
-              : await onAnswer(currentQuestion.question_id, selectedChoice);
+              : onAnswer.length >= 3
+                ? await onAnswer(
+                    currentQuestion.question_id,
+                    selectedChoice,
+                    opKey,
+                  )
+                : await onAnswer(currentQuestion.question_id, selectedChoice);
+          setSubmittedConfidence(level);
           setFeedback(result);
           if (!result.correct) {
             triggerFeedbackCue("correction");
@@ -366,6 +394,7 @@ export function LessonTest({
             operation_key: opKey,
             question_id: currentQuestion.question_id,
             choice_index: selectedChoice,
+            confidence: level,
           });
           setOfflineAnswerCount(getOfflineAnswers(effectiveLessonId).length);
           if (queueIndex + 1 >= queue.length) setWaitingToSync(true);
@@ -391,6 +420,8 @@ export function LessonTest({
     }
   }, [
     selectedChoice,
+    confidence,
+    confidenceTapEnabled,
     currentQuestion,
     isSubmitting,
     onAnswer,
@@ -406,6 +437,8 @@ export function LessonTest({
     if (pendingOffline) {
       setPendingOffline(false);
       setSelectedChoice(null);
+      setConfidence("none");
+      setSubmittedConfidence("none");
       setQueueIndex((prev) => prev + 1);
       return;
     }
@@ -422,6 +455,8 @@ export function LessonTest({
 
     setFeedback(null);
     setSelectedChoice(null);
+    setConfidence("none");
+    setSubmittedConfidence("none");
     setShowRecap(false);
     setQueueIndex((prev) => prev + 1);
   }, [feedback, onPass, pendingOffline]);
@@ -555,11 +590,10 @@ export function LessonTest({
         >
           <button
             type="button"
-            className="btn"
+            className="btn test-wide-action"
             disabled={isSubmitting}
             onClick={handleReplaySync}
             style={{
-              width: "100%",
               minHeight: "50px",
               borderRadius: "16px",
               backgroundColor: "#1F7A0D",
@@ -576,21 +610,10 @@ export function LessonTest({
           </button>
           <button
             type="button"
-            className="btn sec"
+            className="btn sec test-wide-action"
             onClick={() => {
               if (onExit) onExit();
               else navigateTo(`/course/${effectiveCourseId}`);
-            }}
-            style={{
-              width: "100%",
-              minHeight: "44px",
-              borderRadius: "14px",
-              backgroundColor: "#fff",
-              color: "#1667AB",
-              border: "2px solid #D3D3D3",
-              fontWeight: 800,
-              fontSize: "14px",
-              cursor: "pointer",
             }}
           >
             Back to learn path
@@ -676,12 +699,11 @@ export function LessonTest({
             </div>
             <AppLink
               href="/credits"
-              className="btn vio"
+              className="btn vio test-wide-action"
               style={{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: "100%",
                 minHeight: "50px",
                 padding: "0 16px",
                 border: "none",
@@ -735,28 +757,7 @@ export function LessonTest({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              className="btn sec"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "100%",
-                minHeight: "50px",
-                padding: "0 16px",
-                border: "2px solid #D3D3D3",
-                borderRadius: "16px",
-                background: "#fff",
-                boxShadow: "0 4px 0 #D3D3D3",
-                color: "#1667AB",
-                fontWeight: 900,
-                fontSize: "15px",
-                letterSpacing: ".8px",
-                textTransform: "uppercase",
-                cursor: "pointer",
-              }}
-            >
+            <button type="button" className="btn sec test-wide-action">
               Try again · new estimate
             </button>
           </>
@@ -765,10 +766,9 @@ export function LessonTest({
         <div style={{ width: "100%", marginTop: "12px" }}>
           <AppLink
             href={`/course/${effectiveCourseId}`}
-            className="btn"
+            className="btn test-wide-action"
             data-action-level="primary"
             aria-label="Back to your path — Back to learn path"
-            style={{ width: "100%" }}
           >
             Back to your path
           </AppLink>
@@ -1004,7 +1004,7 @@ export function LessonTest({
                   backgroundColor: "var(--info-bg)",
                   color: "var(--info)",
                   fontWeight: 800,
-                  fontSize: "12px",
+                  fontSize: "var(--font-size-small)",
                   textTransform: "uppercase",
                   letterSpacing: "0.6px",
                 }}
@@ -1168,7 +1168,7 @@ export function LessonTest({
                     style={{
                       width: "28px",
                       height: "28px",
-                      borderRadius: "8px",
+                      borderRadius: "var(--radius-sm)",
                       border: "2px solid #D3D3D3",
                       display: "flex",
                       alignItems: "center",
@@ -1188,6 +1188,13 @@ export function LessonTest({
               );
             })}
           </fieldset>
+          {confidenceTapEnabled && !feedback && !pendingOffline && (
+            <ConfidenceTap
+              value={confidence}
+              onChange={setConfidence}
+              disabled={isSubmitting}
+            />
+          )}
         </main>
       )}
 
@@ -1221,12 +1228,32 @@ export function LessonTest({
             {feedback && (
               <div
                 role="status"
+                data-surprise={
+                  !feedback.correct && submittedConfidence === "sure"
+                    ? "true"
+                    : undefined
+                }
+                className={
+                  !feedback.correct && submittedConfidence === "sure"
+                    ? "surprise-feedback"
+                    : undefined
+                }
                 style={{
                   padding: "16px",
                   borderRadius: "16px",
                   marginBottom: "16px",
-                  backgroundColor: feedback.correct ? "#E3F8D3" : "#FDECEC",
-                  color: feedback.correct ? "#1E6E0C" : "#B3261E",
+                  backgroundColor:
+                    !feedback.correct && submittedConfidence === "sure"
+                      ? undefined
+                      : feedback.correct
+                        ? "#E3F8D3"
+                        : "#FDECEC",
+                  color:
+                    !feedback.correct && submittedConfidence === "sure"
+                      ? undefined
+                      : feedback.correct
+                        ? "#1E6E0C"
+                        : "#B3261E",
                 }}
               >
                 <CharacterReaction
@@ -1234,6 +1261,11 @@ export function LessonTest({
                   cast={cast}
                   resultKey={`${effectiveLessonId}:${currentQuestion?.question_id}`}
                 />
+                {!feedback.correct && submittedConfidence === "sure" && (
+                  <span className="surprise-badge">
+                    {t("confidence.surprise")}
+                  </span>
+                )}
                 <div
                   style={{
                     fontSize: "18px",
@@ -1274,7 +1306,7 @@ export function LessonTest({
                   feedback.recap_slides.length > 0 && (
                     <button
                       type="button"
-                      className="btn sec"
+                      className="btn sec test-wide-action"
                       onClick={() => {
                         setShowRecap(true);
                         track("lesson_test_recap_shown", {
@@ -1282,18 +1314,7 @@ export function LessonTest({
                           topic_id: currentQuestion.topic_id,
                         });
                       }}
-                      style={{
-                        marginTop: "12px",
-                        width: "100%",
-                        minHeight: "44px",
-                        borderRadius: "14px",
-                        backgroundColor: "#fff",
-                        color: "#1667AB",
-                        border: "2px solid #8CCBF7",
-                        fontWeight: 800,
-                        fontSize: "14px",
-                        cursor: "pointer",
-                      }}
+                      style={{ marginBlockStart: "var(--space-3)" }}
                     >
                       Review topic recap
                     </button>
@@ -1301,22 +1322,11 @@ export function LessonTest({
                 {feedback.offer_leave_resume && (
                   <button
                     type="button"
-                    className="btn sec"
+                    className="btn sec test-wide-action"
                     onClick={() => {
                       if (onExit) onExit();
                     }}
-                    style={{
-                      marginTop: "12px",
-                      width: "100%",
-                      minHeight: "44px",
-                      borderRadius: "14px",
-                      backgroundColor: "#fff",
-                      color: "#555",
-                      border: "2px solid #D3D3D3",
-                      fontWeight: 800,
-                      fontSize: "14px",
-                      cursor: "pointer",
-                    }}
+                    style={{ marginBlockStart: "var(--space-3)" }}
                   >
                     Leave and resume later
                   </button>
@@ -1380,7 +1390,7 @@ export function LessonTest({
                       background: "#1F7A0D",
                       color: "#fff",
                       fontWeight: 900,
-                      fontSize: "14px",
+                      fontSize: "var(--font-size-caption)",
                       cursor: "pointer",
                       textTransform: "uppercase",
                       letterSpacing: "0.8px",
@@ -1393,22 +1403,6 @@ export function LessonTest({
                     className="btn sec"
                     onClick={() => {
                       if (onExit) onExit();
-                    }}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      minHeight: "44px",
-                      padding: "0 18px",
-                      borderRadius: "14px",
-                      border: "2px solid #D3D3D3",
-                      background: "#fff",
-                      color: "#1667AB",
-                      fontWeight: 900,
-                      fontSize: "14px",
-                      cursor: "pointer",
-                      textTransform: "uppercase",
-                      letterSpacing: "0.8px",
                     }}
                   >
                     Return to lesson
@@ -1436,7 +1430,7 @@ export function LessonTest({
                       padding: "10px 14px",
                       backgroundColor: "#DDF1FF",
                       color: "#0D5592",
-                      fontSize: "13px",
+                      fontSize: "var(--font-size-caption)",
                       fontWeight: 700,
                     }}
                   >
@@ -1446,39 +1440,20 @@ export function LessonTest({
                 )}
                 <button
                   type="button"
-                  className="btn primary"
+                  className="btn primary test-wide-action"
                   disabled={selectedChoice === null || isSubmitting}
+                  data-unavailable={selectedChoice === null || undefined}
+                  aria-describedby={
+                    selectedChoice === null ? noAnswerId : undefined
+                  }
+                  aria-busy={isSubmitting || undefined}
                   aria-keyshortcuts={shortcutAria("lesson_test_submit")}
                   onClick={handleCheck}
-                  style={{
-                    width: "100%",
-                    minHeight: "50px",
-                    borderRadius: "16px",
-                    backgroundColor:
-                      selectedChoice === null ? "var(--surface)" : "#1F7A0D",
-                    color: selectedChoice === null ? "var(--muted)" : "#fff",
-                    border:
-                      selectedChoice === null
-                        ? "2px dashed var(--line)"
-                        : "none",
-                    fontWeight: 900,
-                    fontSize: "15px",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.8px",
-                    cursor: selectedChoice === null ? "not-allowed" : "pointer",
-                  }}
                 >
                   Check
                 </button>
                 {selectedChoice === null && (
-                  <span
-                    style={{
-                      textAlign: "center",
-                      fontSize: "13px",
-                      fontWeight: 600,
-                      color: "var(--muted)",
-                    }}
-                  >
+                  <span id={noAnswerId} className="test-unavailable-reason">
                     Select an answer to check it
                   </span>
                 )}
@@ -1486,11 +1461,10 @@ export function LessonTest({
             ) : (
               <button
                 type="button"
-                className="btn"
+                className="btn test-wide-action"
                 aria-keyshortcuts={shortcutAria("lesson_test_submit")}
                 onClick={handleContinue}
                 style={{
-                  width: "100%",
                   minHeight: "50px",
                   borderRadius: "16px",
                   backgroundColor: feedback.correct ? "#1F7A0D" : "#C62828",
@@ -1581,6 +1555,7 @@ export function LessonTestRoute() {
     questionId: string,
     choiceIndex: number,
     operationKey: string | undefined,
+    confidence: ConfidenceLevel | undefined,
   ) => {
     const opKey = operationKey || generateOperationKey();
     const res = await authSession.request<AnswerResult>(
@@ -1589,6 +1564,7 @@ export function LessonTestRoute() {
       {
         question_id: questionId,
         choice_index: choiceIndex,
+        confidence: confidence ?? "none",
         operation_key: opKey,
       },
       { "X-App-Version": appVersion },

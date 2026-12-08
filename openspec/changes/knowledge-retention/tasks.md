@@ -17,10 +17,10 @@ Each group is one ticket and one PR. TDD order: e2e, integration, unit, code. De
 
 ## 3. Confidence tap, topic schedule and daily Review (api, client; KR-3)
 
-- [ ] 3.1 E2E: pass creates schedules; Review next day mixes Courses; confident miss is due the next day; Review keeps the Streak.
-- [ ] 3.2 Migration `topic_schedules`; scheduler (D4); Review endpoints from stored variants; confidence on attempts.
-- [ ] 3.3 Client Review entry on Home, session screen, confidence tap on test, retry and review.
-- [ ] 3.4 Backup, export and erasure; analytics.
+- [x] 3.1 E2E: pass creates schedules; Review next day mixes Courses; confident miss is due the next day; Review keeps the Streak.
+- [x] 3.2 Migration `topic_schedules`; scheduler (D4); Review endpoints from stored variants; confidence on attempts.
+- [x] 3.3 Client Review entry on Home, session screen, confidence tap on test, retry and review.
+- [x] 3.4 Backup, export and erasure; analytics.
 
 ## 4. Tutor hint ladder, answer guard and teach-back (engine, api, client; KR-4)
 
@@ -32,4 +32,4 @@ Each group is one ticket and one PR. TDD order: e2e, integration, unit, code. De
 
 ## 5. Teaching core additions (engine; KR-5)
 
-- [ ] 5.1 Concreteness fading, one analogy with "where it breaks", and a "rests on: A, B" line in the lesson core (about 60 tokens). Judge criteria added to the LQ-6 rubric.
+- [x] 5.1 Concreteness fading, one analogy with "where it breaks", and a "rests on: A, B" line in the lesson core (about 60 tokens). Judge criteria added to the LQ-6 rubric.

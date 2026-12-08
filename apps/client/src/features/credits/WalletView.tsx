@@ -279,7 +279,7 @@ export function WalletView({
         <h3
           style={{
             margin: "0 0 8px",
-            fontSize: "16px",
+            fontSize: "var(--font-size-body)",
             fontWeight: "900",
             color: "var(--text)",
           }}
@@ -296,7 +296,7 @@ export function WalletView({
               style={{
                 margin: "0 0 16px",
                 color: "var(--muted)",
-                fontSize: "13px",
+                fontSize: "var(--font-size-caption)",
               }}
             >
               Balances and reservations appear here when your wallet is
@@ -358,7 +358,7 @@ export function WalletView({
               style={{
                 color: "var(--info)",
                 fontWeight: 800,
-                fontSize: "13px",
+                fontSize: "var(--font-size-caption)",
               }}
               onClick={onLoadMore}
             >

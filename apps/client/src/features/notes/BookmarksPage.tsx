@@ -1,3 +1,4 @@
+import { Icon } from "../design/Icon";
 import { useEffect, useState, useMemo } from "react";
 import { session } from "../accounts/session";
 import { bookmarkQueue } from "./bookmark-queue";
@@ -352,7 +353,7 @@ export function BookmarksPage() {
             gap: 8,
           }}
         >
-          <span style={{ fontSize: 36 }}>🔖</span>
+          <Icon name="bookmark" />
           <b style={{ color: "var(--text)", fontSize: 18 }}>Empty variant</b>
           <p style={{ margin: 0 }}>Save a slide to return to an idea.</p>
         </div>
@@ -429,7 +430,7 @@ export function BookmarksPage() {
                   flexShrink: 0,
                 }}
               >
-                🔖
+                <Icon name="bookmark" />
               </div>
 
               <div style={{ flex: 1, minWidth: 0 }}>

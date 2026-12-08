@@ -449,6 +449,12 @@ func run(ctx context.Context, args []string) (result error) {
 			GuidedSetup: http.HandlerFunc(auth.ServeSetupChatHTTP), GuidedBrief: courseService,
 		})
 	}
+	var reviewHandler http.Handler
+	if lessonPreparer != nil {
+		reviewHandler = http.HandlerFunc(lessonPreparer.ServeReviewHTTP)
+	} else if cfg.RetentionReviewEnabled {
+		reviewHandler = http.HandlerFunc(lessontest.New(lessontest.Options{Pool: db.Pool, Events: events}).ServeReviewHTTP)
+	}
 	handler := httpapi.New(httpapi.Dependencies{
 		Steering:                steeringService,
 		Sharing:                 sharingService,
@@ -471,7 +477,10 @@ func run(ctx context.Context, args []string) (result error) {
 		Voice:                   voice.New(voice.Options{Engine: backend, Pricing: runtimePricing, Lessons: voice.PoolLessons{Pool: db.Pool}, Counters: voice.RedisCounters{Client: redis}, Days: voice.PoolDays{Pool: db.Pool}, Events: events, Logger: logger}),
 		Eval:                    evalService,
 		LessonTestTracerEnabled: cfg.LessonTestTracerEnabled,
+		RetentionReviewEnabled:  cfg.RetentionReviewEnabled,
+		ConfidenceTapEnabled:    cfg.ConfidenceTapEnabled,
 		LessonTest:              lessonHandler,
+		Review:                  reviewHandler,
 		Postgres:                db.Ping,
 		Redis:                   func(ctx context.Context) error { return redis.Ping(ctx).Err() },
 		Engine:                  backend,

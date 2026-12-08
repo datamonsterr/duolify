@@ -40,6 +40,7 @@ import {
   RouteUnavailable,
 } from "./features/shell/RouteBoundary";
 import { AppLink } from "./lib/navigation";
+import { ReviewEntry } from "./features/review/ReviewEntry";
 // Route chunks load on navigation (or link hover); the Learn home is eager.
 const SignIn = lazyRouteComponent(
   () => import("./features/accounts/SignIn"),
@@ -105,6 +106,10 @@ const LessonPlayer = lazyRouteComponent(
 const LessonTestRoute = lazyRouteComponent(
   () => import("./features/lessontest/LessonTest"),
   "LessonTestRoute",
+);
+const ReviewSession = lazyRouteComponent(
+  () => import("./features/review/ReviewSession"),
+  "ReviewSession",
 );
 const Courses = lazyRouteComponent(
   () => import("./features/design/Courses"),
@@ -296,6 +301,7 @@ function IndexRoute() {
   return (
     <>
       <HomeProgressLink />
+      <ReviewEntry owner={owner} />
       <LearnPath courseId={resolvedCourseId} />
     </>
   );
@@ -507,6 +513,11 @@ const lessonTest = createRoute({
   path: "/lesson/$lessonId/test",
   component: LessonTestRoute,
 });
+const review = createRoute({
+  getParentRoute: () => root,
+  path: "/review",
+  component: ReviewSession,
+});
 const signIn = createRoute({
   getParentRoute: () => root,
   path: "/sign-in",
@@ -575,6 +586,7 @@ const buildRouter = (history?: RouterHistory) =>
       streak,
       analytics,
       lessonTest,
+      review,
       signIn,
       ssoBridge,
       publicPreview,

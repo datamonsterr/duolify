@@ -80,6 +80,11 @@ export const handlers = [
       : new HttpResponse(null, { status: 404 });
   }),
   http.get("*/v1/features", () =>
-    HttpResponse.json({ lesson_test_tracer_enabled: true }),
+    HttpResponse.json({
+      lesson_test_tracer_enabled: true,
+      retention_review: true,
+      confidence_tap: true,
+    }),
   ),
+  http.get("*/v1/review/due", () => HttpResponse.json({ due_count: 0 })),
 ];

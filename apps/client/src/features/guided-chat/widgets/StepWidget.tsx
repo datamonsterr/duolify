@@ -1,3 +1,4 @@
+import { Icon } from "../../design/Icon";
 import { lazy, Suspense, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { FormEvent, KeyboardEvent, MouseEvent, ReactNode } from "react";
@@ -252,7 +253,9 @@ export function StepWidget(props: WidgetProps) {
                 onClick={(e) => tap(e, n)}
                 onChange={() => setValue(n)}
               />
-              <span aria-hidden="true">{`${n} ★`}</span>
+              <span aria-hidden="true">
+                {n} <Icon name="star" />
+              </span>
             </label>
           ))}
           {skipChip}

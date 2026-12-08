@@ -98,6 +98,15 @@ func New(pool *pgxpool.Pool, events analytics.Events) *Service {
 	return &Service{pool: pool, events: events, now: time.Now}
 }
 
+// NewWithClock creates a gamification service with an explicit clock for deterministic tests.
+func NewWithClock(pool *pgxpool.Pool, events analytics.Events, now func() time.Time) *Service {
+	s := New(pool, events)
+	if now != nil {
+		s.now = now
+	}
+	return s
+}
+
 // Progress is the authoritative learner-local XP projection.
 type Progress struct {
 	TotalXP     int64  `json:"total_xp"`

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { ModalDialog } from "./sheet/ModalDialog";
 import { ActionFooter } from "./sheet/ActionFooter";
 import { useEscapeLayer } from "../hotkeys/escape";
@@ -50,7 +51,9 @@ export function CourseCard({
           className={`course-icon ${current ? "course-icon-secondary" : ""}`}
           aria-hidden="true"
         >
-          <span className="course-icon-glyph">{current ? "✦" : "▱"}</span>
+          <span className="course-icon-glyph">
+            <Icon name={current ? "sparkle" : "courses"} />
+          </span>
         </span>
         <h2 id={heading}>
           {unavailable ? (

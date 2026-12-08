@@ -120,7 +120,7 @@ check is critical). They cover:
 The same rows run live through `live::evaluate` (`course_plan`, `builder_revision`) with the production
 prompt, validator and bounded runner. Eighteen live Course Builder rows (`live-course-plan-*` and
 `live-builder-revision-*`: seven `course_plan`, eleven `builder_revision`, with checks a correct live
-answer can meet) are published in revision `ad1eb42d53226e69497c2965567399ce0ef627a9` (217 cases, see
+answer can meet) are published in revision `4e6856938b6c955b7cffdbe262803797b6e78f4a` (220 cases, see
 below), pinned in `pinned-datasets.toml`, so both launch tasks need passing live evidence. The recorded
 fault rows (outage, wrong count, rejected answers) stay in `fixtures/golden.sample.jsonl`, where the
 mock run replays them. Large plans
@@ -285,8 +285,9 @@ covering the configured route (`LLM_BASE_URL`).
 
 ## Live set (`datamonsterr/duolify-golden`)
 
-Revision `ad1eb42d53226e69497c2965567399ce0ef627a9` (branch `characters-prompt-pose`, 217 cases) appends the
-18 live Course Builder cases above to the 199 unchanged rows of the previous pin. It supersedes the unpinned
+Revision `4e6856938b6c955b7cffdbe262803797b6e78f4a` (220 cases) keeps the 202 rows of `d6d6c5ee` (three
+KR-5 `lesson_slides` cases after the 199 unchanged rows) and appends the 18 live Course Builder cases above.
+Revision `ad1eb42d53226e69497c2965567399ce0ef627a9` (217 cases) had appended them to the 199 rows alone. It supersedes the unpinned
 `7817fde8`, which had appended the recorded fixture rows instead.
 
 The 199-case v2 Character revision `922d07b12ee2d7f377df3ed6ae791adb8aa7e16c`

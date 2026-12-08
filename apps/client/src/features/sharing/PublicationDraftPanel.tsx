@@ -196,6 +196,7 @@ export function PublicationDraftPanel({
             type="button"
             className="duo-button secondary"
             disabled
+            data-unavailable
             aria-describedby={`${id}-later`}
           >
             Public sharing is not available yet

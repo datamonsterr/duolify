@@ -17,8 +17,8 @@ use wiremock::{
     Mock, MockServer, Request as Received, Respond, ResponseTemplate, matchers::method,
 };
 
-const REV: &str = "ad1eb42d53226e69497c2965567399ce0ef627a9";
-const SHA: &str = "7fffa2f0d0c92c49420796e7e397dbe5d2217f9e0a6ca7170610e9c7cd95dcb3";
+const REV: &str = "4e6856938b6c955b7cffdbe262803797b6e78f4a";
+const SHA: &str = "5d888b4ec8bc73ae821627e4ac01dab841beea40d077a630fa41ceba9a91ad7a";
 const SCREENS: [&str; 4] = [
     "steer_screen",
     "character_screen",
@@ -401,7 +401,7 @@ async fn fixture_router_is_unchanged_without_evidence() {
 }
 
 /// CB19: ReviseLesson shares the Lesson pipeline (`lesson_slides`) but is also gated on its own
-/// `builder_revision` task. Its cases are pinned (revision ad1eb42d), so a run whose
+/// `builder_revision` task. Its cases are pinned (revision 4e685693), so a run whose
 /// `builder_revision` case fails is rejected as a whole; refused calls reach no provider.
 #[tokio::test]
 async fn revise_lesson_stays_closed_until_builder_revision_passes() {

@@ -24,7 +24,7 @@
 .xp-completion button {
   min-height: 44px;
   border: 2px solid var(--line);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-md);
   padding: 0.6rem 1rem;
   font: inherit;
   color: inherit;
@@ -37,7 +37,7 @@
 .xp-bar {
   height: 1rem;
   background: var(--raised);
-  border-radius: 1rem;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 .xp-bar span {
@@ -49,16 +49,16 @@
   display: flex;
   flex-direction: column;
   border: 2px solid var(--accent);
-  border-radius: 1.125rem;
+  border-radius: var(--radius-md);
   text-align: center;
   padding: 1rem;
   gap: 0.5rem;
 }
 .xp-award strong {
-  font-size: 1.75rem;
+  font-size: var(--font-size-heading);
 }
 .xp-local-date {
-  font-size: 0.875rem;
+  font-size: var(--font-size-caption);
 }
 .xp-goal :focus-visible,
 .xp-completion :focus-visible {
@@ -84,7 +84,7 @@
   gap: 0.75rem;
 }
 .streak-count {
-  font-size: 3rem;
+  font-size: var(--font-size-display);
   line-height: 1;
 }
 .streak-note {
@@ -92,7 +92,7 @@
   flex-direction: column;
   gap: 0.375rem;
   border: 2px solid var(--line);
-  border-radius: 1.125rem;
+  border-radius: var(--radius-md);
   padding: 1rem;
 }
 .streak-note a {
@@ -112,7 +112,7 @@
 .streak-panel button {
   min-height: 44px;
   border: 2px solid var(--line);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-md);
   padding: 0.6rem 1rem;
   font: inherit;
   font-weight: 800;
@@ -131,13 +131,13 @@
   min-height: 2.75rem;
   height: 2.75rem;
   padding: 0.125rem;
-  border-radius: 0.625rem;
-  font-size: 0.875rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-caption);
   overflow-wrap: anywhere;
 }
 .streak-calendar td span {
   display: block;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-small);
   font-weight: 800;
 }
 .streak-calendar td[data-state="done"] {
@@ -192,7 +192,7 @@
 }
 .league-zone td {
   font-weight: 700;
-  font-size: 0.875rem;
+  font-size: var(--font-size-caption);
 }
 .sr-only {
   position: absolute;
@@ -218,7 +218,7 @@
   flex-wrap: wrap;
   gap: 0.75rem;
   padding: 1.25rem;
-  border-radius: 1.25rem;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   border: 2px solid var(--line);
 }
@@ -229,7 +229,7 @@
 }
 .analytics-card {
   padding: 1rem;
-  border-radius: 1rem;
+  border-radius: var(--radius-md);
   background: var(--surface);
   border: 2px solid var(--line);
   display: flex;
@@ -237,11 +237,11 @@
   gap: 0.375rem;
 }
 .analytics-card strong {
-  font-size: 1.75rem;
+  font-size: var(--font-size-heading);
   line-height: 1.2;
 }
 .analytics-card span {
-  font-size: 0.8125rem;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }
 .analytics-table {
@@ -259,7 +259,7 @@
   flex-direction: column;
   gap: 1rem;
   padding: 1.25rem;
-  border-radius: 1.25rem;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   border: 2px solid var(--line);
 }
@@ -274,7 +274,7 @@
   gap: 0.375rem;
   cursor: pointer;
   font-weight: 700;
-  font-size: 0.875rem;
+  font-size: var(--font-size-caption);
 }
 .analytics-actions {
   display: flex;
@@ -283,7 +283,7 @@
 }
 .analytics-upsell-card {
   padding: 1.5rem;
-  border-radius: 1.25rem;
+  border-radius: var(--radius-lg);
   border: 2px solid var(--accent);
   background: var(--raised, var(--surface));
   display: flex;
@@ -293,8 +293,8 @@
 .analytics-badge {
   display: inline-block;
   padding: 0.25rem 0.625rem;
-  border-radius: 0.75rem;
-  font-size: 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-small);
   font-weight: 800;
   text-transform: uppercase;
   background: var(--raised);
@@ -303,22 +303,22 @@
 
 .analytics-title {
   margin: 0.25rem 0 0;
-  font-size: 1.75rem;
+  font-size: var(--font-size-heading);
 }
 .analytics-meta {
   margin: 0.25rem 0 0;
-  font-size: 0.875rem;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }
 .analytics-card h2,
 .analytics-export-panel h2,
 .analytics-upsell-card h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--font-size-title);
 }
 .analytics-export-panel h3 {
   margin: 0.5rem 0 0;
-  font-size: 1rem;
+  font-size: var(--font-size-body);
 }
 .analytics-scroll {
   overflow-x: auto;
@@ -367,7 +367,7 @@
   cursor: pointer;
   font-weight: 800;
   padding: 0.6rem 1.25rem;
-  border-radius: 0.875rem;
+  border-radius: var(--radius-md);
   border: 2px solid var(--line);
   background: var(--surface);
   color: var(--text);
@@ -379,7 +379,7 @@
 }
 .analytics-error {
   padding: 1rem;
-  border-radius: 1rem;
+  border-radius: var(--radius-md);
   border: 2px solid var(--danger);
   color: var(--danger);
   background: var(--danger-bg);

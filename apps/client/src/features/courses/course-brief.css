@@ -31,7 +31,7 @@
 .course-brief .guided-fallback .guided-summary {
   max-block-size: none;
 }
-.course-brief :is(p, input, button) {
+.course-brief :is(p, input) {
   overflow-wrap: anywhere;
 }
 @media (max-width: 47.999rem) {

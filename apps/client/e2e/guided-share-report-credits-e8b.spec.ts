@@ -492,7 +492,9 @@ for (const [width, height, scheme] of [
         tag,
         reviews.locator('[data-script="course.review"]'),
       );
-      await reviews.locator("label", { hasText: "5 ★" }).click();
+      await reviews
+        .getByRole("radio", { name: "5 stars", exact: true })
+        .click();
       await expect(said(reviews, "Anything to add?")).toBeVisible();
       await reviews.locator(".gc-widget textarea").fill("Helpful and clear");
       await shot(

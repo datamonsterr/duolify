@@ -134,7 +134,7 @@ for (const theme of ["light", "dark"] as const) {
     await checkbox.evaluate((element: HTMLInputElement) => {
       element.disabled = true;
     });
-    await expect(checkbox).toHaveCSS("border-style", "dashed");
+    await expect(checkbox).toHaveCSS("border-style", "solid");
     await expect(checkbox).toHaveCSS("opacity", "1");
   });
 }
@@ -173,7 +173,7 @@ test("disabled icon controls keep their contrast", async ({ page }) => {
   await page.evaluate(() => {
     document.body.insertAdjacentHTML(
       "beforeend",
-      '<style>.faded-control:disabled { opacity: .5 }</style><button class="faded-control" disabled>Icon</button>',
+      '<style>.faded-control:disabled { opacity: .5 }</style><button class="faded-control" disabled data-unavailable aria-describedby="simple-reason">Icon</button><p id="simple-reason">Unavailable offline</p>',
     );
   });
   const button = page.getByRole("button", { name: "Icon" });

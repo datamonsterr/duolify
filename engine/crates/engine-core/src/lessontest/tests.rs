@@ -514,3 +514,51 @@ fn lesson_prompt_gives_plan_precedence_and_uses_plan_misconceptions_in_both_mode
         );
     }
 }
+
+#[test]
+fn lesson_prompt_carries_concreteness_fading_analogy_and_first_principles_within_budget() {
+    let monolithic = lesson_prompt("CTX");
+    let monolithic_rules = monolithic.split("Context (data):").next().unwrap();
+    let lib = routed_lesson_library();
+    let routed =
+        routed_lesson_prompt_in(&lib, "CTX", &lesson_skill_ids("en-US", false, "")).unwrap();
+
+    for (mode, rules) in [
+        ("monolithic", monolithic_rules),
+        ("routed", routed.system.as_str()),
+    ] {
+        let lower = rules.to_lowercase();
+        let ex = lower.find("concrete example");
+        let diag = lower.find("diagram");
+        let rule = lower.find("rule");
+        assert!(
+            matches!((ex, diag, rule), (Some(e), Some(d), Some(r)) if e < d && d < r),
+            "{mode}: must order concrete example -> diagram -> rule"
+        );
+        assert!(
+            lower.contains("concreteness fading"),
+            "{mode}: must mention concreteness fading"
+        );
+        assert!(
+            lower.contains("analogy") && lower.contains("where it breaks"),
+            "{mode}: must require one analogy with a 'where it breaks' line"
+        );
+        assert!(
+            lower.contains("rests on: a, b"),
+            "{mode}: must require a 'rests on: A, B' line"
+        );
+    }
+
+    assert!(
+        crate::skills::estimate_tokens(&lesson_rules()) <= 680, // main baseline (~611) plus the ~60-token KR-5 addition
+        "lesson_rules token estimate {} exceeds 680",
+        crate::skills::estimate_tokens(&lesson_rules())
+    );
+    let envelope =
+        crate::steering::hardened_prompt(&lesson_prompt(&"x".repeat(2500)), &[]).unwrap();
+    assert!(
+        envelope.len() <= 5500,
+        "lesson prompt {} bytes exceeds 5500",
+        envelope.len()
+    );
+}

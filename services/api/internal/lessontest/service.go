@@ -60,11 +60,19 @@ type Options struct {
 	SessionTTL          time.Duration
 	// ReviewQuestionsDisabled is the REVIEW_QUESTIONS_ENABLED=false kill switch; the zero value keeps review on.
 	ReviewQuestionsDisabled bool
+	Now                     func() time.Time
 }
 
 // Service manages lesson generation, player delivery, and gated testing.
 type Service struct {
 	opts Options
+}
+
+func (s *Service) now() time.Time {
+	if s.opts.Now != nil {
+		return s.opts.Now()
+	}
+	return time.Now()
 }
 
 // New creates a new lessontest Service.
@@ -1103,11 +1111,17 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 	var body struct {
 		QuestionID   string `json:"question_id"`
 		ChoiceIndex  int    `json:"choice_index"`
+		Confidence   string `json:"confidence,omitempty"`
 		OperationKey string `json:"operation_key,omitempty"`
 		ActionKey    string `json:"action_key,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, `{"error":"invalid answer body"}`, http.StatusBadRequest)
+		return
+	}
+	confidence, confErr := ParseConfidence(body.Confidence)
+	if confErr != nil {
+		http.Error(w, `{"error":"invalid confidence"}`, http.StatusBadRequest)
 		return
 	}
 
@@ -1318,11 +1332,25 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 
 	// Record answer
 	if _, err = tx.Exec(ctx, `
-		INSERT INTO lesson_test_answers (session_id, learner_id, question_id, topic_id, selected_index, correct, is_variant)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7)`,
-		sessionID, owner, qID, topicID, body.ChoiceIndex, correct, isVariant); err != nil {
+		INSERT INTO lesson_test_answers (session_id, learner_id, question_id, topic_id, selected_index, correct, is_variant, confidence)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8)`,
+		sessionID, owner, qID, topicID, body.ChoiceIndex, correct, isVariant, confidence); err != nil {
 		http.Error(w, `{"error":"database error"}`, 500)
 		return
+	}
+	if confidence != "none" && s.opts.Events != nil {
+		qKind := "test"
+		if isVariant {
+			qKind = "retry"
+		}
+		emit("confidence_tapped", map[string]any{
+			"source":        "api",
+			"platform":      "web",
+			"app_version":   testAppVersion(r),
+			"question_kind": qKind,
+			"level":         confidence,
+			"correct":       correct,
+		})
 	}
 
 	var attemptForTopic int
@@ -1644,6 +1672,17 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 			"retry_queue_count": retryQueueCount,
 			"retry_variant":     publicVariant,
 		}
+		if confidence == "sure" {
+			zone := s.learnerTimeZone(ctx, tx, owner)
+			scheduled, schedErr := upsertScheduleOnMissTx(ctx, tx, owner, courseID, lessonID, topicID, zone, s.now())
+			if schedErr != nil {
+				http.Error(w, `{"error":"database error"}`, 500)
+				return
+			}
+			if scheduled {
+				resp["due_next_day"] = true
+			}
+		}
 		resp["reaction"] = characters.ReactionFor(false, false, true)
 		if offerRecap {
 			resp["offer_recap"] = true
@@ -1900,6 +1939,12 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7)
 		ON CONFLICT (learner_id, lesson_id) DO NOTHING`,
 		owner, courseID, lessonID, summaryText, weakTopicsJSON, firstTryCorrect+firstTryInc == totalTopics && variantsServed == 0, time.Since(createdAt).Milliseconds()); err != nil {
+		http.Error(w, `{"error":"database error"}`, 500)
+		return
+	}
+
+	zone := s.learnerTimeZone(ctx, tx, owner)
+	if err = createSchedulesOnPassTx(ctx, tx, owner, courseID, lessonID, zone, s.now()); err != nil {
 		http.Error(w, `{"error":"database error"}`, 500)
 		return
 	}

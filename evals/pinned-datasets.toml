@@ -26,3 +26,7 @@
 # Adds 18 live Course Builder cases (seven course_plan, eleven builder_revision; CB19) after the 199 unchanged rows.
 # It supersedes 7817fde8, which appended the recorded CB05 fixture rows and is not pinned.
 "ad1eb42d53226e69497c2965567399ce0ef627a9" = "7fffa2f0d0c92c49420796e7e397dbe5d2217f9e0a6ca7170610e9c7cd95dcb3"
+# Adds three KR-5 lesson_slides cases (knowledge-retention 5.1); the first 199 rows are unchanged.
+"d6d6c5ee6a386a954ee9a260a81f12b0476964a4" = "75ca29c635b67d226ac6d5e2b91d7fbc56c34bba91ad901b00d8d5d75580667f"
+# Combines both: the 202 rows of d6d6c5ee, then the 18 CB19 rows of ad1eb42d (220 cases).
+"4e6856938b6c955b7cffdbe262803797b6e78f4a" = "5d888b4ec8bc73ae821627e4ac01dab841beea40d077a630fa41ceba9a91ad7a"

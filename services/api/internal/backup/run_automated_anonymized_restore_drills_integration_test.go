@@ -94,6 +94,13 @@ WHERE messages <> '[]'::jsonb OR response ? 'followUp'`).Scan(&privateTeachBack)
 		if privateTeachBack != 0 {
 			return errors.New("anonymized restore retained private teach-back content")
 		}
+		var privateReviewQuestions int
+		if err := p.QueryRow(ctx, `SELECT count(*) FROM review_sessions WHERE questions <> '[]'::jsonb`).Scan(&privateReviewQuestions); err != nil {
+			return err
+		}
+		if privateReviewQuestions != 0 {
+			return errors.New("anonymized restore retained private review questions")
+		}
 		if err := p.QueryRow(ctx, "SELECT count(*) FROM learners WHERE birth_date IS NOT NULL").Scan(&birthDatesAfter); err != nil {
 			return err
 		}

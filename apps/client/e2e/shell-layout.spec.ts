@@ -1,5 +1,5 @@
-// Owner feedback 2026-11-23 (openspec simplify-ux-gestures-hotkeys, D7): no right rail, stats in the
-// sidebar, no footnote. API-free: every /v1 call is mocked.
+// Shell layout. E22 UI-1 reverses owner feedback 2026-11-23: the 280px support rail is back from
+// 75rem and is the single home for stats; no footnote. API-free: every /v1 call is mocked.
 import { expect, test, type Page } from "./native-store-fixture";
 
 const learner = {
@@ -51,35 +51,29 @@ async function seed(page: Page) {
 
 test.describe("desktop 1280 by 800", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
-  test("stats live in the sidebar and the main panel takes the freed width", async ({
+  test("stats live in the support rail and the main panel takes the rest", async ({
     page,
   }) => {
     await seed(page);
     await page.goto("/courses");
-    await expect(
-      page.getByRole("complementary", { name: "Your progress" }),
-    ).toHaveCount(0);
     await expect(page.getByText("A little learning, every day.")).toHaveCount(
       0,
     );
-    const stats = page
-      .locator(".sidebar")
-      .getByRole("group", { name: "Your progress" });
-    const streak = stats.getByRole("link", { name: "3 day streak" });
-    const xp = stats.getByRole("link", { name: "23 of 46 XP today" });
-    const credits = stats.getByRole("link", { name: "120 credits" });
-    await expect(streak).toHaveText("3");
+    const rail = page.getByRole("complementary", { name: "Your progress" });
+    const streak = rail.getByRole("link", { name: "3 day streak" });
+    const xp = rail.getByRole("link", { name: /Daily goal/ });
+    const credits = rail.getByRole("link", { name: "120 credits" });
+    await expect(streak).toHaveText("3 day streak");
     await expect(xp).toContainText("23 / 46");
-    await expect(credits).toHaveText("120");
+    await expect(credits).toHaveText("120 credits");
     await expect(streak).toHaveAttribute("href", "/streak");
     await expect(xp).toHaveAttribute("href", "/streak");
     await expect(credits).toHaveAttribute("href", "/credits");
-    // Sidebar 224 px; with no 280 px rail the main panel is the rest of the 1280 px frame.
+    // Sidebar 224 px and rail 280 px; the main panel is the rest of the 1280 px frame.
     const main = (await page.locator("main").boundingBox())!;
-    expect(main.width).toBeGreaterThan(1280 - 224 - 40);
-    // The stats block sits under the nav and above the fold.
-    const box = (await stats.boundingBox())!;
-    expect(box.y + box.height).toBeLessThan(800);
+    expect(main.width).toBeGreaterThan(1280 - 224 - 280 - 2);
+    const box = (await rail.boundingBox())!;
+    expect(box.width).toBeCloseTo(280, 0);
     await expect(page.getByRole("button", { name: "Shortcuts" })).toBeVisible();
   });
 
@@ -146,30 +140,29 @@ test.describe("desktop 1280 by 800", () => {
       route.fulfill({ status: 500, json: {} }),
     );
     await page.goto("/courses");
-    const stats = page
-      .locator(".sidebar")
-      .getByRole("group", { name: "Your progress" });
-    await expect(stats.getByRole("link", { name: /streak/i })).toHaveText("–");
-    await expect(stats.getByText(/unavailable/i)).toHaveCount(0);
+    const rail = page.getByRole("complementary", { name: "Your progress" });
+    await expect(rail.getByRole("link", { name: /streak/i })).toHaveText("–");
+    await expect(rail.getByText(/unavailable/i)).toHaveCount(0);
   });
 });
 
 test.describe("phone 390 by 844", () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  test("credits stay in the header and the sidebar block is not shown", async ({
+  test("streak and credits stay in the header and the rail is not shown", async ({
     page,
   }) => {
     await seed(page);
     await page.goto("/courses");
+    await expect(page.getByRole("complementary")).toHaveCount(0);
+    const header = page.locator(".shell-header");
     await expect(
-      page.getByRole("group", { name: "Your progress" }),
-    ).toHaveCount(0);
-    await expect(page.locator(".credit-shortcut")).toContainText("120 credits");
-    // Owner 2026-11-24: nothing but the logo and credits in the phone header.
-    await expect(page.locator(".mobile-header select")).toHaveCount(0);
+      header.getByRole("link", { name: "120 credits" }),
+    ).toBeVisible();
     await expect(
-      page.locator(".mobile-header").getByRole("button"),
-    ).toHaveCount(0);
+      header.getByRole("link", { name: "3 day streak" }),
+    ).toBeVisible();
+    await expect(header.locator("select")).toHaveCount(0);
+    await expect(header.getByRole("button")).toHaveCount(0);
   });
 
   test("settings: Appearance is a segmented control that applies on tap", async ({

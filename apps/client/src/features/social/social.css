@@ -233,14 +233,14 @@
 /* E6-03: friends list-detail, requests, invite link, confirm. */
 .friends-tabs {
   display: flex;
+  overflow-x: auto;
   gap: var(--space-1, 4px);
   padding: var(--space-1, 4px);
   border-radius: var(--radius-md, 0.75rem);
   background: var(--raised);
 }
 .friends-tabs [role="tab"] {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
   padding: 0 var(--space-1, 4px);
   min-height: 44px;
   border: 2px solid transparent;
@@ -249,6 +249,7 @@
   color: var(--text);
   font: inherit;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 .friends-tabs [role="tab"][aria-selected="true"] {
@@ -259,6 +260,14 @@
 .friends-page :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
+}
+.friends-tabs [role="tab"]:focus-visible {
+  outline-offset: calc(-1 * var(--size-focus-width));
+}
+@media (width < 48rem) {
+  .friends-tabs [role="tab"] {
+    font-size: var(--font-size-caption);
+  }
 }
 .friends-panel,
 .friends-requests,
