@@ -413,7 +413,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.licenses == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 6
     concurrency:
       group: licenses-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
@@ -421,16 +421,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # No package install: the committed licenses/inventory.json is verified against the lockfiles.
       - uses: ./.github/actions/setup-tools
         with:
-          tools: go node pnpm rust
+          tools: go node
           area: licenses
       - name: mise run licenses:test
         run: mise run licenses:lint && mise run licenses:test
-        timeout-minutes: 2
-      - name: mise run licenses:fetch
-        run: mise run licenses:fetch
-        timeout-minutes: 12
+        timeout-minutes: 1
       - name: mise run licenses:check
         run: mise run licenses:check
         timeout-minutes: 2

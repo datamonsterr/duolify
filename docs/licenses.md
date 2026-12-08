@@ -4,17 +4,22 @@ Every package that ships in Duolify must be under a licence on the allowlist, an
 
 ## Tasks
 
-| Task | What |
-|---|---|
-| `mise run licenses:fetch` | Make lockfile packages available offline: every pnpm os/cpu variant, cargo registry, Go module cache (also for `go install`ed modules). Never edits a lockfile. To relink an existing node_modules, run `node scripts/licenses/cli.mjs fetch --force` to relink an existing node_modules. |
-| `mise run licenses:check` | Fail on any shipped dependency or grammar outside the policy. CI runs this. |
-| `mise run licenses:notices` | Regenerate `apps/client/public/open-source-notices.html`. Run it after a lockfile change and commit the result. |
-| `mise run licenses:notices-check` | Fail when the committed page is stale. CI runs this. |
-| `mise run licenses:test` | Tests with GPL and clean fixture package sets (`scripts/licenses/fixtures/`). |
+CI never installs packages. It checks a committed snapshot of every shipped package (`licenses/inventory.json`, plus licence and NOTICE texts deduplicated by digest in `licenses/texts/blobs.json`). The snapshot is produced locally, where all packages can be read.
+
+| Task | Where | What |
+|---|---|---|
+| `mise run licenses:fetch` | local | Make lockfile packages available: every pnpm os/cpu variant, cargo registry, Go module cache (also for `go install`ed modules). Never edits a lockfile. After an earlier install, run `node scripts/licenses/cli.mjs fetch --force` once to relink. |
+| `mise run licenses:inventory` | local | Read every package on disk and rewrite the snapshot. Refuses to write when anything is missing or discovery fails. Commit `licenses/`. |
+| `mise run licenses:notices` | local | Regenerate `apps/client/public/open-source-notices.html` from the snapshot. Commit it. |
+| `mise run licenses:check` | CI | Verify the snapshot still matches the lockfiles, then apply the policy. `--live` reads the disk instead (a deep local check). |
+| `mise run licenses:notices-check` | CI | Verify the snapshot, then fail when the committed page differs from what the snapshot renders. |
+| `mise run licenses:test` | CI | Tests with GPL and clean fixture package sets (`scripts/licenses/fixtures/`). |
+
+Drift fails with `run mise run licenses:fetch && mise run licenses:inventory`. The snapshot is compared with: the exact set of `importer, kind, name@version, integrity` from `pnpm-lock.yaml`; a hash of the registry packages in each `Cargo.lock` (name, version, source, checksum); a hash of `services/api/go.sum`; the third-party modules each `cmd/*` binary imports (`go list -e`, no download); `policy.goImages`; and the `go` directive. Cheap live checks still run in CI: MPL `[patch]`/`[replace]`/vendored manifests, `go.mod` replace directives, Dockerfile `go install` lines, undeclared Cargo roots and pnpm importers, and the bundled-grammar derivation (client sources plus the snapshot's `tm-grammars` metadata). The check takes about 10 seconds; the job needs only Go and Node.
 
 ## What is checked
 
-Everything is derived from the lockfiles, not from what happens to be installed, so the result does not depend on the host:
+The snapshot is derived from the lockfiles, not from what happens to be installed, so it does not depend on the host:
 
 - **npm**: the `pnpm-lock.yaml` dependency graph, per importer. Every importer needs a scope in `policy.importers` (`client` or `server`); an unknown importer fails. Production dependencies are checked and listed. For client importers, devDependencies are checked too (a dev dependency can end up bundled) but not listed, except packages copied into `public/` (`policy.publicAssets`, today `msw` for `mockServiceWorker.js`). Build tooling in client devDependencies may carry MPL/EPL (`devToolingAllowServerOnly`); GPL-family still fails. Every os/cpu platform variant is checked: `licenses:fetch` installs them all (`--os/--cpu/--libc` from the lockfile). The licence is the package's own `license` field. A package without one is `NOASSERTION` and needs an override; pnpm's inference from a LICENSE file is not evidence.
 - **Rust**: every Cargo root. `policy.cargoRoots` assigns a scope to each (`engine` server, `apps/client/src-tauri` client); a tracked `Cargo.toml` outside them fails. `cargo metadata --locked --all-features`, normal edges only (build, dev and proc-macro crates are not shipped).
@@ -46,9 +51,9 @@ Only MIT, BSD-2-Clause, BSD-3-Clause and Apache-2.0 grammars pass. GPL-3.0 gramm
 
 ## Adding a dependency
 
-1. Add it, update the lockfile, run `mise run licenses:fetch && mise run licenses:check`.
+1. Add it, update the lockfile, run `mise run licenses:fetch && mise run licenses:inventory`.
 2. If it fails, pick an alternative. Do not widen `allow` without a decision recorded in an ADR or the OpenSpec change.
-3. Run `mise run licenses:notices` and commit the regenerated page with the lockfile. A package that ships no licence file needs the standard text under `licenses/texts/<SPDX id>.txt`; generation fails without it.
+3. Run `mise run licenses:notices` and commit `licenses/` and the regenerated page with the lockfile. A package that ships no licence file needs the standard text under `licenses/texts/<SPDX id>.txt`; generation fails without it.
 
 ## Notices page
 

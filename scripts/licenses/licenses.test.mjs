@@ -13,7 +13,8 @@ import {
   evaluateEntry, extractCopyright, mergeInventory, normaliseExpression, parseExpression, renderNotices, undeclaredCargoRoots,
   undeclaredImporters, validatePolicy,
 } from "./lib.mjs";
-import { buildNotices, runCheck } from "./cli.mjs";
+import { buildNotices, canonicalTexts, runCheck } from "./cli.mjs";
+import { buildSnapshot, hydrate, readSnapshot, sha256, verifySnapshot } from "./snapshot.mjs";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const json = (p) => JSON.parse(readFileSync(here(p), "utf8"));
@@ -449,4 +450,71 @@ test("client devDependencies are gated: GPL fails, weak copyleft build tools pas
   assert.equal(evaluateEntry(dev("MPL-2.0"), policy).ok, true);
   assert.equal(evaluateEntry(dev("MPL-2.0"), { ...policy, devToolingAllowServerOnly: false }).ok, false);
   assert.equal(evaluateEntry(entry("MPL-2.0", "client"), policy).ok, false, "prod stays strict");
+});
+
+// ---------- committed snapshot (CI runs without installing packages) ----------
+
+const SNAP_LOCK = () => readFileSync(here("fixtures/pnpm-lock2.yaml"), "utf8");
+const snapPolicy = { ...policy, importers: { ".": "server", "apps/client": "client", edge: "server" }, cargoRoots: { engine: "server" } };
+const liveFp = { cargo: { engine: "c1" }, go: { sum: "s1", imports: "i1", images: "g1", directive: "1.27.3" } };
+const snapshotFor = (entries) => ({ schema: 1, locks: JSON.parse(JSON.stringify(liveFp)), grammarMeta: null, entries });
+const planEntries = () => {
+  const { entries } = npmFromLock(SNAP_LOCK(), snapPolicy, (n, v) => `/p/${n}@${v}`, () => ({ licenseTexts: [], notices: [] }), () => ({ license: "MIT" }));
+  return entries.map(({ dir, ...e }) => ({ ...e, licenseTexts: [], notices: [] }));
+};
+
+test("snapshot matching the lockfiles and fingerprints verifies clean", () => {
+  assert.deepEqual(verifySnapshot(snapshotFor(planEntries()), "/nonexistent", snapPolicy, SNAP_LOCK(), liveFp), []);
+});
+
+test("snapshot drift fails with the regeneration hint: npm set, integrity, cargo and go fingerprints", () => {
+  const hint = /licenses:inventory/;
+  const base = planEntries();
+  const missing = verifySnapshot(snapshotFor(base.slice(1)), "/x", snapPolicy, SNAP_LOCK(), liveFp);
+  assert.equal(missing.length, 1);
+  assert.match(missing[0], hint);
+  const extra = verifySnapshot(snapshotFor([...base, { ...base[0], name: "left-pad", version: "1.0.0" }]), "/x", snapPolicy, SNAP_LOCK(), liveFp);
+  assert.match(extra.join(), /left-pad/);
+  const changed = verifySnapshot(snapshotFor(base.map((e) => (e.name === "react" ? { ...e, integrity: "sha512-other" } : e))), "/x", snapPolicy, SNAP_LOCK(), liveFp);
+  assert.match(changed.join(), /npm packages drifted/);
+  for (const [live, what] of [
+    [{ ...liveFp, cargo: { engine: "c2" } }, /engine\/Cargo\.lock changed/],
+    [{ ...liveFp, go: { ...liveFp.go, sum: "s2" } }, /go\.sum changed/],
+    [{ ...liveFp, go: { ...liveFp.go, imports: "i2" } }, /modules the Go binaries import/],
+    [{ ...liveFp, go: { ...liveFp.go, images: "g2" } }, /goImages/],
+    [{ ...liveFp, go: { ...liveFp.go, directive: "1.28.0" } }, /go directive/],
+  ]) {
+    const p = verifySnapshot(snapshotFor(base), "/x", snapPolicy, SNAP_LOCK(), live);
+    assert.equal(p.length, 1);
+    assert.match(p[0], what);
+    assert.match(p[0], hint);
+  }
+});
+
+test("snapshot stores texts once by digest, no host paths, and hydrates them back", () => {
+  const t = { file: "LICENSE", text: MIT_TEXT };
+  const inv = [entry("MIT", "client", { name: "a", dir: "/home/x/a", licenseTexts: [t] }), entry("MIT", "client", { name: "b", dir: "/home/x/b", licenseTexts: [t], notices: [{ file: "NOTICE", text: "n" }] })];
+  const root = here("../..");
+  const { snapshot, blobs } = buildSnapshotForTest(inv);
+  assert.equal(Object.keys(blobs).length, 2);
+  assert.ok(sha256(MIT_TEXT) in blobs);
+  assert.doesNotMatch(JSON.stringify(snapshot), /\/home\/x/);
+  assert.equal(hydrate(snapshot, blobs)[1].licenseTexts[0].text, MIT_TEXT);
+  assert.throws(() => hydrate(snapshot, {}), /lacks/);
+  assert.ok(root);
+});
+
+function buildSnapshotForTest(inv) {
+  // buildSnapshot fingerprints the real repo (go list); the text handling is what is under test here.
+  const out = buildSnapshot({ inventory: inv }, here("../.."), policy, liveFp);
+  return out;
+}
+
+test("the committed snapshot passes the policy and regenerates the committed notices page", () => {
+  const stored = readSnapshot(here("../.."));
+  assert.ok(stored, "licenses/inventory.json is committed");
+  const inventory = hydrate(stored.snapshot, stored.blobs);
+  assert.equal(checkInventory(inventory, policy).violations.length, 0);
+  const page = buildNotices({ inventory }, policy, canonicalTexts(here("../..")), realGrammars);
+  assert.equal(page, readFileSync(here("../../apps/client/public/open-source-notices.html"), "utf8"));
 });

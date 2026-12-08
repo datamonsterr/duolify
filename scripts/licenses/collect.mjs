@@ -14,8 +14,8 @@ const LICENSE_FILE = /^(licen[cs]e|copying|unlicen[cs]e)([-._].*)?$/i;
 const SOURCE_FILE = /\.(go|py|js|mjs|cjs|ts|rs|c|h|cc|cpp|java|json|yml|yaml|toml|sh)$/i;
 const NOTICE_FILE = /^notice([-._].*)?$/i;
 
-const run = (cmd, args, cwd, env = {}) =>
-  execFileSync(cmd, args, { cwd, env: { ...process.env, ...env }, encoding: "utf8", maxBuffer: 1 << 29, stdio: ["ignore", "pipe", "inherit"] });
+const run = (cmd, args, cwd, env = {}, quiet = false) =>
+  execFileSync(cmd, args, { cwd, env: { ...process.env, ...env }, encoding: "utf8", maxBuffer: 1 << 29, stdio: ["ignore", "pipe", quiet ? "ignore" : "inherit"] });
 
 const git = (root, ...args) => run("git", args, root).split("\n").filter(Boolean);
 
@@ -166,18 +166,32 @@ export function pnpmLocator(root) {
   };
 }
 
+/** name@version to integrity from the lockfile `packages:` section ("" when the resolution has none). */
+export function lockIntegrity(lockText) {
+  const out = new Map();
+  let key = null;
+  for (const line of section(mainDoc(lockText), "packages").split("\n")) {
+    let m;
+    if ((m = /^ {2}(\S.*?):\s*$/.exec(line))) {
+      key = unquote(m[1]);
+      out.set(key, "");
+    } else if (key && (m = /^ {4}resolution:.*integrity:\s*([^,}\s]+)/.exec(line))) out.set(key, m[1]);
+  }
+  return out;
+}
+
 /**
- * Pure (given locate/readers): entries for every package reachable from each importer, straight from the
- * lockfile so the result does not depend on the installing host. Client importers also list devDependencies.
+ * Pure and filesystem-free: which package is reachable from which importer, as prod, dev or public asset.
+ * Derived from the lockfile only, so it does not depend on the installing host.
  */
-export function npmFromLock(lockText, policy, locate, readDir = readTexts, readPkg = defaultReadPkg) {
+export function npmPlan(lockText, policy) {
   const { importers, snapshots } = parseLockGraph(lockText);
+  const integrity = lockIntegrity(lockText);
   const problems = undeclaredImporters([...importers.keys()], policy.importers).map(
     (i) => `pnpm importer "${i}" has no scope in policy.importers (client or server)`,
   );
   const publicNames = new Set((policy.publicAssets ?? []).filter((a) => a.ecosystem === "npm").map((a) => a.name));
-  const entries = [];
-  const missing = [];
+  const plan = [];
   for (const [importer, { prod, dev }] of importers) {
     const scope = policy.importers[importer];
     if (!scope) continue;
@@ -186,30 +200,49 @@ export function npmFromLock(lockText, policy, locate, readDir = readTexts, readP
     for (const [set, kind] of [[prodSet, "prod"], [devSet, "dev"]]) {
       for (const key of [...set].sort()) {
         const { name, version } = splitKey(key);
-        const dir = locate(name, version);
-        const meta = dir ? readPkg(dir) : null;
-        if (!meta) {
-          missing.push(key);
-          continue;
-        }
-        const license = declaredLicense(meta);
-        entries.push({
-          ecosystem: "npm",
+        plan.push({
           area: importer,
           scope,
           kind: kind === "dev" && publicNames.has(name) ? "public" : kind,
-          source: "npm",
           name,
           version,
-          license: license ?? "NOASSERTION",
-          licenseSource: license ? "declared" : "none",
-          homepage: meta.homepage,
-          author: typeof meta.author === "string" ? meta.author : meta.author?.name,
-          dir,
-          ...readDir(dir),
+          integrity: integrity.get(`${name}@${version}`) ?? "",
         });
       }
     }
+  }
+  return { plan, problems };
+}
+
+/** Entries for every planned package, with metadata and licence files read from the installed copy. */
+export function npmFromLock(lockText, policy, locate, readDir = readTexts, readPkg = defaultReadPkg) {
+  const { plan, problems } = npmPlan(lockText, policy);
+  const entries = [];
+  const missing = [];
+  for (const p of plan) {
+    const dir = locate(p.name, p.version);
+    const meta = dir ? readPkg(dir) : null;
+    if (!meta) {
+      missing.push(`${p.name}@${p.version}`);
+      continue;
+    }
+    const license = declaredLicense(meta);
+    entries.push({
+      ecosystem: "npm",
+      area: p.area,
+      scope: p.scope,
+      kind: p.kind,
+      source: "npm",
+      integrity: p.integrity,
+      name: p.name,
+      version: p.version,
+      license: license ?? "NOASSERTION",
+      licenseSource: license ? "declared" : "none",
+      homepage: meta.homepage,
+      author: typeof meta.author === "string" ? meta.author : meta.author?.name,
+      dir,
+      ...readDir(dir),
+    });
   }
   if (missing.length) {
     problems.push(`${missing.length} lockfile package(s) are not installed (run mise run licenses:fetch): ${[...new Set(missing)].slice(0, 5).join(", ")}${missing.length > 5 ? ", ..." : ""}`);
@@ -225,8 +258,22 @@ export function collectNpm(root, policy) {
 
 const isProcMacro = (p) => (p?.targets ?? []).some((t) => (t.kind ?? []).includes("proc-macro"));
 
+/** Registry packages of a Cargo.lock: [{name, version, source, checksum}] (path members have no source). */
+export function parseCargoLock(text) {
+  return text
+    .split(/^\[\[package\]\]\n/m)
+    .slice(1)
+    .map((b) => ({
+      name: /^name = "([^"]+)"/m.exec(b)?.[1],
+      version: /^version = "([^"]+)"/m.exec(b)?.[1],
+      source: /^source = "([^"]+)"/m.exec(b)?.[1] ?? "",
+      checksum: /^checksum = "([^"]+)"/m.exec(b)?.[1] ?? "",
+    }))
+    .filter((p) => p.source);
+}
+
 /** Pure: cargo metadata JSON to entries, following normal (runtime) dependency edges from workspace members. */
-export function cargoEntries(meta, area, scope, readDir = readTexts) {
+export function cargoEntries(meta, area, scope, readDir = readTexts, checksums = new Map()) {
   const byId = new Map(meta.packages.map((p) => [p.id, p]));
   const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n]));
   const seen = new Set();
@@ -250,6 +297,7 @@ export function cargoEntries(meta, area, scope, readDir = readTexts) {
       scope,
       kind: "prod",
       source: p.source ?? "path",
+      integrity: checksums.get(`${p.name}@${p.version}`) ?? "",
       name: p.name,
       version: p.version,
       license: p.license ?? "NOASSERTION",
@@ -260,18 +308,25 @@ export function cargoEntries(meta, area, scope, readDir = readTexts) {
     }));
 }
 
-export function collectCargo(root, policy) {
+/** Cheap, tool-free facts about Cargo: manifests, roots outside the policy. Used by the live and snapshot checks. */
+export function cargoSurvey(root, policy) {
   const manifests = git(root, "ls-files", "--", "*Cargo.toml");
   const problems = undeclaredCargoRoots(manifests, policy.cargoRoots).map((m) => `Cargo manifest ${m} is outside every root in policy.cargoRoots`);
+  const cargoManifests = manifests
+    .filter((m) => !/(^|\/)(target|fixtures|node_modules)\//.test(m))
+    .map((m) => ({ path: m, text: readFileSync(join(root, m), "utf8") }));
+  return { problems, cargoManifests };
+}
+
+export function collectCargo(root, policy) {
+  const { problems, cargoManifests } = cargoSurvey(root, policy);
   const entries = Object.entries(policy.cargoRoots).flatMap(([dir, scope]) => {
     const meta = JSON.parse(
       run("cargo", ["metadata", "--locked", "--all-features", "--format-version", "1", "--manifest-path", join(root, dir, "Cargo.toml")], root),
     );
-    return cargoEntries(meta, dir, scope);
+    const sums = new Map(parseCargoLock(readFileSync(join(root, dir, "Cargo.lock"), "utf8")).map((p) => [`${p.name}@${p.version}`, p.checksum]));
+    return cargoEntries(meta, dir, scope, readTexts, sums);
   });
-  const cargoManifests = manifests
-    .filter((m) => !/(^|\/)(target|fixtures|node_modules)\//.test(m))
-    .map((m) => ({ path: m, text: readFileSync(join(root, m), "utf8") }));
   return { entries, problems, cargoManifests };
 }
 
@@ -322,6 +377,65 @@ export function mergeGo(entries) {
   return [...byKey.values()];
 }
 
+/** module@version to its h1 hash from go.sum (module zip hash, not the go.mod one). */
+export function goSumIntegrity(text) {
+  const out = new Map();
+  for (const l of text.split("\n")) {
+    const m = /^(\S+) (\S+) (h1:\S+)$/.exec(l);
+    if (m && !m[2].endsWith("/go.mod")) out.set(`${m[1]}@${m[2]}`, m[3]);
+  }
+  return out;
+}
+
+/** Cheap, tool-free facts about Go: go.mod, a tracked vendor dir, Dockerfiles. */
+export function goSurvey(root) {
+  const dir = join(root, "services/api");
+  const problems = [];
+  const goMods = [{ path: "services/api/go.mod", text: readFileSync(join(dir, "go.mod"), "utf8") }];
+  if (git(root, "ls-files", "--", "services/api/vendor/modules.txt").length) {
+    problems.push("services/api/vendor is tracked: vendored Go modules can hide modifications to MPL-2.0 code");
+  }
+  const dockerfiles = git(root, "ls-files", "--", "*Dockerfile*")
+    .filter((p) => !p.endsWith("ignore"))
+    .map((p) => ({ path: p, text: readFileSync(join(root, p), "utf8") }));
+  return { problems, goMods, dockerfiles };
+}
+
+/**
+ * Third-party modules each cmd/* binary imports, directly or through the module's own packages. Needs only the
+ * go tool and go.mod (no module download): `go list -e` reads the main module's sources. Any change here means
+ * the shipped module set may have changed, so the snapshot fingerprint includes it.
+ */
+export function goImportGraph(root) {
+  const dir = join(root, "services/api");
+  const env = { GOOS: "linux", GOARCH: "amd64", CGO_ENABLED: "0", GOFLAGS: "-mod=readonly", GOPROXY: "off" };
+  const mod = readFileSync(join(dir, "go.mod"), "utf8");
+  const self = /^module\s+(\S+)/m.exec(mod)[1];
+  const required = [...mod.matchAll(/^\s*(?:require\s+)?([^\s()]+\.[^\s()]+)\s+v\S+/gm)].map((m) => m[1]).sort((a, b) => b.length - a.length);
+  const pkgs = new Map();
+  for (const l of run("go", ["list", "-e", "-f", '{{.ImportPath}}\t{{join .Imports " "}}', "./..."], dir, env, true).split("\n").filter(Boolean)) {
+    const [ip, imports = ""] = l.split("\t");
+    pkgs.set(ip, imports.split(" ").filter(Boolean));
+  }
+  const out = {};
+  for (const cmd of [...pkgs.keys()].filter((p) => p.startsWith(`${self}/cmd/`)).sort()) {
+    const seen = new Set();
+    const mods = new Set();
+    const stack = [cmd];
+    while (stack.length) {
+      const p = stack.pop();
+      if (seen.has(p)) continue;
+      seen.add(p);
+      for (const i of pkgs.get(p) ?? []) {
+        if (i.startsWith(`${self}/`) || i === self) stack.push(i);
+        else if (/^[^/]+\.[^/]+\//.test(i) || /^[^/]+\.[^/]+$/.test(i)) mods.add(required.find((r) => i === r || i.startsWith(`${r}/`)) ?? i);
+      }
+    }
+    out[cmd.slice(self.length + 1)] = [...mods].sort();
+  }
+  return out;
+}
+
 export function collectGo(root, policy) {
   const dir = join(root, "services/api");
   // Fixed target so the list does not depend on the developer's OS: the API ships as a linux binary.
@@ -369,13 +483,10 @@ export function collectGo(root, policy) {
     licenseTexts: [{ file: "LICENSE", text: readFileSync(join(root, "licenses/go-standard-library.LICENSE"), "utf8") }],
     notices: [],
   });
-  const goMods = [{ path: "services/api/go.mod", text: readFileSync(join(dir, "go.mod"), "utf8") }];
-  const vendored = git(root, "ls-files", "--", "services/api/vendor/modules.txt");
-  if (vendored.length) problems.push("services/api/vendor is tracked: vendored Go modules can hide modifications to MPL-2.0 code");
-  const dockerfiles = git(root, "ls-files", "--", "*Dockerfile*")
-    .filter((p) => !p.endsWith("ignore"))
-    .map((p) => ({ path: p, text: readFileSync(join(root, p), "utf8") }));
-  return { entries, problems, goMods, dockerfiles };
+  const survey = goSurvey(root);
+  const sums = goSumIntegrity(readFileSync(join(dir, "go.sum"), "utf8"));
+  for (const e of entries) e.integrity = sums.get(`${e.name}@${e.version}`) ?? "";
+  return { entries, problems: [...problems, ...survey.problems], goMods: survey.goMods, dockerfiles: survey.dockerfiles };
 }
 
 // ---------- grammars ----------
@@ -406,9 +517,8 @@ function walk(dir, out = []) {
   return out;
 }
 
-export async function collectGrammarInputs(root, npmEntriesList, policy) {
-  const clientEntries = npmEntriesList.filter((e) => e.scope === "client");
-  const packages = [...new Set(clientEntries.map((e) => e.name))];
+/** Imports of grammar packages and grammar files in the client sources (cheap text scan). */
+export function scanClientSources(root) {
   const src = join(root, "apps/client/src");
   const files = existsSync(src) ? walk(src) : [];
   const imports = new Set();
@@ -419,17 +529,25 @@ export async function collectGrammarInputs(root, npmEntriesList, policy) {
   const grammarFiles = [...files, ...(existsSync(pub) ? walk(pub) : [])]
     .filter((f) => /\.(tmLanguage|tmlanguage)(\.json)?$/.test(f))
     .map((f) => f.slice(root.length + 1));
+  return { imports: [...imports].sort(), grammarFiles };
+}
+
+export async function collectGrammarInputs(root, npmEntriesList) {
+  const clientEntries = npmEntriesList.filter((e) => e.scope === "client");
+  const packages = [...new Set(clientEntries.map((e) => e.name))];
   const tm = clientEntries.find((e) => e.name === "tm-grammars");
   const meta = tm?.dir ? await readGrammarMeta(tm.dir) : null;
-  return deriveGrammars({ packages, imports: [...imports].sort(), meta, grammarFiles });
+  return { packages, meta, ...scanClientSources(root) };
 }
 
 export async function collectAll(root = resolve("."), policy) {
   const npm = collectNpm(root, policy);
   const cargo = collectCargo(root, policy);
   const go = collectGo(root, policy);
-  const grammars = await collectGrammarInputs(root, npm.entries, policy);
+  const grammarInputs = await collectGrammarInputs(root, npm.entries);
+  const grammars = deriveGrammars(grammarInputs);
   return {
+    grammarInputs,
     inventory: [...npm.entries, ...cargo.entries, ...go.entries],
     problems: [...npm.problems, ...cargo.problems, ...go.problems, ...grammars.errors],
     derivedGrammars: grammars.grammars,

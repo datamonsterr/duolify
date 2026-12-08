@@ -2,8 +2,9 @@
 // Usage:
 //   node scripts/licenses/cli.mjs fetch [--force]    install every platform variant of the pnpm lockfile
 //                                                    (--force relinks an existing node_modules that lacks them)
-//   node scripts/licenses/cli.mjs check              licence + grammar + MPL integrity policy over the real lockfiles
-//   node scripts/licenses/cli.mjs notices [--check]  write (or verify) apps/client/public/open-source-notices.html
+//   node scripts/licenses/cli.mjs inventory          (local) read every package on disk, write licenses/inventory.json + texts/blobs.json
+//   node scripts/licenses/cli.mjs check [--live]     verify the snapshot against the lockfiles, then apply the policy (--live: read disk)
+//   node scripts/licenses/cli.mjs notices [--check]  write (or verify) apps/client/public/open-source-notices.html from the snapshot
 // Test hook: --world <file.json> reads a prepared world instead of running the collectors. A world is
 // { inventory, problems?, derivedGrammars?, cargoManifests?, goMods?, dockerfiles? }, or just an inventory array.
 import { execFileSync } from "node:child_process";
@@ -11,6 +12,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } fr
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { collectAll, lockPlatforms } from "./collect.mjs";
+import { buildSnapshot, worldFromSnapshot, writeSnapshot } from "./snapshot.mjs";
 import { checkDockerGoInstalls, checkGrammars, checkInventory, checkMplIntegrity, renderNotices } from "./lib.mjs";
 
 export const NOTICES_PATH = "apps/client/public/open-source-notices.html";
@@ -24,7 +26,8 @@ function normaliseWorld(w) {
 
 async function loadWorld(root, policy, args) {
   const i = args.indexOf("--world");
-  return normaliseWorld(i >= 0 ? JSON.parse(readFileSync(args[i + 1], "utf8")) : await collectAll(root, policy));
+  if (i >= 0) return normaliseWorld(JSON.parse(readFileSync(args[i + 1], "utf8")));
+  return normaliseWorld(args.includes("--live") ? await collectAll(root, policy) : worldFromSnapshot(root, policy));
 }
 
 export function canonicalTexts(root) {
@@ -75,6 +78,18 @@ export async function main(argv, root = resolve(process.env.LICENSES_ROOT ?? "."
     });
     return 0;
   }
+  if (cmd === "inventory") {
+    const world = normaliseWorld(await collectAll(root, policy));
+    if (world.problems.length) {
+      console.error(`cannot write the snapshot:\n${world.problems.map((p) => `  ${p}`).join("\n")}`);
+      return 1;
+    }
+    writeSnapshot(root, buildSnapshot(world, root, policy));
+    console.log(`wrote licenses/inventory.json (${world.inventory.length} entries)`);
+    const { failed, text } = runCheck(world, policy, grammars);
+    console.log(text);
+    return failed ? 1 : 0;
+  }
   if (cmd === "check") {
     const { failed, text } = runCheck(await loadWorld(root, policy, args), policy, grammars);
     console.log(text);
@@ -101,7 +116,7 @@ export async function main(argv, root = resolve(process.env.LICENSES_ROOT ?? "."
     console.log(`wrote ${NOTICES_PATH} (${page.length} bytes)`);
     return 0;
   }
-  console.error("usage: cli.mjs fetch | check | notices [--check] [--world file]");
+  console.error("usage: cli.mjs fetch | inventory | check [--live] | notices [--check] [--world file]");
   return 2;
 }
 

@@ -1,6 +1,7 @@
 # Third-party licence policy and open-source notices (openspec/changes/course-studio, task 1.10).
 # Policy: licenses/policy.json, licenses/grammars.json. Docs: docs/licenses.md.
-# The collectors read lockfile-resolved packages from disk: run licenses:fetch first on a clean checkout.
+# CI runs only test, lint, check and notices-check (cheap: no package install). After a lockfile or import change,
+# run licenses:fetch, licenses:inventory and licenses:notices locally and commit licenses/ and the notices page.
 
 ["licenses:test"]
 description = "Unit tests for the licence checker and notices generator (fixtures with GPL and clean package sets)"
@@ -19,12 +20,16 @@ run = [
   "go mod download -C services/api",
 ]
 
+["licenses:inventory"]
+description = "Regenerate licenses/inventory.json and licenses/texts/blobs.json from the packages on disk (run licenses:fetch first; commit the result)"
+run = "node scripts/licenses/cli.mjs inventory"
+
 ["licenses:check"]
-description = "Fail on any shipped dependency or grammar that is not on the licence allowlist (GPL, AGPL, LGPL, unknown)"
+description = "Verify the committed inventory matches the lockfiles (no install needed), then fail on any GPL, AGPL, LGPL or unknown licence, grammar or MPL integrity problem"
 run = "node scripts/licenses/cli.mjs check"
 
 ["licenses:notices"]
-description = "Regenerate apps/client/public/open-source-notices.html from the lockfiles"
+description = "Regenerate apps/client/public/open-source-notices.html from the committed inventory"
 run = "node scripts/licenses/cli.mjs notices"
 
 ["licenses:notices-check"]
