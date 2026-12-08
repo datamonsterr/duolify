@@ -3,7 +3,7 @@ mod support;
 use std::{collections::BTreeMap, fs, path::Path};
 
 use engine_studio::compile;
-use serde_json::Value;
+use serde_json::{Value, json};
 use support::{course, registry, root};
 
 #[test]
@@ -83,4 +83,42 @@ fn unresolved_reference_refuses_output_with_json_pointer() {
             issue.code == "id.unknown" && issue.path == "/lessons/0/scenes/0/layout"
         })
     );
+}
+
+#[test]
+fn compiler_refuses_documents_beyond_publication_limits() {
+    let mut too_many = course();
+    let scene = too_many["lessons"][0]["scenes"][0].clone();
+    too_many["lessons"][0]["scenes"] = Value::Array(
+        (0..101)
+            .map(|index| {
+                let mut scene = scene.clone();
+                scene["id"] = format!("scene-{index}").into();
+                scene
+            })
+            .collect(),
+    );
+    let mut too_long = course();
+    too_long["lessons"][0]["scenes"][0]["script"] = Value::Array(
+        (1..=48).map(|index| json!({"id": format!("d{index}"), "speaker": "moss", "text": "字".repeat(200)})).collect(),
+    );
+    for (document, code, path) in [
+        (too_many, "manifest.too_many_slides", "/lessons/0/scenes"),
+        (
+            too_long,
+            "manifest.narration_too_long",
+            "/lessons/0/scenes/0/script",
+        ),
+    ] {
+        assert!(engine_studio::validate(&document, registry()).is_empty());
+        let error = compile(&document, registry())
+            .err()
+            .expect("unpublishable document compiled");
+        assert!(
+            error
+                .issues
+                .iter()
+                .any(|issue| issue.code == code && issue.path == path)
+        );
+    }
 }
