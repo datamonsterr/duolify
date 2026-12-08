@@ -50,6 +50,7 @@ Only Kestin 2025 and Bastani 2025 were checked this session, from search results
 | D7 | Teach it back: optional at the Lesson end, at most 2 Character questions, then a rubric summary from the grader. It uses the Cast persona style only (existing persona boundary). Platform-paid, at most 1 per Lesson. |
 | D8 | Timeline contract: at most 24 steps; targets must be ids present in the Slide; `dur` 100 to 4000 ms; `at` within `duration_ms`, or `{cue: word_index}` resolved by the player from alignment (fallback: proportional position in the narration text). `prefers-reduced-motion` turns every effect into an instant end state. |
 | D9 | The runtime is app code injected before the Slide markup, like `motionBridge`. It creates WAAPI animations with `fill: both` so the bridge's seek and pause stay authoritative. |
+| D10 | Interaction cards (`guess_first`, `explain_why`, `free_recall`) are generated in a separate post-acceptance pass after the Lesson is accepted (`lesson_interactions` task on the `"chat"` route, strict schema, temperature 0, one repair attempt), rather than inside the Lesson generation prompt (inline generation dropped `lesson_slides` live pass rate on Z.ai `glm-5.3-flash` from 13/13 to 12–15/16). The pass runs outside the learner's charged envelope (platform-absorbed, no credit price change) and fails open to delivering the Lesson with no cards on any provider error, timeout, missing promotion, or invalid output after repair, recording a structured log and `interaction_cards_unavailable` with a closed reason enum. |
 
 ## 3. Data
 
