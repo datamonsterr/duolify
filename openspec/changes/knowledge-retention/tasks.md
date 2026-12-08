@@ -28,7 +28,7 @@ Each group is one ticket and one PR. TDD order: e2e, integration, unit, code. De
 - [x] 4.2 Engine tutor policy, deterministic answer check, one regeneration within the quote, checked hint template and style-only Teach it back persona (#454).
 - [x] 4.3 The API sends unanswered test and retry question IDs and correct choice text on the private Engine hop (#454). Review coverage remains part of the Review implementation.
 - [x] 4.4 Lesson-end Teach it back entry, text-free analytics and seven critical repository mock eval cases (#454).
-- [ ] 4.5 Publish the seven KR-4 cases to the pinned Hugging Face dataset when write access is available.
+- [x] 4.5 Publish the seven KR-4 cases to the pinned Hugging Face dataset when write access is available. Published as `kr-4-recorded.jsonl` on the `datamonsterr/duolify-golden` main branch (commit a8498df); they are recorded mock cases that `engine:eval` runs from `evals/fixtures/golden.sample.jsonl`, so they stay out of the live `golden.jsonl` pin.
 
 ## 5. Teaching core additions (engine; KR-5)
 
