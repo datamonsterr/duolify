@@ -17,7 +17,6 @@ pub(crate) struct Renderer<'a> {
     cast: &'a [CastMember],
     asset_origin: &'a str,
     formula: Option<FormulaEngine>,
-    font_assets: Option<FontAssets>,
 }
 
 pub(crate) struct RenderedSlide {
@@ -36,7 +35,6 @@ impl<'a> Renderer<'a> {
             cast,
             asset_origin,
             formula: None,
-            font_assets: None,
         }
     }
 
@@ -253,11 +251,9 @@ impl<'a> Renderer<'a> {
         body.push_str("</main>");
         let mut assets = Vec::new();
         if has_formula {
-            let fonts = self
-                .font_assets
-                .get_or_insert_with(|| FontAssets::new(self.asset_origin));
+            let fonts = FontAssets::new(self.asset_origin, &body);
             styles.push_str(&fonts.css);
-            assets.clone_from(&fonts.files);
+            assets = fonts.files;
         }
         Ok(RenderedSlide {
             html: format!(
@@ -464,7 +460,10 @@ fn chart(
                     (base, point - 8.0 - series_index as f64 * 16.0)
                 }
             };
-            write!(body, r#"<text x="{x:.2}" y="{label_y:.2}" text-anchor="middle" fill="currentColor" font-size="13">{value}</text>"#).unwrap();
+            let label = format!("{value:.2}");
+            let label = label.trim_end_matches('0').trim_end_matches('.');
+            let label = if label == "-0" { "0" } else { label };
+            write!(body, r#"<text x="{x:.2}" y="{label_y:.2}" text-anchor="middle" fill="currentColor" font-size="13">{label}</text>"#).unwrap();
         }
     }
     body.push_str("</svg><div class=\"legend\">");

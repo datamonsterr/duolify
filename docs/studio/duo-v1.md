@@ -31,6 +31,9 @@ Mark a formula term with `\term{name}{body}` and refer to it as `term:name` in a
 
 A timeline step has `at`, `target` and `animation`. Set `at` to milliseconds (0–60000) or `d<n>.start`, `d<n>.end`, `d<n>.word:<word>`. The compiler joins the dialog with spaces and resolves cue indexes in that narration. `start` and `end` use the first and last word of the dialog line. Word matching is case-insensitive. If the word is missing, the compiler uses the line start and reports `cue.unresolved`. Set `target` to an element id or a term id. Set `animation` to a pinned allowed preset providing the KR-1 effect and duration. The 24-step budget includes authored steps, one outgoing transition, one step per revealed body row or column, one reveal per formula state, one exit per replaced state, and the optional term highlight.
 
+In M1, table row and column reveals are spaced proportionally across the scene
+duration. Their timing uses the scene clock independently of word cues.
+
 ## Compile a Course
 
 Run from the repository checkout. Supply an empty or new output directory.
@@ -44,7 +47,8 @@ uses the pinned repository registry and design tokens. The default origin is
 `https://assets.example.test`. Set `--asset-origin` to the canonical HTTPS
 origin used for slide assets, or a loopback HTTP origin for local development.
 Formula HTML includes inline KaTeX CSS and uses content-addressed WOFF2 assets
-from that origin. Compilation does not contact the origin.
+from that origin. Each formula slide links only the font families its rendered
+formulas use. Compilation does not contact the origin.
 
 | Bundle path | Contents |
 | --- | --- |

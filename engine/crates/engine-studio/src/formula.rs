@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, sync::LazyLock};
 
 use regex::{Captures, Regex};
 use rquickjs::{CatchResultExt, Context, Function, Runtime};
-use scraper::Html;
+use scraper::{Html, Selector};
 use serde::Deserialize;
 
 use crate::{Term, compile::sha256, registry::is_slug};
@@ -42,6 +42,10 @@ const FONTS: &[(&str, &[u8])] = fonts![
 static FONT_SRC: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"src:url\(fonts/([\w-]+\.woff2)\)[^}]*").expect("KaTeX pinned font CSS")
 });
+static FONT_RULE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"([^{}]+)\{[^{}]*\bfont(?:-family)?:[^;{}]*?\b(KaTeX_\w+)[^{}]*\}")
+        .expect("KaTeX pinned font rules")
+});
 static ENTITIES: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"&(?:amp|gt|quot|#x27|lt);").expect("KaTeX escape syntax"));
 static TERM: LazyLock<Regex> = LazyLock::new(|| {
@@ -59,18 +63,42 @@ pub(crate) struct FontAssets {
 }
 
 impl FontAssets {
-    pub(crate) fn new(origin: &str) -> Self {
+    pub(crate) fn new(origin: &str, body: &str) -> Self {
+        let fragment = Html::parse_fragment(body);
+        let families: BTreeSet<_> = FONT_RULE
+            .captures_iter(KATEX_CSS)
+            .filter_map(|rule| {
+                let selector = rule.get(1).unwrap().as_str().trim();
+                if selector == "@font-face" {
+                    return None;
+                }
+                let selector = Selector::parse(selector).expect("KaTeX pinned font selector");
+                fragment.select(&selector).next()?;
+                Some(rule.get(2).unwrap().as_str())
+            })
+            .collect();
         let mut files = Vec::new();
-        let css = FONT_SRC
-            .replace_all(KATEX_CSS, |captures: &Captures| {
-                let (_, bytes) = FONTS
-                    .iter()
-                    .find(|(name, _)| *name == &captures[1])
-                    .expect("pinned font");
-                let key = format!("lessons/studio/fonts/{}.woff2", sha256(bytes));
-                let css = format!(r#"src:url("{origin}/{key}") format("woff2")"#);
-                files.push((key, *bytes));
-                css
+        let css = FONT_RULE
+            .replace_all(KATEX_CSS, |rule: &Captures| {
+                let css = rule.get(0).unwrap().as_str();
+                if rule[1].trim() != "@font-face" {
+                    return css.to_owned();
+                }
+                if !families.contains(&rule[2]) {
+                    return String::new();
+                }
+                FONT_SRC
+                    .replace(css, |captures: &Captures| {
+                        let (_, bytes) = FONTS
+                            .iter()
+                            .find(|(name, _)| *name == &captures[1])
+                            .expect("pinned font");
+                        let key = format!("lessons/studio/fonts/{}.woff2", sha256(bytes));
+                        let css = format!(r#"src:url("{origin}/{key}") format("woff2")"#);
+                        files.push((key, *bytes));
+                        css
+                    })
+                    .into_owned()
             })
             .into_owned();
         Self { css, files }
