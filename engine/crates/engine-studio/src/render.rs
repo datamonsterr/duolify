@@ -66,7 +66,7 @@ impl<'a> Renderer<'a> {
 
         let mut body = format!(r#"<main id="root" data-background="{}">"#, background.id);
         let mut has_formula = false;
-        let mut terms = scene
+        let mut terms: BTreeSet<_> = scene
             .elements
             .iter()
             .filter_map(|element| {
