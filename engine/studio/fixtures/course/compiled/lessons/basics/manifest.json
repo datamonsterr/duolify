@@ -1,0 +1,101 @@
+{
+  "asset_origin": "https://assets.example.test",
+  "course_id": "interest",
+  "lesson_id": "basics",
+  "slides": [
+    {
+      "asset_sha256": {},
+      "assets": [],
+      "checkpoints": [],
+      "duration_ms": 12000,
+      "html_sha256": "76d21e0e8f6471427eaf270cafb89e38f3b4f39d30b43965bc0e55eb79a8019c",
+      "html_url": "/v1/lessons/basics/slides/open",
+      "narration_status": "disabled",
+      "narration_text": "Start with the same balance.",
+      "slide_id": "open",
+      "timeline": [
+        {
+          "at": 0,
+          "dur": 250,
+          "effect": "reveal",
+          "target": "guide"
+        },
+        {
+          "at": 11650,
+          "dur": 350,
+          "effect": "fade_out",
+          "target": "root"
+        }
+      ]
+    },
+    {
+      "asset_sha256": {},
+      "assets": [],
+      "checkpoints": [],
+      "duration_ms": 12000,
+      "html_sha256": "e23214c92976d61db671db1ea822e66af4368fc71bc574d6dbd147455a8e531d",
+      "html_url": "/v1/lessons/basics/slides/define",
+      "narration_status": "disabled",
+      "narration_text": "Interest grows a balance.",
+      "slide_id": "define",
+      "timeline": [
+        {
+          "at": {
+            "cue": 0
+          },
+          "dur": 400,
+          "effect": "slide_in",
+          "target": "definition"
+        },
+        {
+          "at": {
+            "cue": 3
+          },
+          "dur": 800,
+          "effect": "typewriter",
+          "target": "tip"
+        }
+      ]
+    },
+    {
+      "asset_sha256": {},
+      "assets": [],
+      "checkpoints": [
+        {
+          "at_ms": 12000,
+          "id": "balances-check"
+        }
+      ],
+      "duration_ms": 12000,
+      "html_sha256": "f70c0defe30613ae5e0715fbb8ccc57583a6c0c5626f39a7e5e7871380ef4c20",
+      "html_url": "/v1/lessons/basics/slides/compare",
+      "narration_status": "disabled",
+      "narration_text": "Read the balances from left to right. Compare compound interest with simple interest.",
+      "slide_id": "compare",
+      "timeline": [
+        {
+          "at": {
+            "cue": 8
+          },
+          "dur": 300,
+          "effect": "highlight",
+          "target": "balances"
+        }
+      ]
+    },
+    {
+      "asset_sha256": {},
+      "assets": [],
+      "checkpoints": [],
+      "duration_ms": 12000,
+      "html_sha256": "9898c90405fa8e21adcefb19459141e23683b60fd16bf7868d9baab0f6088afb",
+      "html_url": "/v1/lessons/basics/slides/trend",
+      "narration_status": "disabled",
+      "narration_text": "Read the balances from left to right. Compare compound interest with simple interest.",
+      "slide_id": "trend",
+      "timeline": []
+    }
+  ],
+  "title": "Two ways to earn interest",
+  "version": 1
+}

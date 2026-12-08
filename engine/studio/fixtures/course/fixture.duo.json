@@ -426,15 +426,9 @@
               "region": "main",
               "preset": "widget:formula-steps@1",
               "latex": [
-                "A = P(1 + r)^t",
+                "\\term{amount}{A} = P(1 + r)^t",
                 "A = 100 \\cdot 1.1^2",
                 "A = 121"
-              ],
-              "terms": [
-                {
-                  "id": "term:amount",
-                  "latex": "A"
-                }
               ],
               "highlight": "term:amount"
             }

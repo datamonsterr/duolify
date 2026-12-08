@@ -74,7 +74,8 @@ test("plays, pauses, seeks and ends a compiled slide", async ({ page }) => {
     addEventListener("message", (event) => {
       if (
         event.data?.type === "ended" &&
-        event.source === document.querySelector("iframe")?.contentWindow
+        event.source ===
+          document.querySelector('iframe[title^="Slide "]')?.contentWindow
       )
         document.documentElement.dataset.studioSlideEnded = "true";
     });

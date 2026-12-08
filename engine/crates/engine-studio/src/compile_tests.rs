@@ -86,6 +86,7 @@ fn formulas_reject_disallowed_commands_and_strict_parse_errors() {
         (r"\href{somewhere}{x}", "formula.command_not_allowed"),
         (r"\htmlId{term-x}{x}", "formula.command_not_allowed"),
         (r"\frac{1}", "formula.parse"),
+        ("你", "formula.parse"),
     ] {
         let (mut document, registry) = inputs();
         document["lessons"][1]["scenes"][0]["elements"][1]["latex"] = latex.into();
@@ -99,6 +100,45 @@ fn formulas_reject_disallowed_commands_and_strict_parse_errors() {
             "{error:?}"
         );
     }
+}
+
+#[test]
+fn formula_states_target_the_term_and_fit_the_player_timeline() {
+    let (document, registry) = inputs();
+    let output = compile(&document, &registry).unwrap();
+    let manifest: Value =
+        serde_json::from_slice(&output.files["lessons/practice/manifest.json"]).unwrap();
+    let slide = &manifest["slides"][1];
+    let reveal_times: Vec<_> = slide["timeline"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|step| step["effect"] == "reveal")
+        .map(|step| step["at"].as_u64().unwrap())
+        .collect();
+    assert_eq!(reveal_times, [0, 4000, 8000]);
+    assert!(
+        slide["timeline"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|step| step["effect"] == "highlight" && step["target"] == "term-amount")
+    );
+    let key = format!(
+        "lessons/studio/html/{}.html",
+        slide["html_sha256"].as_str().unwrap()
+    );
+    let html = std::str::from_utf8(&output.files[&key]).unwrap();
+    assert_eq!(html.matches("id=\"term-amount\"").count(), 1);
+    assert!(html.contains("aria-label=\"A equals"));
+    assert!(!html.contains("<math"));
+    assert_eq!(
+        output.report.lessons[1].analytics_payload(17),
+        json!({
+            "course_id":"interest", "lesson_id":"practice", "scene_count":3,
+            "schema_version":1, "registry_version":1, "duration_ms":17,
+        })
+    );
 }
 
 #[test]

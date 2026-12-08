@@ -1,0 +1,647 @@
+use std::{collections::BTreeSet, fmt::Write};
+
+use engine_core::lessontest::timeline::Effect;
+use serde_json::{Value, json};
+
+use crate::{
+    Axis, CastMember, Cell, ChartType, Element, Expression, Issue, RegionBox, Registry, Reveal,
+    Scene, Series, StyleLock, Term, TextRole,
+    formula::{FontAssets, FormulaEngine},
+    timeline::MotionStep,
+};
+
+const STYLES: &str = include_str!("slide.css");
+
+pub(crate) struct Renderer<'a> {
+    registry: &'a Registry,
+    cast: &'a [CastMember],
+    asset_origin: &'a str,
+    formula: Option<FormulaEngine>,
+    font_assets: Option<FontAssets>,
+}
+
+pub(crate) struct RenderedSlide {
+    pub(crate) html: String,
+    pub(crate) assets: Vec<(String, &'static [u8])>,
+}
+
+impl<'a> Renderer<'a> {
+    pub(crate) fn new(
+        registry: &'a Registry,
+        cast: &'a [CastMember],
+        asset_origin: &'a str,
+    ) -> Self {
+        Self {
+            registry,
+            cast,
+            asset_origin,
+            formula: None,
+            font_assets: None,
+        }
+    }
+
+    pub(crate) fn render(
+        &mut self,
+        scene: &Scene,
+        lock: &StyleLock,
+        path: &str,
+        duration: u32,
+        steps: &mut Vec<MotionStep>,
+    ) -> Result<RenderedSlide, Issue> {
+        let mut styles = String::from(STYLES);
+        self.theme(lock, path, &mut styles)?;
+        let layout = self.registry.get(&scene.layout).expect("validated layout");
+        let background = self
+            .registry
+            .get(&scene.background)
+            .expect("validated background");
+        for (name, region) in &layout.regions {
+            layout_rule(&mut styles, name, &region.desktop, 1280, 720);
+        }
+        styles.push_str("@media(max-width:600px){");
+        for (name, region) in &layout.regions {
+            layout_rule(&mut styles, name, &region.phone, 360, 640);
+        }
+        styles.push('}');
+
+        let mut body = format!(r#"<main id="root" data-background="{}">"#, background.id);
+        let mut has_formula = false;
+        let mut terms = scene
+            .elements
+            .iter()
+            .filter_map(|element| {
+                element
+                    .placement()
+                    .0
+                    .strip_prefix("term-")
+                    .map(str::to_owned)
+            })
+            .collect();
+        for (index, element) in scene.elements.iter().enumerate() {
+            let (id, region) = element.placement();
+            let node_path = format!("{path}/elements/{index}");
+            if id == "root" {
+                return Err(Issue::error(
+                    "id.reserved",
+                    format!("{node_path}/id"),
+                    "The player reserves the root element id",
+                    Value::Null,
+                ));
+            }
+            let attrs = format!(r#"id="{id}" data-region="{region}""#);
+            match element {
+                Element::Text { role, text, .. } => {
+                    let (tag, class) = match role {
+                        TextRole::Title => ("h1", "title"),
+                        TextRole::Body => ("p", "body"),
+                        TextRole::Caption => ("p", "caption"),
+                        TextRole::Callout => ("aside", "callout"),
+                    };
+                    write!(body, r#"<{tag} {attrs} class="{class}">{text}</{tag}>"#).unwrap();
+                }
+                Element::Chart {
+                    chart_type,
+                    title,
+                    x_axis,
+                    y_axis,
+                    series,
+                    legend,
+                    ..
+                } => {
+                    chart(
+                        &mut body,
+                        &attrs,
+                        *chart_type,
+                        title,
+                        [x_axis, y_axis],
+                        series,
+                        legend,
+                    );
+                }
+                Element::Character {
+                    member, expression, ..
+                } => {
+                    let preset = self
+                        .cast
+                        .iter()
+                        .find(|cast| cast.id == *member)
+                        .expect("validated cast");
+                    character(&mut body, &attrs, &preset.character, *expression);
+                }
+                Element::Table {
+                    columns,
+                    rows,
+                    highlight,
+                    reveal,
+                    ..
+                } => {
+                    let headers: Vec<_> = columns.iter().map(String::as_str).collect();
+                    let rows: Vec<Vec<_>> = rows
+                        .iter()
+                        .map(|row| row.iter().map(String::as_str).collect())
+                        .collect();
+                    let mut table = Table {
+                        attrs: &attrs,
+                        id,
+                        headers: &headers,
+                        rows: &rows,
+                        highlight,
+                        steps,
+                        duration,
+                    };
+                    table.render(&mut body, *reveal);
+                }
+                Element::TableCompare { a, b, criteria, .. } => {
+                    let rows: Vec<_> = criteria
+                        .iter()
+                        .map(|row| vec![row.label.as_str(), row.a.as_str(), row.b.as_str()])
+                        .collect();
+                    Table {
+                        attrs: &attrs,
+                        id,
+                        headers: &["Criterion", a, b],
+                        rows: &rows,
+                        highlight: &[],
+                        steps,
+                        duration,
+                    }
+                    .render(&mut body, Reveal::All);
+                }
+                Element::Formula {
+                    latex,
+                    terms: declared,
+                    ..
+                } => {
+                    has_formula = true;
+                    let region = &layout.regions[region];
+                    let engine = self
+                        .formula()
+                        .map_err(|error| formula_error(&format!("{node_path}/latex"), error))?;
+                    let formula = engine
+                        .render(latex, declared)
+                        .map_err(|error| formula_error(&format!("{node_path}/latex"), error))?;
+                    check_width(
+                        formula.width_em,
+                        region.desktop.width,
+                        region.phone.width,
+                        &format!("{node_path}/latex"),
+                    )?;
+                    for term in &formula.terms {
+                        if !terms.insert(term.clone()) {
+                            return Err(formula_error(
+                                &format!("{node_path}/latex"),
+                                "Duplicate term id in the slide",
+                            ));
+                        }
+                    }
+                    write!(
+                        body,
+                        r#"<div {attrs} class="formula">{}</div>"#,
+                        formula.html
+                    )
+                    .unwrap();
+                }
+                Element::FormulaSteps {
+                    latex,
+                    terms: declared,
+                    highlight,
+                    ..
+                } => {
+                    has_formula = true;
+                    let region = &layout.regions[region];
+                    let engine = self
+                        .formula()
+                        .map_err(|error| formula_error(&format!("{node_path}/latex"), error))?;
+                    let widths = [region.desktop.width, region.phone.width];
+                    let mut states = FormulaStates {
+                        id,
+                        declared,
+                        highlight: highlight.as_deref(),
+                        widths,
+                        node_path: &node_path,
+                        duration,
+                        terms: &mut terms,
+                        steps,
+                    };
+                    write!(body, r#"<div {attrs} class="formula">"#).unwrap();
+                    states.render(engine, latex, &mut body)?;
+                    body.push_str("</div>");
+                }
+            }
+        }
+        if let Some(motion) = scene
+            .transition_out
+            .as_ref()
+            .and_then(|id| self.registry.get(id))
+            .and_then(|preset| preset.motion.as_ref())
+        {
+            let target = if matches!(motion.effect, Effect::Reveal) {
+                body.push_str(
+                    r#"<div id="__transition" class="transition" aria-hidden="true"></div>"#,
+                );
+                "__transition"
+            } else {
+                "root"
+            };
+            steps.push(MotionStep::timed(
+                duration.saturating_sub(motion.dur),
+                target,
+                motion.effect,
+                motion.dur,
+            ));
+        }
+        body.push_str("</main>");
+        let mut assets = Vec::new();
+        if has_formula {
+            let fonts = self
+                .font_assets
+                .get_or_insert_with(|| FontAssets::new(self.asset_origin));
+            styles.push_str(&fonts.css);
+            assets.clone_from(&fonts.files);
+        }
+        Ok(RenderedSlide {
+            html: format!(
+                "<!doctype html><html><head><meta charset=\"utf-8\"><style>{styles}</style></head><body>{body}</body></html>\n"
+            ),
+            assets,
+        })
+    }
+
+    fn formula(&mut self) -> Result<&FormulaEngine, String> {
+        if self.formula.is_none() {
+            self.formula = Some(FormulaEngine::new()?);
+        }
+        Ok(self.formula.as_ref().expect("initialized formula engine"))
+    }
+
+    fn theme(&self, lock: &StyleLock, path: &str, styles: &mut String) -> Result<(), Issue> {
+        let token_issue = || {
+            Issue::error(
+                "theme.token_invalid",
+                path,
+                "The registry theme has an invalid design token value",
+                Value::Null,
+            )
+        };
+        let palette = self
+            .registry
+            .get(&lock.theme)
+            .and_then(|preset| preset.palette.as_ref())
+            .unwrap_or(&lock.palette);
+        let mode = palette
+            .canvas
+            .strip_suffix(".canvas")
+            .ok_or_else(token_issue)?;
+        styles.push_str("#root{");
+        for (name, token) in [
+            ("canvas", palette.canvas.clone()),
+            ("ink", palette.ink.clone()),
+            ("surface", format!("{mode}.surface")),
+            ("series-0", format!("{mode}.primary")),
+            ("series-1", format!("{mode}.secondary")),
+            ("series-2", format!("{mode}.accent")),
+            ("series-3", format!("{mode}.danger")),
+        ] {
+            let color = self
+                .registry
+                .token(&token, "color")
+                .and_then(|value| value["hex"].as_str())
+                .filter(|value| {
+                    value.len() == 7
+                        && value.starts_with('#')
+                        && value[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
+                })
+                .ok_or_else(token_issue)?;
+            write!(styles, "--{name}:{color};").unwrap();
+        }
+        for (name, token) in [("title", &lock.fonts.title), ("body", &lock.fonts.body)] {
+            let font = self
+                .registry
+                .token(token, "fontFamily")
+                .and_then(Value::as_array)
+                .ok_or_else(token_issue)?;
+            write!(styles, "--{name}-font:").unwrap();
+            for (index, family) in font.iter().enumerate() {
+                let family = family
+                    .as_str()
+                    .filter(|value| {
+                        !value.is_empty()
+                            && value
+                                .bytes()
+                                .all(|byte| byte.is_ascii_alphanumeric() || b" -".contains(&byte))
+                    })
+                    .ok_or_else(token_issue)?;
+                if index > 0 {
+                    styles.push(',');
+                }
+                styles.push_str(family);
+            }
+            styles.push(';');
+        }
+        styles.push('}');
+        Ok(())
+    }
+}
+
+fn layout_rule(styles: &mut String, name: &str, region: &RegionBox, width: u32, height: u32) {
+    let percent = |value, full| f64::from(value) * 100.0 / f64::from(full);
+    write!(
+        styles,
+        "#root>[data-region='{name}']{{left:{:.5}%;top:{:.5}%;width:{:.5}%;height:{:.5}%}}",
+        percent(region.x, width),
+        percent(region.y, height),
+        percent(region.width, width),
+        percent(region.height, height)
+    )
+    .unwrap();
+}
+
+fn character(body: &mut String, attrs: &str, preset: &str, expression: Expression) {
+    let rig = match (preset, expression) {
+        ("char:moss@1", Expression::Idle) => {
+            include_str!("../../../../docs/design/characters/default-cast/moss-idle.svg")
+        }
+        ("char:moss@1", Expression::Happy) => {
+            include_str!("../../../../docs/design/characters/default-cast/moss-happy.svg")
+        }
+        ("char:moss@1", Expression::Sad) => {
+            include_str!("../../../../docs/design/characters/default-cast/moss-sad.svg")
+        }
+        ("char:moss@1", Expression::Thinking) => {
+            include_str!("../../../../docs/design/characters/default-cast/moss-thinking.svg")
+        }
+        ("char:moss@1", Expression::Celebrate) => {
+            include_str!("../../../../docs/design/characters/default-cast/moss-celebrate.svg")
+        }
+        _ => "",
+    };
+    let label = if rig.is_empty() { "Character" } else { "Moss" };
+    let rig = rig
+        .trim()
+        .replace(r#" xmlns="http://www.w3.org/2000/svg""#, "");
+    write!(
+        body,
+        r#"<div {attrs} class="character" role="img" aria-label="{label}">{rig}</div>"#
+    )
+    .unwrap();
+}
+
+fn chart(
+    body: &mut String,
+    attrs: &str,
+    kind: ChartType,
+    title: &str,
+    axes: [&Axis; 2],
+    series: &[Series],
+    legend: &[String],
+) {
+    let [x_axis, y_axis] = axes;
+    write!(body, r#"<figure {attrs} class="chart"><figcaption>{title}</figcaption><svg viewBox="0 0 600 300" role="img"><title>{title}</title><text x="52" y="17" fill="currentColor" font-size="15">{} ({})</text><text x="300" y="289" text-anchor="middle" fill="currentColor" font-size="15">{} ({})</text>"#, y_axis.label, y_axis.unit, x_axis.label, x_axis.unit).unwrap();
+    let values = || {
+        series
+            .iter()
+            .flat_map(|series| series.values.iter().copied())
+    };
+    let scale = values().fold(1.0_f64, |max, n| max.max(n.abs()));
+    let low = values().map(|value| value / scale).fold(0.0_f64, f64::min);
+    let high = values().map(|value| value / scale).fold(0.0_f64, f64::max);
+    let span = if high > low { high - low } else { 1.0 };
+    let y = |value: f64| 235.0 - 190.0 * (value / scale - low) / span;
+    let zero = y(0.0);
+    let count = series[0].values.len();
+    let slot = 520.0 / count as f64;
+    let bar = slot / (series.len() + 1) as f64;
+    write!(
+        body,
+        r#"<path d="M 48 34 V 251 M 48 {zero:.2} H 574" fill="none" stroke="currentColor"/>"#
+    )
+    .unwrap();
+    for index in 0..count {
+        let center = 52.0 + (index as f64 + 0.5) * slot;
+        write!(body, r#"<text x="{center:.2}" y="267" text-anchor="middle" fill="currentColor" font-size="13">{}</text>"#, index + 1).unwrap();
+    }
+    for (series_index, group) in series.iter().enumerate() {
+        let offset = (series_index as f64 - (series.len() - 1) as f64 / 2.0) * bar;
+        let color = format!("var(--series-{series_index})");
+        let center = |index| 52.0 + (index as f64 + 0.5) * slot;
+        if kind == ChartType::Line {
+            write!(
+                body,
+                r#"<polyline fill="none" stroke="{color}" stroke-width="3" points=""#
+            )
+            .unwrap();
+            for (index, value) in group.values.iter().enumerate() {
+                write!(body, "{:.2},{:.2} ", center(index), y(*value)).unwrap();
+            }
+            body.push_str("\"/>");
+        }
+        for (index, value) in group.values.iter().enumerate() {
+            let base = center(index);
+            let point = y(*value);
+            let (x, label_y) = match kind {
+                ChartType::Bar => {
+                    let x = base + offset;
+                    let left = x - bar * 0.42;
+                    let top = point.min(zero);
+                    let width = bar * 0.84;
+                    let height = (point - zero).abs().max(0.5);
+                    write!(body, r#"<rect x="{left:.2}" y="{top:.2}" width="{width:.2}" height="{height:.2}" fill="{color}"/>"#).unwrap();
+                    (
+                        x,
+                        if *value >= 0.0 {
+                            point - 5.0
+                        } else {
+                            point + 14.0
+                        },
+                    )
+                }
+                ChartType::Line => {
+                    write!(
+                        body,
+                        r#"<circle cx="{base:.2}" cy="{point:.2}" r="3.5" fill="{color}"/>"#
+                    )
+                    .unwrap();
+                    (base, point - 8.0 - series_index as f64 * 16.0)
+                }
+            };
+            write!(body, r#"<text x="{x:.2}" y="{label_y:.2}" text-anchor="middle" fill="currentColor" font-size="13">{value}</text>"#).unwrap();
+        }
+    }
+    body.push_str("</svg><div class=\"legend\">");
+    for (index, group) in series.iter().enumerate() {
+        if legend.is_empty() || legend.contains(&group.name) {
+            write!(
+                body,
+                r#"<span><i style="background:var(--series-{index})"></i>{}</span>"#,
+                group.name
+            )
+            .unwrap();
+        }
+    }
+    body.push_str("</div></figure>");
+}
+
+struct Table<'a> {
+    attrs: &'a str,
+    id: &'a str,
+    headers: &'a [&'a str],
+    rows: &'a [Vec<&'a str>],
+    highlight: &'a [Cell],
+    steps: &'a mut Vec<MotionStep>,
+    duration: u32,
+}
+
+impl Table<'_> {
+    fn render(&mut self, body: &mut String, reveal: Reveal) {
+        write!(body, r#"<div {} class="table">"#, self.attrs).unwrap();
+        if reveal == Reveal::Column {
+            body.push_str("<div class=\"accessible-table\">");
+            self.markup(body, 0..self.headers.len(), false);
+            body.push_str("</div><div class=\"reveal-column\" aria-hidden=\"true\">");
+            for index in 0..self.headers.len() {
+                let target = format!("__{}-column-{index}", self.id);
+                write!(body, r#"<div id="{target}">"#).unwrap();
+                self.markup(body, index..index + 1, false);
+                body.push_str("</div>");
+                self.enqueue(index, self.headers.len(), target);
+            }
+            body.push_str("</div>");
+        } else {
+            self.markup(body, 0..self.headers.len(), reveal == Reveal::Row);
+            if reveal == Reveal::Row {
+                for index in 0..self.rows.len() {
+                    self.enqueue(index, self.rows.len(), format!("__{}-row-{index}", self.id));
+                }
+            }
+        }
+        body.push_str("</div>");
+    }
+
+    fn markup(&self, body: &mut String, columns: std::ops::Range<usize>, animated_rows: bool) {
+        body.push_str("<table><thead><tr>");
+        for column in columns.clone() {
+            write!(body, r#"<th scope="col">{}</th>"#, self.headers[column]).unwrap();
+        }
+        body.push_str("</tr></thead><tbody>");
+        for (index, row) in self.rows.iter().enumerate() {
+            if animated_rows {
+                write!(body, r#"<tr id="__{}-row-{index}">"#, self.id).unwrap();
+            } else {
+                body.push_str("<tr>");
+            }
+            for column in columns.clone() {
+                let attr = if self.highlight.contains(&Cell {
+                    row: index as u32,
+                    column: column as u32,
+                }) {
+                    " class=\"cell-highlight\""
+                } else {
+                    ""
+                };
+                write!(body, "<td{attr}>{}</td>", row[column]).unwrap();
+            }
+            body.push_str("</tr>");
+        }
+        body.push_str("</tbody></table>");
+    }
+
+    fn enqueue(&mut self, index: usize, count: usize, target: String) {
+        self.steps.push(MotionStep::timed(
+            self.duration * index as u32 / (count as u32 + 1),
+            target,
+            Effect::Reveal,
+            180,
+        ));
+    }
+}
+
+fn formula_error(path: &str, error: impl Into<String>) -> Issue {
+    Issue::error(
+        "formula.parse",
+        path,
+        "KaTeX could not render the formula",
+        json!(error.into()),
+    )
+}
+
+fn check_width(width: f64, desktop: u32, phone: u32, path: &str) -> Result<(), Issue> {
+    let limit = (f64::from(desktop) / 38.0).min(f64::from(phone) / 24.0);
+    if width <= limit {
+        Ok(())
+    } else {
+        Err(Issue::error(
+            "formula.too_wide",
+            path,
+            "The formula is wider than its layout region",
+            json!({"width_em": width, "region_em": limit}),
+        ))
+    }
+}
+
+struct FormulaStates<'a> {
+    id: &'a str,
+    declared: &'a [Term],
+    highlight: Option<&'a str>,
+    widths: [u32; 2],
+    node_path: &'a str,
+    duration: u32,
+    terms: &'a mut BTreeSet<String>,
+    steps: &'a mut Vec<MotionStep>,
+}
+
+impl FormulaStates<'_> {
+    fn render(
+        &mut self,
+        engine: &FormulaEngine,
+        latex: &[String],
+        body: &mut String,
+    ) -> Result<(), Issue> {
+        let interval = self.duration / latex.len() as u32;
+        let dur = (interval / 2).clamp(100, 180);
+        let mut local_terms = BTreeSet::new();
+        let highlight = self.highlight.and_then(|name| name.strip_prefix("term:"));
+        for (index, source) in latex.iter().enumerate() {
+            let path = format!("{}/latex/{index}", self.node_path);
+            let formula = engine
+                .render(source, self.declared)
+                .map_err(|error| formula_error(&path, error))?;
+            check_width(formula.width_em, self.widths[0], self.widths[1], &path)?;
+            let at = interval * index as u32;
+            let target = format!("__{}-state-{index}", self.id);
+            let mut html = formula.html;
+            for term in &formula.terms {
+                if !local_terms.insert(term.clone()) {
+                    html = html.replace(&format!(r#" id="term-{term}""#), "");
+                    continue;
+                }
+                if !self.terms.insert(term.clone()) {
+                    return Err(formula_error(&path, "Duplicate term id in the slide"));
+                }
+                if highlight == Some(term.as_str()) {
+                    self.steps.push(MotionStep::timed(
+                        at,
+                        format!("term-{term}"),
+                        Effect::Highlight,
+                        dur,
+                    ));
+                }
+            }
+            write!(
+                body,
+                r#"<div id="{target}" class="formula-state">{html}</div>"#
+            )
+            .unwrap();
+            self.steps
+                .push(MotionStep::timed(at, &target, Effect::Reveal, dur));
+            if index + 1 < latex.len() {
+                self.steps.push(MotionStep::timed(
+                    at + interval,
+                    target,
+                    Effect::FadeOut,
+                    dur,
+                ));
+            }
+        }
+        Ok(())
+    }
+}

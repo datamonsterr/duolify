@@ -281,10 +281,15 @@ impl Registry {
     }
 
     pub(crate) fn has_token(&self, token: &str, token_type: &str) -> bool {
+        self.token(token, token_type).is_some()
+    }
+
+    pub(crate) fn token(&self, token: &str, token_type: &str) -> Option<&Value> {
         token
             .split('.')
             .try_fold(&self.tokens, |group, segment| group.get(segment))
-            .is_some_and(|node| node["$type"] == token_type && node.get("$value").is_some())
+            .filter(|node| node["$type"] == token_type)?
+            .get("$value")
     }
 
     pub fn check(&self) -> Vec<Issue> {

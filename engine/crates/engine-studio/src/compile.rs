@@ -1,0 +1,236 @@
+use std::collections::BTreeMap;
+
+use ring::digest::{SHA256, digest};
+use serde::Serialize;
+use serde_json::{Value, json};
+use url::Url;
+
+use crate::{
+    CourseDocument, Element, Issue, Registry, Severity, TextRole, render::Renderer, timeline,
+    validate, validate::sort_issues,
+};
+
+pub const DEFAULT_ASSET_ORIGIN: &str = "https://assets.example.test";
+
+#[derive(Debug)]
+pub struct CompiledCourse {
+    pub files: BTreeMap<String, Vec<u8>>,
+    pub report: CompileReport,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CompileReport {
+    pub warnings: Vec<Issue>,
+    pub lessons: Vec<CompiledLesson>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CompiledLesson {
+    pub course_id: String,
+    pub lesson_id: String,
+    pub scene_count: usize,
+    pub schema_version: u32,
+    pub registry_version: u32,
+    pub manifest_key: String,
+}
+
+impl CompiledLesson {
+    /// `studio_scene_compiled` properties. The caller measures elapsed time.
+    pub fn analytics_payload(&self, duration_ms: u64) -> Value {
+        json!({
+            "course_id": self.course_id, "lesson_id": self.lesson_id,
+            "scene_count": self.scene_count, "schema_version": self.schema_version,
+            "registry_version": self.registry_version, "duration_ms": duration_ms,
+        })
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct CompileFailure {
+    pub issues: Vec<Issue>,
+    pub analytics: Option<CompileFailed>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CompileFailed {
+    pub course_id: String,
+    pub reason_code: String,
+}
+
+fn refusal(document: &Value, mut issues: Vec<Issue>) -> CompileFailure {
+    sort_issues(&mut issues);
+    let analytics = document["id"]
+        .as_str()
+        .filter(|id| id.len() <= 64 && crate::registry::is_slug(id))
+        .zip(
+            issues
+                .iter()
+                .find(|issue| issue.severity == Severity::Error),
+        )
+        .map(|(course_id, issue)| CompileFailed {
+            course_id: course_id.into(),
+            reason_code: issue.code.clone(),
+        });
+    CompileFailure { issues, analytics }
+}
+
+pub(crate) fn sha256(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut result = String::with_capacity(64);
+    for byte in digest(&SHA256, bytes).as_ref() {
+        write!(result, "{byte:02x}").expect("String write");
+    }
+    result
+}
+
+fn json_bytes(value: &impl Serialize) -> Vec<u8> {
+    let mut bytes = serde_json::to_vec_pretty(value).expect("compiler output is serializable");
+    bytes.push(b'\n');
+    bytes
+}
+
+fn asset_host(origin: &str) -> Option<String> {
+    let url = Url::parse(origin).ok()?;
+    let host = url.host_str()?;
+    (url.origin().ascii_serialization() == origin
+        && (url.scheme() == "https"
+            || url.scheme() == "http" && matches!(host, "localhost" | "127.0.0.1"))
+        && !origin.contains(['*', '\'', '"', ';', '<', '>', '\\'])
+        && origin.len() <= 1800)
+        .then(|| host.to_owned())
+}
+
+pub fn compile(course: &Value, registry: &Registry) -> Result<CompiledCourse, CompileFailure> {
+    compile_with_asset_origin(course, registry, DEFAULT_ASSET_ORIGIN)
+}
+
+pub fn compile_with_asset_origin(
+    course: &Value,
+    registry: &Registry,
+    asset_origin: &str,
+) -> Result<CompiledCourse, CompileFailure> {
+    let mut issues = validate(course, registry);
+    let host = asset_host(asset_origin);
+    if host.is_none() {
+        issues.push(Issue::error(
+            "asset_origin.invalid",
+            "",
+            "Use a canonical HTTPS origin or a local HTTP origin",
+            Value::Null,
+        ));
+    }
+    if issues.iter().any(|issue| issue.severity == Severity::Error) {
+        return Err(refusal(course, issues));
+    }
+    // The lowerer uses the same word pattern as validation and reports the actual fallback.
+    issues.retain(|issue| issue.code != "cue.word_missing");
+    let mut report = CompileReport {
+        warnings: issues,
+        lessons: Vec::new(),
+    };
+    let document: CourseDocument =
+        serde_json::from_value(course.clone()).expect("validated course");
+    let host = host.expect("validated origin");
+    let mut files = BTreeMap::new();
+    let mut renderer = Renderer::new(registry, &document.cast, asset_origin);
+
+    for (lesson_index, lesson) in document.lessons.iter().enumerate() {
+        let lock = document
+            .effective_lock(lesson_index as u32 + 1)
+            .expect("validated lock");
+        let mut slides = Vec::new();
+        for (scene_index, scene) in lesson.scenes.iter().enumerate() {
+            let path = format!("/lessons/{lesson_index}/scenes/{scene_index}");
+            let duration = timeline::duration(scene, registry, lock);
+            let mut steps = timeline::authored(scene, registry, &path, &mut report.warnings);
+            let rendered = renderer
+                .render(scene, lock, &path, duration, &mut steps)
+                .map_err(|issue| refusal(course, vec![issue]))?;
+            let html = rendered.html;
+            engine_core::slide::validate(&html, &[&host]).map_err(|message| {
+                refusal(
+                    course,
+                    vec![Issue::error("slide.invalid", &path, message, Value::Null)],
+                )
+            })?;
+            let narration = scene
+                .script
+                .iter()
+                .map(|line| line.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" ");
+            let timeline = serde_json::to_value(steps).expect("timeline JSON");
+            engine_core::lessontest::timeline::steps(&json!({
+                "html": html, "narration": narration, "timeline": timeline, "duration_ms": duration,
+            }))
+            .map_err(|error| {
+                refusal(
+                    course,
+                    vec![Issue::error(
+                        "timeline.invalid",
+                        format!("{path}/timeline"),
+                        &error.to_string(),
+                        Value::Null,
+                    )],
+                )
+            })?;
+            let hash = sha256(html.as_bytes());
+            files.insert(
+                format!("lessons/studio/html/{hash}.html"),
+                html.into_bytes(),
+            );
+            let mut asset_sha256 = BTreeMap::new();
+            for (key, bytes) in rendered.assets {
+                asset_sha256.insert(format!("{asset_origin}/{key}"), sha256(bytes));
+                files.entry(key).or_insert_with(|| bytes.to_vec());
+            }
+            let assets: Vec<_> = asset_sha256.keys().collect();
+            let checkpoints: Vec<_> = scene
+                .checkpoint
+                .iter()
+                .map(|id| json!({"id": id, "at_ms": duration}))
+                .collect();
+            slides.push(json!({
+                "slide_id": scene.id, "duration_ms": duration, "html_sha256": hash,
+                "html_url": format!("/v1/lessons/{}/slides/{}", lesson.id, scene.id),
+                "assets": assets, "asset_sha256": asset_sha256, "checkpoints": checkpoints,
+                "narration_status": "disabled", "narration_text": narration, "timeline": timeline,
+            }));
+        }
+        let title = lesson
+            .scenes
+            .iter()
+            .flat_map(|scene| &scene.elements)
+            .find_map(|element| match element {
+                Element::Text {
+                    role: TextRole::Title,
+                    text,
+                    ..
+                } => Some(text.as_str()),
+                _ => None,
+            })
+            .unwrap_or(&lesson.id);
+        let manifest = json!({
+            "lesson_id": lesson.id, "course_id": document.id, "title": title,
+            "version": document.version, "asset_origin": asset_origin, "slides": slides,
+        });
+        let manifest_bytes = json_bytes(&manifest);
+        let manifest_key = format!("lessons/studio/manifests/{}.json", sha256(&manifest_bytes));
+        files.insert(
+            format!("lessons/{}/manifest.json", lesson.id),
+            manifest_bytes.clone(),
+        );
+        files.insert(manifest_key.clone(), manifest_bytes);
+        report.lessons.push(CompiledLesson {
+            course_id: document.id.clone(),
+            lesson_id: lesson.id.clone(),
+            scene_count: lesson.scenes.len(),
+            schema_version: 1,
+            registry_version: document.registry,
+            manifest_key,
+        });
+    }
+    sort_issues(&mut report.warnings);
+    files.insert("compile-report.json".into(), json_bytes(&report));
+    Ok(CompiledCourse { files, report })
+}
