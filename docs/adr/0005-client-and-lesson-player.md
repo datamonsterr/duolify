@@ -2,6 +2,7 @@
 
 - Status: Proposed (confirm)
 - Date: 2026-11-08
+- Superseded in part by ADR 0031 (Slide authoring format only).
 
 ## Decision
 
