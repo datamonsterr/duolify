@@ -15,6 +15,8 @@ export type ModalDialogProps = {
   "aria-busy"?: boolean;
   "data-testid"?: string;
   "data-kind"?: string;
+  /** Focus target on close when nothing outside the dialog had focus (auto-opened dialogs). */
+  returnFocus?: () => HTMLElement | null;
 };
 
 /**
@@ -26,18 +28,22 @@ export function ModalDialog({
   onClose,
   children,
   className = "",
+  returnFocus,
   ...aria
 }: ModalDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const close = useRef(onClose);
+  const fallback = useRef(returnFocus);
   useEffect(() => {
     close.current = onClose;
+    fallback.current = returnFocus;
   });
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
     const opener =
-      document.activeElement instanceof HTMLElement
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
         ? document.activeElement
         : null;
     if (typeof node.showModal === "function") node.showModal();
@@ -48,6 +54,7 @@ export function ModalDialog({
       if (typeof node.close === "function" && node.open) node.close();
       else node.removeAttribute("open");
       if (opener?.isConnected) opener.focus();
+      else fallback.current?.()?.focus();
     };
   }, []);
   return (

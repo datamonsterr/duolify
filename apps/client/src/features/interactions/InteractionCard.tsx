@@ -19,6 +19,8 @@ type Props = {
   onResume: () => void;
   /** The card is gone; resume if the Slide has not already. */
   onClose: () => void;
+  /** Where focus goes when the card closes (it opens on its own, so there is no opener). */
+  returnFocus?: () => HTMLElement | null;
 };
 
 /** Native KR-2 checkpoint card, drawn outside the sandboxed Slide frame. Never gates anything. */
@@ -35,6 +37,7 @@ function GuessFirstCard({
   lessonId,
   onResume,
   onClose,
+  returnFocus,
 }: Props & { card: Guess }) {
   const { t } = useUiPreferences();
   const title = useId();
@@ -44,8 +47,15 @@ function GuessFirstCard({
   const [focused, setFocused] = useState(false);
   const correct = picked === card.answer_index;
   useEffect(() => {
-    if (picked !== null) continueButton.current?.focus();
-  }, [picked]);
+    if (picked === null) return;
+    const button = continueButton.current;
+    button?.focus();
+    return () => {
+      const active = document.activeElement;
+      if (!active || active === document.body || active === button)
+        returnFocus?.()?.focus();
+    };
+  }, [picked, returnFocus]);
   useEffect(() => {
     if (picked === null || hovered || focused) return;
     const timer = window.setTimeout(onClose, 6000);
@@ -91,6 +101,7 @@ function GuessFirstCard({
     <ModalDialog
       className="interaction-card"
       onClose={skip}
+      returnFocus={returnFocus}
       aria-labelledby={title}
       data-testid="interaction-card"
       data-kind={card.kind}
@@ -155,6 +166,7 @@ function FreeTextCard({
   courseId,
   lessonId,
   onClose,
+  returnFocus,
 }: Props & { card: FreeText }) {
   const { t } = useUiPreferences();
   const title = useId();
@@ -242,6 +254,7 @@ function FreeTextCard({
     <ModalDialog
       className="interaction-card"
       onClose={dismiss}
+      returnFocus={returnFocus}
       aria-labelledby={title}
       aria-busy={phase.name === "checking"}
       data-testid="interaction-card"

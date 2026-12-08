@@ -196,6 +196,34 @@ describe("InteractionCard", () => {
     opener.remove();
   });
 
+  it("an auto-opened card returns focus to the given fallback, not the page body", () => {
+    const play = document.createElement("button");
+    document.body.append(play);
+    (document.activeElement as HTMLElement | null)?.blur();
+    const p = props(explain);
+    const { unmount } = render(
+      <InteractionCard {...p} returnFocus={() => play} />,
+    );
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    unmount();
+    expect(document.activeElement).toBe(play);
+    play.remove();
+  });
+
+  it("the guess feedback banner also hands focus to the fallback when it closes", () => {
+    const play = document.createElement("button");
+    document.body.append(play);
+    const p = props(guess);
+    const { rerender } = render(
+      <InteractionCard {...p} returnFocus={() => play} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "x" }));
+    expect(document.activeElement?.textContent).toBeTruthy();
+    rerender(<></>);
+    expect(document.activeElement).toBe(play);
+    play.remove();
+  });
+
   it("the offline checklist also holds focus inside the dialog", () => {
     const online = Object.getOwnPropertyDescriptor(navigator, "onLine");
     Object.defineProperty(navigator, "onLine", {

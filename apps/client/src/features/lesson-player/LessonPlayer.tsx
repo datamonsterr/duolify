@@ -1013,6 +1013,11 @@ function SlidePlayback({
     clock.play(performance.now());
     command({ type: "play" });
   }, [clock, command]);
+  // Cards open on their own, so focus returns to Play/Pause when one closes.
+  const cardReturnFocus = useCallback(
+    () => document.querySelector<HTMLElement>('[data-imm="play"]'),
+    [],
+  );
   const closeCard = useCallback(() => {
     const was = cardRef.current;
     cardRef.current = null;
@@ -2123,6 +2128,7 @@ function SlidePlayback({
           lessonId={lessonId}
           onResume={resumeAfterCard}
           onClose={closeCard}
+          returnFocus={cardReturnFocus}
         />
       )}
       {toastVisible && (
