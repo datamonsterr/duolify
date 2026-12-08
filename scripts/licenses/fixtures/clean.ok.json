@@ -1,0 +1,57 @@
+[
+  {
+    "ecosystem": "npm",
+    "area": "client",
+    "scope": "client",
+    "name": "react",
+    "version": "19.0.0",
+    "license": "MIT",
+    "licenseTexts": [
+      {
+        "file": "LICENSE",
+        "text": "MIT License\n\nCopyright (c) Meta Platforms, Inc.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy"
+      }
+    ],
+    "notices": []
+  },
+  {
+    "ecosystem": "npm",
+    "area": "client",
+    "scope": "client",
+    "name": "dompurify",
+    "version": "3.2.0",
+    "license": "(MPL-2.0 OR Apache-2.0)",
+    "licenseTexts": [
+      {
+        "file": "LICENSE",
+        "text": "Apache License\nVersion 2.0, January 2004\nCopyright 2024 Cure53"
+      }
+    ],
+    "notices": [
+      {
+        "file": "NOTICE",
+        "text": "DOMPurify\nCopyright 2024 Cure53"
+      }
+    ]
+  },
+  {
+    "ecosystem": "cargo",
+    "area": "engine",
+    "scope": "server",
+    "name": "webpki-roots",
+    "version": "1.0.0",
+    "license": "MPL-2.0",
+    "licenseTexts": [],
+    "notices": []
+  },
+  {
+    "ecosystem": "cargo",
+    "area": "engine",
+    "scope": "server",
+    "name": "serde",
+    "version": "1.0.0",
+    "license": "MIT/Apache-2.0",
+    "licenseTexts": [],
+    "notices": []
+  }
+]

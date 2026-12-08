@@ -1,0 +1,10 @@
+{
+  "allow": ["MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0"],
+  "grammars": [
+    { "name": "typescript", "license": "MIT" },
+    { "name": "racket", "license": "GPL-3.0" },
+    { "name": "nginx", "license": "GPL-3.0" },
+    { "name": "sql-ish", "license": "MPL-2.0" },
+    { "name": "mystery", "license": "NOASSERTION" }
+  ]
+}

@@ -55,6 +55,7 @@ jobs:
       studio: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || steps.paths.outputs.studio == 'true' }}
       edge: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || steps.paths.outputs.edge == 'true' }}
       infra: ${{ github.event_name != 'pull_request' || steps.paths.outputs.infra == 'true' }}
+      licenses: ${{ github.event_name != 'pull_request' || steps.paths.outputs.licenses == 'true' }}
       stack: ${{ steps.paths.outputs.stack }}
       selfhost: ${{ steps.paths.outputs.selfhost }}
       overlay: ${{ steps.paths.outputs.overlay }}
@@ -154,6 +155,21 @@ jobs:
               - *tasks
               - *github
               - *scripts
+            licenses:
+              - 'licenses/**'
+              - 'scripts/licenses/**'
+              - 'apps/client/public/open-source-notices.html'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'package.json'
+              - 'apps/client/package.json'
+              - 'edge/package.json'
+              - 'engine/Cargo.*'
+              - 'engine/crates/*/Cargo.toml'
+              - 'apps/client/src-tauri/Cargo.*'
+              - 'services/api/go.*'
+              - '.mise/tasks/licenses.toml'
+              - *tooling
             infra:
               - 'infra/**'
               - '.railway/**'
@@ -382,6 +398,40 @@ jobs:
       - name: Test Worker and Go origin conformance
         run: mise run edge:test
         timeout-minutes: 8
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: mise run ci:summary
+
+  licenses:
+    needs: changes
+    if: needs.changes.outputs.licenses == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: licenses-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-tools
+        with:
+          tools: go node pnpm rust
+          area: licenses
+      - name: mise run licenses:test
+        run: mise run licenses:lint && mise run licenses:test
+        timeout-minutes: 2
+      - name: mise run licenses:fetch
+        run: mise run licenses:fetch
+        timeout-minutes: 6
+      - name: mise run licenses:check
+        run: mise run licenses:check
+        timeout-minutes: 2
+      - name: mise run licenses:notices-check
+        run: mise run licenses:notices-check
+        timeout-minutes: 2
       - name: Summary
         if: always()
         env:
@@ -1179,6 +1229,7 @@ jobs:
       - api
       - client-web
       - edge
+      - licenses
       - infra
       - engine-lint
       - client-native

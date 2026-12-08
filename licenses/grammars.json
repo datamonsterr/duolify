@@ -1,0 +1,5 @@
+{
+  "_comment": "Syntax-highlighting grammars bundled into the client. No highlighter ships today, so the list is empty. Add one entry per bundled grammar: {\"name\": \"typescript\", \"license\": \"MIT\", \"source\": \"url of the licence file\"}. Only MIT, BSD-2-Clause, BSD-3-Clause and Apache-2.0 pass; GPL-3.0 grammars (ada, gnuplot, nginx, org, racket), MPL-2.0 and NOASSERTION fail.",
+  "allow": ["MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0"],
+  "grammars": []
+}
