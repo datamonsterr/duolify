@@ -1,11 +1,14 @@
-use std::path::Path;
+use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
 use crate::{Registry, compile};
 
 fn inputs() -> (Value, Registry) {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let root = PathBuf::from(
+        std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(|| env!("CARGO_MANIFEST_DIR").into()),
+    )
+    .join("../../..");
     let tokens = serde_json::from_str(include_str!("../../../../docs/design/tokens.json")).unwrap();
     let registry = Registry::load(&root.join("engine/studio/registry"), &tokens).unwrap();
     let document = serde_json::from_str(include_str!(

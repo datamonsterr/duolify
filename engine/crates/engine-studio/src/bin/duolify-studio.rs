@@ -50,7 +50,11 @@ fn run() -> Result<bool> {
     let raw = fs::read(course).with_context(|| format!("Read {}", course.display()))?;
     let document =
         serde_json::from_slice(&raw).with_context(|| format!("Parse {}", course.display()))?;
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    // Run time first so a relocated test archive finds the registry; compile-time path otherwise.
+    let root = std::path::PathBuf::from(
+        std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(|| env!("CARGO_MANIFEST_DIR").into()),
+    )
+    .join("../../..");
     let tokens = serde_json::from_str(include_str!("../../../../../docs/design/tokens.json"))?;
     let registry = Registry::load(&root.join("engine/studio/registry"), &tokens)?;
     let bundle = match compile_with_asset_origin(

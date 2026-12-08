@@ -505,7 +505,11 @@ mod tests {
 
     #[test]
     fn manifest_switches_enforce_baselines_and_minimums_independently() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../studio/registry");
+        let root = PathBuf::from(
+            std::env::var_os("CARGO_MANIFEST_DIR")
+                .unwrap_or_else(|| env!("CARGO_MANIFEST_DIR").into()),
+        )
+        .join("../../studio/registry");
         let mut registry = Registry::load(&root, &Value::Null).unwrap();
         registry.entries.retain(|id, _| id == "bg:lab@1");
         let entry = registry.entries.get_mut("bg:lab@1").unwrap();
@@ -558,7 +562,11 @@ mod tests {
 
     #[test]
     fn missing_baselines_are_warnings_until_required() {
-        let registry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../studio/registry");
+        let registry = PathBuf::from(
+            std::env::var_os("CARGO_MANIFEST_DIR")
+                .unwrap_or_else(|| env!("CARGO_MANIFEST_DIR").into()),
+        )
+        .join("../../studio/registry");
         let mut registry = Registry::load(&registry, &Value::Null).unwrap();
         let entry = registry.entries.get_mut("bg:lab@1").unwrap();
         entry.dir = entry.dir.join("preset.json");

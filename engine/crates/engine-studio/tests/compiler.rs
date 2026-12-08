@@ -1,10 +1,24 @@
 mod support;
 
-use std::{collections::BTreeMap, fs, path::Path, process::Command};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use engine_studio::compile;
 use serde_json::{Value, json};
 use support::{course, registry, root};
+
+/// Binary path at run time: nextest exports `NEXTEST_BIN_EXE_<name>` for archived runs,
+/// `CARGO_BIN_EXE_<name>` may be set by other runners, and `env!` is the `cargo test` fallback.
+fn studio_bin() -> PathBuf {
+    std::env::var_os("NEXTEST_BIN_EXE_duolify_studio")
+        .or_else(|| std::env::var_os("CARGO_BIN_EXE_duolify-studio"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_duolify-studio")))
+}
 
 #[test]
 fn every_registered_layout_fixture_compiles_to_publishable_html() {
@@ -73,8 +87,10 @@ fn fixture_matches_committed_bytes_and_publication_keys() {
 
 #[test]
 fn cli_bundle_bytes_are_identical_across_working_directories_and_environments() {
-    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("studio-determinism-{}", std::process::id()));
+    let target_tmpdir = std::env::var_os("CARGO_TARGET_TMPDIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_TARGET_TMPDIR")));
+    let scratch = target_tmpdir.join(format!("studio-determinism-{}", std::process::id()));
     fs::create_dir_all(&scratch).unwrap();
     let fixture = root().join("engine/studio/fixtures/course/fixture.duo.json");
     let runs = [
@@ -83,7 +99,7 @@ fn cli_bundle_bytes_are_identical_across_working_directories_and_environments() 
     ];
     let mut bundles = Vec::new();
     for (cwd, locale, timezone, out) in runs {
-        let result = Command::new(env!("CARGO_BIN_EXE_duolify-studio"))
+        let result = Command::new(studio_bin())
             .current_dir(cwd)
             .env("LC_ALL", locale)
             .env("TZ", timezone)
