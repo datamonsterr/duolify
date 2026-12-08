@@ -88,10 +88,11 @@ pub const CANONICAL_TASKS: [&str; 6] = [
 /// Every launch AI feature's task: the engine-server `GATED` tasks plus `lesson_narration`.
 /// The ready pipeline fails when committed evidence does not promote all of them
 /// (`duolify-eval evidence --require-launch`); engine-server tests keep the lists in step.
-pub const LAUNCH_TASKS: [&str; 19] = [
+pub const LAUNCH_TASKS: [&str; 20] = [
     "course_preview",
     "course_outline",
     "lesson_slides",
+    "lesson_interactions",
     "lesson_test",
     "tutor_chat",
     "note_enrich",

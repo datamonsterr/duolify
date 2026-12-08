@@ -452,6 +452,8 @@ message Lesson {
   repeated TopicVariants variant_pool = 4;
   // Checkpoint interaction cards (at most one per kind). Empty for Lessons generated before them.
   repeated Interaction interactions = 5;
+  // Closed reason code when the post-acceptance interaction-card pass failed open; empty otherwise.
+  string interactions_unavailable_reason = 6;
 }
 
 enum InteractionKind {

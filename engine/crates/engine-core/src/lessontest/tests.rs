@@ -316,8 +316,7 @@ fn region_lesson(regions: serde_json::Value) -> String {
                     "narration": "Stars shine.", "duration_ms": 3000, "topic_ids": ["t"],
                     "regions": regions}],
         "test": [{"question_id": "q", "topic_id": "t", "prompt": "Why?", "choices": ["Fusion", "Ice"],
-                  "answer_index": 0, "explanation": "Fusion."}],
-        "interactions": super::interactions::sample(1)
+                  "answer_index": 0, "explanation": "Fusion."}]
     })
     .to_string()
 }
@@ -614,17 +613,36 @@ fn lesson_prompt_carries_concreteness_fading_analogy_and_first_principles_within
     }
 
     assert!(
-        crate::skills::estimate_tokens(&lesson_rules()) <= 780, // KR-5 (680) + KR-1 timeline (~50) + KR-2 interactions (~44)
-        "lesson_rules token estimate {} exceeds 780",
+        crate::skills::estimate_tokens(&lesson_rules()) <= 730, // baseline (~611) + KR-5 core (~60) + KR-1 timeline contract (~50)
+        "lesson_rules token estimate {} exceeds 730",
         crate::skills::estimate_tokens(&lesson_rules())
     );
     let envelope =
         crate::steering::hardened_prompt(&lesson_prompt(&"x".repeat(2500)), &[]).unwrap();
     assert!(
-        envelope.len() <= 6080, // KR-5 (5500) + KR-1 timeline (~377) + KR-2 interactions (~173)
-        "lesson prompt {} bytes exceeds 6080",
+        envelope.len() <= 5900, // KR-5 (~5500) + KR-1 timeline (~377)
+        "lesson prompt {} bytes exceeds 5900",
         envelope.len()
     );
+}
+
+#[test]
+fn lesson_generation_excludes_interactions_from_prompt_schema_and_validation() {
+    let prompt = lesson_prompt("{}");
+    assert!(!prompt.contains("interactions"), "{prompt}");
+    let schema = crate::structured::lesson_format();
+    let root = &schema["json_schema"]["schema"];
+    assert!(root["properties"].get("interactions").is_none());
+    assert!(
+        !root["required"]
+            .as_array()
+            .unwrap()
+            .contains(&serde_json::json!("interactions"))
+    );
+    let lesson = region_lesson(serde_json::json!([
+        {"slot": "top", "role": "title", "description": "Title: Stars", "start_ms": 0, "end_ms": 0}
+    ]));
+    check_generated(&lesson, &[], "").unwrap();
 }
 
 #[test]

@@ -143,7 +143,7 @@ pub struct RegionQuestion {
 }
 
 /// Keep delimiters unforgeable: `</` and `<untrusted` cannot appear verbatim in the data JSON.
-fn neutralise(json: String) -> String {
+pub(crate) fn neutralise(json: String) -> String {
     json.replace("</", "<\\/")
         .replace("<untrusted", "<\\u0075ntrusted")
         .replace("<persona", "<\\u0070ersona")

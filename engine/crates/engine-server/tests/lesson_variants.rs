@@ -69,6 +69,9 @@ fn limits() -> pb::UsageLimits {
 fn variant() -> String {
     serde_json::json!({"variants":[{"question_id":"v1","topic_id":"stars","variant_of":"q1","prompt":"Which process powers the light emitted by stars?","choices":["Reflection","Fusion"],"answer_index":1,"explanation":"Fusion produces starlight."}]}).to_string()
 }
+fn cards() -> String {
+    serde_json::to_string(&engine_core::lessontest::interactions::sample(1)).unwrap()
+}
 fn service(outputs: Vec<String>) -> (Service, Arc<Recorded>) {
     let provider = Arc::new(Recorded {
         outputs: Mutex::new(outputs.into()),
@@ -156,8 +159,8 @@ async fn missing_topic_is_never_defaulted_in_lesson_live_path() {
 #[tokio::test]
 async fn lesson_without_pool_calls_real_retry_path() {
     use futures::StreamExt;
-    let lesson = serde_json::json!({"slides":[{"slide_id":"s1","html":"<div id=\"root\"><p data-slot=\"body\">Stars</p></div>","regions":[{"slot":"body","role":"explanation","description":"Stars","start_ms":0,"end_ms":0}],"narration":"Stars shine.","topic_ids":["stars"],"duration_ms":3000}],"test":[{"question_id":"q1","topic_id":"stars","prompt":source().prompt,"choices":source().choices,"answer_index":0,"explanation":"Fusion produces light."}],"interactions":engine_core::lessontest::interactions::sample(1)});
-    let (s, p) = service(vec![lesson.to_string(), variant()]);
+    let lesson = serde_json::json!({"slides":[{"slide_id":"s1","html":"<div id=\"root\"><p data-slot=\"body\">Stars</p></div>","regions":[{"slot":"body","role":"explanation","description":"Stars","start_ms":0,"end_ms":0}],"narration":"Stars shine.","topic_ids":["stars"],"duration_ms":3000}],"test":[{"question_id":"q1","topic_id":"stars","prompt":source().prompt,"choices":source().choices,"answer_index":0,"explanation":"Fusion produces light."}]});
+    let (s, p) = service(vec![lesson.to_string(), variant(), cards()]);
     let mut stream = s
         .generate_lesson(Request::new(pb::GenerateLessonRequest {
             limits: Some(limits()),
@@ -173,11 +176,12 @@ async fn lesson_without_pool_calls_real_retry_path() {
                 l.variant_pool[0].variants[0].prompt,
                 "Which process powers the light emitted by stars?"
             );
+            assert_eq!(l.interactions.len(), 3);
             delivered = true;
         }
     }
     assert!(delivered);
-    assert_eq!(p.calls.lock().unwrap().len(), 2);
+    assert_eq!(p.calls.lock().unwrap().len(), 3);
 }
 
 #[tokio::test]
@@ -192,15 +196,14 @@ async fn generated_lesson_repairs_an_invalid_timeline_before_delivery() {
         }],
         "test": [{"question_id": "q1", "topic_id": "stars", "prompt": source().prompt,
             "choices": source().choices, "answer_index": 0, "explanation": "Fusion."}],
-        "variant_pool": [{"topic_id": "stars", "variants": serde_json::from_str::<serde_json::Value>(&variant()).unwrap()["variants"]}],
-        "interactions": engine_core::lessontest::interactions::sample(1)
+        "variant_pool": [{"topic_id": "stars", "variants": serde_json::from_str::<serde_json::Value>(&variant()).unwrap()["variants"]}]
     });
     let rejected = lesson.to_string();
     lesson["slides"][0]["timeline"] = serde_json::json!([
         {"at": 0, "target": "stars", "effect": "reveal", "dur": 100},
         {"at": {"cue": 1}, "target": "stars", "effect": "highlight", "dur": 400}
     ]);
-    let (s, p) = service(vec![rejected, lesson.to_string()]);
+    let (s, p) = service(vec![rejected, lesson.to_string(), cards()]);
     let events = s
         .generate_lesson(Request::new(pb::GenerateLessonRequest {
             limits: Some(limits()),
@@ -223,7 +226,8 @@ async fn generated_lesson_repairs_an_invalid_timeline_before_delivery() {
     assert_eq!(timeline[0].at, Some(pb::motion_step::At::AtMs(0)));
     assert_eq!(timeline[1].at, Some(pb::motion_step::At::CueWordIndex(1)));
     assert_eq!(timeline[1].effect, pb::MotionEffect::Highlight as i32);
-    assert_eq!(p.calls.lock().unwrap().len(), 2);
+    assert_eq!(delivered.interactions.len(), 3);
+    assert_eq!(p.calls.lock().unwrap().len(), 3);
 }
 
 #[tokio::test]
@@ -247,10 +251,9 @@ async fn lesson_quality_warning_is_reported_on_usage_without_repair() {
         "variant_pool": [{
             "topic_id": "stars",
             "variants": serde_json::from_str::<serde_json::Value>(&variant()).unwrap()["variants"]
-        }],
-        "interactions": engine_core::lessontest::interactions::sample(1)
+        }]
     });
-    let (s, p) = service(vec![lesson.to_string()]);
+    let (s, p) = service(vec![lesson.to_string(), cards()]);
     let events = s
         .generate_lesson(Request::new(pb::GenerateLessonRequest {
             limits: Some(limits()),
@@ -262,12 +265,18 @@ async fn lesson_quality_warning_is_reported_on_usage_without_repair() {
         .map(|event| event.unwrap().event.unwrap())
         .collect::<Vec<_>>()
         .await;
-    let [Event::Attempt(usage), Event::Slide(_), Event::Lesson(_)] = events.as_slice() else {
+    let [
+        Event::Attempt(usage),
+        Event::Slide(_),
+        Event::Lesson(delivered),
+    ] = events.as_slice()
+    else {
         panic!("expected one attempt followed by the delivered lesson, got {events:?}");
     };
     assert!(usage.delivered);
     assert_eq!(usage.quality_warnings, ["narration_wpm"]);
-    assert_eq!(p.calls.lock().unwrap().len(), 1);
+    assert_eq!(delivered.interactions.len(), 3);
+    assert_eq!(p.calls.lock().unwrap().len(), 2);
 }
 
 #[tokio::test]
@@ -276,10 +285,11 @@ async fn steering_grpc_screening_and_escaped_prompt_preserve_mastery() {
         engine_service_client::EngineServiceClient, engine_service_server::EngineServiceServer,
     };
     use tokio_stream::wrappers::TcpListenerStream;
-    let lesson = serde_json::json!({"slides":[{"slide_id":"s1","html":"<div id=\"root\"><p data-slot=\"body\">Stars</p></div>","regions":[{"slot":"body","role":"explanation","description":"Stars","start_ms":0,"end_ms":0}],"narration":"Go example: a star catalogue function.","topic_ids":["stars"],"duration_ms":3000}],"test":[{"question_id":"q1","topic_id":"stars","prompt":source().prompt,"choices":source().choices,"answer_index":0,"explanation":"Fusion produces light."}],"variant_pool":[{"topic_id":"stars","variants":serde_json::from_str::<serde_json::Value>(&variant()).unwrap()["variants"]}],"interactions":engine_core::lessontest::interactions::sample(1)});
+    let lesson = serde_json::json!({"slides":[{"slide_id":"s1","html":"<div id=\"root\"><p data-slot=\"body\">Stars</p></div>","regions":[{"slot":"body","role":"explanation","description":"Stars","start_ms":0,"end_ms":0}],"narration":"Go example: a star catalogue function.","topic_ids":["stars"],"duration_ms":3000}],"test":[{"question_id":"q1","topic_id":"stars","prompt":source().prompt,"choices":source().choices,"answer_index":0,"explanation":"Fusion produces light."}],"variant_pool":[{"topic_id":"stars","variants":serde_json::from_str::<serde_json::Value>(&variant()).unwrap()["variants"]}]});
     let (s, p) = service(vec![
         r#"{"allowed":true,"reason_code":""}"#.into(),
         lesson.to_string(),
+        cards(),
     ]);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:4162")
         .await
@@ -397,8 +407,8 @@ async fn steering_screen_malformed_output_fails_closed_after_two_attempts() {
 #[tokio::test]
 async fn retry_repair_uses_the_same_pinned_instruction_data() {
     use futures::StreamExt;
-    let lesson = serde_json::json!({"slides":[{"slide_id":"s1","html":"<div id=\"root\"><p data-slot=\"body\">Stars</p></div>","regions":[{"slot":"body","role":"explanation","description":"Stars","start_ms":0,"end_ms":0}],"narration":"Go example","topic_ids":["stars"],"duration_ms":3000}],"test":[{"question_id":"q1","topic_id":"stars","prompt":source().prompt,"choices":source().choices,"answer_index":0,"explanation":"Fusion produces light."}],"interactions":engine_core::lessontest::interactions::sample(1)});
-    let (s, p) = service(vec![lesson.to_string(), variant()]);
+    let lesson = serde_json::json!({"slides":[{"slide_id":"s1","html":"<div id=\"root\"><p data-slot=\"body\">Stars</p></div>","regions":[{"slot":"body","role":"explanation","description":"Stars","start_ms":0,"end_ms":0}],"narration":"Go example","topic_ids":["stars"],"duration_ms":3000}],"test":[{"question_id":"q1","topic_id":"stars","prompt":source().prompt,"choices":source().choices,"answer_index":0,"explanation":"Fusion produces light."}]});
+    let (s, p) = service(vec![lesson.to_string(), variant(), cards()]);
     let mut stream = s
         .generate_lesson(Request::new(pb::GenerateLessonRequest {
             instructions: vec![pb::CourseInstruction {
@@ -423,7 +433,7 @@ async fn retry_repair_uses_the_same_pinned_instruction_data() {
     }
     assert!(delivered);
     let calls = p.calls.lock().unwrap();
-    assert_eq!(calls.len(), 2);
+    assert_eq!(calls.len(), 3);
     let data = engine_core::steering::provider_data(&calls[1])
         .expect("trusted policy envelope on Retry repair");
     assert!(data.contains("<learner_instructions>"));

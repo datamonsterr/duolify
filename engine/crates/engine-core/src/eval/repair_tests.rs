@@ -313,8 +313,7 @@ fn same_order_variant_is_rotated_and_then_validates() {
                     "regions": [{"slot": "body", "role": "explanation",
                                  "description": "Colours", "start_ms": 0, "end_ms": 0}]}],
         "test": [q("q1", serde_json::json!({}))],
-        "variant_pool": [{"topic_id": "t", "variants": [q("q1-v1", serde_json::json!({"variant_of": "q1"}))]}],
-        "interactions": crate::lessontest::interactions::sample(1)
+        "variant_pool": [{"topic_id": "t", "variants": [q("q1-v1", serde_json::json!({"variant_of": "q1"}))]}]
     })
     .to_string();
     assert!(
@@ -435,8 +434,8 @@ fn trusted_prompt_text_leaves_room_in_the_approved_envelopes() {
     let context = "x".repeat(2500);
     let lesson =
         crate::steering::hardened_prompt(&crate::lessontest::lesson_prompt(&context), &[]).unwrap();
-    // KR-1 timeline (~377 bytes) + KR-2 interaction cards (~173 bytes) leave >1900 bytes free in the 8000-byte quote envelope.
-    assert!(lesson.len() <= 6080, "lesson prompt {} bytes", lesson.len());
+    // 5900 = KR-5 core (~5500) plus the KR-1 timeline contract (~370); still 2100 under the 8000 envelope.
+    assert!(lesson.len() <= 5900, "lesson prompt {} bytes", lesson.len());
 }
 
 #[test]
@@ -517,9 +516,8 @@ async fn a_fixed_repair_never_sends_the_rejected_output_back() {
 }
 
 #[test]
-fn prepare_lesson_decodes_safe_html_entities_and_interaction_newlines_without_bypassing_obfuscation()
- {
-    let mut lesson = serde_json::json!({
+fn prepare_lesson_decodes_safe_html_entities_without_bypassing_obfuscation() {
+    let lesson = serde_json::json!({
         "slides": [{
             "slide_id": "s1",
             "html": "<div id=\"root\"><p data-slot=\"body\">A&nbsp;B &amp; C &mdash; x &lt; 5 and y &gt; 2 &#160; AT&amp;T &rarr; D</p></div>",
@@ -528,11 +526,8 @@ fn prepare_lesson_decodes_safe_html_entities_and_interaction_newlines_without_by
             "topic_ids": ["t"],
             "regions": [{"slot": "body", "role": "explanation", "description": "A B", "start_ms": 0, "end_ms": 0}]
         }],
-        "test": [{"question_id": "q1", "topic_id": "t", "prompt": "?", "choices": ["a", "b"], "answer_index": 0, "explanation": "e"}],
-        "interactions": crate::lessontest::interactions::sample(1)
+        "test": [{"question_id": "q1", "topic_id": "t", "prompt": "?", "choices": ["a", "b"], "answer_index": 0, "explanation": "e"}]
     });
-    lesson["interactions"]["free_recall"]["model_answer"] =
-        serde_json::json!("Line one\nLine two &amp; &rarr; done");
     let raw = lesson.to_string();
     let fixed = crate::lessontest::prepare_lesson(&raw).unwrap();
     crate::lessontest::check_generated(&fixed, &[], "").unwrap();
@@ -540,10 +535,6 @@ fn prepare_lesson_decodes_safe_html_entities_and_interaction_newlines_without_by
     assert_eq!(
         parsed["slides"][0]["html"],
         "<div id=\"root\"><p data-slot=\"body\">A B & C — x < 5 and y > 2   AT&T → D</p></div>"
-    );
-    assert_eq!(
-        parsed["interactions"]["free_recall"]["model_answer"],
-        "Line one Line two & → done"
     );
     assert!(crate::lessontest::prepare_lesson(&fixed).is_none());
 
@@ -566,7 +557,7 @@ fn prepare_lesson_decodes_safe_html_entities_and_interaction_newlines_without_by
 
 #[test]
 fn check_generated_reports_all_validation_failures_together() {
-    let mut lesson = serde_json::json!({
+    let lesson = serde_json::json!({
         "slides": [
             {
                 "slide_id": "s1",
@@ -584,10 +575,8 @@ fn check_generated_reports_all_validation_failures_together() {
         "test": [
             {"question_id": "q1", "topic_id": "t1", "prompt": "P1?", "choices": ["a", "b"], "answer_index": 0, "explanation": "e"},
             {"question_id": "q2", "topic_id": "t1", "prompt": "P2?", "choices": ["a", "b"], "answer_index": 0, "explanation": "e"}
-        ],
-        "interactions": crate::lessontest::interactions::sample(1)
+        ]
     });
-    lesson["interactions"]["free_recall"]["model_answer"] = serde_json::json!("<b>bold</b>");
     let err = crate::lessontest::check_generated(&lesson.to_string(), &[], "").unwrap_err();
     for expected in [
         "&nbsp;",
@@ -598,7 +587,6 @@ fn check_generated_reports_all_validation_failures_together() {
         "\"q2\"",
         "overlap",
         "no element in the html",
-        "free_recall.model_answer",
     ] {
         assert!(err.contains(expected), "missing {expected:?} in: {err}");
     }
@@ -625,8 +613,7 @@ fn duplicate_topic_id_does_not_emit_misleading_variant_of_q1_error() {
                 {"question_id": "qv1", "topic_id": "unlike-denominators", "variant_of": "q1", "prompt": "V1?", "choices": ["B", "A"], "answer_index": 1, "explanation": "A"},
                 {"question_id": "qv2", "topic_id": "unlike-denominators", "variant_of": "q2", "prompt": "V2?", "choices": ["D", "C"], "answer_index": 1, "explanation": "C"}
             ]
-        }],
-        "interactions": crate::lessontest::interactions::sample(1)
+        }]
     });
     let err = crate::lessontest::check_generated(&lesson.to_string(), &[], "").unwrap_err();
     assert!(err.contains("distinct topic_id"), "{err}");

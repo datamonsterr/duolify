@@ -557,6 +557,8 @@ impl LlmProvider for MockProvider {
             answer
         } else if let Some(answer) = chat::grade::mock_answer(input) {
             answer
+        } else if let Some(answer) = lessontest::interactions::mock_answer(input) {
+            answer
         } else if data.as_ref().is_some_and(|v| v["task"] == "steer_screen") {
             let value = data.as_ref().unwrap();
             let text = value["text"].as_str().unwrap_or_default().to_lowercase();
@@ -849,7 +851,6 @@ impl LlmProvider for MockProvider {
                         ]
                     }
                 ],
-                "interactions": crate::lessontest::interactions::sample(1),
                 "units": [
                     {
                         "unit_id": "unit-1",

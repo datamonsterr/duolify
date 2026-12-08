@@ -3167,9 +3167,11 @@ type Lesson struct {
 	Test                  []*Question            `protobuf:"bytes,3,rep,name=test,proto3" json:"test,omitempty"`
 	VariantPool           []*TopicVariants       `protobuf:"bytes,4,rep,name=variant_pool,json=variantPool,proto3" json:"variant_pool,omitempty"`
 	// Checkpoint interaction cards (at most one per kind). Empty for Lessons generated before them.
-	Interactions  []*Interaction `protobuf:"bytes,5,rep,name=interactions,proto3" json:"interactions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Interactions []*Interaction `protobuf:"bytes,5,rep,name=interactions,proto3" json:"interactions,omitempty"`
+	// Closed reason code when the post-acceptance interaction-card pass failed open; empty otherwise.
+	InteractionsUnavailableReason string `protobuf:"bytes,6,opt,name=interactions_unavailable_reason,json=interactionsUnavailableReason,proto3" json:"interactions_unavailable_reason,omitempty"`
+	unknownFields                 protoimpl.UnknownFields
+	sizeCache                     protoimpl.SizeCache
 }
 
 func (x *Lesson) Reset() {
@@ -3242,6 +3244,13 @@ func (x *Lesson) GetInteractions() []*Interaction {
 		return x.Interactions
 	}
 	return nil
+}
+
+func (x *Lesson) GetInteractionsUnavailableReason() string {
+	if x != nil {
+		return x.InteractionsUnavailableReason
+	}
+	return ""
 }
 
 // Interaction is a native app card at a Slide checkpoint, never inside the sandboxed Slide.
@@ -7229,14 +7238,15 @@ const file_duolify_engine_v1_engine_proto_rawDesc = "" +
 	"variant_of\x18\a \x01(\tR\tvariantOf\"c\n" +
 	"\rTopicVariants\x12\x19\n" +
 	"\btopic_id\x18\x01 \x01(\tR\atopicId\x127\n" +
-	"\bvariants\x18\x02 \x03(\v2\x1b.duolify.engine.v1.QuestionR\bvariants\"\xdc\x02\n" +
+	"\bvariants\x18\x02 \x03(\v2\x1b.duolify.engine.v1.QuestionR\bvariants\"\xa4\x03\n" +
 	"\x06Lesson\x126\n" +
 	"\x17applied_instruction_ids\x18\x14 \x03(\tR\x15appliedInstructionIds\x12.\n" +
 	"\x03ref\x18\x01 \x01(\v2\x1c.duolify.engine.v1.LessonRefR\x03ref\x120\n" +
 	"\x06slides\x18\x02 \x03(\v2\x18.duolify.engine.v1.SlideR\x06slides\x12/\n" +
 	"\x04test\x18\x03 \x03(\v2\x1b.duolify.engine.v1.QuestionR\x04test\x12C\n" +
 	"\fvariant_pool\x18\x04 \x03(\v2 .duolify.engine.v1.TopicVariantsR\vvariantPool\x12B\n" +
-	"\finteractions\x18\x05 \x03(\v2\x1e.duolify.engine.v1.InteractionR\finteractions\"\x91\x02\n" +
+	"\finteractions\x18\x05 \x03(\v2\x1e.duolify.engine.v1.InteractionR\finteractions\x12F\n" +
+	"\x1finteractions_unavailable_reason\x18\x06 \x01(\tR\x1dinteractionsUnavailableReason\"\x91\x02\n" +
 	"\vInteraction\x126\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\".duolify.engine.v1.InteractionKindR\x04kind\x12\x19\n" +
 	"\bslide_id\x18\x02 \x01(\tR\aslideId\x12\x16\n" +

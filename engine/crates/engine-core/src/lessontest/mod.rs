@@ -439,10 +439,9 @@ pub fn lesson_prompt(context: &str) -> String {
 /// core of a routed one (`skills`).
 fn lesson_rules() -> String {
     format!(
-        "Generate a Motion HTML lesson with taught topic_ids. lesson_length (default medium): short 3 slides/2 questions, medium 5 slides/3 questions, long 8 slides/5 questions. Questions: question_id, topic_id, prompt, choices, answer_index, explanation. {LESSON_SHAPE}{regions}{timeline}{interactions}",
+        "Generate a Motion HTML lesson with taught topic_ids. lesson_length (default medium): short 3 slides/2 questions, medium 5 slides/3 questions, long 8 slides/5 questions. Questions: question_id, topic_id, prompt, choices, answer_index, explanation. {LESSON_SHAPE}{regions}{timeline}",
         regions = crate::regions::shape(),
         timeline = timeline::PROMPT,
-        interactions = interactions::SHAPE
     )
 }
 
@@ -592,15 +591,21 @@ pub fn lesson_context(
     })
 }
 
-/// Heuristic quality signals only; these never reject a generated lesson.
-pub fn quality_warnings(lesson: &serde_json::Value) -> Vec<&'static str> {
+/// Visible plain text extracted from Slide HTML (styles, scripts and tags stripped, whitespace collapsed).
+pub(crate) fn visible_text(html: &str) -> String {
     let style = Regex::new(r"(?is)<(?:style|script)\b[^>]*>.*?</(?:style|script)\s*>").unwrap();
     let tags = Regex::new(r"<[^>]*>").unwrap();
+    let stripped = style.replace_all(html, " ");
+    let visible = tags.replace_all(&stripped, " ");
+    visible.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Heuristic quality signals only; these never reject a generated lesson.
+pub fn quality_warnings(lesson: &serde_json::Value) -> Vec<&'static str> {
     let mut warnings = Vec::new();
     for slide in lesson["slides"].as_array().into_iter().flatten() {
         let html = slide["html"].as_str().unwrap_or_default();
-        let stripped = style.replace_all(html, " ");
-        let visible = tags.replace_all(&stripped, " ");
+        let visible = visible_text(html);
         let screen: Vec<String> = visible
             .split(|c: char| !c.is_alphanumeric())
             .filter(|s| !s.is_empty())
@@ -653,7 +658,7 @@ const MIN_MS_PER_WORD: u64 = 400;
 /// Decodes unambiguous, safety-neutral HTML entities in a single pass.
 /// Never decodes arbitrary numeric entities, never double-decodes `&amp;nbsp;`, and only decodes
 /// `&lt;` before whitespace/digits so it cannot synthesize an HTML tag.
-fn decode_html_entities(s: &str, allow_angle_brackets: bool) -> String {
+pub(crate) fn decode_html_entities(s: &str, allow_angle_brackets: bool) -> String {
     if !s.contains('&') {
         return s.to_owned();
     }
@@ -732,27 +737,12 @@ fn decode_html_entities(s: &str, allow_angle_brackets: bool) -> String {
     out
 }
 
-fn normalize_interaction_field(slot: &mut serde_json::Value) -> bool {
-    let Some(s) = slot.as_str() else {
-        return false;
-    };
-    let collapsed = s.replace("\r\n", " ").replace(['\n', '\r', '\t'], " ");
-    let decoded = decode_html_entities(&collapsed, false);
-    if decoded != s {
-        *slot = serde_json::Value::String(decoded);
-        true
-    } else {
-        false
-    }
-}
-
 /// Deterministic fix-up before acceptance: each slide's `duration_ms` is raised to 400 ms per
 /// narration word (at most the 60 s slide maximum); unambiguous HTML entities in `slide.html` are
-/// decoded to characters; control whitespace and safe entities in `interactions` are normalized;
-/// a variant whose choices repeat its source question in the same order is rotated with
-/// `reorder_choices` (the same rule the retry pool uses when it is exhausted), so the correct text
-/// and answer stay identical; a variant whose choices are a reordering of the source choices gets
-/// `answer_index` pointing at the source's correct text.
+/// decoded to characters; a variant whose choices repeat its source question in the same order is
+/// rotated with `reorder_choices` (the same rule the retry pool uses when it is exhausted), so the
+/// correct text and answer stay identical; a variant whose choices are a reordering of the source
+/// choices gets `answer_index` pointing at the source's correct text.
 /// Everything else is left for `validate_lesson`; `None` means nothing changed.
 pub fn prepare_lesson(text: &str) -> Option<String> {
     let mut v: serde_json::Value = serde_json::from_str(text).ok()?;
@@ -790,33 +780,6 @@ pub fn prepare_lesson(text: &str) -> Option<String> {
         if slide["duration_ms"].as_u64().is_some_and(|d| d < wanted) {
             slide["duration_ms"] = serde_json::json!(wanted);
             changed = true;
-        }
-    }
-    if let Some(inter) = v
-        .get_mut("interactions")
-        .and_then(serde_json::Value::as_object_mut)
-    {
-        for card_key in ["guess_first", "explain_why", "free_recall"] {
-            if let Some(card) = inter
-                .get_mut(card_key)
-                .and_then(serde_json::Value::as_object_mut)
-            {
-                for field in ["prompt", "model_answer"] {
-                    if let Some(val) = card.get_mut(field) {
-                        changed |= normalize_interaction_field(val);
-                    }
-                }
-                for list_field in ["choices", "key_ideas"] {
-                    if let Some(arr) = card
-                        .get_mut(list_field)
-                        .and_then(serde_json::Value::as_array_mut)
-                    {
-                        for item in arr {
-                            changed |= normalize_interaction_field(item);
-                        }
-                    }
-                }
-            }
         }
     }
     // Provider JSON is unvalidated here: only non-panicking accessors (`get_mut`), so a
@@ -897,9 +860,6 @@ pub fn check_generated(
         && let Err(e) = crate::characters::validate_lesson_segments(&v, cast)
     {
         errors.push(e.to_string());
-    }
-    if let Err(e) = interactions::parse(&v) {
-        errors.push(e);
     }
     if errors.is_empty() {
         return Ok(());

@@ -153,10 +153,11 @@ pub fn log_promotion_status(service: &Service) {
     }
 }
 /// Every model-backed RPC and the Golden set task whose live pass enables it.
-pub const GATED: [(&str, &str); 18] = [
+pub const GATED: [(&str, &str); 19] = [
     ("PreviewCourse", "course_preview"),
     ("GenerateCourseOutline", "course_outline"),
     ("GenerateLesson", "lesson_slides"),
+    ("GenerateLesson", "lesson_interactions"),
     ("GenerateRetryVariants", "lesson_test"),
     ("Chat", "tutor_chat"),
     ("EnrichNote", "note_enrich"),
@@ -173,17 +174,19 @@ pub const GATED: [(&str, &str); 18] = [
     ("Transcribe", "transcribe"),
     ("GradeFreeText", "free_text_grade"),
 ];
-/// Lesson interactions as proto cards bound to Slide ids; empty when absent or invalid (only a
-/// Lesson that passed `check_generated` reaches here, so that is a stored-Lesson path only).
-fn proto_interactions(lesson: &serde_json::Value, slides: &[pb::Slide]) -> Vec<pb::Interaction> {
+/// Lesson interactions as proto cards bound to Slide ids; empty when absent or invalid.
+fn proto_interactions(
+    items: Option<&engine_core::lessontest::interactions::Interactions>,
+    slides: &[pb::Slide],
+) -> Vec<pb::Interaction> {
     use engine_core::lessontest::interactions;
-    let Ok(items) = interactions::parse(lesson) else {
+    let Some(items) = items else {
         return Vec::new();
     };
     let slide_id = |i: usize| slides.get(i).map(|s| s.slide_id.clone());
-    let ideas = |texts: Vec<String>| {
+    let ideas = |texts: &[String]| {
         texts
-            .into_iter()
+            .iter()
             .enumerate()
             .map(|(i, text)| pb::KeyIdea {
                 id: interactions::idea_id(i),
@@ -216,7 +219,7 @@ fn proto_interactions(lesson: &serde_json::Value, slides: &[pb::Slide]) -> Vec<p
             kind: pb::InteractionKind::ExplainWhy as i32,
             slide_id: explain_slide,
             prompt: items.explain_why.prompt.trim().to_owned(),
-            key_ideas: ideas(items.explain_why.key_ideas),
+            key_ideas: ideas(&items.explain_why.key_ideas),
             model_answer: items.explain_why.model_answer.trim().to_owned(),
             ..Default::default()
         },
@@ -224,7 +227,7 @@ fn proto_interactions(lesson: &serde_json::Value, slides: &[pb::Slide]) -> Vec<p
             kind: pb::InteractionKind::FreeRecall as i32,
             slide_id: last_slide,
             prompt: items.free_recall.prompt.trim().to_owned(),
-            key_ideas: ideas(items.free_recall.key_ideas),
+            key_ideas: ideas(&items.free_recall.key_ideas),
             model_answer: items.free_recall.model_answer.trim().to_owned(),
             ..Default::default()
         },
@@ -1929,6 +1932,67 @@ impl EngineService for Service {
         if let Some(attempt) = attempts.iter_mut().find(|a| a.delivered) {
             attempt.quality_warnings = quality_warnings.into_iter().map(str::to_owned).collect();
         }
+        // Post-acceptance interaction-card pass (KR-2 Option A): platform-absorbed, outside the
+        // learner's charged envelope (`attempts`), and fails open to no cards.
+        let (generated_interactions, interactions_unavailable_reason) = if let Err(denial) =
+            self.live_model("GenerateLesson", "lesson_interactions")
+        {
+            let reason = "not_promoted";
+            tracing::warn!(
+                event = "interaction_cards_unavailable",
+                reason,
+                denial = denial.message(),
+                "post-acceptance interaction card pass skipped: task not promoted"
+            );
+            (None, reason)
+        } else {
+            let plan = req
+                .lesson
+                .as_ref()
+                .and_then(|l| l.plan.as_ref())
+                .and_then(|p| serde_json::to_value(p).ok());
+            let locale = req
+                .learner
+                .as_ref()
+                .map(|l| l.locale.clone())
+                .unwrap_or_default();
+            let card_ctx = engine_core::lessontest::interactions::Context {
+                lesson: value,
+                plan,
+                locale,
+            };
+            let mut card_limits = engine_core::lessontest::interactions::default_platform_limits();
+            if let Some(b) = req.limits.as_ref()
+                && b.deadline_unix_ms > 0
+            {
+                card_limits.deadline_unix_ms = b.deadline_unix_ms;
+            }
+            let card_outcome = engine_core::lessontest::interactions::generate(
+                &self.router,
+                &card_ctx,
+                &card_limits,
+            )
+            .await;
+            if let Some(items) = card_outcome.interactions {
+                tracing::info!(
+                    event = "interaction_cards_generated",
+                    attempts = card_outcome.attempts.len(),
+                    "post-acceptance interaction cards generated"
+                );
+                (Some(items), "")
+            } else {
+                let reason = card_outcome
+                    .unavailable_reason
+                    .map_or("provider_error", |r| r.code());
+                tracing::warn!(
+                    event = "interaction_cards_unavailable",
+                    reason,
+                    attempts = card_outcome.attempts.len(),
+                    "post-acceptance interaction cards unavailable; delivering lesson without interactions"
+                );
+                (None, reason)
+            }
+        };
         Ok(lesson_events(
             Some(pb::Lesson {
                 applied_instruction_ids: req.instructions.iter().map(|i| i.id.clone()).collect(),
@@ -1936,7 +2000,11 @@ impl EngineService for Service {
                 slides: generated_slides.clone(),
                 test: test_questions,
                 variant_pool,
-                interactions: proto_interactions(&value, &generated_slides),
+                interactions: proto_interactions(
+                    generated_interactions.as_ref(),
+                    &generated_slides,
+                ),
+                interactions_unavailable_reason: interactions_unavailable_reason.to_owned(),
             }),
             attempts,
         ))
