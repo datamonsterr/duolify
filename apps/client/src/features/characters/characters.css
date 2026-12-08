@@ -459,7 +459,7 @@
 }
 
 /* Tall stage: full-body preview fills the panel, avatar sits above it. */
-@media (min-width: 900px) {
+@container gc-host (min-width: 560px) {
   .cv2-stage-pair.cv2-tall {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
@@ -495,6 +495,11 @@
 }
 
 .gc-host {
+  /* The chat split follows the space the host gets, not the viewport: a narrow column on a wide
+     screen (the Course Builder beside its side panel and the support rail) keeps the stacked
+     layout, so the pinned preview never covers the choices and actions. */
+  container: gc-host / inline-size;
+  width: 100%;
   display: grid;
   gap: var(--space-3);
   min-width: 0;
@@ -533,7 +538,7 @@
   opacity: 0.5;
 }
 /* In chat the stage stays small and pinned so previews remain visible while choosing. */
-@media (max-width: 899px) {
+@container gc-host (max-width: 559px) {
   .gc-character .cv2-fig .cv2-preview {
     width: 60px;
     height: 60px;
@@ -559,8 +564,8 @@
   align-content: center;
   font-size: 0.9rem;
 }
-/* Desktop chat: a full-height preview panel on the left, choices and actions on the right. */
-@media (min-width: 900px) {
+/* Wide chat: a full-height preview panel on the left, choices and actions on the right. */
+@container gc-host (min-width: 560px) {
   .gc-character:has(> .cv2-stage-pair) {
     grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
     align-items: start;
