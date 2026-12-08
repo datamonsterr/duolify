@@ -95,7 +95,7 @@ Before approval, changing details SHALL create a new confirmed brief and plan re
 - **THEN** a new plan revision stays in that Course, v1/v2 are stale, and approval is disabled until a current-plan preview is ready
 
 ### Requirement: Explicit selected-version approval and charging
-Approve SHALL bind the explicitly selected complete current-plan version, plan revision, expected session revision and fresh immutable quote to the existing configured creation reservation price. Choosing an older nonstale version SHALL be valid. Reservation, approved snapshot and build intent SHALL commit atomically and idempotently. Stale concurrent approval, insufficient balance or expired quote SHALL start no remaining build and reserve nothing. Approval SHALL NOT silently switch to the newest preview. Free-until-Approve, platform budgets and partial-build settlement SHALL follow the defaults the owner accepted on 2026-12-03 (E12 sign-off, ADR 0031).
+Approve SHALL bind the explicitly selected complete current-plan version, plan revision, expected session revision and fresh immutable quote to the existing configured creation reservation price. Choosing an older nonstale version SHALL be valid. Reservation, approved snapshot and build intent SHALL commit atomically and idempotently. Stale concurrent approval, insufficient balance or expired quote SHALL start no remaining build and reserve nothing. Approval SHALL NOT silently switch to the newest preview. Free-until-Approve, platform budgets and partial-build settlement SHALL follow the defaults the owner accepted on 2026-12-03 (E12 sign-off, ADR 0032).
 
 #### Scenario: Concurrent approval
 - **WHEN** a second device changes selection or plan before the first device approves
