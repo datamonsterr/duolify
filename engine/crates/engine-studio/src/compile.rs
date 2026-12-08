@@ -11,6 +11,9 @@ use crate::{
 };
 
 pub const DEFAULT_ASSET_ORIGIN: &str = "https://assets.example.test";
+// The authoring schema and publication manifest have different limits.
+const MAX_SLIDES_PER_LESSON: usize = 100;
+const MAX_NARRATION_BYTES: usize = 20_000;
 
 #[derive(Debug)]
 pub struct CompiledCourse {
@@ -135,12 +138,40 @@ pub fn compile_with_asset_origin(
     let mut renderer = Renderer::new(registry, &document.cast, asset_origin);
 
     for (lesson_index, lesson) in document.lessons.iter().enumerate() {
+        if lesson.scenes.len() > MAX_SLIDES_PER_LESSON {
+            return Err(refusal(
+                course,
+                vec![Issue::error(
+                    "manifest.too_many_slides",
+                    format!("/lessons/{lesson_index}/scenes"),
+                    "Split the Lesson to fit the publication Slide limit",
+                    json!({"maximum": MAX_SLIDES_PER_LESSON}),
+                )],
+            ));
+        }
         let lock = document
             .effective_lock(lesson_index as u32 + 1)
             .expect("validated lock");
         let mut slides = Vec::new();
         for (scene_index, scene) in lesson.scenes.iter().enumerate() {
             let path = format!("/lessons/{lesson_index}/scenes/{scene_index}");
+            let narration = scene
+                .script
+                .iter()
+                .map(|line| line.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" ");
+            if narration.len() > MAX_NARRATION_BYTES {
+                return Err(refusal(
+                    course,
+                    vec![Issue::error(
+                        "manifest.narration_too_long",
+                        format!("{path}/script"),
+                        "Shorten the narration to fit the publication manifest byte limit",
+                        json!({"maximum_bytes": MAX_NARRATION_BYTES}),
+                    )],
+                ));
+            }
             let duration = timeline::duration(scene, registry, lock);
             let mut steps = timeline::authored(scene, registry, &path, &mut report.warnings);
             let rendered = renderer
@@ -153,12 +184,6 @@ pub fn compile_with_asset_origin(
                     vec![Issue::error("slide.invalid", &path, message, Value::Null)],
                 )
             })?;
-            let narration = scene
-                .script
-                .iter()
-                .map(|line| line.text.as_str())
-                .collect::<Vec<_>>()
-                .join(" ");
             let timeline = serde_json::to_value(steps).expect("timeline JSON");
             engine_core::lessontest::timeline::steps(&json!({
                 "html": html, "narration": narration, "timeline": timeline, "duration_ms": duration,

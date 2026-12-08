@@ -82,3 +82,4 @@ Issues carry `code`, `path` (RFC 6901 JSON Pointer for fields and array items, w
 | `table.row_width`, `table.cell_unknown` | A row's width differs from the header or a cell highlight is outside the body. |
 | `formula.command_not_allowed`, `formula.term_missing` | A command is outside the allowlist or forbidden, or a declared term fragment is absent. |
 | `formula.parse`, `formula.too_wide` | KaTeX could not render the formula safely, or its estimated width exceeds the region. |
+| `manifest.too_many_slides`, `manifest.narration_too_long` | Publication allows up to 100 Slides per Lesson and 20,000 UTF-8 bytes of narration per Slide. |
