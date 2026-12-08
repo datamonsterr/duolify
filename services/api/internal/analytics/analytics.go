@@ -102,7 +102,7 @@ func allowlisted(event string) bool {
 		"plan_purchased", "subscription_grant_issued", "entitlement_changed", "subscription_renewed", "subscription_cancelled", "subscription_payment_failed",
 		"backup_completed", "backup_failed", "restore_drill_completed", "eval_run_completed", "ai_cost_budget_alert",
 		"duolify_integration_check",
-		"$ai_generation", "tutor_message_sent", "tutor_reply_completed", "tutor_reply_failed", "tutor_reply_stopped", "chat_transport_fallback", "tutor_answer_guard_hit", "teach_back_completed", "guess_first_answered", "explain_why_submitted", "free_recall_submitted", "ui_control_activated", "ui_navigation_selected", "ui_screen_viewed",
+		"$ai_generation", "tutor_message_sent", "tutor_reply_completed", "tutor_reply_failed", "tutor_reply_stopped", "chat_transport_fallback", "tutor_answer_guard_hit", "teach_back_completed", "guess_first_answered", "explain_why_submitted", "free_recall_submitted", "interaction_cards_unavailable", "ui_control_activated", "ui_navigation_selected", "ui_screen_viewed",
 		"paywall_viewed", "credits_upsell_shown", "pricing_version_exposed", "ui_purchase_option_selected", "ui_checkout_requested",
 		"pricing_version_created", "pricing_version_approved", "pricing_version_rejected",
 		"pricing_version_activated", "pricing_version_rolled_back", "price_table_activated",
@@ -856,6 +856,14 @@ func safeProperties(event string, input map[string]any) map[string]any {
 		}
 		if inputKind, ok := input["input"].(string); ok && event == "explain_why_submitted" && (inputKind == "text" || inputKind == "voice") {
 			out["input"] = inputKind
+		}
+	case "interaction_cards_unavailable":
+		ids("course_id", "lesson_id")
+		if reason, ok := input["reason_code"].(string); ok {
+			switch reason {
+			case "not_promoted", "empty_lesson", "input_exceeds_envelope", "timeout", "rate_limited", "provider_error", "invalid_output", "budget_exceeded", "unavailable":
+				out["reason_code"] = reason
+			}
 		}
 	case "analytics_opt_out_changed":
 		boolean("enabled")

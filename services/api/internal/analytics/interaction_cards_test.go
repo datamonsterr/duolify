@@ -38,6 +38,8 @@ func TestInteractionCardEventsKeepOnlyTextFreeProperties(t *testing.T) {
 		{"explain_why_submitted", with(map[string]any{"lesson_id": lesson, "coverage": 0.5, "skipped": false, "input": "voice"}), expect(map[string]any{"coverage": 0.5, "skipped": false, "input": "voice"})},
 		{"explain_why_submitted", with(map[string]any{"lesson_id": lesson, "coverage": 2.0, "skipped": true, "input": "typed"}), expect(map[string]any{"skipped": true})},
 		{"free_recall_submitted", with(map[string]any{"lesson_id": lesson, "coverage": 1.0, "skipped": false, "input": "voice"}), expect(map[string]any{"coverage": 1.0, "skipped": false})},
+		{"interaction_cards_unavailable", with(map[string]any{"course_id": lesson, "lesson_id": lesson, "reason_code": "invalid_output"}), expect(map[string]any{"course_id": lesson, "reason_code": "invalid_output"})},
+		{"interaction_cards_unavailable", with(map[string]any{"lesson_id": lesson, "reason_code": "raw provider error text"}), expect(map[string]any{})},
 	} {
 		if !allowlisted(tc.event) {
 			t.Fatalf("%s is not allowlisted", tc.event)
