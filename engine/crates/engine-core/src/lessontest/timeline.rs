@@ -186,7 +186,8 @@ pub fn anchor_slot_targets(slide: &mut Value) -> bool {
     let [tag, slot, id] = RE.get_or_init(|| {
         let attr = |name: &str| {
             regex::Regex::new(&format!(
-                r#"(?i)(?:^|\s){name}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>/]+))"#
+                // An unquoted value runs to whitespace or `>`: `top/foo` is never read as `top`.
+                r#"(?i)(?:^|\s){name}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"#
             ))
             .unwrap()
         };

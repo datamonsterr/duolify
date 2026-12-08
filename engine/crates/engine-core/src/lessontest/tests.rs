@@ -917,6 +917,11 @@ fn ambiguous_timeline_targets_are_left_for_the_validator_to_reject() {
             r#"<div id="root"><p id="title">Other</p><h1 data-slot="top" id="title">A</h1></div>"#,
             "top",
         ),
+        // An unquoted value that only starts with the slot name.
+        (
+            r#"<div id="root"><h1 data-slot=top/foo>Stars</h1></div>"#,
+            "top",
+        ),
         // An entity-encoded id the tag scan cannot compare.
         (
             r#"<div id="root"><p id="to&#112;">Other</p><h1 data-slot="top">A</h1></div>"#,
