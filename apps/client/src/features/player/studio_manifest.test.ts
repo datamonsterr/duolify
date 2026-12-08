@@ -9,9 +9,10 @@ it("accepts every compiled Studio golden manifest", () => {
     dirname(fileURLToPath(import.meta.url)),
     "../../../../../engine/studio/fixtures/course/compiled/lessons",
   );
-  const manifests = readdirSync(lessons, { recursive: true }).filter((file) =>
-    file.endsWith(".json"),
-  );
+  const manifests = readdirSync(lessons, {
+    encoding: "utf8",
+    recursive: true,
+  }).filter((file) => file.endsWith(".json"));
   expect(manifests.length).toBeGreaterThan(0);
   for (const file of manifests) {
     const manifest: unknown = JSON.parse(
