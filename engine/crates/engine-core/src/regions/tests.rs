@@ -325,3 +325,40 @@ fn validate_lesson_reports_all_region_errors_across_slides_and_regions() {
     assert!(err.contains("s1") && err.contains("start_ms"), "{err}");
     assert!(err.contains("s2") && err.contains("markup"), "{err}");
 }
+
+// #539: live glm-5.3-flash answers the one repair turn misses unless the rejection names the
+// containing slot and the slots that may share the slide.
+#[test]
+fn nested_slot_rejection_names_the_containing_slot() {
+    let html = r#"<div id="root"><div data-slot="body"><p>A</p><p data-slot="right_top">B</p></div></div>"#;
+    let e = slide_regions(&slide(
+        html,
+        json!([
+            region("body", "example", "A"),
+            region("right_top", "example", "B")
+        ]),
+    ))
+    .unwrap_err();
+    assert!(e.contains("region right_top"), "{e}");
+    assert!(e.contains("inside the data-slot=\"body\" element"), "{e}");
+}
+
+#[test]
+fn overlap_rejection_lists_the_slots_each_side_can_share_the_slide_with() {
+    // Live shape: a left column of two blocks written as left + left_bottom.
+    let html = r#"<div id="root"><h1 data-slot="top">T</h1><div data-slot="left">A</div><div data-slot="left_bottom">B</div><div data-slot="right">C</div></div>"#;
+    let e = slide_regions(&slide(
+        html,
+        json!([
+            region("top", "title", "T"),
+            region("left", "code", "A"),
+            region("left_bottom", "example", "B"),
+            region("right", "diagram", "C"),
+        ]),
+    ))
+    .unwrap_err();
+    assert!(e.contains("slots left and left_bottom overlap"), "{e}");
+    assert!(e.contains("left_bottom fits with"), "{e}");
+    assert!(e.contains("left_top"), "{e}");
+    assert!(e.contains("left fits with"), "{e}");
+}
