@@ -38,13 +38,19 @@ function GuessFirstCard({
 }: Props & { card: Guess }) {
   const { t } = useUiPreferences();
   const title = useId();
+  const continueButton = useRef<HTMLButtonElement>(null);
   const [picked, setPicked] = useState<number | null>(null);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const correct = picked === card.answer_index;
   useEffect(() => {
-    if (picked === null) return;
-    const timer = window.setTimeout(onClose, 4000);
+    if (picked !== null) continueButton.current?.focus();
+  }, [picked]);
+  useEffect(() => {
+    if (picked === null || hovered || focused) return;
+    const timer = window.setTimeout(onClose, 6000);
     return () => window.clearTimeout(timer);
-  }, [picked, onClose]);
+  }, [picked, hovered, focused, onClose]);
   if (picked !== null)
     return (
       <aside
@@ -52,6 +58,14 @@ function GuessFirstCard({
         role="status"
         data-testid="interaction-card"
         data-kind={card.kind}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setFocused(false);
+          }
+        }}
       >
         <strong>
           {correct
@@ -59,7 +73,7 @@ function GuessFirstCard({
             : t("interaction.guess_wrong")}
         </strong>
         <span>{t("interaction.no_score")}</span>
-        <Button variant="quiet" onClick={onClose}>
+        <Button ref={continueButton} variant="quiet" onClick={onClose}>
           {t("interaction.continue")}
         </Button>
       </aside>
@@ -110,7 +124,7 @@ function GuessFirstCard({
             </button>
           ))}
         </div>
-        <ActionFooter className="interaction-actions">
+        <ActionFooter>
           <Button
             variant="quiet"
             onClick={() => {
@@ -173,6 +187,7 @@ function FreeTextCard({
   };
   // A dismissed card ignores a late grade: the Learner already moved on.
   const dismissed = useRef(false);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const submit = async () => {
     const text = answer.trim();
     if (!text) return;
@@ -189,6 +204,23 @@ function FreeTextCard({
     setPhase({ name: "result", result });
   };
   const result = phase.name === "result" ? phase.result : null;
+  useEffect(() => {
+    if (result) statusRef.current?.focus();
+  }, [result]);
+  const statusText = !result
+    ? ""
+    : result.self_check
+      ? t(
+          result.reason === "offline"
+            ? "interaction.self_check_offline"
+            : result.reason === "unavailable"
+              ? "interaction.self_check"
+              : "interaction.self_check_limit",
+        )
+      : t("interaction.coverage", {
+          covered: result.ideas.filter((i) => i.status === "present").length,
+          total: result.ideas.length,
+        });
   const finish = () => {
     if (result?.self_check)
       report(
@@ -226,12 +258,21 @@ function FreeTextCard({
         <h2 id={title} dir="auto">
           {card.prompt}
         </h2>
+        <p
+          ref={statusRef}
+          className="interaction-live"
+          role="status"
+          tabIndex={-1}
+        >
+          {statusText}
+        </p>
         {!result ? (
           <>
             <label htmlFor={field}>{t("interaction.answer_label")}</label>
             <textarea
               id={field}
               className="interaction-answer"
+              dir="auto"
               value={answer}
               maxLength={2000}
               rows={4}
@@ -240,22 +281,19 @@ function FreeTextCard({
                 setAnswer(event.currentTarget.value);
               }}
             />
-            {phase.name === "checking" && (
-              <p role="status">{t("interaction.checking")}</p>
-            )}
-            <ActionFooter className="interaction-actions">
-              <VoiceButton
-                purpose="tutor"
-                entryPoint="interaction_card"
-                lessonId={lessonId}
-                disabled={phase.name === "checking"}
-                onTranscript={({ text }) => {
-                  setInput("voice");
-                  setAnswer((current) =>
-                    (current ? `${current} ${text}` : text).slice(0, 2000),
-                  );
-                }}
-              />
+            <VoiceButton
+              purpose="tutor"
+              entryPoint="interaction_card"
+              lessonId={lessonId}
+              disabled={phase.name === "checking"}
+              onTranscript={({ text }) => {
+                setInput("voice");
+                setAnswer((current) =>
+                  (current ? `${current} ${text}` : text).slice(0, 2000),
+                );
+              }}
+            />
+            <ActionFooter>
               <Button variant="quiet" onClick={dismiss}>
                 {t("interaction.skip")}
               </Button>
@@ -270,15 +308,6 @@ function FreeTextCard({
           </>
         ) : result.self_check ? (
           <>
-            <p role="status">
-              {t(
-                result.reason === "offline"
-                  ? "interaction.self_check_offline"
-                  : result.reason === "unavailable"
-                    ? "interaction.self_check"
-                    : "interaction.self_check_limit",
-              )}
-            </p>
             <ul className="interaction-ideas" data-testid="self-check">
               {card.key_ideas.map((idea) => (
                 <li key={idea.id}>
@@ -302,19 +331,12 @@ function FreeTextCard({
               ))}
             </ul>
             <ModelAnswer text={card.model_answer} />
-            <ActionFooter className="interaction-actions">
+            <ActionFooter>
               <Button onClick={finish}>{t("interaction.done")}</Button>
             </ActionFooter>
           </>
         ) : (
           <>
-            <p role="status">
-              {t("interaction.coverage", {
-                covered: result.ideas.filter((i) => i.status === "present")
-                  .length,
-                total: result.ideas.length,
-              })}
-            </p>
             <ul className="interaction-ideas" data-testid="graded">
               {card.key_ideas.map((idea, i) => {
                 const status = result.ideas[i].status;
@@ -322,7 +344,7 @@ function FreeTextCard({
                   <li key={idea.id} data-status={status}>
                     <span className="interaction-status">
                       {t(`interaction.idea.${status}`)}
-                    </span>{" "}
+                    </span>
                     <span dir="auto">{idea.text}</span>
                   </li>
                 );
@@ -334,7 +356,7 @@ function FreeTextCard({
               </p>
             )}
             <ModelAnswer text={card.model_answer} />
-            <ActionFooter className="interaction-actions">
+            <ActionFooter>
               <Button onClick={finish}>{t("interaction.continue")}</Button>
             </ActionFooter>
           </>

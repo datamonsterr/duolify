@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,7 +10,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ track: vi.fn(), grade: vi.fn() }));
 vi.mock("../../lib/analytics", () => ({ trackInteraction: mocks.track }));
-vi.mock("../voice/VoiceButton", () => ({ VoiceButton: () => null }));
+vi.mock("../voice/VoiceButton", () => ({
+  VoiceButton: ({ disabled }: { disabled?: boolean }) => (
+    <button type="button" data-testid="voice-ptt" disabled={disabled}>
+      Voice
+    </button>
+  ),
+}));
 vi.mock("./api", () => ({ gradeAnswer: mocks.grade }));
 import { InteractionCard } from "./InteractionCard";
 import type { Interaction } from "../player/manifest";
@@ -204,5 +211,102 @@ describe("InteractionCard", () => {
       if (online) Object.defineProperty(navigator, "onLine", online);
       else delete (navigator as unknown as Record<string, unknown>).onLine;
     }
+  });
+
+  it("keeps textarea dir=auto and places VoiceButton outside ActionFooter", () => {
+    render(<InteractionCard {...props(explain)} />);
+    const dialog = screen.getByRole("dialog");
+    expect(screen.getByRole("textbox")).toHaveAttribute("dir", "auto");
+    const voice = screen.getByTestId("voice-ptt");
+    expect(dialog.contains(voice)).toBe(true);
+    expect(voice.closest("[data-action-footer]")).toBeNull();
+    const footer = dialog.querySelector("[data-action-footer]");
+    expect(footer).not.toBeNull();
+    expect(dialog.lastElementChild).toBe(footer);
+  });
+
+  it("moves focus to Continue on the guess banner and pauses its 6s dismiss on focus or hover", () => {
+    vi.useFakeTimers();
+    try {
+      const p = props(guess);
+      render(<InteractionCard {...p} />);
+      fireEvent.click(screen.getByRole("button", { name: "x" }));
+      expect(p.onResume).toHaveBeenCalledTimes(1);
+      const banner = screen.getByRole("status");
+      const cont = screen.getByRole("button", { name: "Continue" });
+      expect(document.activeElement).toBe(cont);
+
+      act(() => {
+        vi.advanceTimersByTime(6500);
+      });
+      expect(p.onClose).not.toHaveBeenCalled();
+
+      fireEvent.mouseEnter(banner);
+      fireEvent.blur(cont);
+      act(() => {
+        vi.advanceTimersByTime(6500);
+      });
+      expect(p.onClose).not.toHaveBeenCalled();
+
+      fireEvent.mouseLeave(banner);
+      act(() => {
+        vi.advanceTimersByTime(4000);
+      });
+      expect(p.onClose).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(p.onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps one persistent status region, drops duplicate checking status, and focuses the result status", async () => {
+    let finish!: (value: unknown) => void;
+    mocks.grade.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(<InteractionCard {...props(explain)} />);
+
+    const statusesBefore = screen.getAllByRole("status");
+    expect(statusesBefore).toHaveLength(1);
+    const liveRegion = statusesBefore[0];
+    expect(liveRegion.textContent).toBe("");
+
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "mine" },
+    });
+    const submit = screen.getByRole("button", { name: "Check my answer" });
+    submit.focus();
+    fireEvent.click(submit);
+
+    expect(screen.getAllByRole("status")).toEqual([liveRegion]);
+    expect(screen.queryByText("Checking your answer…")).toBeNull();
+
+    await act(async () => {
+      finish({
+        self_check: false,
+        misconception: false,
+        coverage: 0.5,
+        ideas: [
+          { id: "a", status: "present" },
+          { id: "b", status: "absent" },
+        ],
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(screen.getByTestId("graded")).toBeTruthy());
+    expect(screen.getAllByRole("status")).toEqual([liveRegion]);
+    expect(liveRegion.textContent).toBe("You covered 1 of 2 key ideas.");
+    expect(document.activeElement).toBe(liveRegion);
+
+    const items = screen.getByTestId("graded").querySelectorAll("li");
+    const firstLabel = items[0].querySelector(".interaction-status");
+    const secondLabel = items[1].querySelector(".interaction-status");
+    expect(firstLabel?.textContent).toBe("Covered");
+    expect(secondLabel?.textContent).toBe("Not yet");
+    expect(firstLabel?.nextElementSibling?.textContent).toBe("Idea A");
+    expect(secondLabel?.nextElementSibling?.textContent).toBe("Idea B");
   });
 });
