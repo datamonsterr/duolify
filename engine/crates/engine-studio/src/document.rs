@@ -1,4 +1,7 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::json;
+
+use crate::{Issue, Registry, Severity, validate};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -173,8 +176,12 @@ pub enum Element {
         series: Vec<Series>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         legend: Vec<String>,
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        title_series: Vec<String>,
+        #[serde(
+            default,
+            deserialize_with = "deserialize_title_series",
+            skip_serializing_if = "Option::is_none"
+        )]
+        title_series: Option<Vec<String>>,
     },
     Formula {
         id: String,
@@ -218,6 +225,13 @@ pub enum Element {
         member: String,
         expression: Expression,
     },
+}
+
+fn deserialize_title_series<'de, D>(deserializer: D) -> Result<Option<Vec<String>>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Vec::deserialize(deserializer).map(Some)
 }
 
 impl Element {
@@ -317,20 +331,41 @@ impl CourseDocument {
     }
 }
 
-/// Replace scheduled locks from the first unplayed lesson onward.
+/// Schedule a validated lock at the first unplayed lesson, preserving later entries.
 pub fn style_change(
     doc: &CourseDocument,
     new_lock: StyleLock,
     played_through_lesson: u32,
-) -> CourseDocument {
+    registry: &Registry,
+) -> Result<CourseDocument, Vec<Issue>> {
+    let from_lesson = played_through_lesson.checked_add(1).ok_or_else(|| {
+        vec![Issue::error(
+            "style.lesson_overflow",
+            "/played_through_lesson",
+            "The next lesson must fit in a u32",
+            json!(played_through_lesson),
+        )]
+    })?;
     let mut next = doc.clone();
-    if let Some(from_lesson) = played_through_lesson.checked_add(1) {
-        next.style_locks
-            .retain(|entry| entry.from_lesson < from_lesson);
-        next.style_locks.push(StyleLockEntry {
-            from_lesson,
-            lock: new_lock,
-        });
+    let entry = StyleLockEntry {
+        from_lesson,
+        lock: new_lock,
+    };
+    match next
+        .style_locks
+        .binary_search_by_key(&from_lesson, |entry| entry.from_lesson)
+    {
+        Ok(index) => next.style_locks[index] = entry,
+        Err(index) => next.style_locks.insert(index, entry),
     }
-    next
+    let document = serde_json::to_value(&next).expect("Course Document serializes to JSON");
+    let errors: Vec<_> = validate(&document, registry)
+        .into_iter()
+        .filter(|issue| issue.severity == Severity::Error)
+        .collect();
+    if errors.is_empty() {
+        Ok(next)
+    } else {
+        Err(errors)
+    }
 }

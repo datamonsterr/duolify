@@ -73,6 +73,9 @@ impl Kind {
 struct Manifest {
     version: u32,
     style_packs: BTreeSet<String>,
+    enforce: Enforcement,
+    #[serde(rename = "comment")]
+    _comment: String,
 }
 
 #[derive(Deserialize)]
@@ -171,11 +174,11 @@ pub struct Registry {
     pub(crate) formula_commands: BTreeSet<String>,
 }
 
-/// Baselines and catalogue breadth are separate gates so they can land independently.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct RegistryCheck {
-    pub require_baselines: bool,
-    pub require_v1_minimums: bool,
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Enforcement {
+    baselines: bool,
+    v1_minimums: bool,
 }
 
 pub(crate) fn is_slug(value: &str) -> bool {
@@ -184,12 +187,22 @@ pub(crate) fn is_slug(value: &str) -> bool {
         && bytes.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
 }
 
-pub(crate) fn pinned(value: &str) -> Option<(&str, &str, u32)> {
+pub(crate) fn pinned_parts(value: &str) -> Option<(&str, &str, &str)> {
     let (kind, rest) = value.split_once(':')?;
     let (name, version) = rest.split_once('@')?;
-    let number: u32 = version.parse().ok()?;
-    (is_slug(kind) && is_slug(name) && number > 0 && version == number.to_string())
-        .then_some((kind, name, number))
+    (is_slug(kind)
+        && is_slug(name)
+        && version
+            .as_bytes()
+            .first()
+            .is_some_and(|b| matches!(b, b'1'..=b'9'))
+        && version.bytes().all(|b| b.is_ascii_digit()))
+    .then_some((kind, name, version))
+}
+
+fn pinned(value: &str) -> Option<(&str, &str, u32)> {
+    let (kind, name, version) = pinned_parts(value)?;
+    Some((kind, name, version.parse().ok()?))
 }
 
 fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
@@ -274,7 +287,7 @@ impl Registry {
             .is_some_and(|node| node["$type"] == token_type && node.get("$value").is_some())
     }
 
-    pub fn check(&self, options: RegistryCheck) -> Vec<Issue> {
+    pub fn check(&self) -> Vec<Issue> {
         let mut issues = Vec::new();
         for entry in self.entries.values() {
             let preset = &entry.preset;
@@ -307,9 +320,13 @@ impl Registry {
                     json!(preset.id),
                 )),
             }
-            issues.extend(missing_baselines(entry, &path, options.require_baselines));
+            issues.extend(missing_baselines(
+                entry,
+                &path,
+                self.manifest.enforce.baselines,
+            ));
         }
-        if options.require_v1_minimums {
+        if self.manifest.enforce.v1_minimums {
             issues.extend(minimum_issues(
                 self.entries
                     .values()
@@ -480,6 +497,39 @@ fn minimum_issues<'a>(items: impl IntoIterator<Item = (Kind, &'a str)>) -> Vec<I
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn manifest_switches_enforce_baselines_and_minimums_independently() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../studio/registry");
+        let mut registry = Registry::load(&root, &Value::Null).unwrap();
+        registry.entries.retain(|id, _| id == "bg:lab@1");
+        let entry = registry.entries.get_mut("bg:lab@1").unwrap();
+        entry.dir = entry.dir.join("preset.json");
+        for (baselines, v1_minimums) in [(false, false), (true, false), (false, true)] {
+            registry.manifest.enforce = serde_json::from_value(json!({
+                "baselines": baselines,
+                "v1_minimums": v1_minimums,
+            }))
+            .unwrap();
+            let issues = registry.check();
+            let baseline = issues
+                .iter()
+                .find(|issue| issue.code == "registry.baseline_missing")
+                .unwrap();
+            let severity = if baselines {
+                Severity::Error
+            } else {
+                Severity::Warning
+            };
+            assert_eq!(baseline.severity, severity);
+            assert_eq!(
+                issues.iter().any(|issue| {
+                    issue.code == "registry.minimum_not_met" && issue.severity == Severity::Error
+                }),
+                v1_minimums
+            );
+        }
+    }
 
     #[test]
     fn minimums_count_names_once_and_require_named_widgets() {

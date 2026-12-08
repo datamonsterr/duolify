@@ -6,14 +6,12 @@ use serde_json::{Value, json};
 use crate::{Axis, Element, Issue, Reveal, Series, Term};
 
 static COMPARISON: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\s+(?:vs\.?|versus|compared\s+with)\s+").expect("chart comparison pattern")
+    Regex::new(r"(?i)\s+(?:v|vs\.?|versus|or|against|compared\s+(?:with|to))\s+|\s*[/&]\s*")
+        .expect("chart comparison pattern")
 });
 
 static CONJUNCTION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\s+and\s+").expect("chart conjunction pattern"));
-
-static NAMED_SERIES: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^series:\s+(.+)$").expect("chart named series pattern"));
 
 static COMMAND: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\\([A-Za-z]+|[\s\S])?").expect("LaTeX command pattern"));
@@ -42,7 +40,7 @@ pub(crate) fn lint(
             title_series,
             ..
         } => {
-            chart_title(title, series, legend, title_series, path, issues);
+            chart_title(title, series, legend, title_series.as_deref(), path, issues);
             axis(x_axis, &format!("{path}/x_axis"), issues);
             axis(y_axis, &format!("{path}/y_axis"), issues);
             let mut names = BTreeSet::new();
@@ -160,7 +158,7 @@ fn chart_title(
     title: &str,
     series: &[Series],
     legend: &[String],
-    title_series: &[String],
+    title_series: Option<&[String]>,
     path: &str,
     issues: &mut Vec<Issue>,
 ) {
@@ -168,47 +166,66 @@ fn chart_title(
         .iter()
         .map(|item| normalize_name(&item.name))
         .collect();
-    if let Some(named) = NAMED_SERIES
-        .captures(title)
-        .and_then(|capture| capture.get(1))
-    {
-        if !names.contains(&normalize_name(named.as_str())) {
-            title_mismatch(format!("{path}/title"), named.as_str(), issues);
-        }
-    } else {
-        let comparison = if COMPARISON.is_match(title) {
-            Some(&*COMPARISON)
-        } else if !names.contains(&normalize_name(title)) && CONJUNCTION.is_match(title) {
-            Some(&*CONJUNCTION)
+    if title_series.is_none() && !names.contains(&normalize_name(title)) {
+        let title = title
+            .split_once(':')
+            .filter(|(prefix, _)| !COMPARISON.is_match(prefix) && !CONJUNCTION.is_match(prefix))
+            .map_or(title, |(_, rest)| rest.trim());
+        let separator = if COMPARISON.is_match(title) {
+            &*COMPARISON
         } else {
-            None
+            &*CONJUNCTION
         };
         let mut compared = BTreeSet::new();
-        for item in comparison
-            .into_iter()
-            .flat_map(|separator| separator.split(title))
-        {
-            if !compared.insert(normalize_name(item)) {
+        if separator.is_match(title) && !names.contains(&normalize_name(title)) {
+            let start = issues.len();
+            for item in separator.split(title).map(str::trim) {
+                let name = normalize_name(item);
+                if !compared.insert(name.clone()) {
+                    issues.push(Issue::error(
+                        "chart.title_data_mismatch",
+                        format!("{path}/title"),
+                        "Compare distinct series",
+                        json!({ "repeated_series": item }),
+                    ));
+                } else if !names
+                    .iter()
+                    .any(|series| contains_words(series, &name) || contains_words(&name, series))
+                {
+                    title_mismatch(format!("{path}/title"), item, issues);
+                }
+            }
+            if issues.len() == start && compared.len() > names.len() {
                 issues.push(Issue::error(
                     "chart.title_data_mismatch",
                     format!("{path}/title"),
-                    "Compare distinct series",
-                    json!({ "repeated_series": item.trim() }),
+                    "Provide distinct data series for the compared items",
+                    json!({ "compared_items": compared.len(), "series": names.len() }),
                 ));
-                continue;
-            }
-            if !names.contains(&normalize_name(item)) {
-                title_mismatch(format!("{path}/title"), item.trim(), issues);
             }
         }
     }
-    for (field, claims) in [("legend", legend), ("title_series", title_series)] {
+    for (field, claims) in [
+        ("legend", legend),
+        ("title_series", title_series.unwrap_or_default()),
+    ] {
         for (i, name) in claims.iter().enumerate() {
             if !names.contains(&normalize_name(name)) {
                 title_mismatch(format!("{path}/{field}/{i}"), name, issues);
             }
         }
     }
+}
+
+fn contains_words(text: &str, words: &str) -> bool {
+    fn word(c: char) -> bool {
+        c.is_alphanumeric() || c == '_'
+    }
+
+    !words.is_empty()
+        && text.match_indices(words).any(|(start, _)| {
+            !text[..start].ends_with(word) && !text[start + words.len()..].starts_with(word)
+        })
 }
 
 fn title_mismatch(path: String, name: &str, issues: &mut Vec<Issue>) {
@@ -243,9 +260,17 @@ fn table_header(path: &str, issues: &mut Vec<Issue>) {
 }
 
 fn formula(value: &str, path: &str, commands: &BTreeSet<String>, issues: &mut Vec<Issue>) {
+    for forbidden in ["^^", "%", "@"] {
+        if value.contains(forbidden) {
+            formula_disallowed(path, forbidden, issues);
+        }
+    }
     let mut seen = BTreeSet::new();
     for capture in COMMAND.captures_iter(value) {
         let command = capture.get(1).map_or("", |word| word.as_str());
+        if matches!(command, "%" | "@") {
+            continue;
+        }
         let lower = command.to_ascii_lowercase();
         let prohibited = matches!(
             lower.as_str(),
@@ -266,21 +291,40 @@ fn formula(value: &str, path: &str, commands: &BTreeSet<String>, issues: &mut Ve
                 | "include"
                 | "catcode"
                 | "csname"
+                | "endcsname"
+                | "char"
+                | "global"
+                | "expandafter"
                 | "require"
                 | "usetikzlibrary"
                 | "class"
                 | "style"
                 | "unicode"
         ) || lower.starts_with("html");
-        if (prohibited || !commands.contains(command)) && seen.insert(command) {
-            issues.push(Issue::error(
-                "formula.command_not_allowed",
-                path,
-                "Use commands from the registry's formula allowlist",
-                json!(format!("\\{command}")),
-            ));
+        let invalid_environment = matches!(command, "begin" | "end")
+            && !matches!(
+                value[capture.get(0).expect("whole command").end()..]
+                    .trim_start()
+                    .strip_prefix('{')
+                    .and_then(|rest| rest.split_once('}'))
+                    .map(|(name, _)| name),
+                Some("matrix" | "pmatrix" | "bmatrix" | "cases" | "aligned" | "array")
+            );
+        if (prohibited || !commands.contains(command) || invalid_environment)
+            && seen.insert(command)
+        {
+            formula_disallowed(path, &format!("\\{command}"), issues);
         }
     }
+}
+
+fn formula_disallowed(path: &str, token: &str, issues: &mut Vec<Issue>) {
+    issues.push(Issue::error(
+        "formula.command_not_allowed",
+        path,
+        "Use permitted LaTeX commands, tokens and environments",
+        json!(token),
+    ));
 }
 
 fn formula_terms(

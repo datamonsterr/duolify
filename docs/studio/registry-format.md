@@ -1,6 +1,6 @@
 # Studio preset registry
 
-Add presets under `engine/studio/registry/<kind>/<name>@<version>/`. Use a lowercase slug and a positive integer version with no leading zeroes. Keep historical directories when adding revisions. Existing Courses resolve the exact version recorded in their document. Add known Style Pack ids to `registry.json` as `pack:<name>@<version>`. Each Course copies its chosen policies into its Style Lock.
+Add presets under `engine/studio/registry/<kind>/<name>@<version>/`. Use a lowercase slug and a positive integer version up to `4294967295` with no leading zeroes. Keep historical directories when adding revisions. Existing Courses resolve the exact version recorded in their document. Add known Style Pack ids to `registry.json` as `pack:<name>@<version>`. Each Course copies its chosen policies into its Style Lock.
 
 Kinds and reference prefixes are `theme:`, `bg:` (background), `char:` (character), `layout:`, `widget:`, `anim:` (animation), `transition:`, `camera:`, `sfx:` and `story:` (storyline). For example, `background/lab@2/preset.json` declares `"id": "bg:lab@2"`, `"kind": "background"` and `"version": 2`.
 
@@ -19,6 +19,6 @@ Each `preset.json` declares `id`, `kind`, `version`, a concise `purpose`, `slots
 
 Include one small `fixture.duo.json` Course per preset version. Pin the new id where the Course uses it, with the appropriate Style Lock entries, so the fixture exercises the preset. Reserve `baseline/1280x720.png` and `baseline/360x640.png` for the two rendered screenshots from slice 3.
 
-The Studio integration test runs as part of `mise run qa:run -- mise run engine:test`. Every preset fixture is required and validated. Missing screenshots report warnings with the expected paths. Slice 3 sets `DUOLIFY_STUDIO_REQUIRE_BASELINES=1` to make them errors. Set `DUOLIFY_STUDIO_REQUIRE_V1_MINIMUMS=1` when #499 fills out the library. Keep both checks available independently.
+The Studio integration test runs as part of `mise run qa:run -- mise run engine:test` and reads the committed `enforce` object in `registry.json`. Every preset fixture is required and validated. Missing screenshots report warnings with the expected paths until slice 3 sets `enforce.baselines` to `true`. Set `enforce.v1_minimums` to `true` when #499 fills out the library. The two gates run independently.
 
 The v1 breadth check counts distinct preset **names** across versions: 4 themes, 16 backgrounds, the 3 built-in Default cast Characters, 12 layouts, 18 required widget families, 24 animations, 8 transitions, at least 1 camera move, 8 sound effects and 6 storylines. The widget checklist is bar/line/pie/scatter/area charts, flow/tree/cycle/Venn/sequence diagrams, formula, code with line focus, table, number counter, icon set, library image, callout and progress. Learner Character instances belong to the ADR 0010 rig pipeline. The seed includes one Character from the Default cast.

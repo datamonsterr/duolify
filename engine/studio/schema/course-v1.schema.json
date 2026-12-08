@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Studio registers x-duo-integer-token to reject fractional or exponent spellings of integers.",
   "title": "Duolify Course Scene Document v1",
   "type": "object",
   "additionalProperties": false,
@@ -17,8 +18,8 @@
   "properties": {
     "schema": {"type": "string", "enum": ["duolify.studio/course@1"]},
     "id": {"$ref": "#/$defs/id"},
-    "version": {"type": "integer", "minimum": 1, "maximum": 4294967295},
-    "registry": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+    "version": {"$ref": "#/$defs/integer", "minimum": 1, "maximum": 4294967295},
+    "registry": {"$ref": "#/$defs/integer", "minimum": 1, "maximum": 4294967295},
     "style_locks": {"type": "array", "items": {"$ref": "#/$defs/lock_event"}, "minItems": 1, "maxItems": 256},
     "cast": {"type": "array", "items": {"$ref": "#/$defs/cast_member"}, "maxItems": 16},
     "storyline": {"$ref": "#/$defs/preset"},
@@ -26,8 +27,9 @@
     "exams": {"type": "array", "items": {"$ref": "#/$defs/id"}, "maxItems": 2, "uniqueItems": true}
   },
   "$defs": {
+    "integer": {"type": "integer", "x-duo-integer-token": true},
     "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$", "maxLength": 64},
-    "preset": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*@[1-9][0-9]{0,9}$", "maxLength": 96},
+    "preset": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*@(?:[1-9][0-9]{0,8}|[1-3][0-9]{9}|4[01][0-9]{8}|42[0-8][0-9]{7}|429[0-3][0-9]{6}|4294[0-8][0-9]{5}|42949[0-5][0-9]{4}|429496[0-6][0-9]{3}|4294967[01][0-9]{2}|42949672[0-8][0-9]|429496729[0-5])$", "maxLength": 96},
     "token": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$", "maxLength": 96},
     "title": {"type": "string", "minLength": 1, "maxLength": 60},
     "cell_text": {"type": "string", "minLength": 0, "maxLength": 40},
@@ -75,7 +77,7 @@
       "properties": {
         "at": {
           "anyOf": [
-            {"type": "integer", "minimum": 0, "maximum": 60000},
+            {"$ref": "#/$defs/integer", "minimum": 0, "maximum": 60000},
             {"type": "string", "minLength": 0, "maxLength": 96}
           ]
         },
@@ -152,8 +154,8 @@
       "additionalProperties": false,
       "required": ["row", "column"],
       "properties": {
-        "row": {"type": "integer", "minimum": 0, "maximum": 4294967295},
-        "column": {"type": "integer", "minimum": 0, "maximum": 4294967295}
+        "row": {"$ref": "#/$defs/integer", "minimum": 0, "maximum": 4294967295},
+        "column": {"$ref": "#/$defs/integer", "minimum": 0, "maximum": 4294967295}
       }
     },
     "criterion": {
@@ -171,7 +173,7 @@
       "additionalProperties": false,
       "required": ["from_lesson", "lock"],
       "properties": {
-        "from_lesson": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+        "from_lesson": {"$ref": "#/$defs/integer", "minimum": 1, "maximum": 4294967295},
         "lock": {"$ref": "#/$defs/lock"}
       }
     },
@@ -216,8 +218,8 @@
           "additionalProperties": false,
           "required": ["wpm", "seconds_per_scene"],
           "properties": {
-            "wpm": {"type": "integer", "minimum": 1, "maximum": 400},
-            "seconds_per_scene": {"type": "integer", "minimum": 1, "maximum": 60}
+            "wpm": {"$ref": "#/$defs/integer", "minimum": 1, "maximum": 400},
+            "seconds_per_scene": {"$ref": "#/$defs/integer", "minimum": 1, "maximum": 60}
           }
         },
         "recurring_segments": {

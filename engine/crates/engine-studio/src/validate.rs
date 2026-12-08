@@ -7,23 +7,49 @@ use jsonschema::error::ValidationErrorKind;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use serde_path_to_error::Segment;
 
 use crate::{
     AnimationFamily, At, CourseDocument, Element, Kind, Preset, Registry, Scene, StyleLock,
-    registry::pinned, visual,
+    registry::pinned_parts, visual,
 };
 
 pub const COURSE_SCHEMA: &str = include_str!("../../../studio/schema/course-v1.schema.json");
-const PINNED_PATTERN: &str = "^[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*@[1-9][0-9]{0,9}$";
 const MAX_TIMELINE_STEPS: usize = 24;
 
+static SCHEMA_JSON: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(COURSE_SCHEMA).expect("course schema JSON"));
+
 static SCHEMA: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
-    let schema = serde_json::from_str(COURSE_SCHEMA).expect("course schema JSON");
     jsonschema::draft202012::options()
         .offline()
-        .build(&schema)
+        .with_keyword("x-duo-integer-token", |_, _, _| Ok(Box::new(IntegerToken)))
+        .build(&SCHEMA_JSON)
         .expect("course schema v1")
 });
+
+struct IntegerToken;
+
+impl<'a> jsonschema::Keyword<'a> for IntegerToken {
+    fn validate(&self, instance: &'a Value) -> Result<(), jsonschema::ValidationError<'a>> {
+        if self.is_valid(instance) {
+            Ok(())
+        } else {
+            Err(jsonschema::ValidationError::custom(
+                "Use an integer without a fraction or exponent",
+            ))
+        }
+    }
+
+    fn is_valid(&self, instance: &'a Value) -> bool {
+        !instance.is_f64()
+    }
+}
+
+/// The v1 schema with the integer-token extension used by Studio.
+pub fn course_schema_validator() -> &'static jsonschema::Validator {
+    &SCHEMA
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -44,9 +70,10 @@ pub struct Issue {
 
 impl Issue {
     pub(crate) fn error(code: &str, path: impl Into<String>, message: &str, detail: Value) -> Self {
+        let path = path.into();
         Self {
             code: code.into(),
-            path: path.into(),
+            path: if path.is_empty() { "/".into() } else { path },
             severity: Severity::Error,
             message: message.into(),
             detail,
@@ -80,7 +107,7 @@ pub(crate) fn escape(key: &str) -> String {
 pub fn validate(document: &Value, registry: &Registry) -> Vec<Issue> {
     let mut issues = Vec::new();
     exam_fields(document, "", &mut issues);
-    for error in SCHEMA.iter_errors(document) {
+    for error in course_schema_validator().iter_errors(document) {
         schema_issue(&error, &mut issues);
     }
     // Exam fields take precedence over the generic schema error for the same field.
@@ -91,7 +118,7 @@ pub fn validate(document: &Value, registry: &Registry) -> Vec<Issue> {
         .collect();
     issues.retain(|issue| issue.code != "schema.invalid" || !exam_paths.contains(&issue.path));
     if issues.is_empty() {
-        match serde_json::from_value::<CourseDocument>(document.clone()) {
+        match serde_path_to_error::deserialize::<_, CourseDocument>(document) {
             Ok(course) => {
                 text_fields(document, "", &mut issues);
                 let mut lint = Lint {
@@ -100,16 +127,31 @@ pub fn validate(document: &Value, registry: &Registry) -> Vec<Issue> {
                 };
                 lint.course(&course);
             }
-            Err(_) => issues.push(Issue::error(
-                "schema.invalid",
-                "",
-                "Value could not be represented as a Course Document",
-                Value::Null,
-            )),
+            Err(error) => issues.push(serde_issue(&error)),
         }
     }
     sort_issues(&mut issues);
     issues
+}
+
+fn serde_issue(error: &serde_path_to_error::Error<serde_json::Error>) -> Issue {
+    let mut pointer = String::new();
+    for segment in error.path() {
+        let field = match segment {
+            Segment::Seq { index } => index.to_string(),
+            Segment::Map { key } => escape(key),
+            Segment::Enum { variant } => escape(variant),
+            Segment::Unknown => break,
+        };
+        pointer.push('/');
+        pointer.push_str(&field);
+    }
+    Issue::error(
+        "schema.invalid",
+        pointer,
+        "Value could not be represented as a Course Document",
+        json!({ "reason": error.inner().to_string() }),
+    )
 }
 
 fn schema_issue(error: &jsonschema::ValidationError<'_>, issues: &mut Vec<Issue>) {
@@ -151,11 +193,20 @@ fn schema_issue(error: &jsonschema::ValidationError<'_>, issues: &mut Vec<Issue>
             "Value exceeds its character cap",
             json!({ "maximum": limit }),
         ),
-        Pattern { pattern } if pattern == PINNED_PATTERN => (
-            "id.unpinned",
-            "Use a pinned preset id such as bg:lab@1",
-            Value::Null,
-        ),
+        Pattern { pattern }
+            if SCHEMA_JSON["$defs"]["preset"]["pattern"].as_str() == Some(pattern) =>
+        {
+            let id = error.instance().as_str().expect("pattern checks strings");
+            let (code, message) = if pinned_parts(id).is_some() {
+                (
+                    "id.version_invalid",
+                    "Preset version must fit in a positive u32",
+                )
+            } else {
+                ("id.unpinned", "Use a pinned preset id such as bg:lab@1")
+            };
+            (code, message, json!(id))
+        }
         MaxItems { limit } if matches!(field, "rows" | "criteria") => (
             "table.too_many_rows",
             "Split the table across scenes",
@@ -244,9 +295,7 @@ fn exam_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
                 exam_fields(item, &format!("{path}/{i}"), issues);
             }
         }
-        Value::String(text)
-            if ANSWER_MARKER.is_match(text) || OPTION_MARKER.find_iter(text).nth(1).is_some() =>
-        {
+        Value::String(text) if ANSWER_MARKER.is_match(text) || has_option_list(text) => {
             issues.push(Issue::error(
                 "exam.content_in_scene",
                 path,
@@ -260,22 +309,65 @@ fn exam_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
 
 static UNSAFE_TEXT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
-        r"(?i)//|(?-u:\b)[a-z][a-z0-9+.-]*:[^\s:]",
-        r"|\b(?:https?|ftp|file|data|javascript|mailto|tel|blob)\s*:",
-        r"|\b[a-z][a-z0-9-]*\s*:\s*[^;\n]+;",
-        r"|\b(?:www\.[^\s]+|[a-z0-9-]+\.(?:com|org|net|edu|gov|io|vn|dev)\b)",
+        r"(?i)//|\bwww\.|\burl\s*\(|[\p{Cf}\p{Zl}\p{Zp}]",
+        r"|\b(?:https?|ftp|wss?|data|javascript|mailto|file|blob|vbscript)\s*:",
+        r"|(?:^|[^\w-])(?:color|position|display|width|height|opacity|overflow|z-index|transform|line-height",
+        r"|background(?:-(?:color|image|position|size|repeat|attachment|origin|clip|blend-mode))?",
+        r"|font(?:-(?:family|size|style|weight|variant|stretch|kerning|feature-settings|variation-settings))?",
+        r"|(?:margin|padding)(?:-(?:top|right|bottom|left|(?:block|inline)(?:-start|-end)?))?",
+        r")\s*:",
     ))
     .expect("plain text pattern")
 });
 
 static ANSWER_MARKER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?im)\b(?:answer\s+key|correct\s+(?:answer|option))\s*(?:[:=]|\bis\s+)|^\s*(?:answers?|choices|options)\s*[:=]")
+    Regex::new(r"(?i)\b(?:answer\s*:|answer\s+key\b|correct\s+(?:answer|choice|option)\b)")
         .expect("exam marker pattern")
 });
 
-static OPTION_MARKER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)(?:^|[\s])(?:[A-D][.)]|\([A-D]\))\s+\S").expect("option marker pattern")
+static OPTION_MARKERS: LazyLock<[Regex; 2]> = LazyLock::new(|| {
+    [
+        r"(?m)(?:^|[\s:?])[\t ]*\(?([A-Za-z]|[0-9]+)\)[\t ]+",
+        r"(?m)(?:^|[\r:?])[\t ]*([A-Za-z])\.[\t ]+",
+    ]
+    .map(|pattern| Regex::new(pattern).expect("option marker pattern"))
 });
+
+fn has_option_list(text: &str) -> bool {
+    OPTION_MARKERS.iter().any(|pattern| {
+        let mut markers = pattern.captures_iter(text).peekable();
+        while let Some(option) = markers.next() {
+            let end = option.get(0).expect("whole match").end();
+            let Some(next) = markers.peek() else {
+                break;
+            };
+            let start = next.get(0).expect("whole match").start();
+            if end >= start
+                || text[end..start].trim().is_empty()
+                || text[next.get(0).expect("whole match").end()..]
+                    .trim()
+                    .is_empty()
+            {
+                continue;
+            }
+            let consecutive = match (&option[1], &next[1]) {
+                (first, second) if first.as_bytes()[0].is_ascii_alphabetic() => {
+                    first.as_bytes()[0].to_ascii_lowercase() + 1
+                        == second.as_bytes()[0].to_ascii_lowercase()
+                }
+                (first, second) => first.parse::<u32>().ok().is_some_and(|index| {
+                    index
+                        .checked_add(1)
+                        .is_some_and(|next| second.parse() == Ok(next))
+                }),
+            };
+            if consecutive {
+                return true;
+            }
+        }
+        false
+    })
+}
 
 fn text_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
     fn inspect(value: &Value, path: &str, issues: &mut Vec<Issue>) {
@@ -360,7 +452,7 @@ impl<'a> Lint<'a> {
         match self.registry.get(id).filter(|preset| preset.kind == kind) {
             Some(preset) => Some(preset),
             None => {
-                if pinned(id).is_none() {
+                if pinned_parts(id).is_none() {
                     self.issues.push(Issue::error(
                         "id.unpinned",
                         path,
@@ -451,7 +543,7 @@ impl<'a> Lint<'a> {
 
     fn lock(&mut self, lock: &StyleLock, path: &str, roster: &BTreeSet<&str>) {
         if !self.registry.has_style_pack(&lock.style_pack) {
-            let code = if pinned(&lock.style_pack).is_none() {
+            let code = if pinned_parts(&lock.style_pack).is_none() {
                 "id.unpinned"
             } else {
                 "id.unknown"
@@ -749,6 +841,16 @@ fn check_cue(cue: &str, path: &str, lines: &BTreeMap<&str, &str>, issues: &mut V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn serde_errors_report_json_pointers() {
+        let value = json!({"values/~": [1, 1.0]});
+        let error =
+            serde_path_to_error::deserialize::<_, BTreeMap<String, Vec<u32>>>(&value).unwrap_err();
+        let issue = serde_issue(&error);
+        assert_eq!(issue.code, "schema.invalid");
+        assert_eq!(issue.path, "/values~1~0/1");
+    }
 
     #[test]
     fn timeline_caps_match_kr1() {

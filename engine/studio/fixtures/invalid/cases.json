@@ -132,7 +132,7 @@
     "issue_path": "/lessons/0/scenes/0/elements/0/text",
     "schema_valid": true,
     "serde_valid": true,
-    "value": "scheme:value"
+    "value": "vbscript:value"
   },
   {
     "id": "markup_7",
@@ -159,7 +159,7 @@
     "issue_path": "/lessons/0/scenes/0/elements/0/text",
     "schema_valid": true,
     "serde_valid": true,
-    "value": "example.com/path"
+    "value": "See url(example.com/path)"
   },
   {
     "id": "unpinned",
@@ -773,9 +773,9 @@
     "serde_valid": true
   },
   {
-    "id": "named_title_series",
+    "id": "comparison_after_title_prefix",
     "path": "/lessons/0/scenes/2/elements/1/title",
-    "value": "Series: Other",
+    "value": "Series: Compound vs Other",
     "code": "chart.title_data_mismatch",
     "issue_path": "/lessons/0/scenes/2/elements/1/title",
     "schema_valid": true,
@@ -994,5 +994,618 @@
       "normal"
     ],
     "detail_contains": "anim:reveal@1"
+  },
+  {
+    "id": "answer_in_question",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "exam.content_in_scene",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "Question 1: 2+2? Answer: 4"
+  },
+  {
+    "id": "correct_choice_in_prose",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "exam.content_in_scene",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "The correct choice is B"
+  },
+  {
+    "id": "answer_key_in_prose",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "exam.content_in_scene",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "Open the answer key later"
+  },
+  {
+    "id": "correct_option_in_prose",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "exam.content_in_scene",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "Find the correct option"
+  },
+  {
+    "id": "lowercase_options",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "exam.content_in_scene",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "a) simple b) compound"
+  },
+  {
+    "id": "numeric_options",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "exam.content_in_scene",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "1) x 2) y"
+  },
+  {
+    "id": "period_options_at_boundaries",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "exam.content_in_scene",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "A. simple\nB. compound"
+  },
+  {
+    "id": "period_options_after_punctuation",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "exam.content_in_scene",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "Which? A. simple Options: B. compound"
+  },
+  {
+    "id": "unicode_bidi",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "one\u202etwo"
+  },
+  {
+    "id": "unicode_separator_line",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "one\u2028two"
+  },
+  {
+    "id": "unicode_separator_paragraph",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "one\u2029two"
+  },
+  {
+    "id": "control_char",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "one\u0001two"
+  },
+  {
+    "id": "css_known_property",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "Margin-top: 2px"
+  },
+  {
+    "id": "css_background_property",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "background: red"
+  },
+  {
+    "id": "css_font_property",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "Font-size: 14px"
+  },
+  {
+    "id": "css_position_property",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "position: absolute"
+  },
+  {
+    "id": "css_display_property",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "display: block"
+  },
+  {
+    "id": "scheme_http",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "See HTTP:stuff"
+  },
+  {
+    "id": "scheme_https",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "See HTTPS:stuff"
+  },
+  {
+    "id": "scheme_ftp",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "See FTP:stuff"
+  },
+  {
+    "id": "scheme_ws",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "See WS:stuff"
+  },
+  {
+    "id": "scheme_wss",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "See WSS:stuff"
+  },
+  {
+    "id": "scheme_data",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "See DATA:stuff"
+  },
+  {
+    "id": "scheme_javascript",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "See JAVASCRIPT:stuff"
+  },
+  {
+    "id": "scheme_mailto",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "See MAILTO:stuff"
+  },
+  {
+    "id": "scheme_file",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "See FILE:stuff"
+  },
+  {
+    "id": "scheme_blob",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "See BLOB:stuff"
+  },
+  {
+    "id": "scheme_vbscript",
+    "path": "/lessons/0/scenes/0/script/0/text",
+    "code": "text.markup",
+    "issue_path": "/lessons/0/scenes/0/script/0/text",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "See VBSCRIPT:stuff"
+  },
+  {
+    "id": "formula_href",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\href{x}{y}",
+    "detail_contains": "href"
+  },
+  {
+    "id": "formula_csname",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\csname def\\endcsname",
+    "detail_contains": "csname"
+  },
+  {
+    "id": "formula_char",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\char\"5C",
+    "detail_contains": "char"
+  },
+  {
+    "id": "formula_control_semicolon",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\;\\def",
+    "detail_contains": "def"
+  },
+  {
+    "id": "formula_control_backslash",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\\\\\def",
+    "detail_contains": "def"
+  },
+  {
+    "id": "formula_double_caret",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "^^5cdef",
+    "detail_contains": "^^"
+  },
+  {
+    "id": "formula_at_in_control_word",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\frac@def",
+    "detail_contains": "@"
+  },
+  {
+    "id": "formula_percent",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "1\\%2",
+    "detail_contains": "%"
+  },
+  {
+    "id": "formula_unsafe_environment",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\begin{verbatim}x\\end{verbatim}",
+    "detail_contains": "begin"
+  },
+  {
+    "id": "formula_missing_environment",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\end X",
+    "detail_contains": "end"
+  },
+  {
+    "id": "formula_catcode",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\catcode",
+    "detail_contains": "catcode"
+  },
+  {
+    "id": "formula_let",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\let",
+    "detail_contains": "let"
+  },
+  {
+    "id": "formula_gdef",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\gdef",
+    "detail_contains": "gdef"
+  },
+  {
+    "id": "formula_edef",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\edef",
+    "detail_contains": "edef"
+  },
+  {
+    "id": "formula_xdef",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\xdef",
+    "detail_contains": "xdef"
+  },
+  {
+    "id": "formula_global",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\global",
+    "detail_contains": "global"
+  },
+  {
+    "id": "formula_expandafter",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\expandafter",
+    "detail_contains": "expandafter"
+  },
+  {
+    "id": "formula_input",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\input",
+    "detail_contains": "input"
+  },
+  {
+    "id": "formula_include",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\include",
+    "detail_contains": "include"
+  },
+  {
+    "id": "formula_def",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\def",
+    "detail_contains": "def"
+  },
+  {
+    "id": "formula_url",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\url",
+    "detail_contains": "url"
+  },
+  {
+    "id": "formula_includegraphics",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\includegraphics",
+    "detail_contains": "includegraphics"
+  },
+  {
+    "id": "formula_htmlClass",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\htmlClass",
+    "detail_contains": "htmlClass"
+  },
+  {
+    "id": "formula_newcommand",
+    "path": "/lessons/1/scenes/0/elements/1/latex",
+    "code": "formula.command_not_allowed",
+    "issue_path": "/lessons/1/scenes/0/elements/1/latex",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "\\newcommand",
+    "detail_contains": "newcommand"
+  },
+  {
+    "id": "float_version",
+    "path": "/version",
+    "code": "schema.invalid",
+    "issue_path": "/version",
+    "schema_valid": false,
+    "serde_valid": false,
+    "value": 1.0
+  },
+  {
+    "id": "float_at",
+    "path": "/lessons/0/scenes/0/timeline/0/at",
+    "code": "schema.invalid",
+    "issue_path": "/lessons/0/scenes/0/timeline/0/at",
+    "schema_valid": false,
+    "serde_valid": false,
+    "value": 1.0
+  },
+  {
+    "id": "float_pacing",
+    "path": "/style_locks/0/lock/pacing/wpm",
+    "code": "schema.invalid",
+    "issue_path": "/style_locks/0/lock/pacing/wpm",
+    "schema_valid": false,
+    "serde_valid": false,
+    "value": 145.0
+  },
+  {
+    "id": "float_table_index",
+    "path": "/lessons/1/scenes/2/elements/1/highlight/0/row",
+    "code": "schema.invalid",
+    "issue_path": "/lessons/1/scenes/2/elements/1/highlight/0/row",
+    "schema_valid": false,
+    "serde_valid": false,
+    "value": 0.0
+  },
+  {
+    "id": "preset_version_over_u32",
+    "path": "/lessons/0/scenes/0/background",
+    "code": "id.version_invalid",
+    "issue_path": "/lessons/0/scenes/0/background",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": "bg:lab@4294967296"
+  },
+  {
+    "id": "preset_version_all_nines",
+    "path": "/lessons/0/scenes/0/background",
+    "code": "id.version_invalid",
+    "issue_path": "/lessons/0/scenes/0/background",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": "bg:lab@9999999999"
+  },
+  {
+    "id": "preset_version_too_many_digits",
+    "path": "/lessons/0/scenes/0/background",
+    "code": "id.version_invalid",
+    "issue_path": "/lessons/0/scenes/0/background",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": "bg:lab@10000000000"
+  },
+  {
+    "id": "preset_version_u32_max",
+    "path": "/lessons/0/scenes/0/background",
+    "code": "id.unknown",
+    "issue_path": "/lessons/0/scenes/0/background",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "bg:lab@4294967295"
+  },
+  {
+    "id": "series_duplicate_name",
+    "path": "/lessons/0/scenes/2/elements/1/series/1/name",
+    "code": "chart.series_invalid",
+    "issue_path": "/lessons/0/scenes/2/elements/1/series/1/name",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "compound"
+  },
+  {
+    "id": "series_different_length",
+    "path": "/lessons/0/scenes/2/elements/1/series/1/values",
+    "code": "chart.series_invalid",
+    "issue_path": "/lessons/0/scenes/2/elements/1/series/1/values",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": [
+      110,
+      120
+    ]
+  },
+  {
+    "id": "off_lock_cast",
+    "path": "/style_locks/0/lock/cast",
+    "code": "style.off_lock",
+    "issue_path": "/lessons/0/scenes/0/cast/0",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": [],
+    "detail_contains": "moss"
+  },
+  {
+    "id": "style_pack_unpinned",
+    "path": "/style_locks/0/lock/style_pack",
+    "code": "id.unpinned",
+    "issue_path": "/style_locks/0/lock/style_pack",
+    "schema_valid": false,
+    "serde_valid": true,
+    "value": "pack:story-cast"
+  },
+  {
+    "id": "style_pack_unknown",
+    "path": "/style_locks/0/lock/style_pack",
+    "code": "id.unknown",
+    "issue_path": "/style_locks/0/lock/style_pack",
+    "schema_valid": true,
+    "serde_valid": true,
+    "value": "pack:missing@1"
   }
 ]
