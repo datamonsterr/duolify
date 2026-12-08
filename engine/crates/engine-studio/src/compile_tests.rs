@@ -1,0 +1,102 @@
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use crate::{Registry, compile};
+
+fn inputs() -> (Value, Registry) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let tokens = serde_json::from_str(include_str!("../../../../docs/design/tokens.json")).unwrap();
+    let registry = Registry::load(&root.join("engine/studio/registry"), &tokens).unwrap();
+    let document = serde_json::from_str(include_str!(
+        "../../../studio/fixtures/course/fixture.duo.json"
+    ))
+    .unwrap();
+    (document, registry)
+}
+
+#[test]
+fn cue_indices_follow_kr1_whitespace_and_missing_words_fall_back() {
+    let (mut document, registry) = inputs();
+    let scene = &mut document["lessons"][0]["scenes"][2];
+    scene["script"][0]["text"] = "Read\u{a0}first.".into();
+    scene["script"][1]["text"] = "Compare compound, then simple.".into();
+    scene["timeline"] = json!([
+        {"at":"d2.start","target":"balances","animation":"anim:highlight@1"},
+        {"at":"d2.word:COMPOUND","target":"balances","animation":"anim:highlight@1"},
+        {"at":"d2.end","target":"balances","animation":"anim:highlight@1"},
+        {"at":"d2.word:missing","target":"balances","animation":"anim:highlight@1"},
+        {"at":123,"target":"balances","animation":"anim:highlight@1"}
+    ]);
+    let output = compile(&document, &registry).unwrap();
+    let manifest: Value =
+        serde_json::from_slice(&output.files["lessons/basics/manifest.json"]).unwrap();
+    let timeline = manifest["slides"][2]["timeline"].as_array().unwrap();
+    let at: Vec<_> = timeline.iter().map(|step| &step["at"]).collect();
+    for expected in [
+        json!({"cue":2}),
+        json!({"cue":3}),
+        json!({"cue":5}),
+        json!(123),
+    ] {
+        assert!(at.contains(&&expected), "{at:?}");
+    }
+    assert_eq!(
+        at.iter().filter(|cue| ***cue == json!({"cue":2})).count(),
+        2
+    );
+    assert!(output.report.warnings.iter().any(|issue| {
+        issue.code == "cue.unresolved" && issue.path == "/lessons/0/scenes/2/timeline/3/at"
+    }));
+}
+
+#[test]
+fn table_reveal_targets_each_body_row_or_column() {
+    for (mode, count) in [("row", 2), ("column", 2), ("all", 0)] {
+        let (mut document, registry) = inputs();
+        document["lessons"][1]["scenes"][2]["elements"][1]["reveal"] = mode.into();
+        let output = compile(&document, &registry).unwrap();
+        let manifest: Value =
+            serde_json::from_slice(&output.files["lessons/practice/manifest.json"]).unwrap();
+        let slide = &manifest["slides"][2];
+        let key = format!(
+            "lessons/studio/html/{}.html",
+            slide["html_sha256"].as_str().unwrap()
+        );
+        let html = std::str::from_utf8(&output.files[&key]).unwrap();
+        assert!(html.contains("<thead"));
+        let steps: Vec<_> = slide["timeline"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|step| step["effect"] == "reveal")
+            .collect();
+        assert_eq!(steps.len(), count, "{mode}");
+        for step in steps {
+            let target = step["target"].as_str().unwrap();
+            assert!(html.contains(&format!("id=\"{target}\"")), "{target}");
+        }
+    }
+}
+
+#[test]
+fn formulas_reject_disallowed_commands_and_strict_parse_errors() {
+    for (latex, code) in [
+        (r"\def\x{1}", "formula.command_not_allowed"),
+        (r"\href{somewhere}{x}", "formula.command_not_allowed"),
+        (r"\htmlId{term-x}{x}", "formula.command_not_allowed"),
+        (r"\frac{1}", "formula.parse"),
+    ] {
+        let (mut document, registry) = inputs();
+        document["lessons"][1]["scenes"][0]["elements"][1]["latex"] = latex.into();
+        let error = compile(&document, &registry)
+            .err()
+            .expect("invalid latex compiled");
+        assert!(
+            error.issues.iter().any(|issue| {
+                issue.code == code && issue.path == "/lessons/1/scenes/0/elements/1/latex"
+            }),
+            "{error:?}"
+        );
+    }
+}
