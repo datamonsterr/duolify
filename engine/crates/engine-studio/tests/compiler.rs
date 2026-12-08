@@ -1,6 +1,6 @@
 mod support;
 
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
 use engine_studio::compile;
 use serde_json::{Value, json};
@@ -68,6 +68,49 @@ fn fixture_matches_committed_bytes_and_publication_keys() {
     for (key, bytes) in first {
         assert!(bytes == second[&key], "recompile differs at {key}");
         assert!(bytes == expected[&key], "golden differs at {key}");
+    }
+}
+
+#[test]
+fn cli_bundle_bytes_are_identical_across_working_directories_and_environments() {
+    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("studio-determinism-{}", std::process::id()));
+    fs::create_dir_all(&scratch).unwrap();
+    let fixture = root().join("engine/studio/fixtures/course/fixture.duo.json");
+    let runs = [
+        (root(), "C", "UTC0", scratch.join("first")),
+        (scratch.clone(), "C.UTF-8", "JST-9", scratch.join("second")),
+    ];
+    let mut bundles = Vec::new();
+    for (cwd, locale, timezone, out) in runs {
+        let result = Command::new(env!("CARGO_BIN_EXE_duolify-studio"))
+            .current_dir(cwd)
+            .env("LC_ALL", locale)
+            .env("TZ", timezone)
+            .arg("compile")
+            .arg(&fixture)
+            .arg("--out")
+            .arg(&out)
+            .output()
+            .unwrap();
+        if !result.status.success() {
+            fs::remove_dir_all(&scratch).unwrap();
+            panic!(
+                "compile failed: {}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+        }
+        let mut files = BTreeMap::new();
+        read_tree(&out, &out, &mut files);
+        bundles.push(files);
+    }
+    fs::remove_dir_all(&scratch).unwrap();
+    assert_eq!(
+        bundles[0].keys().collect::<Vec<_>>(),
+        bundles[1].keys().collect::<Vec<_>>()
+    );
+    for (key, bytes) in &bundles[0] {
+        assert!(bytes == &bundles[1][key], "output differs at {key}");
     }
 }
 
