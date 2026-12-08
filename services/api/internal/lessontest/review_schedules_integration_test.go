@@ -143,6 +143,13 @@ func TestConfidenceScheduleReviewAndStreakIntegration(t *testing.T) {
 		t.Fatalf("stored confidences=%v, want [sure think_so guess none]", confRows)
 	}
 
+	// The completion (and so the XP event and streak day) is stamped by the service clock,
+	// not the database clock: otherwise a run near midnight UTC marks the wrong local day.
+	var passedAt time.Time
+	if err := db.Pool.QueryRow(ctx, `SELECT passed_at FROM lesson_completion_outbox WHERE learner_id=$1::uuid AND course_id=$2::uuid`, owner, courseA).Scan(&passedAt); err != nil || !passedAt.Equal(currentTime()) {
+		t.Fatalf("passed_at=%v want service clock %v (err=%v)", passedAt, currentTime(), err)
+	}
+
 	// Verify 3 schedules created for Lesson A, each step=1 due tomorrow (not due today)
 	var schedCount int
 	if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM topic_schedules WHERE learner_id=$1::uuid AND course_id=$2::uuid AND step=1 AND successes=0 AND retired_at IS NULL AND due_at > $3`, owner, courseA, currentTime()).Scan(&schedCount); err != nil || schedCount != 3 {

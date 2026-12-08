@@ -2111,9 +2111,9 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 	// Commit completion outbox atomically
 	completion, err := tx.Exec(ctx, `
 		INSERT INTO lesson_completion_outbox (learner_id, course_id, lesson_id, passed_at, state)
-		VALUES ($1::uuid, $2::uuid, $3::uuid, now(), 'passed')
+		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, 'passed')
 		ON CONFLICT (learner_id, lesson_id) DO NOTHING`,
-		owner, courseID, lessonID)
+		owner, courseID, lessonID, s.now())
 	if err != nil {
 		http.Error(w, `{"error":"database error"}`, 500)
 		return
