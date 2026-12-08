@@ -70,7 +70,7 @@
       "html_sha256": "f70c0defe30613ae5e0715fbb8ccc57583a6c0c5626f39a7e5e7871380ef4c20",
       "html_url": "/v1/lessons/basics/slides/compare",
       "narration_status": "disabled",
-      "narration_text": "Read the balances from left to right. Compare compound interest with simple interest.",
+      "narration_text": "Read the balances from left to right. Compare compound interest. At a café, simple interest grows steadily.",
       "slide_id": "compare",
       "timeline": [
         {
@@ -80,6 +80,14 @@
           "dur": 300,
           "effect": "highlight",
           "target": "balances"
+        },
+        {
+          "at": {
+            "cue": 13
+          },
+          "dur": 300,
+          "effect": "highlight",
+          "target": "heading"
         }
       ]
     },

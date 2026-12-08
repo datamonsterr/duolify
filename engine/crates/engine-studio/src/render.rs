@@ -5,9 +5,9 @@ use serde_json::{Value, json};
 
 use crate::{
     Axis, CastMember, Cell, ChartType, Element, Expression, Issue, RegionBox, Registry, Reveal,
-    Scene, Series, StyleLock, Term, TextRole,
+    Scene, Series, StyleLock, Term, TextRole, TimelineStep,
     formula::{FontAssets, FormulaEngine},
-    timeline::MotionStep,
+    timeline::{MotionAt, MotionStep},
 };
 
 const STYLES: &str = include_str!("slide.css");
@@ -67,13 +67,7 @@ impl<'a> Renderer<'a> {
         let mut terms: BTreeSet<_> = scene
             .elements
             .iter()
-            .filter_map(|element| {
-                element
-                    .placement()
-                    .0
-                    .strip_prefix("term-")
-                    .map(str::to_owned)
-            })
+            .map(|element| element.placement().0.to_owned())
             .collect();
         for (index, element) in scene.elements.iter().enumerate() {
             let (id, region) = element.placement();
@@ -185,7 +179,7 @@ impl<'a> Renderer<'a> {
                         &format!("{node_path}/latex"),
                     )?;
                     for term in &formula.terms {
-                        if !terms.insert(term.clone()) {
+                        if !terms.insert(format!("term-{term}")) {
                             return Err(formula_error(
                                 &format!("{node_path}/latex"),
                                 "Duplicate term id in the slide",
@@ -217,9 +211,11 @@ impl<'a> Renderer<'a> {
                         highlight: highlight.as_deref(),
                         widths,
                         node_path: &node_path,
+                        scene_path: path,
                         duration,
                         terms: &mut terms,
                         steps,
+                        authored: &scene.timeline,
                     };
                     write!(body, r#"<div {attrs} class="formula">"#).unwrap();
                     states.render(engine, latex, &mut body)?;
@@ -583,9 +579,19 @@ struct FormulaStates<'a> {
     highlight: Option<&'a str>,
     widths: [u32; 2],
     node_path: &'a str,
+    scene_path: &'a str,
     duration: u32,
     terms: &'a mut BTreeSet<String>,
     steps: &'a mut Vec<MotionStep>,
+    authored: &'a [TimelineStep],
+}
+
+fn state_term_id(term: &str, index: usize) -> String {
+    if index == 0 {
+        format!("term-{term}")
+    } else {
+        format!("__term-{term}--s{}", index + 1)
+    }
 }
 
 impl FormulaStates<'_> {
@@ -598,6 +604,7 @@ impl FormulaStates<'_> {
         let interval = self.duration / latex.len() as u32;
         let dur = (interval / 2).clamp(100, 180);
         let mut local_terms = BTreeSet::new();
+        let mut state_terms = Vec::with_capacity(latex.len());
         let highlight = self.highlight.and_then(|name| name.strip_prefix("term:"));
         for (index, source) in latex.iter().enumerate() {
             let path = format!("{}/latex/{index}", self.node_path);
@@ -609,22 +616,20 @@ impl FormulaStates<'_> {
             let target = format!("__{}-state-{index}", self.id);
             let mut html = formula.html;
             for term in &formula.terms {
-                if !local_terms.insert(term.clone()) {
-                    html = html.replace(&format!(r#" id="term-{term}""#), "");
-                    continue;
+                let id = state_term_id(term, index);
+                if !self.terms.insert(id.clone()) {
+                    return Err(formula_error(&path, "Duplicate term DOM id in the slide"));
                 }
-                if !self.terms.insert(term.clone()) {
-                    return Err(formula_error(&path, "Duplicate term id in the slide"));
+                if index > 0 {
+                    html =
+                        html.replace(&format!(r#" id="term-{term}""#), &format!(r#" id="{id}""#));
                 }
-                if highlight == Some(term.as_str()) {
-                    self.steps.push(MotionStep::timed(
-                        at,
-                        format!("term-{term}"),
-                        Effect::Highlight,
-                        dur,
-                    ));
+                if local_terms.insert(term.clone()) && highlight == Some(term.as_str()) {
+                    self.steps
+                        .push(MotionStep::timed(at, id, Effect::Highlight, dur));
                 }
             }
+            state_terms.push(formula.terms);
             write!(
                 body,
                 r#"<div id="{target}" class="formula-state">{html}</div>"#
@@ -640,6 +645,37 @@ impl FormulaStates<'_> {
                     dur,
                 ));
             }
+        }
+        for (index, (source, step)) in self.authored.iter().zip(self.steps.iter_mut()).enumerate() {
+            let Some(term) = source
+                .target
+                .strip_prefix("term:")
+                .filter(|name| local_terms.contains(*name))
+            else {
+                continue;
+            };
+            let state = match step.at {
+                MotionAt::Ms(at) => (at / interval) as usize,
+                MotionAt::Word { .. } if latex.len() == 1 => 0,
+                MotionAt::Word { .. } => {
+                    return Err(Issue::error(
+                        "formula.term_requires_time",
+                        format!("{}/timeline/{index}/at", self.scene_path),
+                        "Use milliseconds for a term in a formula with multiple states",
+                        json!({"term": source.target}),
+                    ));
+                }
+            }
+            .min(latex.len() - 1);
+            if !state_terms[state].contains(term) {
+                return Err(Issue::error(
+                    "formula.term_not_visible",
+                    format!("{}/timeline/{index}/target", self.scene_path),
+                    "The active formula state does not contain this term",
+                    json!({"term": source.target, "state": state + 1}),
+                ));
+            }
+            step.target = state_term_id(term, state);
         }
         Ok(())
     }

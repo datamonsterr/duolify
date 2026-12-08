@@ -191,8 +191,9 @@ fn formulas_reject_disallowed_commands_and_strict_parse_errors() {
 #[test]
 fn formula_states_target_the_term_and_fit_the_player_timeline() {
     let (mut document, registry) = inputs();
-    document["lessons"][1]["scenes"][1]["timeline"][0]["at"] = json!(0);
-    document["lessons"][1]["scenes"][1]["elements"][1]
+    let scene = &mut document["lessons"][1]["scenes"][1];
+    scene["timeline"].as_array_mut().unwrap().truncate(1);
+    scene["elements"][1]
         .as_object_mut()
         .unwrap()
         .remove("terms");
@@ -299,14 +300,14 @@ fn formula_term_steps_target_each_visible_state_at_its_boundary() {
         [
             "term-amount",
             "term-amount",
-            "term-amount--s2",
-            "term-amount--s3"
+            "__term-amount--s2",
+            "__term-amount--s3"
         ]
     );
     let sha = slide["html_sha256"].as_str().unwrap();
     let html =
         std::str::from_utf8(&output.files[&format!("lessons/studio/html/{sha}.html")]).unwrap();
-    for target in ["term-amount", "term-amount--s2", "term-amount--s3"] {
+    for target in ["term-amount", "__term-amount--s2", "__term-amount--s3"] {
         assert_eq!(html.matches(&format!(r#"id="{target}""#)).count(), 1);
     }
 }

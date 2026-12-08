@@ -52,9 +52,24 @@ static TERM: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\\term\{([a-z][a-z0-9_-]{0,58})\}\{").expect("inline formula term syntax")
 });
 
+fn term_commands(latex: &str) -> impl Iterator<Item = usize> {
+    latex.match_indices("\\term").filter_map(|(start, _)| {
+        let preceding = latex.as_bytes()[..start]
+            .iter()
+            .rev()
+            .take_while(|&&byte| byte == b'\\')
+            .count();
+        preceding.is_multiple_of(2).then_some(start)
+    })
+}
+
+fn term_capture(latex: &str, start: usize) -> Option<Captures<'_>> {
+    TERM.captures_at(latex, start)
+        .filter(|capture| capture.get(0).unwrap().start() == start)
+}
+
 pub(crate) fn inline_terms(latex: &str) -> impl Iterator<Item = &str> {
-    TERM.captures_iter(latex)
-        .filter_map(|capture| capture.get(1).map(|name| name.as_str()))
+    term_commands(latex).filter_map(|start| term_capture(latex, start)?.get(1).map(|m| m.as_str()))
 }
 
 pub(crate) struct FontAssets {
@@ -140,7 +155,9 @@ impl FormulaEngine {
     pub(crate) fn render(&self, latex: &str, declared: &[Term]) -> Result<Formula, String> {
         let mut terms = BTreeSet::new();
         let mut edits = Vec::new();
-        for capture in TERM.captures_iter(latex) {
+        for start in term_commands(latex) {
+            let capture = term_capture(latex, start)
+                .ok_or("Use a lowercase slug and a grouped body in a formula term")?;
             let name = &capture[1];
             if !is_slug(name) || !terms.insert(name.to_owned()) {
                 return Err("Invalid or duplicate inline term id".into());
@@ -149,9 +166,6 @@ impl FormulaEngine {
                 capture.get(0).expect("whole term match").range(),
                 format!("\\htmlId{{term-{name}}}{{"),
             ));
-        }
-        if latex.match_indices("\\term").count() != edits.len() {
-            return Err("Use a lowercase slug and a grouped body in a formula term".into());
         }
         for Term {
             id,

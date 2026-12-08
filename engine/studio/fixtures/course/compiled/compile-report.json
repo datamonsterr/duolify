@@ -7,7 +7,7 @@
       "scene_count": 4,
       "schema_version": 1,
       "registry_version": 1,
-      "manifest_key": "lessons/studio/manifests/4b3fd9349d37d1b7bcfb9c8300b4bcea0fbc49aa3480837a18e87f8cc24f4acf.json"
+      "manifest_key": "lessons/studio/manifests/96e6c0f6bb7cf00cf2527f1b7f39fbc0b692653fbdf39e9a441243831d4c91b2.json"
     },
     {
       "course_id": "interest",
@@ -15,7 +15,7 @@
       "scene_count": 3,
       "schema_version": 1,
       "registry_version": 1,
-      "manifest_key": "lessons/studio/manifests/ff740535c6f732e8da06aa344741cea285773c0622909a0204517c8ea871c8f8.json"
+      "manifest_key": "lessons/studio/manifests/9553dc0ddd1027d700533a3353143f17ba782dab0295291c777a903568c7505a.json"
     }
   ]
 }

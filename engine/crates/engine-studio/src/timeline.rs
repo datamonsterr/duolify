@@ -13,8 +13,8 @@ pub(crate) enum MotionAt {
 
 #[derive(Serialize)]
 pub(crate) struct MotionStep {
-    at: MotionAt,
-    target: String,
+    pub(crate) at: MotionAt,
+    pub(crate) target: String,
     effect: Effect,
     dur: u32,
 }
@@ -77,38 +77,59 @@ pub(crate) fn authored(
                         .iter()
                         .find(|entry| entry.0 == line)
                         .expect("validated line");
-                    let index_in_line = match event {
-                        "start" => 0,
-                        "end" => words.len().saturating_sub(1),
-                        word => {
-                            let word = word
-                                .strip_prefix("word:")
-                                .expect("validated word cue")
-                                .to_lowercase();
-                            words
-                                .iter()
-                                .position(|token| {
-                                    CUE_WORD
-                                        .find_iter(token)
-                                        .any(|fragment| fragment.as_str().to_lowercase() == word)
-                                })
-                                .unwrap_or_else(|| {
-                                    warnings.push(Issue::warning(
-                                "cue.unresolved", format!("{path}/timeline/{index}/at"),
-                                "Word is absent from the narration. Using its dialog line start.",
-                                json!({"line": line}),
-                            ));
-                                    0
-                                })
-                        }
-                    };
-                    if count == 0 {
-                        MotionAt::Ms(0)
+                    let word = event.strip_prefix("word:");
+                    let (at, unresolved) = if words.is_empty() {
+                        // The boundary has no word of its own. Clamp to the preceding
+                        // narration cue, or the scene start when no word precedes it.
+                        let at = start
+                            .checked_sub(1)
+                            .map_or(MotionAt::Ms(0), |cue| MotionAt::Word { cue });
+                        (
+                            at,
+                            Some((
+                                "no_words",
+                                "Dialog line contains no words. Using its line start.",
+                            )),
+                        )
+                    } else if let Some(word) = word {
+                        let lowercase = word.to_lowercase();
+                        let found = words.iter().position(|token| {
+                            CUE_WORD
+                                .find_iter(token)
+                                .any(|fragment| fragment.as_str().to_lowercase() == lowercase)
+                        });
+                        let reason = found.is_none().then_some((
+                            "word_missing",
+                            "Word is absent from the narration. Using its dialog line start.",
+                        ));
+                        (
+                            MotionAt::Word {
+                                cue: start + found.unwrap_or(0),
+                            },
+                            reason,
+                        )
                     } else {
-                        MotionAt::Word {
-                            cue: (*start + index_in_line).min(count - 1),
+                        let offset = if event == "end" { words.len() - 1 } else { 0 };
+                        (
+                            MotionAt::Word {
+                                cue: start + offset,
+                            },
+                            None,
+                        )
+                    };
+                    if let Some((reason, message)) = unresolved {
+                        let mut detail = json!({"line": line, "reason": reason, "clamp": at});
+                        if let Some(word) = word {
+                            detail["word"] = json!(word);
                         }
+                        warnings.push(Issue::warning(
+                            "cue.unresolved",
+                            format!("{path}/timeline/{index}/at"),
+                            message,
+                            detail,
+                        ));
                     }
+                    at
                 }
             };
             let motion = registry
