@@ -120,6 +120,23 @@ func TestKR3ColumnsAreClassifiedForAnonymization(t *testing.T) {
 	}
 }
 
+func TestKR2InteractionAnswerColumnsAreClassifiedForAnonymization(t *testing.T) {
+	cases := []struct {
+		col  string
+		want backup.ColumnClass
+	}{
+		{"answer_text", backup.ClassRedacted},
+		{"kind", backup.ClassSafe},
+		{"input", backup.ClassSafe},
+		{"grades", backup.ClassSafe},
+	}
+	for _, tc := range cases {
+		if got := backup.ClassifyColumn("lesson_interaction_answers", tc.col); got != tc.want {
+			t.Fatalf("ClassifyColumn(lesson_interaction_answers.%s)=%v, want %v", tc.col, got, tc.want)
+		}
+	}
+}
+
 func TestDrillFailureEmitsBackupFailedAndDrillCompletedWithoutPrivateText(t *testing.T) {
 	identity, _ := age.GenerateHybridIdentity()
 	events := &recorder{}

@@ -127,6 +127,10 @@ func TestExportDeleteCoverageRetentionAndRestoreTombstone(t *testing.T) {
 		WHERE c.learner_id=$1::uuid LIMIT 1`, learnerID); err != nil {
 		t.Fatal(err)
 	}
+	if _, err = db.Pool.Exec(ctx, `INSERT INTO lesson_interaction_answers(learner_id,lesson_stub_id,kind,input,answer_text,grades,misconception,coverage)
+		SELECT $1::uuid,lesson_stub_id,'free_recall','voice','Exported recall','{"k1":"present"}',false,1 FROM lesson_teach_backs WHERE learner_id=$1::uuid`, learnerID); err != nil {
+		t.Fatal(err)
+	}
 
 	// Every table with a direct learner reference must have an export/deletion classification.
 	_, err = db.Pool.Exec(ctx, `INSERT INTO credit_checkout_orders(request_id,learner_id,owner_reference,pricing_version,sku,amount_minor,currency,credits,billing_period,platform,return_to)
@@ -244,6 +248,9 @@ SELECT gen_random_uuid(),$1::uuid,encode(sha256(convert_to($1::text,'UTF8')),'he
 			t.Fatalf("missing %s export: %s %v", tableName, exportedTables[tableName], err)
 		}
 	}
+	if !strings.Contains(string(exportedTables["lesson_interaction_answers"]), "Exported recall") {
+		t.Fatalf("missing interaction answer export: %s", exportedTables["lesson_interaction_answers"])
+	}
 	for _, forbidden := range []string{"refresh_token", "code_hash", "state_hash", "nonce_hash", "token_hash", "private-subject"} {
 		if strings.Contains(export.Body.String(), forbidden) {
 			t.Fatalf("export exposed %q", forbidden)
@@ -319,6 +326,10 @@ SELECT gen_random_uuid(),$1::uuid,encode(sha256(convert_to($1::text,'UTF8')),'he
 		if err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM "+tableName+" WHERE learner_id=$1::uuid", learnerID).Scan(&left); err != nil || left != 0 {
 			t.Fatalf("%s remaining=%d err=%v", tableName, left, err)
 		}
+	}
+	var interactionCount int
+	if err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM lesson_interaction_answers WHERE learner_id=$1::uuid", learnerID).Scan(&interactionCount); err != nil || interactionCount != 0 {
+		t.Fatalf("interaction answers remaining=%d err=%v", interactionCount, err)
 	}
 	var tombstone int
 	if err = db.Pool.QueryRow(ctx, "SELECT count(*) FROM account_deletion_tombstones WHERE learner_reference=$1", owner).Scan(&tombstone); err != nil || tombstone != 1 {

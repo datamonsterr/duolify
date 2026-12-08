@@ -102,6 +102,17 @@ func (c *Client) Chat(ctx context.Context, r *enginev1.ChatRequest) (enginev1.En
 	return c.rpc.Chat(metadata.NewOutgoingContext(ctx, md), r)
 }
 
+// GradeFreeText grades one Explain why or Free recall answer at platform expense. The answer uses
+// the same free-text screening as Tutor chat; neither the request nor the response is logged here.
+func (c *Client) GradeFreeText(ctx context.Context, r *enginev1.GradeFreeTextRequest) (*enginev1.GradeFreeTextResponse, error) {
+	if err := c.check(ctx, SurfaceTutorChat, r.GetAnswer(), ""); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 14*time.Second)
+	defer cancel()
+	return c.rpc.GradeFreeText(ctx, r)
+}
+
 // TeachBack runs a bounded platform-paid Tutor turn. The latest explanation uses the same
 // free-text screening as Tutor chat, and neither the request nor response is logged here.
 func (c *Client) TeachBack(ctx context.Context, r *enginev1.TeachBackRequest) (*enginev1.TeachBackResponse, error) {

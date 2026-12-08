@@ -50,10 +50,14 @@ type Dependencies struct {
 	Characters      http.Handler
 	Steering        http.Handler
 	Tutor           http.Handler
-	ChatEdge        *chat.Edge
-	Gamification    http.Handler
-	Social          http.Handler
-	Sharing         interface {
+	// Interactions grades KR-2 Explain why and Free recall cards (platform-paid, capped).
+	Interactions http.Handler
+	// InteractionCardsEnabled is the `interaction_cards` release flag (INTERACTION_CARDS_ENABLED).
+	InteractionCardsEnabled bool
+	ChatEdge                *chat.Edge
+	Gamification            http.Handler
+	Social                  http.Handler
+	Sharing                 interface {
 		MountRoutes(*http.ServeMux, func(http.Handler) http.Handler, func(http.Handler) http.Handler)
 	}
 	// NarrationVoices serves the voice list, quote and consent endpoints; nil when narration is off.
@@ -214,6 +218,9 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			})
 		}
 	}
+	if deps.Interactions != nil && deps.Accounts != nil {
+		mux.Handle("POST /v1/courses/{id}/lessons/{lessonId}/interactions/{kind}/grade", deps.Accounts.Protect(deps.Interactions))
+	}
 	if deps.Tutor != nil && deps.Accounts != nil {
 		tutor := deps.Accounts.Protect(deps.Tutor)
 		mux.Handle("POST /v1/courses/{id}/tutor/quote", tutor)
@@ -257,6 +264,8 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			"chat_edge_enabled":   deps.ChatEdge != nil && deps.Accounts != nil,
 			"retention_review":    deps.RetentionReviewEnabled,
 			"confidence_tap":      deps.ConfidenceTapEnabled,
+			// KR-2 interaction cards at Slide checkpoints.
+			"interaction_cards_enabled": deps.InteractionCardsEnabled,
 		})
 	})
 	if deps.RetentionReviewEnabled && deps.Review != nil && deps.Accounts != nil {

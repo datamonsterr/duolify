@@ -33,6 +33,7 @@ const (
 	EngineService_GenerateRetryVariants_FullMethodName = "/duolify.engine.v1.EngineService/GenerateRetryVariants"
 	EngineService_Chat_FullMethodName                  = "/duolify.engine.v1.EngineService/Chat"
 	EngineService_TeachBack_FullMethodName             = "/duolify.engine.v1.EngineService/TeachBack"
+	EngineService_GradeFreeText_FullMethodName         = "/duolify.engine.v1.EngineService/GradeFreeText"
 	EngineService_EnrichNote_FullMethodName            = "/duolify.engine.v1.EngineService/EnrichNote"
 	EngineService_SetupChat_FullMethodName             = "/duolify.engine.v1.EngineService/SetupChat"
 	EngineService_CourseBriefChat_FullMethodName       = "/duolify.engine.v1.EngineService/CourseBriefChat"
@@ -77,6 +78,9 @@ type EngineServiceClient interface {
 	Chat(ctx context.Context, in *ChatRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ChatEvent], error)
 	// TeachBack plays a novice or grades collected explanations at platform expense.
 	TeachBack(ctx context.Context, in *TeachBackRequest, opts ...grpc.CallOption) (*TeachBackResponse, error)
+	// GradeFreeText grades one Explain why or Free recall answer against its key ideas at platform
+	// expense. It returns an error when the grade is unavailable so the client fails open.
+	GradeFreeText(ctx context.Context, in *GradeFreeTextRequest, opts ...grpc.CallOption) (*GradeFreeTextResponse, error)
 	// EnrichNote turns a quick note into a summary, tags and links.
 	EnrichNote(ctx context.Context, in *EnrichNoteRequest, opts ...grpc.CallOption) (*EnrichNoteResponse, error)
 	// SetupChat guides onboarding and learner profile configuration.
@@ -260,6 +264,16 @@ func (c *engineServiceClient) TeachBack(ctx context.Context, in *TeachBackReques
 	return out, nil
 }
 
+func (c *engineServiceClient) GradeFreeText(ctx context.Context, in *GradeFreeTextRequest, opts ...grpc.CallOption) (*GradeFreeTextResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GradeFreeTextResponse)
+	err := c.cc.Invoke(ctx, EngineService_GradeFreeText_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *engineServiceClient) EnrichNote(ctx context.Context, in *EnrichNoteRequest, opts ...grpc.CallOption) (*EnrichNoteResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(EnrichNoteResponse)
@@ -356,6 +370,9 @@ type EngineServiceServer interface {
 	Chat(*ChatRequest, grpc.ServerStreamingServer[ChatEvent]) error
 	// TeachBack plays a novice or grades collected explanations at platform expense.
 	TeachBack(context.Context, *TeachBackRequest) (*TeachBackResponse, error)
+	// GradeFreeText grades one Explain why or Free recall answer against its key ideas at platform
+	// expense. It returns an error when the grade is unavailable so the client fails open.
+	GradeFreeText(context.Context, *GradeFreeTextRequest) (*GradeFreeTextResponse, error)
 	// EnrichNote turns a quick note into a summary, tags and links.
 	EnrichNote(context.Context, *EnrichNoteRequest) (*EnrichNoteResponse, error)
 	// SetupChat guides onboarding and learner profile configuration.
@@ -422,6 +439,9 @@ func (UnimplementedEngineServiceServer) Chat(*ChatRequest, grpc.ServerStreamingS
 }
 func (UnimplementedEngineServiceServer) TeachBack(context.Context, *TeachBackRequest) (*TeachBackResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TeachBack not implemented")
+}
+func (UnimplementedEngineServiceServer) GradeFreeText(context.Context, *GradeFreeTextRequest) (*GradeFreeTextResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GradeFreeText not implemented")
 }
 func (UnimplementedEngineServiceServer) EnrichNote(context.Context, *EnrichNoteRequest) (*EnrichNoteResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method EnrichNote not implemented")
@@ -700,6 +720,24 @@ func _EngineService_TeachBack_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EngineService_GradeFreeText_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GradeFreeTextRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).GradeFreeText(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_GradeFreeText_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).GradeFreeText(ctx, req.(*GradeFreeTextRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EngineService_EnrichNote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(EnrichNoteRequest)
 	if err := dec(in); err != nil {
@@ -862,6 +900,10 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "TeachBack",
 			Handler:    _EngineService_TeachBack_Handler,
+		},
+		{
+			MethodName: "GradeFreeText",
+			Handler:    _EngineService_GradeFreeText_Handler,
 		},
 		{
 			MethodName: "EnrichNote",

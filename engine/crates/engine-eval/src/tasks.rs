@@ -29,6 +29,7 @@ pub fn model_route_for_task(task: &str) -> String {
         "course_preview" => "preview".to_string(),
         "course_outline" => engine_core::courses::outline::PLAN_ROUTE.to_string(),
         "lesson_slides" => "lesson".to_string(),
+        "lesson_interactions" => "chat".to_string(),
         "lesson_test" => "lesson".to_string(),
         "tutor_chat" => "chat".to_string(),
         "note_enrich" => "note".to_string(),
@@ -38,7 +39,7 @@ pub fn model_route_for_task(task: &str) -> String {
         "credit_envelope" => "preview".to_string(),
         "variants" | "lesson_test_variant" => "lesson".to_string(),
         "narration" | "lesson_narration" => "lesson".to_string(),
-        "screening" => "chat".to_string(),
+        "screening" | "free_text_grade" => "chat".to_string(),
         "steering" => "outline".to_string(),
         "steer_screen" => "steer_screen".into(),
         "steer_lesson" | "steer_injection" => "lesson".into(),
@@ -71,6 +72,8 @@ impl Default for TaskRegistry {
         registered_extensions.insert("published_copy_lesson".to_string());
         registered_extensions.insert("input_guard".to_string());
         registered_extensions.insert("skill_router".to_string());
+        registered_extensions.insert("free_text_grade".to_string());
+        registered_extensions.insert("lesson_interactions".to_string());
         for task in [
             "steer_screen",
             "steer_lesson",

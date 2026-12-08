@@ -53,6 +53,8 @@ type ObjectSlide struct {
 type ObjectManifest struct {
 	Version int           `json:"version"`
 	Slides  []ObjectSlide `json:"slides"`
+	// Interactions are KR-2 checkpoint cards, versioned with the Lesson.
+	Interactions []Interaction `json:"interactions,omitempty"`
 }
 
 // NarrationAsset points at owner-only audio and alignment routes.
@@ -92,6 +94,8 @@ type Manifest struct {
 	Version     int     `json:"version"`
 	AssetOrigin string  `json:"asset_origin"`
 	Slides      []Slide `json:"slides"`
+	// Interactions are served only while the interaction_cards flag is on.
+	Interactions []Interaction `json:"interactions,omitempty"`
 	// Cast is the immutable payload pinned when the generation job started.
 	Cast json.RawMessage `json:"cast,omitempty"`
 }
@@ -140,6 +144,9 @@ func ValidateManifest(m ObjectManifest, origin string) error {
 			checkpoints[c.ID] = true
 			last = c.AtMS
 		}
+	}
+	if !validInteractions(m.Interactions, m.Slides) {
+		return errInvalid
 	}
 	return nil
 }

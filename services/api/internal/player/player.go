@@ -93,6 +93,8 @@ type Options struct {
 	// ManifestCacheTTL bounds how long a decoded manifest is trusted before the manifest
 	// object is read and validated again (default 10 minutes; negative disables the cache).
 	ManifestCacheTTL time.Duration
+	// InteractionCards serves KR-2 checkpoint cards (INTERACTION_CARDS_ENABLED).
+	InteractionCards bool
 }
 
 // ErrNarrationNotFound hides slides that do not belong to the caller.
@@ -225,7 +227,14 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if state.Asset != nil {
 			captions = NormalizeNarrationText(captions)
 		}
-		out.Slides = append(out.Slides, Slide{ID: slide.ID, DurationMS: slide.DurationMS, HTMLURL: "/v1/lessons/" + id + "/slides/" + slide.ID, Assets: slide.Assets, Checkpoints: slide.Checkpoints, NarrationStatus: statusOf(state), NarrationReason: state.Reason, Narration: state.Asset, NarrationText: captions, Explanation: explanation, HTMLSHA256: slide.HTMLSHA256, AssetSHA256: assetDigests(slide), Segments: slideSegments, Timeline: slide.Timeline})
+		checkpoints := slide.Checkpoints
+		if !s.opts.InteractionCards {
+			checkpoints = withoutInteractions(checkpoints)
+		}
+		out.Slides = append(out.Slides, Slide{ID: slide.ID, DurationMS: slide.DurationMS, HTMLURL: "/v1/lessons/" + id + "/slides/" + slide.ID, Assets: slide.Assets, Checkpoints: checkpoints, NarrationStatus: statusOf(state), NarrationReason: state.Reason, Narration: state.Asset, NarrationText: captions, Explanation: explanation, HTMLSHA256: slide.HTMLSHA256, AssetSHA256: assetDigests(slide), Segments: slideSegments, Timeline: slide.Timeline})
+	}
+	if s.opts.InteractionCards {
+		out.Interactions = m.Interactions
 	}
 	respond(w, 200, out)
 }
@@ -456,6 +465,11 @@ func (s *Service) narrationRecovery(ctx context.Context, w http.ResponseWriter, 
 	_ = json.NewEncoder(w).Encode(map[string]string{"state": state})
 }
 
+// PlayableConditions is the shared playback authorization predicate over the aliases l (lesson
+// stub), c (course) and an enrollment join: the Lesson is unlocked and its course is neither
+// deleted nor a moderation-blocked copy. Anything paid or served per Lesson reuses it.
+const PlayableConditions = `l.status<>'locked' AND c.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM course_copies bc WHERE bc.copy_course_id=c.id AND bc.blocked_at IS NOT NULL)`
+
 // manifestRef authorizes a Lesson for its owner and returns its manifest object reference.
 // A generated Lesson without a manifest is published on first access. pgx.ErrNoRows means no access.
 func (s *Service) manifestRef(ctx context.Context, owner, id string) (key string, version int, course, title string, err error) {
@@ -464,7 +478,7 @@ func (s *Service) manifestRef(ctx context.Context, owner, id string) (key string
  FROM lesson_manifests m JOIN course_lesson_stubs l ON l.id=m.lesson_id
  JOIN course_units u ON u.id=l.unit_id JOIN courses c ON c.id=u.course_id
  JOIN course_enrollments e ON e.course_id=c.id AND e.learner_id=$2::uuid
- WHERE m.lesson_id=$1::uuid AND m.learner_id=$2::uuid AND l.learner_id=m.learner_id AND l.status<>'locked' AND c.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM course_copies bc WHERE bc.copy_course_id=c.id AND bc.blocked_at IS NOT NULL)`, id, owner).Scan(&key, &version, &course, &title)
+ WHERE m.lesson_id=$1::uuid AND m.learner_id=$2::uuid AND l.learner_id=m.learner_id AND `+PlayableConditions, id, owner).Scan(&key, &version, &course, &title)
 	}
 	err = lookup()
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -27,3 +27,5 @@
 "d6d6c5ee6a386a954ee9a260a81f12b0476964a4" = "75ca29c635b67d226ac6d5e2b91d7fbc56c34bba91ad901b00d8d5d75580667f"
 # Adds three KR-1 lesson_slides motion timeline cases (knowledge-retention 1.x); the first 202 rows are unchanged.
 "d7d5b4d85890bef9c0f61dace7a2ec8a60ecc7d4" = "71db95c441084527da39675a220f9c6b9004eb28e3a6c3867f3553f3b2231743"
+# Adds 36 KR-2 cases (33 free_text_grade + 3 lesson_interactions card-pass cases); the first 205 rows are unchanged.
+"c27b6e45370bcdb286066bd5e472b222b4bf7219" = "add11ae2647610452e72cbe924dcef2606a91b655876cc7008ac0fe78e36f4ea"

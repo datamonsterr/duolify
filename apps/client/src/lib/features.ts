@@ -298,3 +298,45 @@ export function useConfidenceTapEnabled(): boolean {
     import.meta.env.VITE_FEATURE_CONFIDENCE_TAP,
   ).enabled;
 }
+
+let interactionCardsFlag: Promise<boolean | null> | null = null;
+
+/**
+ * KR-2 interaction cards flag. `null` when the API cannot be reached: the player then trusts the
+ * manifest, which the API only fills while the flag is on (so cached Lessons keep working offline).
+ */
+export function fetchInteractionCardsEnabled(): Promise<boolean | null> {
+  interactionCardsFlag ??= (async () => {
+    try {
+      const base = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
+      const res = await fetch(`${base}/v1/features`);
+      if (!res.ok) throw new Error("features unavailable");
+      const data = (await res.json()) as {
+        interaction_cards_enabled?: unknown;
+      };
+      return data.interaction_cards_enabled === true;
+    } catch {
+      interactionCardsFlag = null;
+      return null;
+    }
+  })();
+  return interactionCardsFlag;
+}
+
+export function resetInteractionCardsFlagForTest() {
+  interactionCardsFlag = null;
+}
+
+export function useInteractionCardsEnabled(): boolean | null {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetchInteractionCardsEnabled().then((value) => {
+      if (active) setEnabled(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return enabled;
+}

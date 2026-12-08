@@ -1,7 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: Checkpoint interaction cards
-A Lesson SHALL carry up to three interactions bound to Slide checkpoints: `guess_first` (one question with 3 or 4 choices, before the concept Slide), `explain_why` (one prompt with 2 or 3 key ideas and a model answer, after the worked example) and `free_recall` (the Lesson key points, after the last Slide). At the checkpoint the player SHALL pause the Slide and narration and show a native card outside the sandboxed frame. Every card SHALL have Skip, and none MUST gate the Lesson test or completion. `explain_why` and `free_recall` accept typed text or voice input and show the graded coverage, or a self-check list when grading is unavailable.
+A Lesson MAY carry up to three interactions bound to Slide checkpoints, generated in a post-acceptance pass (outside the learner's charged envelope) that fails open to no cards when unavailable: `guess_first` (one question with 3 or 4 choices, before the concept Slide), `explain_why` (one prompt with 2 or 3 key ideas and a model answer, after the worked example) and `free_recall` (the Lesson key points, after the last Slide). At the checkpoint the player SHALL pause the Slide and narration and show a native card outside the sandboxed frame. Every card SHALL have Skip, and none MUST gate the Lesson test or completion. `explain_why` and `free_recall` accept typed text or voice input and show the graded coverage, or a self-check list when grading is unavailable.
+
+#### Scenario: Card generation unavailable
+- **WHEN** the post-acceptance interaction-card pass fails after one repair, times out, or is unpromoted
+- **THEN** the Lesson is delivered without checkpoint cards, the learner credit charge is unchanged, and the failure is recorded with a closed reason code
 
 #### Scenario: Guess first wrong
 - **WHEN** a Learner picks a wrong guess

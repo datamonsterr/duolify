@@ -43,10 +43,14 @@ import {
 } from "../player/preferences";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { session } from "../accounts/session";
+import { InteractionCard } from "../interactions/InteractionCard";
+import { pendingCards } from "../interactions/queue";
+import { useInteractionCardsEnabled } from "../../lib/features";
 import {
   loadManifest,
   loadDocument,
   sandboxDocument,
+  type Interaction,
   type Manifest,
 } from "../player/manifest";
 import {
@@ -107,6 +111,10 @@ const ImmersiveNotes = lazy(() =>
 const ImmersiveLayer = lazy(() =>
   immersiveChunk().then((m) => ({ default: m.ImmersiveLayer })),
 );
+/** KR-2 cards already shown (answered or skipped) in this page session, so a replay never nags. */
+const cardsDone = new Set<string>();
+const isInteractionCheckpoint = (id: string) => id.startsWith("interaction-");
+
 // While playing, the server position is a heartbeat. Pause, seek, checkpoints, slide
 // changes, hidden/pagehide and unmount still save at once, and every save also writes
 // the local resume position, so a longer interval only widens the crash-loss window.
@@ -962,6 +970,66 @@ function SlidePlayback({
     hasPendingSync(owner, lessonId),
   );
   const [checkpoint, setCheckpoint] = useState(false);
+  const command = useCallback(
+    (value: Parameters<typeof sendCommand>[1]) =>
+      sendCommand(frame.current?.contentWindow ?? null, value),
+    [frame],
+  );
+  // KR-2 cards: `null` flag means the API was unreachable, so the manifest (served only while the
+  // flag is on) decides; a cached Lesson keeps its cards offline.
+  const cardsEnabled = useInteractionCardsEnabled();
+  const [card, setCard] = useState<Interaction | null>(null);
+  const cardRef = useRef<Interaction | null>(null);
+  const pendingFor = useCallback(
+    (guess: boolean) =>
+      cardsEnabled === false
+        ? []
+        : pendingCards(
+            manifest.interactions,
+            slide.slide_id,
+            guess,
+            cardsDone,
+            lessonId,
+          ),
+    [cardsEnabled, manifest.interactions, slide.slide_id, lessonId],
+  );
+  const cardsFor = useCallback(
+    (guess: boolean) => pendingFor(guess)[0],
+    [pendingFor],
+  );
+  const openCard = useCallback(
+    (next: Interaction) => {
+      cardsDone.add(`${lessonId}:${next.checkpoint_id}`);
+      clock.pause(performance.now());
+      command({ type: "tick", time: clock.snapshot().time });
+      command({ type: "pause" });
+      cardRef.current = next;
+      setCard(next);
+    },
+    [clock, command, lessonId],
+  );
+  const resumeAfterCard = useCallback(() => {
+    if (document.hidden || clock.snapshot().ended) return;
+    clock.play(performance.now());
+    command({ type: "play" });
+  }, [clock, command]);
+  // Cards open on their own, so focus returns to Play/Pause when one closes.
+  const cardReturnFocus = useCallback(
+    () => document.querySelector<HTMLElement>('[data-imm="play"]'),
+    [],
+  );
+  const closeCard = useCallback(() => {
+    const was = cardRef.current;
+    cardRef.current = null;
+    setCard(null);
+    if (was?.kind === "guess_first" && !clock.snapshot().playing)
+      resumeAfterCard();
+    // Closing cards can share the final Slide: show the next one in order.
+    else if (was && was.kind !== "guess_first") {
+      const next = pendingFor(false)[0];
+      if (next) openCard(next);
+    }
+  }, [clock, resumeAfterCard, pendingFor, openCard]);
   const [captionsVisible, setCaptionsVisible] = useState(
     () => loadPlayerPreferences().captions,
   );
@@ -1145,11 +1213,6 @@ function SlidePlayback({
       });
     }
   }, [index, manifest, owner, lessonId, queryClient]);
-  const command = useCallback(
-    (value: Parameters<typeof sendCommand>[1]) =>
-      sendCommand(frame.current?.contentWindow ?? null, value),
-    [frame],
-  );
   const { data: timelineTimes } = useQuery({
     queryKey: [
       "lesson-timeline",
@@ -1248,6 +1311,7 @@ function SlidePlayback({
     [clock, command, persist],
   );
   const toggle = useCallback(() => {
+    if (cardRef.current) return;
     if (clock.snapshot().playing) pause();
     else if (!document.hidden && !panel) {
       clock.play(performance.now());
@@ -1387,8 +1451,15 @@ function SlidePlayback({
           !reached.current.has(name)
         ) {
           reached.current.add(name);
-          setCheckpoint(true);
-          persist();
+          if (isInteractionCheckpoint(name)) {
+            // Only the opening card is time-triggered; the others wait for the Slide to end.
+            const guess = cardsFor(true);
+            if (guess && guess.checkpoint_id === name && initialTime === 0)
+              openCard(guess);
+          } else {
+            setCheckpoint(true);
+            persist();
+          }
         }
       } else if (
         !viewed.current &&
@@ -1454,7 +1525,16 @@ function SlidePlayback({
     seek,
     toggle,
     effectiveDuration,
+    cardsFor,
+    openCard,
+    initialTime,
   ]);
+  useEffect(() => {
+    if (!playback.ended) return;
+    const closing = cardsFor(false);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (closing) openCard(closing);
+  }, [playback.ended, cardsFor, openCard]);
   // Stage contract: the Slide is laid out at 1280×720 and scaled uniformly to the frame,
   // so a narrow screen letterboxes the Slide instead of clipping or reflowing it.
   const hasStage = !!slideDocument.data;
@@ -1502,6 +1582,7 @@ function SlidePlayback({
     muted,
     bookmarked: isBookmarked,
     autoAdvance,
+    cardOpen: card !== null,
     fullscreenOnRotate,
     failed: slideFailed,
     disabled,
@@ -2038,6 +2119,17 @@ function SlidePlayback({
             />
           </ImmersiveNotes>
         </Suspense>
+      )}
+      {card && (
+        <InteractionCard
+          key={card.checkpoint_id}
+          card={card}
+          courseId={manifest.course_id}
+          lessonId={lessonId}
+          onResume={resumeAfterCard}
+          onClose={closeCard}
+          returnFocus={cardReturnFocus}
+        />
       )}
       {toastVisible && (
         <div

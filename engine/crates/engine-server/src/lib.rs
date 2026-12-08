@@ -153,10 +153,11 @@ pub fn log_promotion_status(service: &Service) {
     }
 }
 /// Every model-backed RPC and the Golden set task whose live pass enables it.
-pub const GATED: [(&str, &str); 17] = [
+pub const GATED: [(&str, &str); 19] = [
     ("PreviewCourse", "course_preview"),
     ("GenerateCourseOutline", "course_outline"),
     ("GenerateLesson", "lesson_slides"),
+    ("GenerateLesson", "lesson_interactions"),
     ("GenerateRetryVariants", "lesson_test"),
     ("Chat", "tutor_chat"),
     ("EnrichNote", "note_enrich"),
@@ -171,7 +172,67 @@ pub const GATED: [(&str, &str); 17] = [
     ("MapCharacter", "character_create"),
     ("MapCharacter", "character_spec"),
     ("Transcribe", "transcribe"),
+    ("GradeFreeText", "free_text_grade"),
 ];
+/// Lesson interactions as proto cards bound to Slide ids; empty when absent or invalid.
+fn proto_interactions(
+    items: Option<&engine_core::lessontest::interactions::Interactions>,
+    slides: &[pb::Slide],
+) -> Vec<pb::Interaction> {
+    use engine_core::lessontest::interactions;
+    let Some(items) = items else {
+        return Vec::new();
+    };
+    let slide_id = |i: usize| slides.get(i).map(|s| s.slide_id.clone());
+    let ideas = |texts: &[String]| {
+        texts
+            .iter()
+            .enumerate()
+            .map(|(i, text)| pb::KeyIdea {
+                id: interactions::idea_id(i),
+                text: text.trim().to_owned(),
+            })
+            .collect()
+    };
+    let (Some(guess_slide), Some(explain_slide), Some(last_slide)) = (
+        slide_id(items.guess_first.slide_index),
+        slide_id(items.explain_why.slide_index),
+        slide_id(slides.len().saturating_sub(1)),
+    ) else {
+        return Vec::new();
+    };
+    vec![
+        pb::Interaction {
+            kind: pb::InteractionKind::GuessFirst as i32,
+            slide_id: guess_slide,
+            prompt: items.guess_first.prompt.trim().to_owned(),
+            choices: items
+                .guess_first
+                .choices
+                .iter()
+                .map(|c| c.trim().to_owned())
+                .collect(),
+            answer_index: items.guess_first.answer_index as u32,
+            ..Default::default()
+        },
+        pb::Interaction {
+            kind: pb::InteractionKind::ExplainWhy as i32,
+            slide_id: explain_slide,
+            prompt: items.explain_why.prompt.trim().to_owned(),
+            key_ideas: ideas(&items.explain_why.key_ideas),
+            model_answer: items.explain_why.model_answer.trim().to_owned(),
+            ..Default::default()
+        },
+        pb::Interaction {
+            kind: pb::InteractionKind::FreeRecall as i32,
+            slide_id: last_slide,
+            prompt: items.free_recall.prompt.trim().to_owned(),
+            key_ideas: ideas(&items.free_recall.key_ideas),
+            model_answer: items.free_recall.model_answer.trim().to_owned(),
+            ..Default::default()
+        },
+    ]
+}
 type RpcStream<T> = Pin<Box<dyn Stream<Item = Result<T, Status>> + Send>>;
 fn usage(c: &Completion) -> Option<pb::Usage> {
     usage_estimated(c, false)
@@ -1757,6 +1818,7 @@ impl EngineService for Service {
             format: cast.is_empty().then(engine_core::structured::lesson_format),
             prepare: Some(engine_core::lessontest::prepare_lesson),
             system,
+            ..Default::default()
         };
         let outcome = engine_core::eval::run_bounded_formatted(
             &self.router,
@@ -1870,13 +1932,79 @@ impl EngineService for Service {
         if let Some(attempt) = attempts.iter_mut().find(|a| a.delivered) {
             attempt.quality_warnings = quality_warnings.into_iter().map(str::to_owned).collect();
         }
+        // Post-acceptance interaction-card pass (KR-2 Option A): platform-absorbed, outside the
+        // learner's charged envelope (`attempts`), and fails open to no cards.
+        let (generated_interactions, interactions_unavailable_reason) = if let Err(denial) =
+            self.live_model("GenerateLesson", "lesson_interactions")
+        {
+            let reason = "not_promoted";
+            tracing::warn!(
+                event = "interaction_cards_unavailable",
+                reason,
+                denial = denial.message(),
+                "post-acceptance interaction card pass skipped: task not promoted"
+            );
+            (None, reason)
+        } else {
+            let plan = req
+                .lesson
+                .as_ref()
+                .and_then(|l| l.plan.as_ref())
+                .and_then(|p| serde_json::to_value(p).ok());
+            let locale = req
+                .learner
+                .as_ref()
+                .map(|l| l.locale.clone())
+                .unwrap_or_default();
+            let card_ctx = engine_core::lessontest::interactions::Context {
+                lesson: value,
+                plan,
+                locale,
+            };
+            let mut card_limits = engine_core::lessontest::interactions::default_platform_limits();
+            if let Some(b) = req.limits.as_ref()
+                && b.deadline_unix_ms > 0
+            {
+                card_limits.deadline_unix_ms = b.deadline_unix_ms;
+            }
+            let card_outcome = engine_core::lessontest::interactions::generate(
+                &self.router,
+                &card_ctx,
+                &card_limits,
+            )
+            .await;
+            if let Some(items) = card_outcome.interactions {
+                tracing::info!(
+                    event = "interaction_cards_generated",
+                    attempts = card_outcome.attempts.len(),
+                    "post-acceptance interaction cards generated"
+                );
+                (Some(items), "")
+            } else {
+                let reason = card_outcome
+                    .unavailable_reason
+                    .map_or("provider_error", |r| r.code());
+                tracing::warn!(
+                    event = "interaction_cards_unavailable",
+                    reason,
+                    attempts = card_outcome.attempts.len(),
+                    "post-acceptance interaction cards unavailable; delivering lesson without interactions"
+                );
+                (None, reason)
+            }
+        };
         Ok(lesson_events(
             Some(pb::Lesson {
                 applied_instruction_ids: req.instructions.iter().map(|i| i.id.clone()).collect(),
                 r#ref: req.lesson,
-                slides: generated_slides,
+                slides: generated_slides.clone(),
                 test: test_questions,
                 variant_pool,
+                interactions: proto_interactions(
+                    generated_interactions.as_ref(),
+                    &generated_slides,
+                ),
+                interactions_unavailable_reason: interactions_unavailable_reason.to_owned(),
             }),
             attempts,
         ))
@@ -2156,6 +2284,81 @@ impl EngineService for Service {
             self_check: outcome.self_check,
             attempts: outcome.attempts.iter().map(attempt_usage).collect(),
             complete: outcome.complete,
+        }))
+    }
+    #[tracing::instrument(name = "engine.rpc", skip_all, fields(request_id = %correlation(&request).request_id, trace_id = %correlation(&request).trace_id, parent_span_id = %correlation(&request).parent_span_id, span_id = %span_id()))]
+    async fn grade_free_text(
+        &self,
+        request: Request<pb::GradeFreeTextRequest>,
+    ) -> Result<Response<pb::GradeFreeTextResponse>, Status> {
+        use engine_core::chat::grade;
+
+        let req = request.into_inner();
+        let limits = req
+            .limits
+            .as_ref()
+            .map(tutor_limits)
+            .ok_or_else(|| Status::invalid_argument("missing platform limits"))?;
+        let kind = match pb::InteractionKind::try_from(req.kind) {
+            Ok(pb::InteractionKind::ExplainWhy) => "explain_why",
+            Ok(pb::InteractionKind::FreeRecall) => "free_recall",
+            _ => {
+                return Err(Status::invalid_argument(
+                    "kind must be explain_why or free_recall",
+                ));
+            }
+        };
+        let ctx = grade::Context {
+            kind: kind.into(),
+            prompt: req.prompt,
+            key_ideas: req
+                .key_ideas
+                .into_iter()
+                .map(|idea| grade::Idea {
+                    id: idea.id,
+                    text: idea.text,
+                })
+                .collect(),
+            model_answer: req.model_answer,
+            answer: req.answer,
+            locale: req
+                .learner
+                .map_or_else(String::new, |learner| learner.locale),
+        };
+        if !grade::valid_context(&ctx) {
+            return Err(Status::invalid_argument("invalid grading request"));
+        }
+        // The envelope covers the whole prompt (policy, escaped rubric and answer, repair turn);
+        // the API releases the Learner's quota slot on this code.
+        if grade::prompt(&ctx).len() > limits.input_tokens as usize {
+            return Err(Status::invalid_argument("input_exceeds_envelope"));
+        }
+        self.live_model("GradeFreeText", "free_text_grade")?;
+        let outcome = grade::run(&self.router, &ctx, &limits)
+            .await
+            .map_err(|_| Status::unavailable("grade unavailable"))?;
+        let Some(result) = outcome.grade else {
+            tracing::warn!(
+                attempts = outcome.attempts.len(),
+                "free-text grade unavailable after repair"
+            );
+            return Err(Status::unavailable("grade unavailable"));
+        };
+        Ok(Response::new(pb::GradeFreeTextResponse {
+            ideas: result
+                .ideas
+                .into_iter()
+                .map(|idea| pb::IdeaGrade {
+                    id: idea.id,
+                    status: match idea.status {
+                        grade::Status::Present => pb::IdeaStatus::Present,
+                        grade::Status::Partial => pb::IdeaStatus::Partial,
+                        grade::Status::Absent => pb::IdeaStatus::Absent,
+                    } as i32,
+                })
+                .collect(),
+            misconception: result.misconception,
+            attempts: outcome.attempts.iter().map(attempt_usage).collect(),
         }))
     }
     #[tracing::instrument(name = "engine.rpc", skip_all, fields(request_id = %correlation(&request).request_id, trace_id = %correlation(&request).trace_id, parent_span_id = %correlation(&request).parent_span_id, span_id = %span_id()))]

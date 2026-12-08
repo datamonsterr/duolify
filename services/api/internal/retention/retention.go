@@ -19,6 +19,9 @@ const (
 	DefaultSweepInterval           = 24 * time.Hour
 	DefaultBatchSize               = 5000
 	teachBackExplanationWindow     = 30 * 24 * time.Hour
+	// KR-2 interaction answers: Learner text 30 days, grade enums 90 days.
+	interactionAnswerTextWindow  = 30 * 24 * time.Hour
+	interactionAnswerGradeWindow = 90 * 24 * time.Hour
 )
 
 // Config holds the retention windows, the sweep cadence and the delete batch size.
@@ -116,6 +119,9 @@ func (s *Service) purgeAt(ctx context.Context, now time.Time) (Result, error) {
 	if err = s.clearAbandonedTeachBacks(ctx, now); err != nil {
 		return res, err
 	}
+	if err = s.expireInteractionAnswers(ctx, now); err != nil {
+		return res, err
+	}
 	if s.logger != nil && (res.PlaybackSyncEvents > 0 || res.AnswerOperations > 0 || res.GuidedChatDrafts > 0) {
 		s.logger.InfoContext(ctx, "row retention purge", "playback_sync_events", res.PlaybackSyncEvents, "lesson_test_answer_operations", res.AnswerOperations, "guided_chat_drafts", res.GuidedChatDrafts)
 	}
@@ -134,6 +140,38 @@ UPDATE lesson_teach_backs SET messages='[]'::jsonb WHERE ctid = ANY(ARRAY(
 	ORDER BY updated_at LIMIT $3 FOR UPDATE SKIP LOCKED))`, cutoff, now, s.cfg.BatchSize)
 		if err != nil {
 			return fmt.Errorf("clear lesson teach-back explanations: %w", err)
+		}
+		if tag.RowsAffected() < int64(s.cfg.BatchSize) {
+			return nil
+		}
+	}
+}
+
+// expireInteractionAnswers clears Learner free text after 30 days and deletes the grades after 90.
+func (s *Service) expireInteractionAnswers(ctx context.Context, now time.Time) error {
+	for {
+		tag, err := s.pool.Exec(ctx, `
+UPDATE lesson_interaction_answers SET answer_text=NULL WHERE ctid = ANY(ARRAY(
+	SELECT ctid FROM lesson_interaction_answers
+	WHERE answer_text IS NOT NULL AND created_at < $1
+	ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED))`, now.Add(-interactionAnswerTextWindow), s.cfg.BatchSize)
+		if err != nil {
+			return fmt.Errorf("clear lesson interaction answer text: %w", err)
+		}
+		if tag.RowsAffected() < int64(s.cfg.BatchSize) {
+			break
+		}
+	}
+	// Grades are deleted after 90 days but the row stays as a text-free quota counter: the
+	// 3-grades-per-Lesson cap must outlive the purge. It cascades with the Lesson or account.
+	for {
+		tag, err := s.pool.Exec(ctx, `
+UPDATE lesson_interaction_answers SET answer_text=NULL, grades=NULL, misconception=NULL, coverage=NULL WHERE ctid = ANY(ARRAY(
+	SELECT ctid FROM lesson_interaction_answers
+	WHERE created_at < $1 AND (answer_text IS NOT NULL OR grades IS NOT NULL OR misconception IS NOT NULL OR coverage IS NOT NULL)
+	ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED))`, now.Add(-interactionAnswerGradeWindow), s.cfg.BatchSize)
+		if err != nil {
+			return fmt.Errorf("clear lesson interaction answer grades: %w", err)
 		}
 		if tag.RowsAffected() < int64(s.cfg.BatchSize) {
 			return nil

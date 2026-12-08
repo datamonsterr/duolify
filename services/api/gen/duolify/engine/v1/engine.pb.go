@@ -161,6 +161,113 @@ func (RegionRole) EnumDescriptor() ([]byte, []int) {
 	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{1}
 }
 
+type InteractionKind int32
+
+const (
+	InteractionKind_INTERACTION_KIND_UNSPECIFIED InteractionKind = 0
+	// One question with 3 or 4 choices, shown at the start of the concept Slide.
+	InteractionKind_INTERACTION_KIND_GUESS_FIRST InteractionKind = 1
+	// One prompt with 2 or 3 key ideas and a model answer, shown at the end of the worked example Slide.
+	InteractionKind_INTERACTION_KIND_EXPLAIN_WHY InteractionKind = 2
+	// The Lesson key points and a model answer, shown at the end of the last Slide.
+	InteractionKind_INTERACTION_KIND_FREE_RECALL InteractionKind = 3
+)
+
+// Enum value maps for InteractionKind.
+var (
+	InteractionKind_name = map[int32]string{
+		0: "INTERACTION_KIND_UNSPECIFIED",
+		1: "INTERACTION_KIND_GUESS_FIRST",
+		2: "INTERACTION_KIND_EXPLAIN_WHY",
+		3: "INTERACTION_KIND_FREE_RECALL",
+	}
+	InteractionKind_value = map[string]int32{
+		"INTERACTION_KIND_UNSPECIFIED": 0,
+		"INTERACTION_KIND_GUESS_FIRST": 1,
+		"INTERACTION_KIND_EXPLAIN_WHY": 2,
+		"INTERACTION_KIND_FREE_RECALL": 3,
+	}
+)
+
+func (x InteractionKind) Enum() *InteractionKind {
+	p := new(InteractionKind)
+	*p = x
+	return p
+}
+
+func (x InteractionKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (InteractionKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_duolify_engine_v1_engine_proto_enumTypes[2].Descriptor()
+}
+
+func (InteractionKind) Type() protoreflect.EnumType {
+	return &file_duolify_engine_v1_engine_proto_enumTypes[2]
+}
+
+func (x InteractionKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use InteractionKind.Descriptor instead.
+func (InteractionKind) EnumDescriptor() ([]byte, []int) {
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{2}
+}
+
+type IdeaStatus int32
+
+const (
+	IdeaStatus_IDEA_STATUS_UNSPECIFIED IdeaStatus = 0
+	IdeaStatus_IDEA_STATUS_PRESENT     IdeaStatus = 1
+	IdeaStatus_IDEA_STATUS_PARTIAL     IdeaStatus = 2
+	IdeaStatus_IDEA_STATUS_ABSENT      IdeaStatus = 3
+)
+
+// Enum value maps for IdeaStatus.
+var (
+	IdeaStatus_name = map[int32]string{
+		0: "IDEA_STATUS_UNSPECIFIED",
+		1: "IDEA_STATUS_PRESENT",
+		2: "IDEA_STATUS_PARTIAL",
+		3: "IDEA_STATUS_ABSENT",
+	}
+	IdeaStatus_value = map[string]int32{
+		"IDEA_STATUS_UNSPECIFIED": 0,
+		"IDEA_STATUS_PRESENT":     1,
+		"IDEA_STATUS_PARTIAL":     2,
+		"IDEA_STATUS_ABSENT":      3,
+	}
+)
+
+func (x IdeaStatus) Enum() *IdeaStatus {
+	p := new(IdeaStatus)
+	*p = x
+	return p
+}
+
+func (x IdeaStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (IdeaStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_duolify_engine_v1_engine_proto_enumTypes[3].Descriptor()
+}
+
+func (IdeaStatus) Type() protoreflect.EnumType {
+	return &file_duolify_engine_v1_engine_proto_enumTypes[3]
+}
+
+func (x IdeaStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use IdeaStatus.Descriptor instead.
+func (IdeaStatus) EnumDescriptor() ([]byte, []int) {
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{3}
+}
+
 type LlmTransport_Route int32
 
 const (
@@ -194,11 +301,11 @@ func (x LlmTransport_Route) String() string {
 }
 
 func (LlmTransport_Route) Descriptor() protoreflect.EnumDescriptor {
-	return file_duolify_engine_v1_engine_proto_enumTypes[2].Descriptor()
+	return file_duolify_engine_v1_engine_proto_enumTypes[4].Descriptor()
 }
 
 func (LlmTransport_Route) Type() protoreflect.EnumType {
-	return &file_duolify_engine_v1_engine_proto_enumTypes[2]
+	return &file_duolify_engine_v1_engine_proto_enumTypes[4]
 }
 
 func (x LlmTransport_Route) Number() protoreflect.EnumNumber {
@@ -249,11 +356,11 @@ func (x LlmTransport_CacheStatus) String() string {
 }
 
 func (LlmTransport_CacheStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_duolify_engine_v1_engine_proto_enumTypes[3].Descriptor()
+	return file_duolify_engine_v1_engine_proto_enumTypes[5].Descriptor()
 }
 
 func (LlmTransport_CacheStatus) Type() protoreflect.EnumType {
-	return &file_duolify_engine_v1_engine_proto_enumTypes[3]
+	return &file_duolify_engine_v1_engine_proto_enumTypes[5]
 }
 
 func (x LlmTransport_CacheStatus) Number() protoreflect.EnumNumber {
@@ -304,11 +411,11 @@ func (x LlmTransport_Reason) String() string {
 }
 
 func (LlmTransport_Reason) Descriptor() protoreflect.EnumDescriptor {
-	return file_duolify_engine_v1_engine_proto_enumTypes[4].Descriptor()
+	return file_duolify_engine_v1_engine_proto_enumTypes[6].Descriptor()
 }
 
 func (LlmTransport_Reason) Type() protoreflect.EnumType {
-	return &file_duolify_engine_v1_engine_proto_enumTypes[4]
+	return &file_duolify_engine_v1_engine_proto_enumTypes[6]
 }
 
 func (x LlmTransport_Reason) Number() protoreflect.EnumNumber {
@@ -353,11 +460,11 @@ func (x CourseInstruction_Scope) String() string {
 }
 
 func (CourseInstruction_Scope) Descriptor() protoreflect.EnumDescriptor {
-	return file_duolify_engine_v1_engine_proto_enumTypes[5].Descriptor()
+	return file_duolify_engine_v1_engine_proto_enumTypes[7].Descriptor()
 }
 
 func (CourseInstruction_Scope) Type() protoreflect.EnumType {
-	return &file_duolify_engine_v1_engine_proto_enumTypes[5]
+	return &file_duolify_engine_v1_engine_proto_enumTypes[7]
 }
 
 func (x CourseInstruction_Scope) Number() protoreflect.EnumNumber {
@@ -366,7 +473,7 @@ func (x CourseInstruction_Scope) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CourseInstruction_Scope.Descriptor instead.
 func (CourseInstruction_Scope) EnumDescriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{37, 0}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{39, 0}
 }
 
 type TranscribeRequest struct {
@@ -3059,8 +3166,12 @@ type Lesson struct {
 	Slides                []*Slide               `protobuf:"bytes,2,rep,name=slides,proto3" json:"slides,omitempty"`
 	Test                  []*Question            `protobuf:"bytes,3,rep,name=test,proto3" json:"test,omitempty"`
 	VariantPool           []*TopicVariants       `protobuf:"bytes,4,rep,name=variant_pool,json=variantPool,proto3" json:"variant_pool,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Checkpoint interaction cards (at most one per kind). Empty for Lessons generated before them.
+	Interactions []*Interaction `protobuf:"bytes,5,rep,name=interactions,proto3" json:"interactions,omitempty"`
+	// Closed reason code when the post-acceptance interaction-card pass failed open; empty otherwise.
+	InteractionsUnavailableReason string `protobuf:"bytes,6,opt,name=interactions_unavailable_reason,json=interactionsUnavailableReason,proto3" json:"interactions_unavailable_reason,omitempty"`
+	unknownFields                 protoimpl.UnknownFields
+	sizeCache                     protoimpl.SizeCache
 }
 
 func (x *Lesson) Reset() {
@@ -3128,6 +3239,171 @@ func (x *Lesson) GetVariantPool() []*TopicVariants {
 	return nil
 }
 
+func (x *Lesson) GetInteractions() []*Interaction {
+	if x != nil {
+		return x.Interactions
+	}
+	return nil
+}
+
+func (x *Lesson) GetInteractionsUnavailableReason() string {
+	if x != nil {
+		return x.InteractionsUnavailableReason
+	}
+	return ""
+}
+
+// Interaction is a native app card at a Slide checkpoint, never inside the sandboxed Slide.
+// It never gates the Lesson test or completion. All text is plain text.
+type Interaction struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  InteractionKind        `protobuf:"varint,1,opt,name=kind,proto3,enum=duolify.engine.v1.InteractionKind" json:"kind,omitempty"`
+	// The Slide whose checkpoint shows the card.
+	SlideId string `protobuf:"bytes,2,opt,name=slide_id,json=slideId,proto3" json:"slide_id,omitempty"`
+	Prompt  string `protobuf:"bytes,3,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	// guess_first only: 3 or 4 choices and the correct index.
+	Choices     []string `protobuf:"bytes,4,rep,name=choices,proto3" json:"choices,omitempty"`
+	AnswerIndex uint32   `protobuf:"varint,5,opt,name=answer_index,json=answerIndex,proto3" json:"answer_index,omitempty"`
+	// explain_why (2 or 3) and free_recall (the Lesson key points, 2 to 4).
+	KeyIdeas []*KeyIdea `protobuf:"bytes,6,rep,name=key_ideas,json=keyIdeas,proto3" json:"key_ideas,omitempty"`
+	// explain_why and free_recall: shown after submit and as the self-check list fallback.
+	ModelAnswer   string `protobuf:"bytes,7,opt,name=model_answer,json=modelAnswer,proto3" json:"model_answer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Interaction) Reset() {
+	*x = Interaction{}
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Interaction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Interaction) ProtoMessage() {}
+
+func (x *Interaction) ProtoReflect() protoreflect.Message {
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Interaction.ProtoReflect.Descriptor instead.
+func (*Interaction) Descriptor() ([]byte, []int) {
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *Interaction) GetKind() InteractionKind {
+	if x != nil {
+		return x.Kind
+	}
+	return InteractionKind_INTERACTION_KIND_UNSPECIFIED
+}
+
+func (x *Interaction) GetSlideId() string {
+	if x != nil {
+		return x.SlideId
+	}
+	return ""
+}
+
+func (x *Interaction) GetPrompt() string {
+	if x != nil {
+		return x.Prompt
+	}
+	return ""
+}
+
+func (x *Interaction) GetChoices() []string {
+	if x != nil {
+		return x.Choices
+	}
+	return nil
+}
+
+func (x *Interaction) GetAnswerIndex() uint32 {
+	if x != nil {
+		return x.AnswerIndex
+	}
+	return 0
+}
+
+func (x *Interaction) GetKeyIdeas() []*KeyIdea {
+	if x != nil {
+		return x.KeyIdeas
+	}
+	return nil
+}
+
+func (x *Interaction) GetModelAnswer() string {
+	if x != nil {
+		return x.ModelAnswer
+	}
+	return ""
+}
+
+type KeyIdea struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable within the Interaction: letters, digits, '-' or '_'.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Text          string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KeyIdea) Reset() {
+	*x = KeyIdea{}
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KeyIdea) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KeyIdea) ProtoMessage() {}
+
+func (x *KeyIdea) ProtoReflect() protoreflect.Message {
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KeyIdea.ProtoReflect.Descriptor instead.
+func (*KeyIdea) Descriptor() ([]byte, []int) {
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *KeyIdea) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *KeyIdea) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
 type PreviewCourseRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Topic         string                 `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
@@ -3142,7 +3418,7 @@ type PreviewCourseRequest struct {
 
 func (x *PreviewCourseRequest) Reset() {
 	*x = PreviewCourseRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[32]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3154,7 +3430,7 @@ func (x *PreviewCourseRequest) String() string {
 func (*PreviewCourseRequest) ProtoMessage() {}
 
 func (x *PreviewCourseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[32]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3167,7 +3443,7 @@ func (x *PreviewCourseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewCourseRequest.ProtoReflect.Descriptor instead.
 func (*PreviewCourseRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{32}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *PreviewCourseRequest) GetTopic() string {
@@ -3225,7 +3501,7 @@ type PreviewCourseResponse struct {
 
 func (x *PreviewCourseResponse) Reset() {
 	*x = PreviewCourseResponse{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[33]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3237,7 +3513,7 @@ func (x *PreviewCourseResponse) String() string {
 func (*PreviewCourseResponse) ProtoMessage() {}
 
 func (x *PreviewCourseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[33]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3250,7 +3526,7 @@ func (x *PreviewCourseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewCourseResponse.ProtoReflect.Descriptor instead.
 func (*PreviewCourseResponse) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{33}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *PreviewCourseResponse) GetSampleOutline() *CourseOutline {
@@ -3300,7 +3576,7 @@ type Clarification struct {
 
 func (x *Clarification) Reset() {
 	*x = Clarification{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[34]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3312,7 +3588,7 @@ func (x *Clarification) String() string {
 func (*Clarification) ProtoMessage() {}
 
 func (x *Clarification) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[34]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3325,7 +3601,7 @@ func (x *Clarification) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Clarification.ProtoReflect.Descriptor instead.
 func (*Clarification) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{34}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *Clarification) GetQuestionId() string {
@@ -3365,7 +3641,7 @@ type GenerateCourseOutlineRequest struct {
 
 func (x *GenerateCourseOutlineRequest) Reset() {
 	*x = GenerateCourseOutlineRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[35]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3377,7 +3653,7 @@ func (x *GenerateCourseOutlineRequest) String() string {
 func (*GenerateCourseOutlineRequest) ProtoMessage() {}
 
 func (x *GenerateCourseOutlineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[35]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3390,7 +3666,7 @@ func (x *GenerateCourseOutlineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateCourseOutlineRequest.ProtoReflect.Descriptor instead.
 func (*GenerateCourseOutlineRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{35}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GenerateCourseOutlineRequest) GetTopic() string {
@@ -3462,7 +3738,7 @@ type GenerateCourseOutlineResponse struct {
 
 func (x *GenerateCourseOutlineResponse) Reset() {
 	*x = GenerateCourseOutlineResponse{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[36]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3474,7 +3750,7 @@ func (x *GenerateCourseOutlineResponse) String() string {
 func (*GenerateCourseOutlineResponse) ProtoMessage() {}
 
 func (x *GenerateCourseOutlineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[36]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3487,7 +3763,7 @@ func (x *GenerateCourseOutlineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateCourseOutlineResponse.ProtoReflect.Descriptor instead.
 func (*GenerateCourseOutlineResponse) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{36}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *GenerateCourseOutlineResponse) GetOutline() *CourseOutline {
@@ -3538,7 +3814,7 @@ type CourseInstruction struct {
 
 func (x *CourseInstruction) Reset() {
 	*x = CourseInstruction{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[37]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3550,7 +3826,7 @@ func (x *CourseInstruction) String() string {
 func (*CourseInstruction) ProtoMessage() {}
 
 func (x *CourseInstruction) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[37]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3563,7 +3839,7 @@ func (x *CourseInstruction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseInstruction.ProtoReflect.Descriptor instead.
 func (*CourseInstruction) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{37}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *CourseInstruction) GetId() string {
@@ -3611,7 +3887,7 @@ type ScreenInstructionRequest struct {
 
 func (x *ScreenInstructionRequest) Reset() {
 	*x = ScreenInstructionRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[38]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3623,7 +3899,7 @@ func (x *ScreenInstructionRequest) String() string {
 func (*ScreenInstructionRequest) ProtoMessage() {}
 
 func (x *ScreenInstructionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[38]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3636,7 +3912,7 @@ func (x *ScreenInstructionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScreenInstructionRequest.ProtoReflect.Descriptor instead.
 func (*ScreenInstructionRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{38}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ScreenInstructionRequest) GetText() string {
@@ -3665,7 +3941,7 @@ type ScreenInstructionResponse struct {
 
 func (x *ScreenInstructionResponse) Reset() {
 	*x = ScreenInstructionResponse{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[39]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3677,7 +3953,7 @@ func (x *ScreenInstructionResponse) String() string {
 func (*ScreenInstructionResponse) ProtoMessage() {}
 
 func (x *ScreenInstructionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[39]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3690,7 +3966,7 @@ func (x *ScreenInstructionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScreenInstructionResponse.ProtoReflect.Descriptor instead.
 func (*ScreenInstructionResponse) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{39}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ScreenInstructionResponse) GetAllowed() bool {
@@ -3734,7 +4010,7 @@ type GuardInputRequest struct {
 
 func (x *GuardInputRequest) Reset() {
 	*x = GuardInputRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[40]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3746,7 +4022,7 @@ func (x *GuardInputRequest) String() string {
 func (*GuardInputRequest) ProtoMessage() {}
 
 func (x *GuardInputRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[40]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3759,7 +4035,7 @@ func (x *GuardInputRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GuardInputRequest.ProtoReflect.Descriptor instead.
 func (*GuardInputRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{40}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GuardInputRequest) GetSurface() string {
@@ -3799,7 +4075,7 @@ type GuardInputResponse struct {
 
 func (x *GuardInputResponse) Reset() {
 	*x = GuardInputResponse{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[41]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3811,7 +4087,7 @@ func (x *GuardInputResponse) String() string {
 func (*GuardInputResponse) ProtoMessage() {}
 
 func (x *GuardInputResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[41]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3824,7 +4100,7 @@ func (x *GuardInputResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GuardInputResponse.ProtoReflect.Descriptor instead.
 func (*GuardInputResponse) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{41}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GuardInputResponse) GetAllowed() bool {
@@ -3875,7 +4151,7 @@ type ReplanOutlineRequest struct {
 
 func (x *ReplanOutlineRequest) Reset() {
 	*x = ReplanOutlineRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[42]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3887,7 +4163,7 @@ func (x *ReplanOutlineRequest) String() string {
 func (*ReplanOutlineRequest) ProtoMessage() {}
 
 func (x *ReplanOutlineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[42]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3900,7 +4176,7 @@ func (x *ReplanOutlineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplanOutlineRequest.ProtoReflect.Descriptor instead.
 func (*ReplanOutlineRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{42}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ReplanOutlineRequest) GetOutline() *CourseOutline {
@@ -3949,7 +4225,7 @@ type ReplanOutlineResponse struct {
 
 func (x *ReplanOutlineResponse) Reset() {
 	*x = ReplanOutlineResponse{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[43]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3961,7 +4237,7 @@ func (x *ReplanOutlineResponse) String() string {
 func (*ReplanOutlineResponse) ProtoMessage() {}
 
 func (x *ReplanOutlineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[43]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3974,7 +4250,7 @@ func (x *ReplanOutlineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplanOutlineResponse.ProtoReflect.Descriptor instead.
 func (*ReplanOutlineResponse) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{43}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ReplanOutlineResponse) GetOutline() *CourseOutline {
@@ -4015,7 +4291,7 @@ type GenerateLessonRequest struct {
 
 func (x *GenerateLessonRequest) Reset() {
 	*x = GenerateLessonRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[44]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4027,7 +4303,7 @@ func (x *GenerateLessonRequest) String() string {
 func (*GenerateLessonRequest) ProtoMessage() {}
 
 func (x *GenerateLessonRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[44]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4040,7 +4316,7 @@ func (x *GenerateLessonRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateLessonRequest.ProtoReflect.Descriptor instead.
 func (*GenerateLessonRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{44}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *GenerateLessonRequest) GetOutline() *CourseOutline {
@@ -4109,7 +4385,7 @@ type GenerateLessonEvent struct {
 
 func (x *GenerateLessonEvent) Reset() {
 	*x = GenerateLessonEvent{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[45]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4121,7 +4397,7 @@ func (x *GenerateLessonEvent) String() string {
 func (*GenerateLessonEvent) ProtoMessage() {}
 
 func (x *GenerateLessonEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[45]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4134,7 +4410,7 @@ func (x *GenerateLessonEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateLessonEvent.ProtoReflect.Descriptor instead.
 func (*GenerateLessonEvent) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{45}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *GenerateLessonEvent) GetEvent() isGenerateLessonEvent_Event {
@@ -4252,7 +4528,7 @@ type GenerateRetryVariantsRequest struct {
 
 func (x *GenerateRetryVariantsRequest) Reset() {
 	*x = GenerateRetryVariantsRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[46]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4264,7 +4540,7 @@ func (x *GenerateRetryVariantsRequest) String() string {
 func (*GenerateRetryVariantsRequest) ProtoMessage() {}
 
 func (x *GenerateRetryVariantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[46]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4277,7 +4553,7 @@ func (x *GenerateRetryVariantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateRetryVariantsRequest.ProtoReflect.Descriptor instead.
 func (*GenerateRetryVariantsRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{46}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *GenerateRetryVariantsRequest) GetInstructions() []*CourseInstruction {
@@ -4334,7 +4610,7 @@ type GenerateRetryVariantsResponse struct {
 
 func (x *GenerateRetryVariantsResponse) Reset() {
 	*x = GenerateRetryVariantsResponse{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[47]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4346,7 +4622,7 @@ func (x *GenerateRetryVariantsResponse) String() string {
 func (*GenerateRetryVariantsResponse) ProtoMessage() {}
 
 func (x *GenerateRetryVariantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[47]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4359,7 +4635,7 @@ func (x *GenerateRetryVariantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateRetryVariantsResponse.ProtoReflect.Descriptor instead.
 func (*GenerateRetryVariantsResponse) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{47}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GenerateRetryVariantsResponse) GetVariants() []*Question {
@@ -4400,7 +4676,7 @@ type ChatMessage struct {
 
 func (x *ChatMessage) Reset() {
 	*x = ChatMessage{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[48]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4412,7 +4688,7 @@ func (x *ChatMessage) String() string {
 func (*ChatMessage) ProtoMessage() {}
 
 func (x *ChatMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[48]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4425,7 +4701,7 @@ func (x *ChatMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatMessage.ProtoReflect.Descriptor instead.
 func (*ChatMessage) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{48}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ChatMessage) GetRole() string {
@@ -4468,7 +4744,7 @@ type ChatRequest struct {
 
 func (x *ChatRequest) Reset() {
 	*x = ChatRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[49]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4480,7 +4756,7 @@ func (x *ChatRequest) String() string {
 func (*ChatRequest) ProtoMessage() {}
 
 func (x *ChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[49]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4493,7 +4769,7 @@ func (x *ChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatRequest.ProtoReflect.Descriptor instead.
 func (*ChatRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{49}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ChatRequest) GetOutline() *CourseOutline {
@@ -4585,7 +4861,7 @@ type GuardedQuestion struct {
 
 func (x *GuardedQuestion) Reset() {
 	*x = GuardedQuestion{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[50]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4597,7 +4873,7 @@ func (x *GuardedQuestion) String() string {
 func (*GuardedQuestion) ProtoMessage() {}
 
 func (x *GuardedQuestion) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[50]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4610,7 +4886,7 @@ func (x *GuardedQuestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GuardedQuestion.ProtoReflect.Descriptor instead.
 func (*GuardedQuestion) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{50}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GuardedQuestion) GetQuestionId() string {
@@ -4663,7 +4939,7 @@ type RegionQuestion struct {
 
 func (x *RegionQuestion) Reset() {
 	*x = RegionQuestion{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[51]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4675,7 +4951,7 @@ func (x *RegionQuestion) String() string {
 func (*RegionQuestion) ProtoMessage() {}
 
 func (x *RegionQuestion) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[51]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4688,7 +4964,7 @@ func (x *RegionQuestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegionQuestion.ProtoReflect.Descriptor instead.
 func (*RegionQuestion) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{51}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *RegionQuestion) GetSlideIndex() uint32 {
@@ -4746,7 +5022,7 @@ type QuestionRegion struct {
 
 func (x *QuestionRegion) Reset() {
 	*x = QuestionRegion{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[52]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4758,7 +5034,7 @@ func (x *QuestionRegion) String() string {
 func (*QuestionRegion) ProtoMessage() {}
 
 func (x *QuestionRegion) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[52]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4771,7 +5047,7 @@ func (x *QuestionRegion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuestionRegion.ProtoReflect.Descriptor instead.
 func (*QuestionRegion) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{52}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *QuestionRegion) GetRegionId() string {
@@ -4813,7 +5089,7 @@ type SourceExcerpt struct {
 
 func (x *SourceExcerpt) Reset() {
 	*x = SourceExcerpt{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[53]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4825,7 +5101,7 @@ func (x *SourceExcerpt) String() string {
 func (*SourceExcerpt) ProtoMessage() {}
 
 func (x *SourceExcerpt) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[53]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4838,7 +5114,7 @@ func (x *SourceExcerpt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SourceExcerpt.ProtoReflect.Descriptor instead.
 func (*SourceExcerpt) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{53}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *SourceExcerpt) GetLessonId() string {
@@ -4875,7 +5151,7 @@ type ChatStreamError struct {
 
 func (x *ChatStreamError) Reset() {
 	*x = ChatStreamError{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[54]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4887,7 +5163,7 @@ func (x *ChatStreamError) String() string {
 func (*ChatStreamError) ProtoMessage() {}
 
 func (x *ChatStreamError) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[54]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4900,7 +5176,7 @@ func (x *ChatStreamError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatStreamError.ProtoReflect.Descriptor instead.
 func (*ChatStreamError) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{54}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ChatStreamError) GetCode() string {
@@ -4934,7 +5210,7 @@ type ChatEvent struct {
 
 func (x *ChatEvent) Reset() {
 	*x = ChatEvent{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[55]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4946,7 +5222,7 @@ func (x *ChatEvent) String() string {
 func (*ChatEvent) ProtoMessage() {}
 
 func (x *ChatEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[55]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4959,7 +5235,7 @@ func (x *ChatEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatEvent.ProtoReflect.Descriptor instead.
 func (*ChatEvent) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{55}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ChatEvent) GetEvent() isChatEvent_Event {
@@ -5076,7 +5352,7 @@ type TeachBackPoint struct {
 
 func (x *TeachBackPoint) Reset() {
 	*x = TeachBackPoint{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[56]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5088,7 +5364,7 @@ func (x *TeachBackPoint) String() string {
 func (*TeachBackPoint) ProtoMessage() {}
 
 func (x *TeachBackPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[56]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5101,7 +5377,7 @@ func (x *TeachBackPoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeachBackPoint.ProtoReflect.Descriptor instead.
 func (*TeachBackPoint) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{56}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *TeachBackPoint) GetId() string {
@@ -5141,7 +5417,7 @@ type TeachBackRequest struct {
 
 func (x *TeachBackRequest) Reset() {
 	*x = TeachBackRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[57]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5153,7 +5429,7 @@ func (x *TeachBackRequest) String() string {
 func (*TeachBackRequest) ProtoMessage() {}
 
 func (x *TeachBackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[57]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5166,7 +5442,7 @@ func (x *TeachBackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeachBackRequest.ProtoReflect.Descriptor instead.
 func (*TeachBackRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{57}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *TeachBackRequest) GetLessonTitle() string {
@@ -5231,7 +5507,7 @@ type TeachBackResponse struct {
 
 func (x *TeachBackResponse) Reset() {
 	*x = TeachBackResponse{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[58]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5243,7 +5519,7 @@ func (x *TeachBackResponse) String() string {
 func (*TeachBackResponse) ProtoMessage() {}
 
 func (x *TeachBackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[58]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5256,7 +5532,7 @@ func (x *TeachBackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeachBackResponse.ProtoReflect.Descriptor instead.
 func (*TeachBackResponse) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{58}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *TeachBackResponse) GetFollowUp() string {
@@ -5294,6 +5570,212 @@ func (x *TeachBackResponse) GetComplete() bool {
 	return false
 }
 
+type GradeFreeTextRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Kind        InteractionKind        `protobuf:"varint,1,opt,name=kind,proto3,enum=duolify.engine.v1.InteractionKind" json:"kind,omitempty"`
+	Prompt      string                 `protobuf:"bytes,2,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	KeyIdeas    []*KeyIdea             `protobuf:"bytes,3,rep,name=key_ideas,json=keyIdeas,proto3" json:"key_ideas,omitempty"`
+	ModelAnswer string                 `protobuf:"bytes,4,opt,name=model_answer,json=modelAnswer,proto3" json:"model_answer,omitempty"`
+	// Untrusted Learner text; the Engine delimits it as data.
+	Answer        string          `protobuf:"bytes,5,opt,name=answer,proto3" json:"answer,omitempty"`
+	Learner       *LearnerProfile `protobuf:"bytes,6,opt,name=learner,proto3" json:"learner,omitempty"`
+	Limits        *UsageLimits    `protobuf:"bytes,7,opt,name=limits,proto3" json:"limits,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GradeFreeTextRequest) Reset() {
+	*x = GradeFreeTextRequest{}
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GradeFreeTextRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GradeFreeTextRequest) ProtoMessage() {}
+
+func (x *GradeFreeTextRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GradeFreeTextRequest.ProtoReflect.Descriptor instead.
+func (*GradeFreeTextRequest) Descriptor() ([]byte, []int) {
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *GradeFreeTextRequest) GetKind() InteractionKind {
+	if x != nil {
+		return x.Kind
+	}
+	return InteractionKind_INTERACTION_KIND_UNSPECIFIED
+}
+
+func (x *GradeFreeTextRequest) GetPrompt() string {
+	if x != nil {
+		return x.Prompt
+	}
+	return ""
+}
+
+func (x *GradeFreeTextRequest) GetKeyIdeas() []*KeyIdea {
+	if x != nil {
+		return x.KeyIdeas
+	}
+	return nil
+}
+
+func (x *GradeFreeTextRequest) GetModelAnswer() string {
+	if x != nil {
+		return x.ModelAnswer
+	}
+	return ""
+}
+
+func (x *GradeFreeTextRequest) GetAnswer() string {
+	if x != nil {
+		return x.Answer
+	}
+	return ""
+}
+
+func (x *GradeFreeTextRequest) GetLearner() *LearnerProfile {
+	if x != nil {
+		return x.Learner
+	}
+	return nil
+}
+
+func (x *GradeFreeTextRequest) GetLimits() *UsageLimits {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
+}
+
+type IdeaGrade struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Status        IdeaStatus             `protobuf:"varint,2,opt,name=status,proto3,enum=duolify.engine.v1.IdeaStatus" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IdeaGrade) Reset() {
+	*x = IdeaGrade{}
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IdeaGrade) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IdeaGrade) ProtoMessage() {}
+
+func (x *IdeaGrade) ProtoReflect() protoreflect.Message {
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IdeaGrade.ProtoReflect.Descriptor instead.
+func (*IdeaGrade) Descriptor() ([]byte, []int) {
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *IdeaGrade) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *IdeaGrade) GetStatus() IdeaStatus {
+	if x != nil {
+		return x.Status
+	}
+	return IdeaStatus_IDEA_STATUS_UNSPECIFIED
+}
+
+// One grade per requested key idea, in request order.
+type GradeFreeTextResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ideas         []*IdeaGrade           `protobuf:"bytes,1,rep,name=ideas,proto3" json:"ideas,omitempty"`
+	Misconception bool                   `protobuf:"varint,2,opt,name=misconception,proto3" json:"misconception,omitempty"`
+	Attempts      []*Usage               `protobuf:"bytes,3,rep,name=attempts,proto3" json:"attempts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GradeFreeTextResponse) Reset() {
+	*x = GradeFreeTextResponse{}
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GradeFreeTextResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GradeFreeTextResponse) ProtoMessage() {}
+
+func (x *GradeFreeTextResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GradeFreeTextResponse.ProtoReflect.Descriptor instead.
+func (*GradeFreeTextResponse) Descriptor() ([]byte, []int) {
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *GradeFreeTextResponse) GetIdeas() []*IdeaGrade {
+	if x != nil {
+		return x.Ideas
+	}
+	return nil
+}
+
+func (x *GradeFreeTextResponse) GetMisconception() bool {
+	if x != nil {
+		return x.Misconception
+	}
+	return false
+}
+
+func (x *GradeFreeTextResponse) GetAttempts() []*Usage {
+	if x != nil {
+		return x.Attempts
+	}
+	return nil
+}
+
 type EnrichNoteRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Note           string                 `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
@@ -5313,7 +5795,7 @@ type EnrichNoteRequest struct {
 
 func (x *EnrichNoteRequest) Reset() {
 	*x = EnrichNoteRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[59]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5325,7 +5807,7 @@ func (x *EnrichNoteRequest) String() string {
 func (*EnrichNoteRequest) ProtoMessage() {}
 
 func (x *EnrichNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[59]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5338,7 +5820,7 @@ func (x *EnrichNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnrichNoteRequest.ProtoReflect.Descriptor instead.
 func (*EnrichNoteRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{59}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *EnrichNoteRequest) GetNote() string {
@@ -5421,7 +5903,7 @@ type EnrichNoteResponse struct {
 
 func (x *EnrichNoteResponse) Reset() {
 	*x = EnrichNoteResponse{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[60]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5433,7 +5915,7 @@ func (x *EnrichNoteResponse) String() string {
 func (*EnrichNoteResponse) ProtoMessage() {}
 
 func (x *EnrichNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[60]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5446,7 +5928,7 @@ func (x *EnrichNoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnrichNoteResponse.ProtoReflect.Descriptor instead.
 func (*EnrichNoteResponse) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{60}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *EnrichNoteResponse) GetSummary() string {
@@ -5515,7 +5997,7 @@ type QuickReply struct {
 
 func (x *QuickReply) Reset() {
 	*x = QuickReply{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[61]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5527,7 +6009,7 @@ func (x *QuickReply) String() string {
 func (*QuickReply) ProtoMessage() {}
 
 func (x *QuickReply) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[61]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5540,7 +6022,7 @@ func (x *QuickReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuickReply.ProtoReflect.Descriptor instead.
 func (*QuickReply) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{61}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *QuickReply) GetId() string {
@@ -5567,7 +6049,7 @@ type SetupChatMessage struct {
 
 func (x *SetupChatMessage) Reset() {
 	*x = SetupChatMessage{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[62]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5579,7 +6061,7 @@ func (x *SetupChatMessage) String() string {
 func (*SetupChatMessage) ProtoMessage() {}
 
 func (x *SetupChatMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[62]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5592,7 +6074,7 @@ func (x *SetupChatMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetupChatMessage.ProtoReflect.Descriptor instead.
 func (*SetupChatMessage) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{62}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *SetupChatMessage) GetRole() string {
@@ -5623,7 +6105,7 @@ type SetupChatRequest struct {
 
 func (x *SetupChatRequest) Reset() {
 	*x = SetupChatRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[63]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5635,7 +6117,7 @@ func (x *SetupChatRequest) String() string {
 func (*SetupChatRequest) ProtoMessage() {}
 
 func (x *SetupChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[63]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5648,7 +6130,7 @@ func (x *SetupChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetupChatRequest.ProtoReflect.Descriptor instead.
 func (*SetupChatRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{63}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *SetupChatRequest) GetProfile() *LearnerProfile {
@@ -5708,7 +6190,7 @@ type SetupChatResponse struct {
 
 func (x *SetupChatResponse) Reset() {
 	*x = SetupChatResponse{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[64]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5720,7 +6202,7 @@ func (x *SetupChatResponse) String() string {
 func (*SetupChatResponse) ProtoMessage() {}
 
 func (x *SetupChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[64]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5733,7 +6215,7 @@ func (x *SetupChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetupChatResponse.ProtoReflect.Descriptor instead.
 func (*SetupChatResponse) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{64}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *SetupChatResponse) GetMessage() string {
@@ -5803,7 +6285,7 @@ type CourseBrief struct {
 
 func (x *CourseBrief) Reset() {
 	*x = CourseBrief{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[65]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5815,7 +6297,7 @@ func (x *CourseBrief) String() string {
 func (*CourseBrief) ProtoMessage() {}
 
 func (x *CourseBrief) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[65]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5828,7 +6310,7 @@ func (x *CourseBrief) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseBrief.ProtoReflect.Descriptor instead.
 func (*CourseBrief) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{65}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *CourseBrief) GetTopic() string {
@@ -5910,7 +6392,7 @@ type CourseBriefLimits struct {
 
 func (x *CourseBriefLimits) Reset() {
 	*x = CourseBriefLimits{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[66]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5922,7 +6404,7 @@ func (x *CourseBriefLimits) String() string {
 func (*CourseBriefLimits) ProtoMessage() {}
 
 func (x *CourseBriefLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[66]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5935,7 +6417,7 @@ func (x *CourseBriefLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseBriefLimits.ProtoReflect.Descriptor instead.
 func (*CourseBriefLimits) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{66}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *CourseBriefLimits) GetInputTokens() uint32 {
@@ -6001,7 +6483,7 @@ type CourseBriefChatRequest struct {
 
 func (x *CourseBriefChatRequest) Reset() {
 	*x = CourseBriefChatRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[67]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6013,7 +6495,7 @@ func (x *CourseBriefChatRequest) String() string {
 func (*CourseBriefChatRequest) ProtoMessage() {}
 
 func (x *CourseBriefChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[67]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6026,7 +6508,7 @@ func (x *CourseBriefChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseBriefChatRequest.ProtoReflect.Descriptor instead.
 func (*CourseBriefChatRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{67}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *CourseBriefChatRequest) GetBrief() *CourseBrief {
@@ -6086,7 +6568,7 @@ type BriefAttempt struct {
 
 func (x *BriefAttempt) Reset() {
 	*x = BriefAttempt{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[68]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6098,7 +6580,7 @@ func (x *BriefAttempt) String() string {
 func (*BriefAttempt) ProtoMessage() {}
 
 func (x *BriefAttempt) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[68]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6111,7 +6593,7 @@ func (x *BriefAttempt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BriefAttempt.ProtoReflect.Descriptor instead.
 func (*BriefAttempt) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{68}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *BriefAttempt) GetUsage() *Usage {
@@ -6165,7 +6647,7 @@ type CourseBriefChatResponse struct {
 
 func (x *CourseBriefChatResponse) Reset() {
 	*x = CourseBriefChatResponse{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[69]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6177,7 +6659,7 @@ func (x *CourseBriefChatResponse) String() string {
 func (*CourseBriefChatResponse) ProtoMessage() {}
 
 func (x *CourseBriefChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[69]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6190,7 +6672,7 @@ func (x *CourseBriefChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CourseBriefChatResponse.ProtoReflect.Descriptor instead.
 func (*CourseBriefChatResponse) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{69}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *CourseBriefChatResponse) GetBrief() *CourseBrief {
@@ -6264,7 +6746,7 @@ type OutlineOperation struct {
 
 func (x *OutlineOperation) Reset() {
 	*x = OutlineOperation{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[70]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6276,7 +6758,7 @@ func (x *OutlineOperation) String() string {
 func (*OutlineOperation) ProtoMessage() {}
 
 func (x *OutlineOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[70]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6289,7 +6771,7 @@ func (x *OutlineOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OutlineOperation.ProtoReflect.Descriptor instead.
 func (*OutlineOperation) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{70}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *OutlineOperation) GetKind() string {
@@ -6348,7 +6830,7 @@ type OutlineChatChangeRequest struct {
 
 func (x *OutlineChatChangeRequest) Reset() {
 	*x = OutlineChatChangeRequest{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[71]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6360,7 +6842,7 @@ func (x *OutlineChatChangeRequest) String() string {
 func (*OutlineChatChangeRequest) ProtoMessage() {}
 
 func (x *OutlineChatChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[71]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6373,7 +6855,7 @@ func (x *OutlineChatChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OutlineChatChangeRequest.ProtoReflect.Descriptor instead.
 func (*OutlineChatChangeRequest) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{71}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *OutlineChatChangeRequest) GetProposalId() string {
@@ -6429,7 +6911,7 @@ type OutlineChatChangeResponse struct {
 
 func (x *OutlineChatChangeResponse) Reset() {
 	*x = OutlineChatChangeResponse{}
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[72]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6441,7 +6923,7 @@ func (x *OutlineChatChangeResponse) String() string {
 func (*OutlineChatChangeResponse) ProtoMessage() {}
 
 func (x *OutlineChatChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_duolify_engine_v1_engine_proto_msgTypes[72]
+	mi := &file_duolify_engine_v1_engine_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6454,7 +6936,7 @@ func (x *OutlineChatChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OutlineChatChangeResponse.ProtoReflect.Descriptor instead.
 func (*OutlineChatChangeResponse) Descriptor() ([]byte, []int) {
-	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{72}
+	return file_duolify_engine_v1_engine_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *OutlineChatChangeResponse) GetOperations() []*OutlineOperation {
@@ -6756,13 +7238,26 @@ const file_duolify_engine_v1_engine_proto_rawDesc = "" +
 	"variant_of\x18\a \x01(\tR\tvariantOf\"c\n" +
 	"\rTopicVariants\x12\x19\n" +
 	"\btopic_id\x18\x01 \x01(\tR\atopicId\x127\n" +
-	"\bvariants\x18\x02 \x03(\v2\x1b.duolify.engine.v1.QuestionR\bvariants\"\x98\x02\n" +
+	"\bvariants\x18\x02 \x03(\v2\x1b.duolify.engine.v1.QuestionR\bvariants\"\xa4\x03\n" +
 	"\x06Lesson\x126\n" +
 	"\x17applied_instruction_ids\x18\x14 \x03(\tR\x15appliedInstructionIds\x12.\n" +
 	"\x03ref\x18\x01 \x01(\v2\x1c.duolify.engine.v1.LessonRefR\x03ref\x120\n" +
 	"\x06slides\x18\x02 \x03(\v2\x18.duolify.engine.v1.SlideR\x06slides\x12/\n" +
 	"\x04test\x18\x03 \x03(\v2\x1b.duolify.engine.v1.QuestionR\x04test\x12C\n" +
-	"\fvariant_pool\x18\x04 \x03(\v2 .duolify.engine.v1.TopicVariantsR\vvariantPool\"\x9d\x02\n" +
+	"\fvariant_pool\x18\x04 \x03(\v2 .duolify.engine.v1.TopicVariantsR\vvariantPool\x12B\n" +
+	"\finteractions\x18\x05 \x03(\v2\x1e.duolify.engine.v1.InteractionR\finteractions\x12F\n" +
+	"\x1finteractions_unavailable_reason\x18\x06 \x01(\tR\x1dinteractionsUnavailableReason\"\x91\x02\n" +
+	"\vInteraction\x126\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\".duolify.engine.v1.InteractionKindR\x04kind\x12\x19\n" +
+	"\bslide_id\x18\x02 \x01(\tR\aslideId\x12\x16\n" +
+	"\x06prompt\x18\x03 \x01(\tR\x06prompt\x12\x18\n" +
+	"\achoices\x18\x04 \x03(\tR\achoices\x12!\n" +
+	"\fanswer_index\x18\x05 \x01(\rR\vanswerIndex\x127\n" +
+	"\tkey_ideas\x18\x06 \x03(\v2\x1a.duolify.engine.v1.KeyIdeaR\bkeyIdeas\x12!\n" +
+	"\fmodel_answer\x18\a \x01(\tR\vmodelAnswer\"-\n" +
+	"\aKeyIdea\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\x9d\x02\n" +
 	"\x14PreviewCourseRequest\x12\x14\n" +
 	"\x05topic\x18\x01 \x01(\tR\x05topic\x12;\n" +
 	"\alearner\x18\x02 \x01(\v2!.duolify.engine.v1.LearnerProfileR\alearner\x126\n" +
@@ -6937,7 +7432,22 @@ const file_duolify_engine_v1_engine_proto_rawDesc = "" +
 	"\n" +
 	"self_check\x18\x03 \x01(\bR\tselfCheck\x124\n" +
 	"\battempts\x18\x04 \x03(\v2\x18.duolify.engine.v1.UsageR\battempts\x12\x1a\n" +
-	"\bcomplete\x18\x05 \x01(\bR\bcomplete\"\x9c\x03\n" +
+	"\bcomplete\x18\x05 \x01(\bR\bcomplete\"\xcf\x02\n" +
+	"\x14GradeFreeTextRequest\x126\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\".duolify.engine.v1.InteractionKindR\x04kind\x12\x16\n" +
+	"\x06prompt\x18\x02 \x01(\tR\x06prompt\x127\n" +
+	"\tkey_ideas\x18\x03 \x03(\v2\x1a.duolify.engine.v1.KeyIdeaR\bkeyIdeas\x12!\n" +
+	"\fmodel_answer\x18\x04 \x01(\tR\vmodelAnswer\x12\x16\n" +
+	"\x06answer\x18\x05 \x01(\tR\x06answer\x12;\n" +
+	"\alearner\x18\x06 \x01(\v2!.duolify.engine.v1.LearnerProfileR\alearner\x126\n" +
+	"\x06limits\x18\a \x01(\v2\x1e.duolify.engine.v1.UsageLimitsR\x06limits\"R\n" +
+	"\tIdeaGrade\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x125\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x1d.duolify.engine.v1.IdeaStatusR\x06status\"\xa7\x01\n" +
+	"\x15GradeFreeTextResponse\x122\n" +
+	"\x05ideas\x18\x01 \x03(\v2\x1c.duolify.engine.v1.IdeaGradeR\x05ideas\x12$\n" +
+	"\rmisconception\x18\x02 \x01(\bR\rmisconception\x124\n" +
+	"\battempts\x18\x03 \x03(\v2\x18.duolify.engine.v1.UsageR\battempts\"\x9c\x03\n" +
 	"\x11EnrichNoteRequest\x12\x12\n" +
 	"\x04note\x18\x01 \x01(\tR\x04note\x124\n" +
 	"\x06lesson\x18\x02 \x01(\v2\x1c.duolify.engine.v1.LessonRefR\x06lesson\x12;\n" +
@@ -7071,7 +7581,18 @@ const file_duolify_engine_v1_engine_proto_rawDesc = "" +
 	"\x13REGION_ROLE_DIAGRAM\x10\x04\x12\x14\n" +
 	"\x10REGION_ROLE_CODE\x10\x05\x12\x18\n" +
 	"\x14REGION_ROLE_QUESTION\x10\x06\x12\x17\n" +
-	"\x13REGION_ROLE_CAPTION\x10\a2\xda\x0f\n" +
+	"\x13REGION_ROLE_CAPTION\x10\a*\x99\x01\n" +
+	"\x0fInteractionKind\x12 \n" +
+	"\x1cINTERACTION_KIND_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cINTERACTION_KIND_GUESS_FIRST\x10\x01\x12 \n" +
+	"\x1cINTERACTION_KIND_EXPLAIN_WHY\x10\x02\x12 \n" +
+	"\x1cINTERACTION_KIND_FREE_RECALL\x10\x03*s\n" +
+	"\n" +
+	"IdeaStatus\x12\x1b\n" +
+	"\x17IDEA_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13IDEA_STATUS_PRESENT\x10\x01\x12\x17\n" +
+	"\x13IDEA_STATUS_PARTIAL\x10\x02\x12\x16\n" +
+	"\x12IDEA_STATUS_ABSENT\x10\x032\xbe\x10\n" +
 	"\rEngineService\x12n\n" +
 	"\x11ScreenInstruction\x12+.duolify.engine.v1.ScreenInstructionRequest\x1a,.duolify.engine.v1.ScreenInstructionResponse\x12Y\n" +
 	"\n" +
@@ -7087,7 +7608,8 @@ const file_duolify_engine_v1_engine_proto_rawDesc = "" +
 	"\x0eGenerateLesson\x12(.duolify.engine.v1.GenerateLessonRequest\x1a&.duolify.engine.v1.GenerateLessonEvent0\x01\x12z\n" +
 	"\x15GenerateRetryVariants\x12/.duolify.engine.v1.GenerateRetryVariantsRequest\x1a0.duolify.engine.v1.GenerateRetryVariantsResponse\x12F\n" +
 	"\x04Chat\x12\x1e.duolify.engine.v1.ChatRequest\x1a\x1c.duolify.engine.v1.ChatEvent0\x01\x12V\n" +
-	"\tTeachBack\x12#.duolify.engine.v1.TeachBackRequest\x1a$.duolify.engine.v1.TeachBackResponse\x12Y\n" +
+	"\tTeachBack\x12#.duolify.engine.v1.TeachBackRequest\x1a$.duolify.engine.v1.TeachBackResponse\x12b\n" +
+	"\rGradeFreeText\x12'.duolify.engine.v1.GradeFreeTextRequest\x1a(.duolify.engine.v1.GradeFreeTextResponse\x12Y\n" +
 	"\n" +
 	"EnrichNote\x12$.duolify.engine.v1.EnrichNoteRequest\x1a%.duolify.engine.v1.EnrichNoteResponse\x12V\n" +
 	"\tSetupChat\x12#.duolify.engine.v1.SetupChatRequest\x1a$.duolify.engine.v1.SetupChatResponse\x12h\n" +
@@ -7109,246 +7631,265 @@ func file_duolify_engine_v1_engine_proto_rawDescGZIP() []byte {
 	return file_duolify_engine_v1_engine_proto_rawDescData
 }
 
-var file_duolify_engine_v1_engine_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_duolify_engine_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 73)
+var file_duolify_engine_v1_engine_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_duolify_engine_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 78)
 var file_duolify_engine_v1_engine_proto_goTypes = []any{
 	(MotionEffect)(0),                     // 0: duolify.engine.v1.MotionEffect
 	(RegionRole)(0),                       // 1: duolify.engine.v1.RegionRole
-	(LlmTransport_Route)(0),               // 2: duolify.engine.v1.LlmTransport.Route
-	(LlmTransport_CacheStatus)(0),         // 3: duolify.engine.v1.LlmTransport.CacheStatus
-	(LlmTransport_Reason)(0),              // 4: duolify.engine.v1.LlmTransport.Reason
-	(CourseInstruction_Scope)(0),          // 5: duolify.engine.v1.CourseInstruction.Scope
-	(*TranscribeRequest)(nil),             // 6: duolify.engine.v1.TranscribeRequest
-	(*TranscribeResponse)(nil),            // 7: duolify.engine.v1.TranscribeResponse
-	(*SynthesizeNarrationRequest)(nil),    // 8: duolify.engine.v1.SynthesizeNarrationRequest
-	(*NarrationAlignment)(nil),            // 9: duolify.engine.v1.NarrationAlignment
-	(*SynthesizeNarrationResponse)(nil),   // 10: duolify.engine.v1.SynthesizeNarrationResponse
-	(*MapCharacterRequest)(nil),           // 11: duolify.engine.v1.MapCharacterRequest
-	(*MapCharacterResponse)(nil),          // 12: duolify.engine.v1.MapCharacterResponse
-	(*ScreenCharacterRequest)(nil),        // 13: duolify.engine.v1.ScreenCharacterRequest
-	(*ScreenCharacterResponse)(nil),       // 14: duolify.engine.v1.ScreenCharacterResponse
-	(*ScreenCourseRequest)(nil),           // 15: duolify.engine.v1.ScreenCourseRequest
-	(*ScreenCourseResponse)(nil),          // 16: duolify.engine.v1.ScreenCourseResponse
-	(*ScreenReviewRequest)(nil),           // 17: duolify.engine.v1.ScreenReviewRequest
-	(*ScreenReviewResponse)(nil),          // 18: duolify.engine.v1.ScreenReviewResponse
-	(*HealthRequest)(nil),                 // 19: duolify.engine.v1.HealthRequest
-	(*HealthResponse)(nil),                // 20: duolify.engine.v1.HealthResponse
-	(*LlmTransport)(nil),                  // 21: duolify.engine.v1.LlmTransport
-	(*Usage)(nil),                         // 22: duolify.engine.v1.Usage
-	(*UsageLimits)(nil),                   // 23: duolify.engine.v1.UsageLimits
-	(*LearnerProfile)(nil),                // 24: duolify.engine.v1.LearnerProfile
-	(*LessonPlan)(nil),                    // 25: duolify.engine.v1.LessonPlan
-	(*LessonRef)(nil),                     // 26: duolify.engine.v1.LessonRef
-	(*Unit)(nil),                          // 27: duolify.engine.v1.Unit
-	(*CourseOutline)(nil),                 // 28: duolify.engine.v1.CourseOutline
-	(*Slide)(nil),                         // 29: duolify.engine.v1.Slide
-	(*MotionStep)(nil),                    // 30: duolify.engine.v1.MotionStep
-	(*SlideRegion)(nil),                   // 31: duolify.engine.v1.SlideRegion
-	(*RegionBox)(nil),                     // 32: duolify.engine.v1.RegionBox
-	(*RegionWindow)(nil),                  // 33: duolify.engine.v1.RegionWindow
-	(*CharacterSegment)(nil),              // 34: duolify.engine.v1.CharacterSegment
-	(*Question)(nil),                      // 35: duolify.engine.v1.Question
-	(*TopicVariants)(nil),                 // 36: duolify.engine.v1.TopicVariants
-	(*Lesson)(nil),                        // 37: duolify.engine.v1.Lesson
-	(*PreviewCourseRequest)(nil),          // 38: duolify.engine.v1.PreviewCourseRequest
-	(*PreviewCourseResponse)(nil),         // 39: duolify.engine.v1.PreviewCourseResponse
-	(*Clarification)(nil),                 // 40: duolify.engine.v1.Clarification
-	(*GenerateCourseOutlineRequest)(nil),  // 41: duolify.engine.v1.GenerateCourseOutlineRequest
-	(*GenerateCourseOutlineResponse)(nil), // 42: duolify.engine.v1.GenerateCourseOutlineResponse
-	(*CourseInstruction)(nil),             // 43: duolify.engine.v1.CourseInstruction
-	(*ScreenInstructionRequest)(nil),      // 44: duolify.engine.v1.ScreenInstructionRequest
-	(*ScreenInstructionResponse)(nil),     // 45: duolify.engine.v1.ScreenInstructionResponse
-	(*GuardInputRequest)(nil),             // 46: duolify.engine.v1.GuardInputRequest
-	(*GuardInputResponse)(nil),            // 47: duolify.engine.v1.GuardInputResponse
-	(*ReplanOutlineRequest)(nil),          // 48: duolify.engine.v1.ReplanOutlineRequest
-	(*ReplanOutlineResponse)(nil),         // 49: duolify.engine.v1.ReplanOutlineResponse
-	(*GenerateLessonRequest)(nil),         // 50: duolify.engine.v1.GenerateLessonRequest
-	(*GenerateLessonEvent)(nil),           // 51: duolify.engine.v1.GenerateLessonEvent
-	(*GenerateRetryVariantsRequest)(nil),  // 52: duolify.engine.v1.GenerateRetryVariantsRequest
-	(*GenerateRetryVariantsResponse)(nil), // 53: duolify.engine.v1.GenerateRetryVariantsResponse
-	(*ChatMessage)(nil),                   // 54: duolify.engine.v1.ChatMessage
-	(*ChatRequest)(nil),                   // 55: duolify.engine.v1.ChatRequest
-	(*GuardedQuestion)(nil),               // 56: duolify.engine.v1.GuardedQuestion
-	(*RegionQuestion)(nil),                // 57: duolify.engine.v1.RegionQuestion
-	(*QuestionRegion)(nil),                // 58: duolify.engine.v1.QuestionRegion
-	(*SourceExcerpt)(nil),                 // 59: duolify.engine.v1.SourceExcerpt
-	(*ChatStreamError)(nil),               // 60: duolify.engine.v1.ChatStreamError
-	(*ChatEvent)(nil),                     // 61: duolify.engine.v1.ChatEvent
-	(*TeachBackPoint)(nil),                // 62: duolify.engine.v1.TeachBackPoint
-	(*TeachBackRequest)(nil),              // 63: duolify.engine.v1.TeachBackRequest
-	(*TeachBackResponse)(nil),             // 64: duolify.engine.v1.TeachBackResponse
-	(*EnrichNoteRequest)(nil),             // 65: duolify.engine.v1.EnrichNoteRequest
-	(*EnrichNoteResponse)(nil),            // 66: duolify.engine.v1.EnrichNoteResponse
-	(*QuickReply)(nil),                    // 67: duolify.engine.v1.QuickReply
-	(*SetupChatMessage)(nil),              // 68: duolify.engine.v1.SetupChatMessage
-	(*SetupChatRequest)(nil),              // 69: duolify.engine.v1.SetupChatRequest
-	(*SetupChatResponse)(nil),             // 70: duolify.engine.v1.SetupChatResponse
-	(*CourseBrief)(nil),                   // 71: duolify.engine.v1.CourseBrief
-	(*CourseBriefLimits)(nil),             // 72: duolify.engine.v1.CourseBriefLimits
-	(*CourseBriefChatRequest)(nil),        // 73: duolify.engine.v1.CourseBriefChatRequest
-	(*BriefAttempt)(nil),                  // 74: duolify.engine.v1.BriefAttempt
-	(*CourseBriefChatResponse)(nil),       // 75: duolify.engine.v1.CourseBriefChatResponse
-	(*OutlineOperation)(nil),              // 76: duolify.engine.v1.OutlineOperation
-	(*OutlineChatChangeRequest)(nil),      // 77: duolify.engine.v1.OutlineChatChangeRequest
-	(*OutlineChatChangeResponse)(nil),     // 78: duolify.engine.v1.OutlineChatChangeResponse
+	(InteractionKind)(0),                  // 2: duolify.engine.v1.InteractionKind
+	(IdeaStatus)(0),                       // 3: duolify.engine.v1.IdeaStatus
+	(LlmTransport_Route)(0),               // 4: duolify.engine.v1.LlmTransport.Route
+	(LlmTransport_CacheStatus)(0),         // 5: duolify.engine.v1.LlmTransport.CacheStatus
+	(LlmTransport_Reason)(0),              // 6: duolify.engine.v1.LlmTransport.Reason
+	(CourseInstruction_Scope)(0),          // 7: duolify.engine.v1.CourseInstruction.Scope
+	(*TranscribeRequest)(nil),             // 8: duolify.engine.v1.TranscribeRequest
+	(*TranscribeResponse)(nil),            // 9: duolify.engine.v1.TranscribeResponse
+	(*SynthesizeNarrationRequest)(nil),    // 10: duolify.engine.v1.SynthesizeNarrationRequest
+	(*NarrationAlignment)(nil),            // 11: duolify.engine.v1.NarrationAlignment
+	(*SynthesizeNarrationResponse)(nil),   // 12: duolify.engine.v1.SynthesizeNarrationResponse
+	(*MapCharacterRequest)(nil),           // 13: duolify.engine.v1.MapCharacterRequest
+	(*MapCharacterResponse)(nil),          // 14: duolify.engine.v1.MapCharacterResponse
+	(*ScreenCharacterRequest)(nil),        // 15: duolify.engine.v1.ScreenCharacterRequest
+	(*ScreenCharacterResponse)(nil),       // 16: duolify.engine.v1.ScreenCharacterResponse
+	(*ScreenCourseRequest)(nil),           // 17: duolify.engine.v1.ScreenCourseRequest
+	(*ScreenCourseResponse)(nil),          // 18: duolify.engine.v1.ScreenCourseResponse
+	(*ScreenReviewRequest)(nil),           // 19: duolify.engine.v1.ScreenReviewRequest
+	(*ScreenReviewResponse)(nil),          // 20: duolify.engine.v1.ScreenReviewResponse
+	(*HealthRequest)(nil),                 // 21: duolify.engine.v1.HealthRequest
+	(*HealthResponse)(nil),                // 22: duolify.engine.v1.HealthResponse
+	(*LlmTransport)(nil),                  // 23: duolify.engine.v1.LlmTransport
+	(*Usage)(nil),                         // 24: duolify.engine.v1.Usage
+	(*UsageLimits)(nil),                   // 25: duolify.engine.v1.UsageLimits
+	(*LearnerProfile)(nil),                // 26: duolify.engine.v1.LearnerProfile
+	(*LessonPlan)(nil),                    // 27: duolify.engine.v1.LessonPlan
+	(*LessonRef)(nil),                     // 28: duolify.engine.v1.LessonRef
+	(*Unit)(nil),                          // 29: duolify.engine.v1.Unit
+	(*CourseOutline)(nil),                 // 30: duolify.engine.v1.CourseOutline
+	(*Slide)(nil),                         // 31: duolify.engine.v1.Slide
+	(*MotionStep)(nil),                    // 32: duolify.engine.v1.MotionStep
+	(*SlideRegion)(nil),                   // 33: duolify.engine.v1.SlideRegion
+	(*RegionBox)(nil),                     // 34: duolify.engine.v1.RegionBox
+	(*RegionWindow)(nil),                  // 35: duolify.engine.v1.RegionWindow
+	(*CharacterSegment)(nil),              // 36: duolify.engine.v1.CharacterSegment
+	(*Question)(nil),                      // 37: duolify.engine.v1.Question
+	(*TopicVariants)(nil),                 // 38: duolify.engine.v1.TopicVariants
+	(*Lesson)(nil),                        // 39: duolify.engine.v1.Lesson
+	(*Interaction)(nil),                   // 40: duolify.engine.v1.Interaction
+	(*KeyIdea)(nil),                       // 41: duolify.engine.v1.KeyIdea
+	(*PreviewCourseRequest)(nil),          // 42: duolify.engine.v1.PreviewCourseRequest
+	(*PreviewCourseResponse)(nil),         // 43: duolify.engine.v1.PreviewCourseResponse
+	(*Clarification)(nil),                 // 44: duolify.engine.v1.Clarification
+	(*GenerateCourseOutlineRequest)(nil),  // 45: duolify.engine.v1.GenerateCourseOutlineRequest
+	(*GenerateCourseOutlineResponse)(nil), // 46: duolify.engine.v1.GenerateCourseOutlineResponse
+	(*CourseInstruction)(nil),             // 47: duolify.engine.v1.CourseInstruction
+	(*ScreenInstructionRequest)(nil),      // 48: duolify.engine.v1.ScreenInstructionRequest
+	(*ScreenInstructionResponse)(nil),     // 49: duolify.engine.v1.ScreenInstructionResponse
+	(*GuardInputRequest)(nil),             // 50: duolify.engine.v1.GuardInputRequest
+	(*GuardInputResponse)(nil),            // 51: duolify.engine.v1.GuardInputResponse
+	(*ReplanOutlineRequest)(nil),          // 52: duolify.engine.v1.ReplanOutlineRequest
+	(*ReplanOutlineResponse)(nil),         // 53: duolify.engine.v1.ReplanOutlineResponse
+	(*GenerateLessonRequest)(nil),         // 54: duolify.engine.v1.GenerateLessonRequest
+	(*GenerateLessonEvent)(nil),           // 55: duolify.engine.v1.GenerateLessonEvent
+	(*GenerateRetryVariantsRequest)(nil),  // 56: duolify.engine.v1.GenerateRetryVariantsRequest
+	(*GenerateRetryVariantsResponse)(nil), // 57: duolify.engine.v1.GenerateRetryVariantsResponse
+	(*ChatMessage)(nil),                   // 58: duolify.engine.v1.ChatMessage
+	(*ChatRequest)(nil),                   // 59: duolify.engine.v1.ChatRequest
+	(*GuardedQuestion)(nil),               // 60: duolify.engine.v1.GuardedQuestion
+	(*RegionQuestion)(nil),                // 61: duolify.engine.v1.RegionQuestion
+	(*QuestionRegion)(nil),                // 62: duolify.engine.v1.QuestionRegion
+	(*SourceExcerpt)(nil),                 // 63: duolify.engine.v1.SourceExcerpt
+	(*ChatStreamError)(nil),               // 64: duolify.engine.v1.ChatStreamError
+	(*ChatEvent)(nil),                     // 65: duolify.engine.v1.ChatEvent
+	(*TeachBackPoint)(nil),                // 66: duolify.engine.v1.TeachBackPoint
+	(*TeachBackRequest)(nil),              // 67: duolify.engine.v1.TeachBackRequest
+	(*TeachBackResponse)(nil),             // 68: duolify.engine.v1.TeachBackResponse
+	(*GradeFreeTextRequest)(nil),          // 69: duolify.engine.v1.GradeFreeTextRequest
+	(*IdeaGrade)(nil),                     // 70: duolify.engine.v1.IdeaGrade
+	(*GradeFreeTextResponse)(nil),         // 71: duolify.engine.v1.GradeFreeTextResponse
+	(*EnrichNoteRequest)(nil),             // 72: duolify.engine.v1.EnrichNoteRequest
+	(*EnrichNoteResponse)(nil),            // 73: duolify.engine.v1.EnrichNoteResponse
+	(*QuickReply)(nil),                    // 74: duolify.engine.v1.QuickReply
+	(*SetupChatMessage)(nil),              // 75: duolify.engine.v1.SetupChatMessage
+	(*SetupChatRequest)(nil),              // 76: duolify.engine.v1.SetupChatRequest
+	(*SetupChatResponse)(nil),             // 77: duolify.engine.v1.SetupChatResponse
+	(*CourseBrief)(nil),                   // 78: duolify.engine.v1.CourseBrief
+	(*CourseBriefLimits)(nil),             // 79: duolify.engine.v1.CourseBriefLimits
+	(*CourseBriefChatRequest)(nil),        // 80: duolify.engine.v1.CourseBriefChatRequest
+	(*BriefAttempt)(nil),                  // 81: duolify.engine.v1.BriefAttempt
+	(*CourseBriefChatResponse)(nil),       // 82: duolify.engine.v1.CourseBriefChatResponse
+	(*OutlineOperation)(nil),              // 83: duolify.engine.v1.OutlineOperation
+	(*OutlineChatChangeRequest)(nil),      // 84: duolify.engine.v1.OutlineChatChangeRequest
+	(*OutlineChatChangeResponse)(nil),     // 85: duolify.engine.v1.OutlineChatChangeResponse
 }
 var file_duolify_engine_v1_engine_proto_depIdxs = []int32{
-	23,  // 0: duolify.engine.v1.SynthesizeNarrationRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	9,   // 1: duolify.engine.v1.SynthesizeNarrationResponse.alignment:type_name -> duolify.engine.v1.NarrationAlignment
-	22,  // 2: duolify.engine.v1.SynthesizeNarrationResponse.usage:type_name -> duolify.engine.v1.Usage
-	23,  // 3: duolify.engine.v1.MapCharacterRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	22,  // 4: duolify.engine.v1.MapCharacterResponse.attempts:type_name -> duolify.engine.v1.Usage
-	23,  // 5: duolify.engine.v1.ScreenCharacterRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	22,  // 6: duolify.engine.v1.ScreenCharacterResponse.attempts:type_name -> duolify.engine.v1.Usage
-	23,  // 7: duolify.engine.v1.ScreenCourseRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	22,  // 8: duolify.engine.v1.ScreenCourseResponse.attempts:type_name -> duolify.engine.v1.Usage
-	23,  // 9: duolify.engine.v1.ScreenReviewRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	22,  // 10: duolify.engine.v1.ScreenReviewResponse.attempts:type_name -> duolify.engine.v1.Usage
-	2,   // 11: duolify.engine.v1.LlmTransport.route:type_name -> duolify.engine.v1.LlmTransport.Route
-	3,   // 12: duolify.engine.v1.LlmTransport.gateway_cache_status:type_name -> duolify.engine.v1.LlmTransport.CacheStatus
-	4,   // 13: duolify.engine.v1.LlmTransport.gateway_reason:type_name -> duolify.engine.v1.LlmTransport.Reason
-	21,  // 14: duolify.engine.v1.Usage.llm_transport:type_name -> duolify.engine.v1.LlmTransport
-	25,  // 15: duolify.engine.v1.LessonRef.plan:type_name -> duolify.engine.v1.LessonPlan
-	26,  // 16: duolify.engine.v1.Unit.lessons:type_name -> duolify.engine.v1.LessonRef
-	27,  // 17: duolify.engine.v1.CourseOutline.units:type_name -> duolify.engine.v1.Unit
-	34,  // 18: duolify.engine.v1.Slide.segments:type_name -> duolify.engine.v1.CharacterSegment
-	31,  // 19: duolify.engine.v1.Slide.regions:type_name -> duolify.engine.v1.SlideRegion
-	30,  // 20: duolify.engine.v1.Slide.timeline:type_name -> duolify.engine.v1.MotionStep
+	25,  // 0: duolify.engine.v1.SynthesizeNarrationRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	11,  // 1: duolify.engine.v1.SynthesizeNarrationResponse.alignment:type_name -> duolify.engine.v1.NarrationAlignment
+	24,  // 2: duolify.engine.v1.SynthesizeNarrationResponse.usage:type_name -> duolify.engine.v1.Usage
+	25,  // 3: duolify.engine.v1.MapCharacterRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	24,  // 4: duolify.engine.v1.MapCharacterResponse.attempts:type_name -> duolify.engine.v1.Usage
+	25,  // 5: duolify.engine.v1.ScreenCharacterRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	24,  // 6: duolify.engine.v1.ScreenCharacterResponse.attempts:type_name -> duolify.engine.v1.Usage
+	25,  // 7: duolify.engine.v1.ScreenCourseRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	24,  // 8: duolify.engine.v1.ScreenCourseResponse.attempts:type_name -> duolify.engine.v1.Usage
+	25,  // 9: duolify.engine.v1.ScreenReviewRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	24,  // 10: duolify.engine.v1.ScreenReviewResponse.attempts:type_name -> duolify.engine.v1.Usage
+	4,   // 11: duolify.engine.v1.LlmTransport.route:type_name -> duolify.engine.v1.LlmTransport.Route
+	5,   // 12: duolify.engine.v1.LlmTransport.gateway_cache_status:type_name -> duolify.engine.v1.LlmTransport.CacheStatus
+	6,   // 13: duolify.engine.v1.LlmTransport.gateway_reason:type_name -> duolify.engine.v1.LlmTransport.Reason
+	23,  // 14: duolify.engine.v1.Usage.llm_transport:type_name -> duolify.engine.v1.LlmTransport
+	27,  // 15: duolify.engine.v1.LessonRef.plan:type_name -> duolify.engine.v1.LessonPlan
+	28,  // 16: duolify.engine.v1.Unit.lessons:type_name -> duolify.engine.v1.LessonRef
+	29,  // 17: duolify.engine.v1.CourseOutline.units:type_name -> duolify.engine.v1.Unit
+	36,  // 18: duolify.engine.v1.Slide.segments:type_name -> duolify.engine.v1.CharacterSegment
+	33,  // 19: duolify.engine.v1.Slide.regions:type_name -> duolify.engine.v1.SlideRegion
+	32,  // 20: duolify.engine.v1.Slide.timeline:type_name -> duolify.engine.v1.MotionStep
 	0,   // 21: duolify.engine.v1.MotionStep.effect:type_name -> duolify.engine.v1.MotionEffect
-	32,  // 22: duolify.engine.v1.SlideRegion.box:type_name -> duolify.engine.v1.RegionBox
-	33,  // 23: duolify.engine.v1.SlideRegion.window:type_name -> duolify.engine.v1.RegionWindow
+	34,  // 22: duolify.engine.v1.SlideRegion.box:type_name -> duolify.engine.v1.RegionBox
+	35,  // 23: duolify.engine.v1.SlideRegion.window:type_name -> duolify.engine.v1.RegionWindow
 	1,   // 24: duolify.engine.v1.SlideRegion.role:type_name -> duolify.engine.v1.RegionRole
-	35,  // 25: duolify.engine.v1.TopicVariants.variants:type_name -> duolify.engine.v1.Question
-	26,  // 26: duolify.engine.v1.Lesson.ref:type_name -> duolify.engine.v1.LessonRef
-	29,  // 27: duolify.engine.v1.Lesson.slides:type_name -> duolify.engine.v1.Slide
-	35,  // 28: duolify.engine.v1.Lesson.test:type_name -> duolify.engine.v1.Question
-	36,  // 29: duolify.engine.v1.Lesson.variant_pool:type_name -> duolify.engine.v1.TopicVariants
-	24,  // 30: duolify.engine.v1.PreviewCourseRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
-	23,  // 31: duolify.engine.v1.PreviewCourseRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	71,  // 32: duolify.engine.v1.PreviewCourseRequest.brief:type_name -> duolify.engine.v1.CourseBrief
-	28,  // 33: duolify.engine.v1.PreviewCourseResponse.sample_outline:type_name -> duolify.engine.v1.CourseOutline
-	29,  // 34: duolify.engine.v1.PreviewCourseResponse.example_slides:type_name -> duolify.engine.v1.Slide
-	22,  // 35: duolify.engine.v1.PreviewCourseResponse.usage:type_name -> duolify.engine.v1.Usage
-	22,  // 36: duolify.engine.v1.PreviewCourseResponse.attempts:type_name -> duolify.engine.v1.Usage
-	24,  // 37: duolify.engine.v1.GenerateCourseOutlineRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
-	28,  // 38: duolify.engine.v1.GenerateCourseOutlineRequest.edited_outline:type_name -> duolify.engine.v1.CourseOutline
-	23,  // 39: duolify.engine.v1.GenerateCourseOutlineRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	71,  // 40: duolify.engine.v1.GenerateCourseOutlineRequest.brief:type_name -> duolify.engine.v1.CourseBrief
-	40,  // 41: duolify.engine.v1.GenerateCourseOutlineRequest.clarifications:type_name -> duolify.engine.v1.Clarification
-	28,  // 42: duolify.engine.v1.GenerateCourseOutlineResponse.outline:type_name -> duolify.engine.v1.CourseOutline
-	22,  // 43: duolify.engine.v1.GenerateCourseOutlineResponse.usage:type_name -> duolify.engine.v1.Usage
-	22,  // 44: duolify.engine.v1.GenerateCourseOutlineResponse.attempts:type_name -> duolify.engine.v1.Usage
-	5,   // 45: duolify.engine.v1.CourseInstruction.scope:type_name -> duolify.engine.v1.CourseInstruction.Scope
-	22,  // 46: duolify.engine.v1.ScreenInstructionResponse.attempts:type_name -> duolify.engine.v1.Usage
-	22,  // 47: duolify.engine.v1.GuardInputResponse.attempts:type_name -> duolify.engine.v1.Usage
-	28,  // 48: duolify.engine.v1.ReplanOutlineRequest.outline:type_name -> duolify.engine.v1.CourseOutline
-	43,  // 49: duolify.engine.v1.ReplanOutlineRequest.instructions:type_name -> duolify.engine.v1.CourseInstruction
-	24,  // 50: duolify.engine.v1.ReplanOutlineRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
-	23,  // 51: duolify.engine.v1.ReplanOutlineRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	28,  // 52: duolify.engine.v1.ReplanOutlineResponse.outline:type_name -> duolify.engine.v1.CourseOutline
-	22,  // 53: duolify.engine.v1.ReplanOutlineResponse.attempts:type_name -> duolify.engine.v1.Usage
-	28,  // 54: duolify.engine.v1.GenerateLessonRequest.outline:type_name -> duolify.engine.v1.CourseOutline
-	26,  // 55: duolify.engine.v1.GenerateLessonRequest.lesson:type_name -> duolify.engine.v1.LessonRef
-	24,  // 56: duolify.engine.v1.GenerateLessonRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
-	23,  // 57: duolify.engine.v1.GenerateLessonRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	43,  // 58: duolify.engine.v1.GenerateLessonRequest.instructions:type_name -> duolify.engine.v1.CourseInstruction
-	29,  // 59: duolify.engine.v1.GenerateLessonEvent.slide:type_name -> duolify.engine.v1.Slide
-	37,  // 60: duolify.engine.v1.GenerateLessonEvent.lesson:type_name -> duolify.engine.v1.Lesson
-	22,  // 61: duolify.engine.v1.GenerateLessonEvent.usage:type_name -> duolify.engine.v1.Usage
-	22,  // 62: duolify.engine.v1.GenerateLessonEvent.attempt:type_name -> duolify.engine.v1.Usage
-	43,  // 63: duolify.engine.v1.GenerateRetryVariantsRequest.instructions:type_name -> duolify.engine.v1.CourseInstruction
-	35,  // 64: duolify.engine.v1.GenerateRetryVariantsRequest.source:type_name -> duolify.engine.v1.Question
-	35,  // 65: duolify.engine.v1.GenerateRetryVariantsRequest.previous_variants:type_name -> duolify.engine.v1.Question
-	24,  // 66: duolify.engine.v1.GenerateRetryVariantsRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
-	23,  // 67: duolify.engine.v1.GenerateRetryVariantsRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	35,  // 68: duolify.engine.v1.GenerateRetryVariantsResponse.variants:type_name -> duolify.engine.v1.Question
-	22,  // 69: duolify.engine.v1.GenerateRetryVariantsResponse.usage:type_name -> duolify.engine.v1.Usage
-	22,  // 70: duolify.engine.v1.GenerateRetryVariantsResponse.attempts:type_name -> duolify.engine.v1.Usage
-	28,  // 71: duolify.engine.v1.ChatRequest.outline:type_name -> duolify.engine.v1.CourseOutline
-	37,  // 72: duolify.engine.v1.ChatRequest.current_lesson:type_name -> duolify.engine.v1.Lesson
-	24,  // 73: duolify.engine.v1.ChatRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
-	54,  // 74: duolify.engine.v1.ChatRequest.messages:type_name -> duolify.engine.v1.ChatMessage
-	23,  // 75: duolify.engine.v1.ChatRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	59,  // 76: duolify.engine.v1.ChatRequest.excerpts:type_name -> duolify.engine.v1.SourceExcerpt
-	57,  // 77: duolify.engine.v1.ChatRequest.region_question:type_name -> duolify.engine.v1.RegionQuestion
-	56,  // 78: duolify.engine.v1.ChatRequest.guarded_questions:type_name -> duolify.engine.v1.GuardedQuestion
-	32,  // 79: duolify.engine.v1.RegionQuestion.rect:type_name -> duolify.engine.v1.RegionBox
-	58,  // 80: duolify.engine.v1.RegionQuestion.regions:type_name -> duolify.engine.v1.QuestionRegion
-	1,   // 81: duolify.engine.v1.QuestionRegion.role:type_name -> duolify.engine.v1.RegionRole
-	22,  // 82: duolify.engine.v1.ChatEvent.usage:type_name -> duolify.engine.v1.Usage
-	22,  // 83: duolify.engine.v1.ChatEvent.attempt:type_name -> duolify.engine.v1.Usage
-	60,  // 84: duolify.engine.v1.ChatEvent.stream_error:type_name -> duolify.engine.v1.ChatStreamError
-	62,  // 85: duolify.engine.v1.TeachBackRequest.points:type_name -> duolify.engine.v1.TeachBackPoint
-	54,  // 86: duolify.engine.v1.TeachBackRequest.messages:type_name -> duolify.engine.v1.ChatMessage
-	24,  // 87: duolify.engine.v1.TeachBackRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
-	23,  // 88: duolify.engine.v1.TeachBackRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	22,  // 89: duolify.engine.v1.TeachBackResponse.attempts:type_name -> duolify.engine.v1.Usage
-	26,  // 90: duolify.engine.v1.EnrichNoteRequest.lesson:type_name -> duolify.engine.v1.LessonRef
-	24,  // 91: duolify.engine.v1.EnrichNoteRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
-	23,  // 92: duolify.engine.v1.EnrichNoteRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	26,  // 93: duolify.engine.v1.EnrichNoteRequest.allowed_lessons:type_name -> duolify.engine.v1.LessonRef
-	22,  // 94: duolify.engine.v1.EnrichNoteResponse.usage:type_name -> duolify.engine.v1.Usage
-	22,  // 95: duolify.engine.v1.EnrichNoteResponse.attempts:type_name -> duolify.engine.v1.Usage
-	24,  // 96: duolify.engine.v1.SetupChatRequest.profile:type_name -> duolify.engine.v1.LearnerProfile
-	68,  // 97: duolify.engine.v1.SetupChatRequest.messages:type_name -> duolify.engine.v1.SetupChatMessage
-	67,  // 98: duolify.engine.v1.SetupChatResponse.quick_replies:type_name -> duolify.engine.v1.QuickReply
-	24,  // 99: duolify.engine.v1.SetupChatResponse.updated_profile:type_name -> duolify.engine.v1.LearnerProfile
-	22,  // 100: duolify.engine.v1.SetupChatResponse.usage:type_name -> duolify.engine.v1.Usage
-	71,  // 101: duolify.engine.v1.CourseBriefChatRequest.brief:type_name -> duolify.engine.v1.CourseBrief
-	72,  // 102: duolify.engine.v1.CourseBriefChatRequest.limits:type_name -> duolify.engine.v1.CourseBriefLimits
-	22,  // 103: duolify.engine.v1.BriefAttempt.usage:type_name -> duolify.engine.v1.Usage
-	71,  // 104: duolify.engine.v1.CourseBriefChatResponse.brief:type_name -> duolify.engine.v1.CourseBrief
-	67,  // 105: duolify.engine.v1.CourseBriefChatResponse.quick_replies:type_name -> duolify.engine.v1.QuickReply
-	74,  // 106: duolify.engine.v1.CourseBriefChatResponse.attempts:type_name -> duolify.engine.v1.BriefAttempt
-	28,  // 107: duolify.engine.v1.OutlineChatChangeRequest.outline:type_name -> duolify.engine.v1.CourseOutline
-	23,  // 108: duolify.engine.v1.OutlineChatChangeRequest.limits:type_name -> duolify.engine.v1.UsageLimits
-	76,  // 109: duolify.engine.v1.OutlineChatChangeResponse.operations:type_name -> duolify.engine.v1.OutlineOperation
-	22,  // 110: duolify.engine.v1.OutlineChatChangeResponse.attempts:type_name -> duolify.engine.v1.Usage
-	44,  // 111: duolify.engine.v1.EngineService.ScreenInstruction:input_type -> duolify.engine.v1.ScreenInstructionRequest
-	46,  // 112: duolify.engine.v1.EngineService.GuardInput:input_type -> duolify.engine.v1.GuardInputRequest
-	48,  // 113: duolify.engine.v1.EngineService.ReplanOutline:input_type -> duolify.engine.v1.ReplanOutlineRequest
-	13,  // 114: duolify.engine.v1.EngineService.ScreenCharacter:input_type -> duolify.engine.v1.ScreenCharacterRequest
-	11,  // 115: duolify.engine.v1.EngineService.MapCharacter:input_type -> duolify.engine.v1.MapCharacterRequest
-	15,  // 116: duolify.engine.v1.EngineService.ScreenCourse:input_type -> duolify.engine.v1.ScreenCourseRequest
-	17,  // 117: duolify.engine.v1.EngineService.ScreenReview:input_type -> duolify.engine.v1.ScreenReviewRequest
-	19,  // 118: duolify.engine.v1.EngineService.Health:input_type -> duolify.engine.v1.HealthRequest
-	38,  // 119: duolify.engine.v1.EngineService.PreviewCourse:input_type -> duolify.engine.v1.PreviewCourseRequest
-	41,  // 120: duolify.engine.v1.EngineService.GenerateCourseOutline:input_type -> duolify.engine.v1.GenerateCourseOutlineRequest
-	50,  // 121: duolify.engine.v1.EngineService.GenerateLesson:input_type -> duolify.engine.v1.GenerateLessonRequest
-	52,  // 122: duolify.engine.v1.EngineService.GenerateRetryVariants:input_type -> duolify.engine.v1.GenerateRetryVariantsRequest
-	55,  // 123: duolify.engine.v1.EngineService.Chat:input_type -> duolify.engine.v1.ChatRequest
-	63,  // 124: duolify.engine.v1.EngineService.TeachBack:input_type -> duolify.engine.v1.TeachBackRequest
-	65,  // 125: duolify.engine.v1.EngineService.EnrichNote:input_type -> duolify.engine.v1.EnrichNoteRequest
-	69,  // 126: duolify.engine.v1.EngineService.SetupChat:input_type -> duolify.engine.v1.SetupChatRequest
-	73,  // 127: duolify.engine.v1.EngineService.CourseBriefChat:input_type -> duolify.engine.v1.CourseBriefChatRequest
-	77,  // 128: duolify.engine.v1.EngineService.OutlineChatChange:input_type -> duolify.engine.v1.OutlineChatChangeRequest
-	8,   // 129: duolify.engine.v1.EngineService.SynthesizeNarration:input_type -> duolify.engine.v1.SynthesizeNarrationRequest
-	6,   // 130: duolify.engine.v1.EngineService.Transcribe:input_type -> duolify.engine.v1.TranscribeRequest
-	45,  // 131: duolify.engine.v1.EngineService.ScreenInstruction:output_type -> duolify.engine.v1.ScreenInstructionResponse
-	47,  // 132: duolify.engine.v1.EngineService.GuardInput:output_type -> duolify.engine.v1.GuardInputResponse
-	49,  // 133: duolify.engine.v1.EngineService.ReplanOutline:output_type -> duolify.engine.v1.ReplanOutlineResponse
-	14,  // 134: duolify.engine.v1.EngineService.ScreenCharacter:output_type -> duolify.engine.v1.ScreenCharacterResponse
-	12,  // 135: duolify.engine.v1.EngineService.MapCharacter:output_type -> duolify.engine.v1.MapCharacterResponse
-	16,  // 136: duolify.engine.v1.EngineService.ScreenCourse:output_type -> duolify.engine.v1.ScreenCourseResponse
-	18,  // 137: duolify.engine.v1.EngineService.ScreenReview:output_type -> duolify.engine.v1.ScreenReviewResponse
-	20,  // 138: duolify.engine.v1.EngineService.Health:output_type -> duolify.engine.v1.HealthResponse
-	39,  // 139: duolify.engine.v1.EngineService.PreviewCourse:output_type -> duolify.engine.v1.PreviewCourseResponse
-	42,  // 140: duolify.engine.v1.EngineService.GenerateCourseOutline:output_type -> duolify.engine.v1.GenerateCourseOutlineResponse
-	51,  // 141: duolify.engine.v1.EngineService.GenerateLesson:output_type -> duolify.engine.v1.GenerateLessonEvent
-	53,  // 142: duolify.engine.v1.EngineService.GenerateRetryVariants:output_type -> duolify.engine.v1.GenerateRetryVariantsResponse
-	61,  // 143: duolify.engine.v1.EngineService.Chat:output_type -> duolify.engine.v1.ChatEvent
-	64,  // 144: duolify.engine.v1.EngineService.TeachBack:output_type -> duolify.engine.v1.TeachBackResponse
-	66,  // 145: duolify.engine.v1.EngineService.EnrichNote:output_type -> duolify.engine.v1.EnrichNoteResponse
-	70,  // 146: duolify.engine.v1.EngineService.SetupChat:output_type -> duolify.engine.v1.SetupChatResponse
-	75,  // 147: duolify.engine.v1.EngineService.CourseBriefChat:output_type -> duolify.engine.v1.CourseBriefChatResponse
-	78,  // 148: duolify.engine.v1.EngineService.OutlineChatChange:output_type -> duolify.engine.v1.OutlineChatChangeResponse
-	10,  // 149: duolify.engine.v1.EngineService.SynthesizeNarration:output_type -> duolify.engine.v1.SynthesizeNarrationResponse
-	7,   // 150: duolify.engine.v1.EngineService.Transcribe:output_type -> duolify.engine.v1.TranscribeResponse
-	131, // [131:151] is the sub-list for method output_type
-	111, // [111:131] is the sub-list for method input_type
-	111, // [111:111] is the sub-list for extension type_name
-	111, // [111:111] is the sub-list for extension extendee
-	0,   // [0:111] is the sub-list for field type_name
+	37,  // 25: duolify.engine.v1.TopicVariants.variants:type_name -> duolify.engine.v1.Question
+	28,  // 26: duolify.engine.v1.Lesson.ref:type_name -> duolify.engine.v1.LessonRef
+	31,  // 27: duolify.engine.v1.Lesson.slides:type_name -> duolify.engine.v1.Slide
+	37,  // 28: duolify.engine.v1.Lesson.test:type_name -> duolify.engine.v1.Question
+	38,  // 29: duolify.engine.v1.Lesson.variant_pool:type_name -> duolify.engine.v1.TopicVariants
+	40,  // 30: duolify.engine.v1.Lesson.interactions:type_name -> duolify.engine.v1.Interaction
+	2,   // 31: duolify.engine.v1.Interaction.kind:type_name -> duolify.engine.v1.InteractionKind
+	41,  // 32: duolify.engine.v1.Interaction.key_ideas:type_name -> duolify.engine.v1.KeyIdea
+	26,  // 33: duolify.engine.v1.PreviewCourseRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
+	25,  // 34: duolify.engine.v1.PreviewCourseRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	78,  // 35: duolify.engine.v1.PreviewCourseRequest.brief:type_name -> duolify.engine.v1.CourseBrief
+	30,  // 36: duolify.engine.v1.PreviewCourseResponse.sample_outline:type_name -> duolify.engine.v1.CourseOutline
+	31,  // 37: duolify.engine.v1.PreviewCourseResponse.example_slides:type_name -> duolify.engine.v1.Slide
+	24,  // 38: duolify.engine.v1.PreviewCourseResponse.usage:type_name -> duolify.engine.v1.Usage
+	24,  // 39: duolify.engine.v1.PreviewCourseResponse.attempts:type_name -> duolify.engine.v1.Usage
+	26,  // 40: duolify.engine.v1.GenerateCourseOutlineRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
+	30,  // 41: duolify.engine.v1.GenerateCourseOutlineRequest.edited_outline:type_name -> duolify.engine.v1.CourseOutline
+	25,  // 42: duolify.engine.v1.GenerateCourseOutlineRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	78,  // 43: duolify.engine.v1.GenerateCourseOutlineRequest.brief:type_name -> duolify.engine.v1.CourseBrief
+	44,  // 44: duolify.engine.v1.GenerateCourseOutlineRequest.clarifications:type_name -> duolify.engine.v1.Clarification
+	30,  // 45: duolify.engine.v1.GenerateCourseOutlineResponse.outline:type_name -> duolify.engine.v1.CourseOutline
+	24,  // 46: duolify.engine.v1.GenerateCourseOutlineResponse.usage:type_name -> duolify.engine.v1.Usage
+	24,  // 47: duolify.engine.v1.GenerateCourseOutlineResponse.attempts:type_name -> duolify.engine.v1.Usage
+	7,   // 48: duolify.engine.v1.CourseInstruction.scope:type_name -> duolify.engine.v1.CourseInstruction.Scope
+	24,  // 49: duolify.engine.v1.ScreenInstructionResponse.attempts:type_name -> duolify.engine.v1.Usage
+	24,  // 50: duolify.engine.v1.GuardInputResponse.attempts:type_name -> duolify.engine.v1.Usage
+	30,  // 51: duolify.engine.v1.ReplanOutlineRequest.outline:type_name -> duolify.engine.v1.CourseOutline
+	47,  // 52: duolify.engine.v1.ReplanOutlineRequest.instructions:type_name -> duolify.engine.v1.CourseInstruction
+	26,  // 53: duolify.engine.v1.ReplanOutlineRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
+	25,  // 54: duolify.engine.v1.ReplanOutlineRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	30,  // 55: duolify.engine.v1.ReplanOutlineResponse.outline:type_name -> duolify.engine.v1.CourseOutline
+	24,  // 56: duolify.engine.v1.ReplanOutlineResponse.attempts:type_name -> duolify.engine.v1.Usage
+	30,  // 57: duolify.engine.v1.GenerateLessonRequest.outline:type_name -> duolify.engine.v1.CourseOutline
+	28,  // 58: duolify.engine.v1.GenerateLessonRequest.lesson:type_name -> duolify.engine.v1.LessonRef
+	26,  // 59: duolify.engine.v1.GenerateLessonRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
+	25,  // 60: duolify.engine.v1.GenerateLessonRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	47,  // 61: duolify.engine.v1.GenerateLessonRequest.instructions:type_name -> duolify.engine.v1.CourseInstruction
+	31,  // 62: duolify.engine.v1.GenerateLessonEvent.slide:type_name -> duolify.engine.v1.Slide
+	39,  // 63: duolify.engine.v1.GenerateLessonEvent.lesson:type_name -> duolify.engine.v1.Lesson
+	24,  // 64: duolify.engine.v1.GenerateLessonEvent.usage:type_name -> duolify.engine.v1.Usage
+	24,  // 65: duolify.engine.v1.GenerateLessonEvent.attempt:type_name -> duolify.engine.v1.Usage
+	47,  // 66: duolify.engine.v1.GenerateRetryVariantsRequest.instructions:type_name -> duolify.engine.v1.CourseInstruction
+	37,  // 67: duolify.engine.v1.GenerateRetryVariantsRequest.source:type_name -> duolify.engine.v1.Question
+	37,  // 68: duolify.engine.v1.GenerateRetryVariantsRequest.previous_variants:type_name -> duolify.engine.v1.Question
+	26,  // 69: duolify.engine.v1.GenerateRetryVariantsRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
+	25,  // 70: duolify.engine.v1.GenerateRetryVariantsRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	37,  // 71: duolify.engine.v1.GenerateRetryVariantsResponse.variants:type_name -> duolify.engine.v1.Question
+	24,  // 72: duolify.engine.v1.GenerateRetryVariantsResponse.usage:type_name -> duolify.engine.v1.Usage
+	24,  // 73: duolify.engine.v1.GenerateRetryVariantsResponse.attempts:type_name -> duolify.engine.v1.Usage
+	30,  // 74: duolify.engine.v1.ChatRequest.outline:type_name -> duolify.engine.v1.CourseOutline
+	39,  // 75: duolify.engine.v1.ChatRequest.current_lesson:type_name -> duolify.engine.v1.Lesson
+	26,  // 76: duolify.engine.v1.ChatRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
+	58,  // 77: duolify.engine.v1.ChatRequest.messages:type_name -> duolify.engine.v1.ChatMessage
+	25,  // 78: duolify.engine.v1.ChatRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	63,  // 79: duolify.engine.v1.ChatRequest.excerpts:type_name -> duolify.engine.v1.SourceExcerpt
+	61,  // 80: duolify.engine.v1.ChatRequest.region_question:type_name -> duolify.engine.v1.RegionQuestion
+	60,  // 81: duolify.engine.v1.ChatRequest.guarded_questions:type_name -> duolify.engine.v1.GuardedQuestion
+	34,  // 82: duolify.engine.v1.RegionQuestion.rect:type_name -> duolify.engine.v1.RegionBox
+	62,  // 83: duolify.engine.v1.RegionQuestion.regions:type_name -> duolify.engine.v1.QuestionRegion
+	1,   // 84: duolify.engine.v1.QuestionRegion.role:type_name -> duolify.engine.v1.RegionRole
+	24,  // 85: duolify.engine.v1.ChatEvent.usage:type_name -> duolify.engine.v1.Usage
+	24,  // 86: duolify.engine.v1.ChatEvent.attempt:type_name -> duolify.engine.v1.Usage
+	64,  // 87: duolify.engine.v1.ChatEvent.stream_error:type_name -> duolify.engine.v1.ChatStreamError
+	66,  // 88: duolify.engine.v1.TeachBackRequest.points:type_name -> duolify.engine.v1.TeachBackPoint
+	58,  // 89: duolify.engine.v1.TeachBackRequest.messages:type_name -> duolify.engine.v1.ChatMessage
+	26,  // 90: duolify.engine.v1.TeachBackRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
+	25,  // 91: duolify.engine.v1.TeachBackRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	24,  // 92: duolify.engine.v1.TeachBackResponse.attempts:type_name -> duolify.engine.v1.Usage
+	2,   // 93: duolify.engine.v1.GradeFreeTextRequest.kind:type_name -> duolify.engine.v1.InteractionKind
+	41,  // 94: duolify.engine.v1.GradeFreeTextRequest.key_ideas:type_name -> duolify.engine.v1.KeyIdea
+	26,  // 95: duolify.engine.v1.GradeFreeTextRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
+	25,  // 96: duolify.engine.v1.GradeFreeTextRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	3,   // 97: duolify.engine.v1.IdeaGrade.status:type_name -> duolify.engine.v1.IdeaStatus
+	70,  // 98: duolify.engine.v1.GradeFreeTextResponse.ideas:type_name -> duolify.engine.v1.IdeaGrade
+	24,  // 99: duolify.engine.v1.GradeFreeTextResponse.attempts:type_name -> duolify.engine.v1.Usage
+	28,  // 100: duolify.engine.v1.EnrichNoteRequest.lesson:type_name -> duolify.engine.v1.LessonRef
+	26,  // 101: duolify.engine.v1.EnrichNoteRequest.learner:type_name -> duolify.engine.v1.LearnerProfile
+	25,  // 102: duolify.engine.v1.EnrichNoteRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	28,  // 103: duolify.engine.v1.EnrichNoteRequest.allowed_lessons:type_name -> duolify.engine.v1.LessonRef
+	24,  // 104: duolify.engine.v1.EnrichNoteResponse.usage:type_name -> duolify.engine.v1.Usage
+	24,  // 105: duolify.engine.v1.EnrichNoteResponse.attempts:type_name -> duolify.engine.v1.Usage
+	26,  // 106: duolify.engine.v1.SetupChatRequest.profile:type_name -> duolify.engine.v1.LearnerProfile
+	75,  // 107: duolify.engine.v1.SetupChatRequest.messages:type_name -> duolify.engine.v1.SetupChatMessage
+	74,  // 108: duolify.engine.v1.SetupChatResponse.quick_replies:type_name -> duolify.engine.v1.QuickReply
+	26,  // 109: duolify.engine.v1.SetupChatResponse.updated_profile:type_name -> duolify.engine.v1.LearnerProfile
+	24,  // 110: duolify.engine.v1.SetupChatResponse.usage:type_name -> duolify.engine.v1.Usage
+	78,  // 111: duolify.engine.v1.CourseBriefChatRequest.brief:type_name -> duolify.engine.v1.CourseBrief
+	79,  // 112: duolify.engine.v1.CourseBriefChatRequest.limits:type_name -> duolify.engine.v1.CourseBriefLimits
+	24,  // 113: duolify.engine.v1.BriefAttempt.usage:type_name -> duolify.engine.v1.Usage
+	78,  // 114: duolify.engine.v1.CourseBriefChatResponse.brief:type_name -> duolify.engine.v1.CourseBrief
+	74,  // 115: duolify.engine.v1.CourseBriefChatResponse.quick_replies:type_name -> duolify.engine.v1.QuickReply
+	81,  // 116: duolify.engine.v1.CourseBriefChatResponse.attempts:type_name -> duolify.engine.v1.BriefAttempt
+	30,  // 117: duolify.engine.v1.OutlineChatChangeRequest.outline:type_name -> duolify.engine.v1.CourseOutline
+	25,  // 118: duolify.engine.v1.OutlineChatChangeRequest.limits:type_name -> duolify.engine.v1.UsageLimits
+	83,  // 119: duolify.engine.v1.OutlineChatChangeResponse.operations:type_name -> duolify.engine.v1.OutlineOperation
+	24,  // 120: duolify.engine.v1.OutlineChatChangeResponse.attempts:type_name -> duolify.engine.v1.Usage
+	48,  // 121: duolify.engine.v1.EngineService.ScreenInstruction:input_type -> duolify.engine.v1.ScreenInstructionRequest
+	50,  // 122: duolify.engine.v1.EngineService.GuardInput:input_type -> duolify.engine.v1.GuardInputRequest
+	52,  // 123: duolify.engine.v1.EngineService.ReplanOutline:input_type -> duolify.engine.v1.ReplanOutlineRequest
+	15,  // 124: duolify.engine.v1.EngineService.ScreenCharacter:input_type -> duolify.engine.v1.ScreenCharacterRequest
+	13,  // 125: duolify.engine.v1.EngineService.MapCharacter:input_type -> duolify.engine.v1.MapCharacterRequest
+	17,  // 126: duolify.engine.v1.EngineService.ScreenCourse:input_type -> duolify.engine.v1.ScreenCourseRequest
+	19,  // 127: duolify.engine.v1.EngineService.ScreenReview:input_type -> duolify.engine.v1.ScreenReviewRequest
+	21,  // 128: duolify.engine.v1.EngineService.Health:input_type -> duolify.engine.v1.HealthRequest
+	42,  // 129: duolify.engine.v1.EngineService.PreviewCourse:input_type -> duolify.engine.v1.PreviewCourseRequest
+	45,  // 130: duolify.engine.v1.EngineService.GenerateCourseOutline:input_type -> duolify.engine.v1.GenerateCourseOutlineRequest
+	54,  // 131: duolify.engine.v1.EngineService.GenerateLesson:input_type -> duolify.engine.v1.GenerateLessonRequest
+	56,  // 132: duolify.engine.v1.EngineService.GenerateRetryVariants:input_type -> duolify.engine.v1.GenerateRetryVariantsRequest
+	59,  // 133: duolify.engine.v1.EngineService.Chat:input_type -> duolify.engine.v1.ChatRequest
+	67,  // 134: duolify.engine.v1.EngineService.TeachBack:input_type -> duolify.engine.v1.TeachBackRequest
+	69,  // 135: duolify.engine.v1.EngineService.GradeFreeText:input_type -> duolify.engine.v1.GradeFreeTextRequest
+	72,  // 136: duolify.engine.v1.EngineService.EnrichNote:input_type -> duolify.engine.v1.EnrichNoteRequest
+	76,  // 137: duolify.engine.v1.EngineService.SetupChat:input_type -> duolify.engine.v1.SetupChatRequest
+	80,  // 138: duolify.engine.v1.EngineService.CourseBriefChat:input_type -> duolify.engine.v1.CourseBriefChatRequest
+	84,  // 139: duolify.engine.v1.EngineService.OutlineChatChange:input_type -> duolify.engine.v1.OutlineChatChangeRequest
+	10,  // 140: duolify.engine.v1.EngineService.SynthesizeNarration:input_type -> duolify.engine.v1.SynthesizeNarrationRequest
+	8,   // 141: duolify.engine.v1.EngineService.Transcribe:input_type -> duolify.engine.v1.TranscribeRequest
+	49,  // 142: duolify.engine.v1.EngineService.ScreenInstruction:output_type -> duolify.engine.v1.ScreenInstructionResponse
+	51,  // 143: duolify.engine.v1.EngineService.GuardInput:output_type -> duolify.engine.v1.GuardInputResponse
+	53,  // 144: duolify.engine.v1.EngineService.ReplanOutline:output_type -> duolify.engine.v1.ReplanOutlineResponse
+	16,  // 145: duolify.engine.v1.EngineService.ScreenCharacter:output_type -> duolify.engine.v1.ScreenCharacterResponse
+	14,  // 146: duolify.engine.v1.EngineService.MapCharacter:output_type -> duolify.engine.v1.MapCharacterResponse
+	18,  // 147: duolify.engine.v1.EngineService.ScreenCourse:output_type -> duolify.engine.v1.ScreenCourseResponse
+	20,  // 148: duolify.engine.v1.EngineService.ScreenReview:output_type -> duolify.engine.v1.ScreenReviewResponse
+	22,  // 149: duolify.engine.v1.EngineService.Health:output_type -> duolify.engine.v1.HealthResponse
+	43,  // 150: duolify.engine.v1.EngineService.PreviewCourse:output_type -> duolify.engine.v1.PreviewCourseResponse
+	46,  // 151: duolify.engine.v1.EngineService.GenerateCourseOutline:output_type -> duolify.engine.v1.GenerateCourseOutlineResponse
+	55,  // 152: duolify.engine.v1.EngineService.GenerateLesson:output_type -> duolify.engine.v1.GenerateLessonEvent
+	57,  // 153: duolify.engine.v1.EngineService.GenerateRetryVariants:output_type -> duolify.engine.v1.GenerateRetryVariantsResponse
+	65,  // 154: duolify.engine.v1.EngineService.Chat:output_type -> duolify.engine.v1.ChatEvent
+	68,  // 155: duolify.engine.v1.EngineService.TeachBack:output_type -> duolify.engine.v1.TeachBackResponse
+	71,  // 156: duolify.engine.v1.EngineService.GradeFreeText:output_type -> duolify.engine.v1.GradeFreeTextResponse
+	73,  // 157: duolify.engine.v1.EngineService.EnrichNote:output_type -> duolify.engine.v1.EnrichNoteResponse
+	77,  // 158: duolify.engine.v1.EngineService.SetupChat:output_type -> duolify.engine.v1.SetupChatResponse
+	82,  // 159: duolify.engine.v1.EngineService.CourseBriefChat:output_type -> duolify.engine.v1.CourseBriefChatResponse
+	85,  // 160: duolify.engine.v1.EngineService.OutlineChatChange:output_type -> duolify.engine.v1.OutlineChatChangeResponse
+	12,  // 161: duolify.engine.v1.EngineService.SynthesizeNarration:output_type -> duolify.engine.v1.SynthesizeNarrationResponse
+	9,   // 162: duolify.engine.v1.EngineService.Transcribe:output_type -> duolify.engine.v1.TranscribeResponse
+	142, // [142:163] is the sub-list for method output_type
+	121, // [121:142] is the sub-list for method input_type
+	121, // [121:121] is the sub-list for extension type_name
+	121, // [121:121] is the sub-list for extension extendee
+	0,   // [0:121] is the sub-list for field type_name
 }
 
 func init() { file_duolify_engine_v1_engine_proto_init() }
@@ -7361,7 +7902,7 @@ func file_duolify_engine_v1_engine_proto_init() {
 		(*MotionStep_AtMs)(nil),
 		(*MotionStep_CueWordIndex)(nil),
 	}
-	file_duolify_engine_v1_engine_proto_msgTypes[45].OneofWrappers = []any{
+	file_duolify_engine_v1_engine_proto_msgTypes[47].OneofWrappers = []any{
 		(*GenerateLessonEvent_Progress)(nil),
 		(*GenerateLessonEvent_Slide)(nil),
 		(*GenerateLessonEvent_Lesson)(nil),
@@ -7369,7 +7910,7 @@ func file_duolify_engine_v1_engine_proto_init() {
 		(*GenerateLessonEvent_Attempt)(nil),
 		(*GenerateLessonEvent_Unavailable)(nil),
 	}
-	file_duolify_engine_v1_engine_proto_msgTypes[55].OneofWrappers = []any{
+	file_duolify_engine_v1_engine_proto_msgTypes[57].OneofWrappers = []any{
 		(*ChatEvent_Delta)(nil),
 		(*ChatEvent_Usage)(nil),
 		(*ChatEvent_Attempt)(nil),
@@ -7382,8 +7923,8 @@ func file_duolify_engine_v1_engine_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_duolify_engine_v1_engine_proto_rawDesc), len(file_duolify_engine_v1_engine_proto_rawDesc)),
-			NumEnums:      6,
-			NumMessages:   73,
+			NumEnums:      8,
+			NumMessages:   78,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

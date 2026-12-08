@@ -297,3 +297,31 @@ fn a_window_that_overflows_u32_is_rejected_not_truncated() {
     let e = slide_regions(&s).unwrap_err();
     assert!(e.contains("start_ms and end_ms"), "{e}");
 }
+
+#[test]
+fn validate_lesson_reports_all_region_errors_across_slides_and_regions() {
+    let lesson = json!({
+        "slides": [
+            {
+                "slide_id": "s1",
+                "html": "<div id=\"root\"><p data-slot=\"body\">A</p><p data-slot=\"right\">B</p></div>",
+                "duration_ms": 3000,
+                "regions": [
+                    {"slot": "body", "role": "explanation", "description": "A", "start_ms": 2000, "end_ms": 1000},
+                    {"slot": "right", "role": "example", "description": "B", "start_ms": 0, "end_ms": 0}
+                ]
+            },
+            {
+                "slide_id": "s2",
+                "html": "<div id=\"root\"><p data-slot=\"body\">C</p></div>",
+                "duration_ms": 3000,
+                "regions": [
+                    {"slot": "body", "role": "explanation", "description": "<b>bad</b>", "start_ms": 0, "end_ms": 0}
+                ]
+            }
+        ]
+    });
+    let err = validate_lesson(&lesson).unwrap_err();
+    assert!(err.contains("s1") && err.contains("start_ms"), "{err}");
+    assert!(err.contains("s2") && err.contains("markup"), "{err}");
+}

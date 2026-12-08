@@ -23,7 +23,7 @@ type GeneratedWriter interface {
 // PublishGenerated validates the complete deck before writing. Content-addressed
 // keys make partial writes and database rollback safe to retry without cleanup or
 // overwriting another deck. The caller commits the returned reference separately.
-func PublishGenerated(ctx context.Context, writer GeneratedWriter, prefix string, slides []GeneratedSlide, origin string) (string, error) {
+func PublishGenerated(ctx context.Context, writer GeneratedWriter, prefix string, slides []GeneratedSlide, origin string, interactions ...Interaction) (string, error) {
 	if writer == nil {
 		return "", errors.New("generated object writer unavailable")
 	}
@@ -31,7 +31,14 @@ func PublishGenerated(ctx context.Context, writer GeneratedWriter, prefix string
 	if err != nil {
 		return "", err
 	}
-	key, docs, err := GeneratedObjects(prefix+"/"+checksum(raw), slides, origin)
+	if len(interactions) > 0 {
+		cards, marshalErr := json.Marshal(interactions)
+		if marshalErr != nil {
+			return "", marshalErr
+		}
+		raw = append(raw, cards...)
+	}
+	key, docs, err := GeneratedObjects(prefix+"/"+checksum(raw), slides, origin, interactions...)
 	if err != nil {
 		return "", err
 	}
@@ -52,7 +59,7 @@ func PublishGenerated(ctx context.Context, writer GeneratedWriter, prefix string
 }
 
 // GeneratedObjects materializes existing content only. It never calls an Engine or exposes grading.
-func GeneratedObjects(prefix string, slides []GeneratedSlide, origin string) (string, map[string][]byte, error) {
+func GeneratedObjects(prefix string, slides []GeneratedSlide, origin string, interactions ...Interaction) (string, map[string][]byte, error) {
 	manifest := ObjectManifest{Version: 1, Slides: []ObjectSlide{}}
 	docs := map[string][]byte{}
 	for i, slide := range slides {
@@ -62,6 +69,9 @@ func GeneratedObjects(prefix string, slides []GeneratedSlide, origin string) (st
 		key := fmt.Sprintf("%s/slide-%d.html", prefix, i)
 		docs[key] = []byte(slide.HTML)
 		manifest.Slides = append(manifest.Slides, ObjectSlide{ID: slide.ID, DurationMS: slide.DurationMS, HTMLKey: key, HTMLSHA256: checksum([]byte(slide.HTML)), Assets: []string{}, Checkpoints: []Checkpoint{}, NarrationText: slide.Narration, Regions: slide.Regions, Timeline: slide.Timeline})
+	}
+	if len(interactions) > 0 {
+		wireInteractions(&manifest, interactions)
 	}
 	if err := ValidateManifest(manifest, origin); err != nil {
 		return "", nil, err
@@ -118,7 +128,13 @@ func (s *Service) MaterializeGenerated(ctx context.Context, owner, lesson string
 	if rows.Err() != nil {
 		return rows.Err()
 	}
-	key, err := PublishGenerated(ctx, writer, "lessons/generated/"+generated, slides, s.opts.AssetOrigin)
+	var rawInteractions []byte
+	if err = s.opts.Pool.QueryRow(ctx, `SELECT COALESCE(manifest->'interactions','[]'::jsonb) FROM generated_lessons WHERE id=$1::uuid`, generated).Scan(&rawInteractions); err != nil {
+		return err
+	}
+	var interactions []Interaction
+	_ = json.Unmarshal(rawInteractions, &interactions)
+	key, err := PublishGenerated(ctx, writer, "lessons/generated/"+generated, slides, s.opts.AssetOrigin, interactions...)
 	if err != nil {
 		return err
 	}

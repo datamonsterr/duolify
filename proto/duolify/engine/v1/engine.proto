@@ -36,6 +36,9 @@ service EngineService {
   rpc Chat(ChatRequest) returns (stream ChatEvent);
   // TeachBack plays a novice or grades collected explanations at platform expense.
   rpc TeachBack(TeachBackRequest) returns (TeachBackResponse);
+  // GradeFreeText grades one Explain why or Free recall answer against its key ideas at platform
+  // expense. It returns an error when the grade is unavailable so the client fails open.
+  rpc GradeFreeText(GradeFreeTextRequest) returns (GradeFreeTextResponse);
   // EnrichNote turns a quick note into a summary, tags and links.
   rpc EnrichNote(EnrichNoteRequest) returns (EnrichNoteResponse);
   // SetupChat guides onboarding and learner profile configuration.
@@ -447,6 +450,42 @@ message Lesson {
   repeated Slide slides = 2;
   repeated Question test = 3;
   repeated TopicVariants variant_pool = 4;
+  // Checkpoint interaction cards (at most one per kind). Empty for Lessons generated before them.
+  repeated Interaction interactions = 5;
+  // Closed reason code when the post-acceptance interaction-card pass failed open; empty otherwise.
+  string interactions_unavailable_reason = 6;
+}
+
+enum InteractionKind {
+  INTERACTION_KIND_UNSPECIFIED = 0;
+  // One question with 3 or 4 choices, shown at the start of the concept Slide.
+  INTERACTION_KIND_GUESS_FIRST = 1;
+  // One prompt with 2 or 3 key ideas and a model answer, shown at the end of the worked example Slide.
+  INTERACTION_KIND_EXPLAIN_WHY = 2;
+  // The Lesson key points and a model answer, shown at the end of the last Slide.
+  INTERACTION_KIND_FREE_RECALL = 3;
+}
+
+// Interaction is a native app card at a Slide checkpoint, never inside the sandboxed Slide.
+// It never gates the Lesson test or completion. All text is plain text.
+message Interaction {
+  InteractionKind kind = 1;
+  // The Slide whose checkpoint shows the card.
+  string slide_id = 2;
+  string prompt = 3;
+  // guess_first only: 3 or 4 choices and the correct index.
+  repeated string choices = 4;
+  uint32 answer_index = 5;
+  // explain_why (2 or 3) and free_recall (the Lesson key points, 2 to 4).
+  repeated KeyIdea key_ideas = 6;
+  // explain_why and free_recall: shown after submit and as the self-check list fallback.
+  string model_answer = 7;
+}
+
+message KeyIdea {
+  // Stable within the Interaction: letters, digits, '-' or '_'.
+  string id = 1;
+  string text = 2;
 }
 
 message PreviewCourseRequest {
@@ -697,6 +736,36 @@ message TeachBackResponse {
   bool self_check = 3;
   repeated Usage attempts = 4;
   bool complete = 5;
+}
+
+message GradeFreeTextRequest {
+  InteractionKind kind = 1;
+  string prompt = 2;
+  repeated KeyIdea key_ideas = 3;
+  string model_answer = 4;
+  // Untrusted Learner text; the Engine delimits it as data.
+  string answer = 5;
+  LearnerProfile learner = 6;
+  UsageLimits limits = 7;
+}
+
+enum IdeaStatus {
+  IDEA_STATUS_UNSPECIFIED = 0;
+  IDEA_STATUS_PRESENT = 1;
+  IDEA_STATUS_PARTIAL = 2;
+  IDEA_STATUS_ABSENT = 3;
+}
+
+message IdeaGrade {
+  string id = 1;
+  IdeaStatus status = 2;
+}
+
+// One grade per requested key idea, in request order.
+message GradeFreeTextResponse {
+  repeated IdeaGrade ideas = 1;
+  bool misconception = 2;
+  repeated Usage attempts = 3;
 }
 
 message EnrichNoteRequest {

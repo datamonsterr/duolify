@@ -150,9 +150,14 @@ for (const mobile of [false, true]) {
 
     // Keyboard selection test (press '1' then Enter)
     if (!mobile) {
-      await page.keyboard.press("1");
-      // Enter submits the rendered selection; wait for it so the keypress cannot outrun React.
-      await expect(page.getByLabel("The horizon")).toBeChecked();
+      // The hotkey listener mounts a tick after the question renders; retry the keypress until
+      // the selection renders so a cold-start press cannot be dropped, then Enter submits it.
+      await expect(async () => {
+        await page.keyboard.press("1");
+        await expect(page.getByLabel("The horizon")).toBeChecked({
+          timeout: 500,
+        });
+      }).toPass({ timeout: 10_000 });
       await page.keyboard.press("Enter");
     } else {
       await page.getByLabel("The horizon").check();

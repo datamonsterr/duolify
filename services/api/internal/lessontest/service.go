@@ -773,7 +773,8 @@ func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lesso
 	}
 	// A validated checkpoint survives storage/settlement failures. Never write
 	// objects in SettleWith's transaction or repeat the paid generation on retry.
-	manifestKey, publishErr := player.PublishGenerated(finishCtx, s.opts.Objects, "lessons/generated/"+id, slides, s.opts.AssetOrigin)
+	interactions := player.UsableInteractions(slides, player.InteractionsFromEngine(lesson.Interactions))
+	manifestKey, publishErr := player.PublishGenerated(finishCtx, s.opts.Objects, "lessons/generated/"+id, slides, s.opts.AssetOrigin, interactions...)
 	if publishErr != nil {
 		return fmt.Errorf("publish generated lesson: %w", publishErr)
 	}
@@ -788,6 +789,10 @@ func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lesso
 		manifest := map[string]any{
 			"slide_count":    len(lesson.Slides),
 			"question_count": len(lesson.Test),
+		}
+		if len(interactions) > 0 {
+			// The grade endpoint reads key ideas and model answers from here, never from the client.
+			manifest["interactions"] = interactions
 		}
 		var cast *characters.LessonCastSnapshot
 		if s.opts.Casts != nil {
@@ -905,43 +910,59 @@ func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lesso
 		return s.failGeneration(finishCtx, owner, id, reservation, "settle_failed")
 	}
 
-	// Analytics
-	if s.opts.Events != nil {
-		for range appliedIDs {
-			_ = s.opts.Events.Capture(owner, "course_instruction_applied", map[string]any{"source": "api", "platform": "web", "app_version": "1.0.0", "course_id": courseID, "lesson_id": lessonID})
-		}
-		var totalDuration int
-		for _, slide := range lesson.Slides {
-			totalDuration += int(slide.DurationMs)
-		}
-		provider := "engine"
-		model := "default"
-		if len(attempts) > 0 && attempts[0] != nil {
-			provider = attempts[0].Provider
-			model = attempts[0].Model
-		}
-		_ = s.opts.Events.Capture(owner, "lesson_generated", map[string]any{
+	s.emitGenerationAnalytics(finishCtx, owner, courseID, lessonID, lesson, attempts, appliedIDs)
+
+	return nil
+}
+
+func (s *Service) emitGenerationAnalytics(ctx context.Context, owner, courseID, lessonID string, lesson *enginev1.Lesson, attempts []*enginev1.Usage, appliedIDs []string) {
+	if s.opts.Events == nil {
+		return
+	}
+	for range appliedIDs {
+		_ = s.opts.Events.Capture(owner, "course_instruction_applied", map[string]any{"source": "api", "platform": "web", "app_version": "1.0.0", "course_id": courseID, "lesson_id": lessonID})
+	}
+	var totalDuration int
+	for _, slide := range lesson.GetSlides() {
+		totalDuration += int(slide.GetDurationMs())
+	}
+	provider := "engine"
+	model := "default"
+	if len(attempts) > 0 && attempts[0] != nil {
+		provider = attempts[0].Provider
+		model = attempts[0].Model
+	}
+	_ = s.opts.Events.Capture(owner, "lesson_generated", map[string]any{
+		"source":      "api",
+		"platform":    "web",
+		"app_version": "1.0.0",
+		"course_id":   courseID,
+		"lesson_id":   lessonID,
+		"slide_count": len(lesson.GetSlides()),
+		"duration_ms": totalDuration,
+		"provider":    provider,
+		"model":       model,
+	})
+	if reason := lesson.GetInteractionsUnavailableReason(); reason != "" {
+		_ = s.opts.Events.Capture(owner, "interaction_cards_unavailable", map[string]any{
 			"source":      "api",
 			"platform":    "web",
 			"app_version": "1.0.0",
 			"course_id":   courseID,
 			"lesson_id":   lessonID,
-			"slide_count": len(lesson.Slides),
-			"duration_ms": totalDuration,
-			"provider":    provider,
-			"model":       model,
+			"reason_code": reason,
 		})
-		// E15-04: a Lesson generated in a pinned Course copy, paid by the copy's owner.
+	}
+	// E15-04: a Lesson generated in a pinned Course copy, paid by the copy's owner.
+	if s.opts.Pool != nil {
 		var version int
-		if copyErr := s.opts.Pool.QueryRow(finishCtx, `SELECT version FROM course_copies WHERE copy_course_id=$1::uuid AND learner_id=$2::uuid`, courseID, owner).Scan(&version); copyErr == nil {
+		if copyErr := s.opts.Pool.QueryRow(ctx, `SELECT version FROM course_copies WHERE copy_course_id=$1::uuid AND learner_id=$2::uuid`, courseID, owner).Scan(&version); copyErr == nil {
 			_ = s.opts.Events.Capture(owner, "published_lesson_generated_on_demand", map[string]any{
 				"source": "api", "platform": "web", "app_version": "1.0.0",
 				"course_id": courseID, "lesson_id": lessonID, "version": version,
 			})
 		}
 	}
-
-	return nil
 }
 
 func (s *Service) failGeneration(ctx context.Context, owner, id, reservation, errorCode string) error {

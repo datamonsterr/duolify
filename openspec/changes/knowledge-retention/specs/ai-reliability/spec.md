@@ -8,7 +8,7 @@ The grader SHALL use a strict schema, temperature 0, delimited Learner text and 
 - **THEN** the grade follows the rubric and the case passes
 
 ### Requirement: Timeline and interaction golden rows
-`lesson_slides` golden rows SHALL check timeline validity (closed effects, known targets, bounds) and the presence and shape of the three interactions on every Lesson length, and the tutor golden rows SHALL include answer-guard cases.
+`lesson_slides` golden rows SHALL check timeline validity (closed effects, known targets, bounds); `lesson_interactions` golden rows SHALL check the post-acceptance card pass (presence and shape of the three interactions across Lesson lengths, slide_index bounds, guess before explain, and fail-open delivery); and the tutor golden rows SHALL include answer-guard cases.
 
 #### Scenario: Tutor leaks answer
 - **WHEN** a tutor case delivers the correct choice text for an unanswered question to the Learner

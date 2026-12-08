@@ -1,6 +1,7 @@
 import { guidedEn } from "../../guided-chat/messages";
 import { onboardingEn } from "../../onboarding/messages";
 import { mascotEn } from "../../../components/mascot/messages";
+import { interactionEn } from "../../interactions/messages";
 // Stable IDs and complete sentences. Feature content stays data, never a message key.
 // Plural branches follow Intl/CLDR categories; every branch includes its own sentence.
 export type PluralMessage = { other: string } & Partial<
@@ -47,6 +48,7 @@ export const reviewMessages = {
 } satisfies Record<string, Message>;
 export const en = {
   ...mascotEn,
+  ...interactionEn,
   ...onboardingEn,
   ...guidedEn,
   ...reviewMessages,

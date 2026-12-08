@@ -620,8 +620,51 @@ fn lesson_prompt_carries_concreteness_fading_analogy_and_first_principles_within
     let envelope =
         crate::steering::hardened_prompt(&lesson_prompt(&"x".repeat(2500)), &[]).unwrap();
     assert!(
-        envelope.len() <= 5900,
+        envelope.len() <= 5900, // KR-5 (~5500) + KR-1 timeline (~377)
         "lesson prompt {} bytes exceeds 5900",
         envelope.len()
+    );
+}
+
+#[test]
+fn lesson_generation_excludes_interactions_from_prompt_schema_and_validation() {
+    let prompt = lesson_prompt("{}");
+    assert!(!prompt.contains("interactions"), "{prompt}");
+    let schema = crate::structured::lesson_format();
+    let root = &schema["json_schema"]["schema"];
+    assert!(root["properties"].get("interactions").is_none());
+    assert!(
+        !root["required"]
+            .as_array()
+            .unwrap()
+            .contains(&serde_json::json!("interactions"))
+    );
+    let lesson = region_lesson(serde_json::json!([
+        {"slot": "top", "role": "title", "description": "Title: Stars", "start_ms": 0, "end_ms": 0}
+    ]));
+    check_generated(&lesson, &[], "").unwrap();
+}
+
+#[test]
+fn timeline_steps_reports_all_invalid_steps_with_available_ids_and_word_count() {
+    let slide = serde_json::json!({
+        "slide_id": "s2",
+        "html": "<div id=\"root\"><h1 id=\"heading\">Hi</h1><svg><path id=\"arc\"/></svg></div>",
+        "narration": "One two three.",
+        "duration_ms": 3000,
+        "timeline": [
+            {"at": 0, "target": "ghost", "effect": "highlight", "dur": 300},
+            {"at": {"cue": 5}, "target": "heading", "effect": "pulse", "dur": 300}
+        ]
+    });
+    let err = timeline::steps(&slide).err().unwrap().to_string();
+    assert!(err.contains("step 0") && err.contains("ghost"), "{err}");
+    assert!(
+        err.contains("\"arc\"") && err.contains("\"heading\""),
+        "{err}"
+    );
+    assert!(
+        err.contains("step 1") && err.contains("cue 5") && err.contains("3"),
+        "{err}"
     );
 }
