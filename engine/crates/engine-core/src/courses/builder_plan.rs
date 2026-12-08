@@ -29,7 +29,6 @@ const MAX_BULLET: usize = 240;
 const MAX_TOPIC: usize = 80;
 const MAX_EXCLUDED: usize = 20;
 const COMPACT_PLAN_LESSONS: u32 = 30;
-const MAX_SINGLE_PLAN_LESSONS: u32 = 50;
 
 /// Planning weeks per duration: an ongoing course plans an eight-week horizon only.
 pub fn planning_weeks(duration: &str) -> Option<u32> {
@@ -362,7 +361,9 @@ pub async fn run_observed(
 ) -> Result<credits::Outcome> {
     check_limits(limits)?;
     let scope = scope(brief)?;
-    if scope.lessons > MAX_SINGLE_PLAN_LESSONS && limits.max_attempts == 2 {
+    // A plan large enough for the compact format is filled through code-owned slots in two
+    // sections: live models miscounted compact unit sizes too often (#529).
+    if scope.lessons >= COMPACT_PLAN_LESSONS && limits.max_attempts == 2 {
         return run_sections(router, brief, &scope, limits, &observe).await;
     }
     run_whole_plan(router, brief, limits, observe).await
@@ -927,6 +928,54 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// #529 follow-up: live glm-5.3-flash miscounted the compact whole-plan answer for the
+    /// ongoing daily brief (50 lessons) in 4 of 6 runs ("unit 7 needs exactly 7 title and goal
+    /// pairs", "return exactly 7 units"). Every plan large enough for the compact format is now
+    /// filled through code-owned slots, so a unit or lesson can no longer be miscounted.
+    #[tokio::test]
+    async fn compact_sized_plans_fill_code_owned_slots() {
+        let limits = credits::Limits {
+            input_tokens: 16_000,
+            output_tokens: 8_000,
+            timeout_ms: 60_000,
+            max_attempts: 2,
+            max_cost_nanos: 20_000_000,
+            input_nanos: 100,
+            output_nanos: 500,
+            cache_write_nanos: 125,
+            cache_read_nanos: 10,
+            deadline_unix_ms: 0,
+        };
+        for (duration, days) in [("ongoing", 7), ("3m", 3)] {
+            let b = brief(duration, days, "", "");
+            let lessons = scope(&b).unwrap().lessons;
+            assert!(lessons >= COMPACT_PLAN_LESSONS, "{duration}: {lessons}");
+            let provider = std::sync::Arc::new(SectionFixture {
+                fault: "",
+                calls: Default::default(),
+            });
+            let router = ProviderRouter::new(provider.clone(), provider.clone()).unwrap();
+            let result = generate(&router, &b, &limits).await.unwrap();
+            let plan = result.plan.expect(duration);
+            let ids: Vec<_> = plan
+                .units
+                .iter()
+                .flat_map(|u| &u.lessons)
+                .map(|l| l.id.clone())
+                .collect();
+            assert_eq!(
+                ids,
+                (1..=lessons).map(|i| format!("l{i}")).collect::<Vec<_>>()
+            );
+            let mut sections: Vec<_> = provider.calls.lock().unwrap().iter().map(|c| c.0).collect();
+            sections.sort_unstable();
+            assert_eq!(sections, [1, 2], "{duration}: one call per section");
+        }
+        // Below the compact size the whole plan stays one call.
+        let small = brief("1m", 4, "", "");
+        assert!(scope(&small).unwrap().lessons < COMPACT_PLAN_LESSONS);
     }
 
     /// Live course_plan (CB19): models miscounted lessons (13 or 11 for 14, 7 for 7 across units),
