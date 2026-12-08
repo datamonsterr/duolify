@@ -987,8 +987,9 @@ pub fn prepare_lesson(text: &str) -> Option<String> {
                 changed = true;
             }
         }
-        // A step aimed at an id the slide lacks animates nothing: drop it instead of spending a
-        // repair turn. Every other step check stays with `timeline::steps`.
+        // Anchor only a unique, unambiguous slot reference first. Then drop targets
+        // that still do not resolve to an element id; all other timeline validation remains strict.
+        changed |= timeline::anchor_slot_targets(slide);
         if slide
             .get("timeline")
             .is_some_and(serde_json::Value::is_array)
