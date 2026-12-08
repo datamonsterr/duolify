@@ -37,12 +37,12 @@ dir = "{{config_root}}/apps/client"
 run = "pnpm exec playwright install chromium"
 
 ["client:e2e"]
-env = { E2E_WEB_PORT = "{{env.E2E_WEB_PORT | default(value='4000')}}", E2E_API_BASE = "{{env.E2E_API_BASE | default(value='http://127.0.0.1:4001')}}", LESSON_TEST_TRACER_ENABLED = "true", VITE_LESSON_TEST_TRACER_ENABLED = "true" }
+env = { E2E_WEB_PORT = "{{env.E2E_WEB_PORT | default(value='4000')}}", E2E_API_BASE = "{{env.E2E_API_BASE | default(value='http://127.0.0.1:4001')}}", LESSON_TEST_TRACER_ENABLED = "true", VITE_LESSON_TEST_TRACER_ENABLED = "true", VITE_FEATURE_MOTION_TIMELINE = "true" }
 description = "Run end-to-end tests against the web build"
-depends = ["client:build"]
 dir = "{{config_root}}/apps/client"
 run = '''
 set -eu
+mise run client:build
 shard="${E2E_SHARD:-}"
 if [ -n "$shard" ]; then
   case "$shard" in

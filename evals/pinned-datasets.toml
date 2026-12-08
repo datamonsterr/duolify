@@ -30,3 +30,7 @@
 "d6d6c5ee6a386a954ee9a260a81f12b0476964a4" = "75ca29c635b67d226ac6d5e2b91d7fbc56c34bba91ad901b00d8d5d75580667f"
 # Combines both: the 202 rows of d6d6c5ee, then the 18 CB19 rows of ad1eb42d (220 cases).
 "4e6856938b6c955b7cffdbe262803797b6e78f4a" = "5d888b4ec8bc73ae821627e4ac01dab841beea40d077a630fa41ceba9a91ad7a"
+# Adds three KR-1 lesson_slides motion timeline cases (knowledge-retention 1.x); the first 202 rows are unchanged.
+"d7d5b4d85890bef9c0f61dace7a2ec8a60ecc7d4" = "71db95c441084527da39675a220f9c6b9004eb28e3a6c3867f3553f3b2231743"
+# Combines both: the 205 rows of d7d5b4d8, then the 18 CB19 rows of ad1eb42d (223 cases).
+"7856072910c989095766377eafdeff12afafb4f5" = "66434ce54d2fc90b592a828611d52f6888ab9eece630875f774eb07fa78dcd8a"

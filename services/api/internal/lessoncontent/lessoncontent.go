@@ -3,6 +3,7 @@
 package lessoncontent
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -30,6 +31,22 @@ func Regions(slide *enginev1.Slide) []player.Region {
 		out = append(out, region)
 	}
 	return out
+}
+
+// Timeline projects a generated Slide's motion timeline into the Slide manifest shape.
+func Timeline(slide *enginev1.Slide) []player.MotionStep {
+	var steps []player.MotionStep
+	for _, step := range slide.GetTimeline() {
+		var at json.RawMessage
+		switch timing := step.GetAt().(type) {
+		case *enginev1.MotionStep_AtMs:
+			at = json.RawMessage(fmt.Sprintf("%d", timing.AtMs))
+		case *enginev1.MotionStep_CueWordIndex:
+			at = json.RawMessage(fmt.Sprintf(`{"cue":%d}`, timing.CueWordIndex))
+		}
+		steps = append(steps, player.MotionStep{At: at, Target: step.GetTarget(), Effect: strings.ToLower(strings.TrimPrefix(step.GetEffect().String(), "MOTION_EFFECT_")), Dur: step.GetDur()})
+	}
+	return steps
 }
 
 // Validate ensures slides and test questions conform to contract and Motion HTML constraints.
@@ -67,6 +84,9 @@ func Validate(lesson *enginev1.Lesson) error {
 		// settlement, so the reservation is released and nothing is published.
 		if player.ValidateRegions(Regions(slide), int(slide.DurationMs)) != nil {
 			return fmt.Errorf("slide %d has invalid regions", i)
+		}
+		if player.ValidateTimeline(Timeline(slide), int(slide.DurationMs), slide.Narration) != nil {
+			return fmt.Errorf("slide %d has invalid timeline", i)
 		}
 		for _, t := range slide.TopicIds {
 			if strings.TrimSpace(t) != "" {

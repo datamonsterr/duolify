@@ -351,6 +351,35 @@ message Slide {
   // Declared regions of the Slide (empty for Lessons generated before regions and for
   // authored Slides). Each box is the layout slot the Engine pinned the region element to.
   repeated SlideRegion regions = 7;
+  repeated MotionStep timeline = 8;
+}
+
+// MotionStep is a declarative animation on an element in the Slide document.
+message MotionStep {
+  oneof at {
+    uint32 at_ms = 1;
+    // Zero-based index into the Slide's narration words.
+    uint32 cue_word_index = 2;
+  }
+  string target = 3;
+  MotionEffect effect = 4;
+  // Duration in milliseconds.
+  uint32 dur = 5;
+}
+
+enum MotionEffect {
+  MOTION_EFFECT_UNSPECIFIED = 0;
+  MOTION_EFFECT_REVEAL = 1;
+  MOTION_EFFECT_FADE_OUT = 2;
+  MOTION_EFFECT_SLIDE_IN = 3;
+  MOTION_EFFECT_HIGHLIGHT = 4;
+  MOTION_EFFECT_UNDERLINE = 5;
+  MOTION_EFFECT_DRAW = 6;
+  MOTION_EFFECT_PULSE = 7;
+  MOTION_EFFECT_COUNT_UP = 8;
+  MOTION_EFFECT_TYPEWRITER = 9;
+  MOTION_EFFECT_MOVE_TO = 10;
+  MOTION_EFFECT_DIM_OTHERS = 11;
 }
 
 // SlideRegion describes one block of a Slide in plain text, so the API can ground a question

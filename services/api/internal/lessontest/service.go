@@ -83,6 +83,10 @@ func New(opts Options) *Service {
 // GeneratedRegions projects a generated Slide's regions into the Slide manifest shape.
 func GeneratedRegions(slide *enginev1.Slide) []player.Region { return lessoncontent.Regions(slide) }
 
+func generatedTimeline(slide *enginev1.Slide) []player.MotionStep {
+	return lessoncontent.Timeline(slide)
+}
+
 // ValidateGeneratedLesson ensures slides and test questions conform to contract and Motion HTML constraints.
 func ValidateGeneratedLesson(lesson *enginev1.Lesson) error { return lessoncontent.Validate(lesson) }
 
@@ -336,10 +340,14 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 		if err := json.Unmarshal(checkpoint, &saved); err != nil {
 			return fail("checkpoint_invalid", err)
 		}
-		if err := ValidateGeneratedLesson(saved.Lesson); err != nil {
+		var lesson enginev1.Lesson
+		if err := protojson.Unmarshal(saved.Lesson, &lesson); err != nil {
 			return fail("checkpoint_invalid", err)
 		}
-		return s.completeGeneration(ctx, owner, courseID, lessonID, id, reservation, saved)
+		if err := ValidateGeneratedLesson(&lesson); err != nil {
+			return fail("checkpoint_invalid", err)
+		}
+		return s.completeGeneration(ctx, owner, courseID, lessonID, id, reservation, &lesson, saved)
 	}
 	// A process may have died after starting a provider. Never repeat an untracked
 	// paid call: release customer funds and conservatively account for the held USD.
@@ -559,7 +567,12 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 			}
 		}
 
-		saved := generationCheckpoint{Lesson: lesson, Attempts: attempts, Title: title, PlanPresent: planPresent}
+		// Protobuf JSON preserves the timing oneof and can read pre-timeline checkpoints.
+		lessonJSON, marshalErr := (protojson.MarshalOptions{UseProtoNames: true, UseEnumNumbers: true}).Marshal(lesson)
+		if marshalErr != nil {
+			return fail("checkpoint_failed", marshalErr)
+		}
+		saved := generationCheckpoint{Lesson: lessonJSON, Attempts: attempts, Title: title, PlanPresent: planPresent}
 		raw, marshalErr := json.Marshal(saved)
 		if marshalErr != nil {
 			return fail("checkpoint_failed", marshalErr)
@@ -567,26 +580,26 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 		if _, err = s.opts.Pool.Exec(finishCtx, `UPDATE lesson_generations SET result_checkpoint=$2, state='validated' WHERE id=$1::uuid`, id, raw); err != nil {
 			return err
 		}
-		return s.completeGeneration(finishCtx, owner, courseID, lessonID, id, reservation, saved)
+		return s.completeGeneration(finishCtx, owner, courseID, lessonID, id, reservation, lesson, saved)
 	}
 	return nil
 }
 
 type generationCheckpoint struct {
-	Lesson      *enginev1.Lesson  `json:"lesson"`
+	Lesson      json.RawMessage   `json:"lesson"`
 	Attempts    []*enginev1.Usage `json:"attempts"`
 	Title       string            `json:"title"`
 	PlanPresent bool              `json:"plan_present,omitempty"`
 }
 
-func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lessonID, id, reservation string, saved generationCheckpoint) error {
+func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lessonID, id, reservation string, lesson *enginev1.Lesson, saved generationCheckpoint) error {
 	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	finishCtx = credits.WithLessonPlanPresent(finishCtx, saved.PlanPresent)
-	lesson, attempts, title := saved.Lesson, saved.Attempts, saved.Title
+	attempts, title := saved.Attempts, saved.Title
 	slides := make([]player.GeneratedSlide, 0, len(lesson.Slides))
 	for _, slide := range lesson.Slides {
-		slides = append(slides, player.GeneratedSlide{ID: slide.SlideId, HTML: slide.Html, DurationMS: int(slide.DurationMs), Narration: slide.Narration, Regions: GeneratedRegions(slide)})
+		slides = append(slides, player.GeneratedSlide{ID: slide.SlideId, HTML: slide.Html, DurationMS: int(slide.DurationMs), Narration: slide.Narration, Regions: GeneratedRegions(slide), Timeline: generatedTimeline(slide)})
 	}
 	// A validated checkpoint survives storage/settlement failures. Never write
 	// objects in SettleWith's transaction or repeat the paid generation on retry.
@@ -1885,9 +1898,9 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 	// Commit completion outbox atomically
 	completion, err := tx.Exec(ctx, `
 		INSERT INTO lesson_completion_outbox (learner_id, course_id, lesson_id, passed_at, state)
-		VALUES ($1::uuid, $2::uuid, $3::uuid, now(), 'passed')
+		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, 'passed')
 		ON CONFLICT (learner_id, lesson_id) DO NOTHING`,
-		owner, courseID, lessonID)
+		owner, courseID, lessonID, s.now())
 	if err != nil {
 		http.Error(w, `{"error":"database error"}`, 500)
 		return

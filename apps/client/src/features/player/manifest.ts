@@ -1,5 +1,11 @@
 import { session } from "../accounts/session";
 import { bridgeScript } from "../lesson-player/bridge";
+import {
+  fallbackTimeline,
+  motionTimelineEnabled,
+  validTimeline,
+  type MotionStep,
+} from "../lesson-player/timeline";
 import { openLesson, preparedDocument } from "./cache";
 import type { LessonCastSnapshot, SlideSegment } from "../characters/types";
 import {
@@ -31,6 +37,7 @@ export type ManifestSlide = {
   explanation?: string;
   /** Pinned, validated character dialogue; absent for non-cast lessons. */
   segments?: SlideSegment[];
+  timeline?: MotionStep[];
 };
 export type Manifest = {
   lesson_id: string;
@@ -227,63 +234,55 @@ export function isManifest(value: unknown): value is Manifest {
     return false;
   const seen = new Set<string>();
   return value.slides.every((slide) => {
+    if (!record(slide)) return false;
+    const fields = omit(
+      omit(omit(omit(slide, "segments"), "narration"), "narration_reason"),
+      "timeline",
+    );
     if (
-      !record(slide) ||
       !(
-        keys(
-          omit(omit(omit(slide, "segments"), "narration"), "narration_reason"),
-          [
-            "slide_id",
-            "html_sha256",
-            "asset_sha256",
-            "duration_ms",
-            "html_url",
-            "assets",
-            "checkpoints",
-            "narration_status",
-            "narration_text",
-            "explanation",
-          ],
-        ) ||
-        keys(
-          omit(omit(omit(slide, "segments"), "narration"), "narration_reason"),
-          [
-            "slide_id",
-            "duration_ms",
-            "html_url",
-            "assets",
-            "checkpoints",
-            "narration_status",
-            "narration_text",
-            "explanation",
-          ],
-        ) ||
-        keys(
-          omit(omit(omit(slide, "segments"), "narration"), "narration_reason"),
-          [
-            "slide_id",
-            "html_sha256",
-            "asset_sha256",
-            "duration_ms",
-            "html_url",
-            "assets",
-            "checkpoints",
-            "narration_status",
-            "narration_text",
-          ],
-        ) ||
-        keys(
-          omit(omit(omit(slide, "segments"), "narration"), "narration_reason"),
-          [
-            "slide_id",
-            "duration_ms",
-            "html_url",
-            "assets",
-            "checkpoints",
-            "narration_status",
-            "narration_text",
-          ],
-        )
+        keys(fields, [
+          "slide_id",
+          "html_sha256",
+          "asset_sha256",
+          "duration_ms",
+          "html_url",
+          "assets",
+          "checkpoints",
+          "narration_status",
+          "narration_text",
+          "explanation",
+        ]) ||
+        keys(fields, [
+          "slide_id",
+          "duration_ms",
+          "html_url",
+          "assets",
+          "checkpoints",
+          "narration_status",
+          "narration_text",
+          "explanation",
+        ]) ||
+        keys(fields, [
+          "slide_id",
+          "html_sha256",
+          "asset_sha256",
+          "duration_ms",
+          "html_url",
+          "assets",
+          "checkpoints",
+          "narration_status",
+          "narration_text",
+        ]) ||
+        keys(fields, [
+          "slide_id",
+          "duration_ms",
+          "html_url",
+          "assets",
+          "checkpoints",
+          "narration_status",
+          "narration_text",
+        ])
       ) ||
       typeof slide.slide_id !== "string" ||
       (slide.html_sha256 !== undefined &&
@@ -312,6 +311,11 @@ export function isManifest(value: unknown): value is Manifest {
       !validNarration(String(value.lesson_id), slide) ||
       typeof slide.narration_text !== "string" ||
       slide.narration_text.length > 20000 ||
+      !validTimeline(
+        slide.timeline,
+        Number(slide.duration_ms),
+        slide.narration_text,
+      ) ||
       (slide.explanation !== undefined &&
         (typeof slide.explanation !== "string" ||
           slide.explanation.length > 20000)) ||
@@ -397,5 +401,11 @@ export function sandboxDocument(
     throw new Error("invalid_manifest");
   const resource = cached || origin === "" ? "data:" : origin;
   const csp = `default-src 'none'; script-src 'unsafe-inline' ${resource}; style-src 'unsafe-inline' ${resource}; img-src ${resource}; media-src ${resource}; font-src ${resource}; connect-src ${cached || origin === "" ? "'none'" : origin}; frame-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; navigate-to 'none';`;
-  return `<!doctype html><html data-motion="${reduced ? "reduce" : "full"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><style>:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important} body {overflow-wrap:anywhere}</style>${stage ? "<style>html,body{background:transparent;color:#fff;margin:0;font-family:system-ui,sans-serif}body{padding:16px 16px 76px}</style>" : ""}${slide ? bridgeScript({ duration: slide.duration_ms, checkpoints: slide.checkpoints }) : ""}</head><body>${html}</body></html>`;
+  const bridge = slide
+    ? bridgeScript(
+        { duration: slide.duration_ms, checkpoints: slide.checkpoints },
+        motionTimelineEnabled() ? fallbackTimeline(slide) : undefined,
+      )
+    : "";
+  return `<!doctype html><html data-motion="${reduced ? "reduce" : "full"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><style>:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important} body {overflow-wrap:anywhere}</style>${stage ? "<style>html,body{background:transparent;color:#fff;margin:0;font-family:system-ui,sans-serif}body{padding:16px 16px 76px}</style>" : ""}${bridge}</head><body>${html}</body></html>`;
 }

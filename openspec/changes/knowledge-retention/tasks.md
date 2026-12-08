@@ -2,10 +2,10 @@ Each group is one ticket and one PR. TDD order: e2e, integration, unit, code. De
 
 ## 1. Motion timeline (proto, engine, client; KR-1)
 
-- [ ] 1.1 E2E: a fixture Lesson with a `draw` and a cue-timed `highlight` plays, seeks back, and honours reduced motion.
-- [ ] 1.2 Proto `Slide.timeline`; engine schema and validator (D8); prompt rule in the teaching core: prefer timeline steps over handwritten `@keyframes`.
-- [ ] 1.3 Client `lesson-player/timeline.ts` runtime (WAAPI, `fill: both`), injected like `motionBridge`; cue resolution from alignment.
-- [ ] 1.4 Golden rows; `engine:test`, `engine:eval`, `client:test`.
+- [x] 1.1 E2E: a fixture Lesson with a `draw` and a cue-timed `highlight` plays, seeks back, and honours reduced motion.
+- [x] 1.2 Proto `Slide.timeline`; engine schema and validator (D8); prompt rule in the teaching core: prefer timeline steps over handwritten `@keyframes`.
+- [x] 1.3 Client `lesson-player/timeline.ts` runtime (WAAPI, `fill: both`), injected like `motionBridge`; cue resolution from alignment.
+- [x] 1.4 Golden rows; `engine:test`, `engine:eval`, `client:test`.
 
 ## 2. Interaction cards and grader (proto, engine, api, client; KR-2)
 

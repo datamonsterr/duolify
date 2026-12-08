@@ -217,8 +217,9 @@ pub fn lesson_format() -> Value {
     let mut slide = json!({"type":"object","properties":{
         "slide_id":{"type":"string"},"html":{"type":"string"},
         "narration":{"type":"string"},"duration_ms":{"type":"integer","minimum":crate::lessontest::MIN_DURATION_MS,"maximum":crate::lessontest::MAX_DURATION_MS},
-        "topic_ids":{"type":"array","items":{"type":"string"},"minItems":1}},
-        "required":["slide_id","html","narration","duration_ms","topic_ids"],
+        "topic_ids":{"type":"array","items":{"type":"string"},"minItems":1},
+        "timeline":crate::lessontest::timeline::schema()},
+        "required":["slide_id","html","narration","duration_ms","topic_ids","timeline"],
         "additionalProperties":false});
     // Slide regions (`regions::shape`): required on every Slide while emission is on.
     if crate::regions::config().emit {

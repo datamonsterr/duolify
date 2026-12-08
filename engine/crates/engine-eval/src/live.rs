@@ -464,7 +464,14 @@ pub async fn evaluate(
             // `PROMPT_ARM=routed` runs the skills prompt (rules, then the decision model, then
             // the default set); anything else is today's monolithic prompt.
             let routed = std::env::var("PROMPT_ARM").is_ok_and(|a| a == "routed");
-            let context_text = engine_core::lessontest::render_context(&context);
+            let context_text = match input["lesson_length"].as_str() {
+                Some(length) => engine_core::lessontest::lesson_context(
+                    &serde_json::to_value(&context)?,
+                    Some(length),
+                )
+                .to_string(),
+                None => engine_core::lessontest::render_context(&context),
+            };
             let (prompt, system, skills, router_source) = if routed {
                 let l = context.lesson.as_ref();
                 let sel = engine_core::lessontest::select_lesson_skills(
@@ -519,6 +526,13 @@ pub async fn evaluate(
             )
             .await?;
             let lesson = parsed(&outcome.completion);
+            let timeline_steps: usize = lesson["slides"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|slide| slide["timeline"].as_array())
+                .map(Vec::len)
+                .sum();
             // Slide regions: every delivered Slide passed `regions::slide_regions`; faithfulness
             // compares each description with the text its element shows.
             let (mut regions, mut faithful, mut valid) = (0usize, 0.0f64, true);
@@ -550,6 +564,8 @@ pub async fn evaluate(
                 outcome,
                 json!({
                     "rejected": rejected.into_value(),
+                    // A delivered lesson already passed the production timeline validator.
+                    "timeline_steps": timeline_steps,
                     "has_svg": has("<svg"),
                     "has_table": has("<table"),
                     "has_ordered_list": has("<ol"),

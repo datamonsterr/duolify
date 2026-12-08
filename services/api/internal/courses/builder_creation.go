@@ -1191,7 +1191,7 @@ func (s *Service) storeBuilderVersion(ctx context.Context, c builderCreation, le
 	slides := make([]player.GeneratedSlide, 0, len(lesson.Slides))
 	duration := 0
 	for _, slide := range lesson.Slides {
-		slides = append(slides, player.GeneratedSlide{ID: slide.SlideId, HTML: slide.Html, DurationMS: int(slide.DurationMs), Narration: slide.Narration, Regions: lessoncontent.Regions(slide)})
+		slides = append(slides, player.GeneratedSlide{ID: slide.SlideId, HTML: slide.Html, DurationMS: int(slide.DurationMs), Narration: slide.Narration, Regions: lessoncontent.Regions(slide), Timeline: lessoncontent.Timeline(slide)})
 		duration += int(slide.DurationMs)
 	}
 	key, err := player.PublishGenerated(ctx, writer, "lessons/generated/"+c.SessionID, slides, s.opts.AssetOrigin)
