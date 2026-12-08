@@ -74,8 +74,9 @@ async fn builder_plan_matches_schedule() {
     for (duration, days, lessons, attempts) in [
         ("2w", 1, 6, 1),
         ("1m", 4, 14, 1),
-        ("ongoing", 7, 50, 1),
-        ("3m", 7, 76, 2), // Large plans use one provider call for each section.
+        // Plans of 30 or more lessons use one provider call for each section.
+        ("ongoing", 7, 50, 2),
+        ("3m", 7, 76, 2),
     ] {
         let r = c
             .plan_course(request(
