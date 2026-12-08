@@ -100,3 +100,25 @@ fn formulas_reject_disallowed_commands_and_strict_parse_errors() {
         );
     }
 }
+
+#[test]
+fn katex_entities_decode_without_changing_parsed_text() {
+    use scraper::Html;
+
+    let raw = r#"<span>A &amp; B &gt; C &quot;D&#x27; &lt; 10</span><span>&lt;</span>"#;
+    let safe = crate::formula::neutralize_html(raw).unwrap();
+    let parse_text = |html| {
+        Html::parse_fragment(html)
+            .root_element()
+            .text()
+            .collect::<String>()
+    };
+    assert_eq!(parse_text(raw), parse_text(&safe));
+    assert_eq!(parse_text(&safe), "A & B > C \"D' < 10<");
+    assert_eq!(
+        engine_core::slide::validate(&format!("<div id=\"root\">{safe}</div>"), &[]),
+        Ok(())
+    );
+    assert!(crate::formula::neutralize_html("<span>&lt;script</span>").is_err());
+    assert!(crate::formula::neutralize_html("<span>&amp;copy</span>").is_err());
+}
