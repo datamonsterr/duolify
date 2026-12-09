@@ -15,6 +15,7 @@ use std::path::PathBuf;
 pub const TOLERANCE: f64 = 0.05;
 /// The A/B needs at least this many live outline cases (ai-reliability spec).
 pub const MIN_CASES: usize = 10;
+pub const MIN_ELIGIBLE_FRACTION: f64 = 0.8;
 pub const CRITERIA: [&str; 4] = ["P1", "P2", "P3", "P4"];
 /// The deterministic plan checks scored when no judge of another family can run (design D10).
 pub const STATIC_CRITERIA: [&str; 4] = ["S1", "S2", "S3", "S4"];
@@ -71,6 +72,10 @@ pub struct CandidateResult {
     pub candidate: Option<Candidate>,
     pub cases: usize,
     pub delivered: usize,
+    #[serde(default)]
+    pub eligible_cases: usize,
+    #[serde(default)]
+    pub judge_failed: bool,
     /// `judge` (P1 to P4, design D2) or `static` (S1 to S4, no judge could run).
     pub rubric: String,
     /// Mean over eligible cases of the share of plan criteria that passed.
@@ -85,7 +90,7 @@ pub struct CandidateResult {
     pub mean_cost_usd: f64,
     pub judge_cost_usd: f64,
     pub outcomes: Vec<CaseOutcome>,
-    /// Why the candidate could not run (credits, key, family clash); it is then not scored.
+    /// Why the candidate is untested or cannot be selected (including eligibility and judge failures).
     pub untested: Option<String>,
 }
 
@@ -112,7 +117,7 @@ pub fn select(results: &[CandidateResult]) -> Option<&CandidateResult> {
     let scored = || {
         results
             .iter()
-            .filter(|r| r.untested.is_none() && r.cases > 0 && r.delivered > 0)
+            .filter(|r| r.untested.is_none() && !r.judge_failed && r.cases > 0 && r.delivered > 0)
     };
     let best = scored().map(|r| r.score).fold(f64::NEG_INFINITY, f64::max);
     scored()
@@ -338,7 +343,7 @@ pub fn markdown(report: &Report) -> String {
         ),
     };
     let mut out = format!(
-        "# Planner A/B (design D2)\n\nDataset `{}` at `{}` (sha256 `{}`), {} live `course_outline` cases. {rubric} A candidate within {:.2} of the best mean score may win on cost.\n\n| Candidate | Rubric | Score | Criteria | Delivered | Mean cost (USD) | Status |\n|---|---|---|---|---|---|---|\n",
+        "# Planner A/B (design D2)\n\nDataset `{}` at `{}` (sha256 `{}`), {} live `course_outline` cases. {rubric} A candidate within {:.2} of the best mean score may win on cost.\n\n| Candidate | Rubric | Score | Criteria | Delivered | Eligible / cases | Mean cost (USD) | Status |\n|---|---|---|---|---|---|---|---|\n",
         report.dataset,
         report.dataset_revision,
         report.dataset_sha256,
@@ -372,8 +377,8 @@ pub fn markdown(report: &Report) -> String {
             status
         };
         out.push_str(&format!(
-            "| {id} | {} | {:.3} | {criteria} | {}/{} | {:.6} | {status} |\n",
-            r.rubric, r.score, r.delivered, r.cases, r.mean_cost_usd,
+            "| {id} | {} | {:.3} | {criteria} | {} | {}/{} | {:.6} | {status} |\n",
+            r.rubric, r.score, r.delivered, r.eligible_cases, r.cases, r.mean_cost_usd,
         ));
     }
     out.push_str(&format!(
@@ -513,6 +518,16 @@ async fn run_candidate(
         crate::rubric::check_family(&judge.model, &candidate.model)?;
     }
     let router = engine_providers::eval_router(&cfg)?;
+    run_candidate_with_router(candidate, cases, prices, judge, &router).await
+}
+
+async fn run_candidate_with_router(
+    candidate: &Candidate,
+    cases: &[Value],
+    prices: &PriceTable,
+    judge: Option<&Judge>,
+    router: &engine_core::ProviderRouter,
+) -> Result<CandidateResult> {
     let mut result = CandidateResult {
         candidate: Some(candidate.clone()),
         cases: cases.len(),
@@ -521,11 +536,12 @@ async fn run_candidate(
     };
     let mut passes: BTreeMap<String, f64> = BTreeMap::new();
     let mut eligible_cases = 0usize;
-    for case in cases {
-        let live = crate::live::evaluate("course_outline", &case["input"], &router, None).await;
+    'cases: for case in cases {
+        let live = crate::live::evaluate("course_outline", &case["input"], router, None).await;
         let live = match live {
             Ok(live) => live,
-            // Provider outages are excluded from score and mean-cost denominators.
+            // Transport-level failures can escape as Err; bounded provider failures are Ok with
+            // no completion and error-coded attempts (handled below).
             Err(err) => {
                 record_case_failure(
                     &mut result,
@@ -535,6 +551,24 @@ async fn run_candidate(
                 continue;
             }
         };
+        if live.completion.is_none()
+            && !live.attempts.is_empty()
+            && live
+                .attempts
+                .iter()
+                .all(|a| a.error_code.as_deref().is_some_and(is_provider_outage))
+        {
+            result.outcomes.push(CaseOutcome {
+                case_id: case["id"].as_str().unwrap_or_default().into(),
+                error_codes: live
+                    .attempts
+                    .iter()
+                    .filter_map(|a| a.error_code.clone())
+                    .collect(),
+                ..Default::default()
+            });
+            continue;
+        }
         let output: Value = match serde_json::from_str(&live.text) {
             Ok(output) => output,
             Err(err) => {
@@ -586,7 +620,9 @@ async fn run_candidate(
                 {
                     Ok(verdict) => verdict,
                     Err(err) => {
-                        return Err(err).context("judge failed; candidate score is provisional");
+                        result.judge_failed = true;
+                        result.untested = Some(format!("judge failed: {}", short(&err)));
+                        break 'cases;
                     }
                 };
                 result.judge_cost_usd += verdict.cost_usd;
@@ -609,12 +645,62 @@ async fn run_candidate(
         result.score += case_passes / CRITERIA.len() as f64;
     }
     finalize_scoring(&mut result, passes, eligible_cases, judge.is_some());
+    result.eligible_cases = eligible_cases;
+    if !result.judge_failed
+        && (result.cases < MIN_CASES
+            || (eligible_cases as f64) < result.cases as f64 * MIN_ELIGIBLE_FRACTION)
+    {
+        result.untested = Some(format!(
+            "insufficient eligible cases: {eligible_cases}/{}",
+            result.cases
+        ));
+    }
     Ok(result)
+}
+
+fn is_provider_outage(code: &str) -> bool {
+    matches!(
+        code,
+        "provider_failure"
+            | "provider_outage"
+            | "timeout"
+            | "rate_limited"
+            | "upstream_error"
+            | "gateway_error"
+            | "payment_required"
+            | "unauthorized"
+            | "service_unavailable"
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use async_trait::async_trait;
+    use engine_core::{Completion, CompletionStream, LlmProvider, ProviderRouter, Route};
+    use std::sync::Arc;
+
+    struct Outage;
+    #[async_trait]
+    impl LlmProvider for Outage {
+        fn name(&self) -> &'static str {
+            "zai"
+        }
+        async fn complete(&self, _model: &str, _input: &str) -> Result<Completion> {
+            anyhow::bail!("HTTP 503 service unavailable")
+        }
+        async fn stream(&self, _model: &str, _input: &str) -> Result<CompletionStream> {
+            anyhow::bail!("unused")
+        }
+        async fn complete_route(
+            &self,
+            _route: &Route,
+            _input: &str,
+            _max_output: u32,
+        ) -> Result<Completion> {
+            anyhow::bail!("HTTP 503 service unavailable")
+        }
+    }
 
     fn result(id: &str, score: f64, cost: f64) -> CandidateResult {
         CandidateResult {
@@ -633,6 +719,32 @@ mod tests {
     }
     fn id(r: Option<&CandidateResult>) -> Option<&str> {
         r.and_then(|r| r.candidate.as_ref()).map(|c| c.id.as_str())
+    }
+
+    #[tokio::test]
+    async fn run_candidate_excludes_bounded_provider_outage_from_eligible_denominators() {
+        let router = ProviderRouter::new(Arc::new(Outage), Arc::new(Outage)).unwrap();
+        let cases = vec![json!({"id":"outage","input":{
+            "outline":[{"id":"u1","title":"Moon","lessons":[{"id":"l1","title":"Phases","goal":"Explain phases"}]}],
+            "brief":{"topic":"Astronomy","goal":"Learn the sky"},
+            "profile":{"locale":"en-US","level":"beginner"}
+        }})];
+        let candidate = candidates(&["low"]).remove(0);
+        let result =
+            run_candidate_with_router(&candidate, &cases, &PriceTable::load(), None, &router)
+                .await
+                .unwrap();
+        assert_eq!(result.eligible_cases, 0);
+        assert_eq!(result.total_cost_usd, 0.0);
+        assert!(
+            result.outcomes[0]
+                .error_codes
+                .iter()
+                .all(|c| is_provider_outage(c)),
+            "{:?}",
+            result.outcomes[0].error_codes
+        );
+        assert!(result.untested.as_deref().unwrap().contains("0/1"));
     }
 
     #[test]
@@ -671,6 +783,33 @@ mod tests {
         );
         assert!(select(&[off]).is_none());
         assert!(select(&[]).is_none());
+    }
+
+    #[test]
+    fn judge_failure_withholds_candidate_selection() {
+        let mut partial = result("partial", 0.75, 0.03);
+        partial.judge_failed = true;
+        partial.untested = Some("judge failed: unavailable".into());
+        partial.outcomes.push(CaseOutcome {
+            case_id: "first".into(),
+            delivered: true,
+            ..Default::default()
+        });
+        assert!(select(&[partial]).is_none());
+    }
+
+    #[test]
+    fn bounded_provider_outages_are_recognized_but_schema_errors_are_not() {
+        for code in [
+            "provider_failure",
+            "provider_outage",
+            "timeout",
+            "rate_limited",
+        ] {
+            assert!(is_provider_outage(code), "{code}");
+        }
+        assert!(!is_provider_outage("invalid_schema"));
+        assert!(!is_provider_outage("usage_outside_envelope"));
     }
 
     #[test]
@@ -755,6 +894,26 @@ mod tests {
         assert_eq!(scored.score, 0.75);
         assert_eq!(scored.per_criterion["S1"], 0.5);
         assert_eq!(scored.mean_cost_usd, 0.03);
+    }
+
+    #[test]
+    fn eligibility_floor_marks_low_coverage_untested() {
+        let mut scored = CandidateResult {
+            cases: 10,
+            delivered: 8,
+            ..Default::default()
+        };
+        finalize_scoring(&mut scored, BTreeMap::new(), 7, false);
+        scored.eligible_cases = 7;
+        if scored.cases < MIN_CASES
+            || (scored.eligible_cases as f64) < scored.cases as f64 * MIN_ELIGIBLE_FRACTION
+        {
+            scored.untested = Some(format!(
+                "insufficient eligible cases: {}/{}",
+                scored.eligible_cases, scored.cases
+            ));
+        }
+        assert!(scored.untested.as_deref().unwrap().contains("7/10"));
     }
 
     #[test]

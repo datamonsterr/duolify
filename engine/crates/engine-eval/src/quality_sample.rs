@@ -260,33 +260,34 @@ pub async fn run(args: &[String]) -> Result<()> {
             case["input"]["lesson_length"].as_str().unwrap_or("default")
         );
     }
-    for case in pick("course_outline") {
-        outlines += 1;
-        let run = match crate::live::evaluate("course_outline", &case["input"], &router, None).await
-        {
-            Ok(run) => run,
-            Err(err) => {
-                return Err(write_partial(
-                    &out,
-                    &mut report,
-                    (lessons, delivered, outlines, cost, judge_cost),
-                    &err,
-                )?);
-            }
-        };
-        cost += run
-            .attempts
-            .iter()
-            .map(|a| prices.attempt_cost_usd(a))
-            .sum::<f64>();
-        let Some(completion) = run.completion else {
-            continue;
-        };
-        let text = completion.text;
-        let Ok(generated_outline) = serde_json::from_str::<Value>(&text) else {
-            continue;
-        };
-        if let Some(judge) = &judge {
+    if let Some(judge) = &judge {
+        for case in pick("course_outline") {
+            let run = match crate::live::evaluate("course_outline", &case["input"], &router, None)
+                .await
+            {
+                Ok(run) => run,
+                Err(err) => {
+                    return Err(write_partial(
+                        &out,
+                        &mut report,
+                        (lessons, delivered, outlines, cost, judge_cost),
+                        &err,
+                    )?);
+                }
+            };
+            cost += run
+                .attempts
+                .iter()
+                .map(|a| prices.attempt_cost_usd(a))
+                .sum::<f64>();
+            let Some(completion) = run.completion else {
+                continue;
+            };
+            let text = completion.text;
+            let Ok(generated_outline) = serde_json::from_str::<Value>(&text) else {
+                continue;
+            };
+            outlines += 1;
             let judge_input = outline_judge_input(&case["input"], generated_outline);
             let prompt = crate::rubric::prompt("R2", &judge_input, &text);
             let verdict = match judge.verdict(&prompt, &text, &prices).await {

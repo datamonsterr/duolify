@@ -29,7 +29,7 @@ Each criterion scores 0, 1 or 2. "Generated" remains inferred pending re-run on 
 | R6 | Retrieval practice with explanatory feedback (Roediger & Karpicke 2006; Hattie & Timperley 2007) | every wrong choice has a reason | 1 | 1 |
 | R7 | Distractors are plausible misconceptions (Haladyna et al. 2002) | judge labels a misconception per distractor | 0 | 1 |
 | R8 | Spaced review of earlier topics (Cepeda et al. 2006; Dunlosky et al. 2013) | share of questions on earlier Lessons | 0 | 0 |
-| R9 | Mayer coherence, signalling, segmenting, redundancy (Mayer 2021) | words per Slide at most 40; narration-to-screen word overlap at most 0.6; one idea per Slide | 2 | 2 |
+| R9 | Mayer coherence, signalling, segmenting, redundancy (Mayer 2021) | words per Slide at most 40; narration-to-screen word overlap at most 0.6; one idea per Slide | pending re-run | 2 |
 | R10 | Pace and length (Guo et al. 2014; Mayer segmenting) | 110 to 200 wpm; Slide count matches the length setting | pending re-run | 2 |
 | | Total | | pending re-run | 15/20 |
 

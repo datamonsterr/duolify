@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 const GOLDEN: &str = include_str!("../../../../evals/datasets/duolify-golden/golden.jsonl");
 const PINS: &str = include_str!("../../../../evals/pinned-datasets.toml");
-/// The 199-case revision these rows extend, and the digest of its exact bytes.
+/// The pinned revision these rows extend, and the digest of its exact bytes.
 const BASE_ROWS: usize = 246;
 const BASE_SHA: &str = "5c5a16308b82dfdee0b35287c629e60785217c001a5457f45f83e15cafe5b2e3";
 
