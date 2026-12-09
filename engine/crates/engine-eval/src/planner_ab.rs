@@ -129,6 +129,13 @@ pub fn select(results: &[CandidateResult]) -> Option<&CandidateResult> {
         })
 }
 
+fn select_run(results: &[CandidateResult]) -> Option<&CandidateResult> {
+    if results.iter().any(|result| result.judge_failed) {
+        return None;
+    }
+    select(results)
+}
+
 fn unmeasured_by_kind(attempts: &[engine_core::credits::Attempt]) -> BTreeMap<String, usize> {
     let mut kinds = BTreeMap::new();
     for attempt in attempts.iter().filter(|attempt| attempt.usage_unavailable) {
@@ -463,7 +470,7 @@ pub async fn run(args: &[String]) -> Result<()> {
         );
         results.push(result);
     }
-    let selected = select(&results)
+    let selected = select_run(&results)
         .and_then(|r| r.candidate.as_ref())
         .map(|c| c.id.clone());
     let report = Report {
@@ -540,9 +547,11 @@ async fn run_candidate_with_router(
         let live = crate::live::evaluate("course_outline", &case["input"], router, None).await;
         let live = match live {
             Ok(live) => live,
-            // Transport-level failures can escape as Err; bounded provider failures are Ok with
-            // no completion and error-coded attempts (handled below).
+            // Errors escaping the production runner are candidate failures. Bounded provider
+            // errors remain outcomes with billed attempts and are classified below.
             Err(err) => {
+                // `live::evaluate` returns a serialized JSON wrapper. Retain this defensive
+                // branch for malformed wrappers from future task implementations.
                 record_case_failure(
                     &mut result,
                     case["id"].as_str().unwrap_or_default(),
@@ -584,8 +593,7 @@ async fn run_candidate_with_router(
                 continue;
             }
         };
-        // Count cost only for cases with a parseable response; outages and malformed responses
-        // cannot distort the candidate's mean-cost denominator.
+        // Include every parseable attempt, even when the model returned no deliverable plan.
         result.total_cost_usd += priced_attempt_cost(&live.attempts, prices);
         let kinds = unmeasured_by_kind(&live.attempts);
         result.unknown_usage_attempts += kinds.values().sum::<usize>();
@@ -647,7 +655,7 @@ async fn run_candidate_with_router(
     finalize_scoring(&mut result, passes, eligible_cases, judge.is_some());
     result.eligible_cases = eligible_cases;
     if !result.judge_failed
-        && (result.cases < MIN_CASES
+        && (eligible_cases < MIN_CASES
             || (eligible_cases as f64) < result.cases as f64 * MIN_ELIGIBLE_FRACTION)
     {
         result.untested = Some(format!(
@@ -661,14 +669,11 @@ async fn run_candidate_with_router(
 fn is_provider_outage(code: &str) -> bool {
     matches!(
         code,
-        "provider_failure"
-            | "provider_outage"
-            | "timeout"
-            | "rate_limited"
+        "provider_outage"
             | "upstream_error"
             | "gateway_error"
             | "payment_required"
-            | "unauthorized"
+            | "connection_error"
             | "service_unavailable"
     )
 }
@@ -699,6 +704,49 @@ mod tests {
             _max_output: u32,
         ) -> Result<Completion> {
             anyhow::bail!("HTTP 503 service unavailable")
+        }
+    }
+
+    struct Timeout;
+    #[async_trait]
+    impl LlmProvider for Timeout {
+        fn name(&self) -> &'static str {
+            "zai"
+        }
+        async fn complete(&self, _model: &str, _input: &str) -> Result<Completion> {
+            anyhow::bail!("timeout")
+        }
+        async fn stream(&self, _model: &str, _input: &str) -> Result<CompletionStream> {
+            anyhow::bail!("timeout")
+        }
+    }
+
+    struct ValidPlan;
+    #[async_trait]
+    impl LlmProvider for ValidPlan {
+        fn name(&self) -> &'static str {
+            "zai"
+        }
+        async fn complete(&self, model: &str, _input: &str) -> Result<Completion> {
+            Ok(Completion {
+                text: json!({"plans":[{"lesson_id":"l1","plan":{
+                    "objective":"Explain the moon phases",
+                    "key_points":["Sunlight illuminates the Moon","View changes from Earth"],
+                    "prerequisite_lesson_ids":[],
+                    "misconceptions":["Earth's shadow causes every phase"],
+                    "example_hint":"Track the Moon over several nights",
+                    "review_lesson_ids":[]
+                }}]})
+                .to_string(),
+                provider: "zai".into(),
+                model: model.into(),
+                input_tokens: 10,
+                output_tokens: 30,
+                ..Default::default()
+            })
+        }
+        async fn stream(&self, _model: &str, _input: &str) -> Result<CompletionStream> {
+            anyhow::bail!("unused")
         }
     }
 
@@ -745,6 +793,51 @@ mod tests {
             result.outcomes[0].error_codes
         );
         assert!(result.untested.as_deref().unwrap().contains("0/1"));
+    }
+
+    #[tokio::test]
+    async fn eligibility_floor_uses_the_real_candidate_path_and_eligible_case_count() {
+        let provider = Arc::new(ValidPlan);
+        let router = ProviderRouter::new(provider.clone(), provider).unwrap();
+        let valid = json!({"id":"eligible","input":{
+            "outline":[{"id":"u1","title":"Moon","lessons":[{"id":"l1","title":"Phases","goal":"Explain phases"}]}],
+            "brief":{"topic":"Astronomy","goal":"Learn the sky"},
+            "profile":{"locale":"en-US","level":"beginner"}
+        }});
+        let mut cases = vec![valid; 9];
+        cases.push(json!({"id":"bad-input","input":{"not_an_outline":true}}));
+        let candidate = candidates(&["low"]).remove(0);
+        let result =
+            run_candidate_with_router(&candidate, &cases, &PriceTable::load(), None, &router)
+                .await
+                .unwrap();
+        assert_eq!(result.eligible_cases, 9);
+        assert!(
+            result
+                .untested
+                .as_deref()
+                .is_some_and(|why| why.contains("9/10"))
+        );
+    }
+
+    #[tokio::test]
+    async fn candidate_timeout_is_eligible_undelivered_and_costed() {
+        let provider = Arc::new(Timeout);
+        let router = ProviderRouter::new(provider.clone(), provider).unwrap();
+        let cases = vec![json!({"id":"timeout","input":{
+            "outline":[{"id":"u1","title":"Moon","lessons":[{"id":"l1","title":"Phases","goal":"Explain phases"}]}],
+            "brief":{"topic":"Astronomy","goal":"Learn the sky"},
+            "profile":{"locale":"en-US","level":"beginner"}
+        }})];
+        let candidate = candidates(&["low"]).remove(0);
+        let result =
+            run_candidate_with_router(&candidate, &cases, &PriceTable::load(), None, &router)
+                .await
+                .unwrap();
+        assert_eq!(result.eligible_cases, 1);
+        assert_eq!(result.delivered, 0);
+        assert!(result.total_cost_usd > 0.0);
+        assert_eq!(result.unknown_usage_attempts, 2);
     }
 
     #[test]
@@ -799,15 +892,48 @@ mod tests {
     }
 
     #[test]
+    fn any_candidate_judge_failure_withholds_run_selection_in_report_and_markdown() {
+        let mut partial = result("partial", 0.75, 0.03);
+        partial.judge_failed = true;
+        partial.untested = Some("judge failed: unavailable".into());
+        let winner = result("otherwise-winner", 0.99, 0.01);
+        let results = vec![partial, winner];
+        let report = Report {
+            generated_at_millis: 0,
+            dataset: "d".into(),
+            dataset_revision: "r".into(),
+            dataset_sha256: "s".into(),
+            judge_model: "judge".into(),
+            judge_blocker: None,
+            tolerance: TOLERANCE,
+            cases: vec!["c".into()],
+            selected: select_run(&results).and_then(|r| r.candidate.as_ref().map(|c| c.id.clone())),
+            results,
+        };
+        assert!(report.selected.is_none());
+        assert_eq!(
+            serde_json::to_value(&report).unwrap()["selected"],
+            Value::Null
+        );
+        assert!(markdown(&report).contains("Selected: none"));
+    }
+
+    #[test]
     fn bounded_provider_outages_are_recognized_but_schema_errors_are_not() {
         for code in [
-            "provider_failure",
             "provider_outage",
-            "timeout",
-            "rate_limited",
+            "upstream_error",
+            "gateway_error",
+            "payment_required",
+            "connection_error",
+            "service_unavailable",
         ] {
             assert!(is_provider_outage(code), "{code}");
         }
+        assert!(!is_provider_outage("timeout"));
+        assert!(!is_provider_outage("rate_limited"));
+        assert!(!is_provider_outage("unauthorized"));
+        assert!(!is_provider_outage("provider_failure"));
         assert!(!is_provider_outage("invalid_schema"));
         assert!(!is_provider_outage("usage_outside_envelope"));
     }

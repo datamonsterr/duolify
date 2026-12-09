@@ -927,12 +927,29 @@ fn sanitize_error_code_classifies_all_5xx_as_provider_outage() {
         "rate_limited"
     );
     assert_eq!(
+        sanitize_error_code("HTTP status client error (402 Payment Required)"),
+        "payment_required"
+    );
+    for connection in [
+        "connection refused",
+        "connect error on api.example.test",
+        "DNS lookup failed",
+        "network is unreachable",
+    ] {
+        assert_eq!(
+            sanitize_error_code(connection),
+            "connection_error",
+            "{connection}"
+        );
+    }
+    assert_eq!(
         sanitize_error_code("timed out after 5000ms"),
         "timeout",
         "four-digit numbers containing 500 must not match HTTP 500"
     );
     for non_5xx in [
         "HTTP status client error (400 Bad Request)",
+        "HTTP status client error (401 Unauthorized)",
         "HTTP status client error (499 <unknown status code>)",
         "provider answered HTTP 600",
         "response exceeded 1502 bytes",
@@ -962,7 +979,6 @@ fn sanitize_error_code_ignores_non_http_5xx_numbers() {
         "request failed at 2026-12-07T12:00:00.503Z",
         "trace id abc504def failed",
         "score 0.512 below threshold",
-        "connect error on 127.0.0.1:500",
         "HTTP status client error (400 Bad Request): max_tokens 512 exceeded",
     ] {
         assert_eq!(
@@ -971,4 +987,8 @@ fn sanitize_error_code_ignores_non_http_5xx_numbers() {
             "non-HTTP 5xx number must not classify as provider_outage for {non_http:?}"
         );
     }
+    assert_eq!(
+        sanitize_error_code("connect error on 127.0.0.1:500"),
+        "connection_error"
+    );
 }
