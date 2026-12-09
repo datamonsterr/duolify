@@ -1,0 +1,10 @@
+direction: down
+gateway: "API Gateway" { shape: hexagon; style.fill: "#eaf6ff" }
+app: "Application" { shape: rectangle; style.fill: "#ffffff" }
+cache: "Redis Cache" { shape: cylinder; style.fill: "#fff3c4" }
+database: "Database" { shape: cylinder; style.fill: "#fde7d9" }
+gateway -> app: "read request"
+app -> cache: "lookup"
+cache -> app: "miss"
+app -> database: "read"
+app -> cache: "fill cache"

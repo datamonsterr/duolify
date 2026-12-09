@@ -1,0 +1,117 @@
+{
+ "title": "URL Shortener: Write & Read Paths",
+ "nodes": [
+  {
+   "id": "client",
+   "label": "Client",
+   "kind": "client"
+  },
+  {
+   "id": "api",
+   "label": "API Server",
+   "kind": "service"
+  },
+  {
+   "id": "idgen",
+   "label": "ID Generator",
+   "kind": "service"
+  },
+  {
+   "id": "db",
+   "label": "Database",
+   "kind": "database"
+  },
+  {
+   "id": "cache",
+   "label": "Cache",
+   "kind": "cache"
+  },
+  {
+   "id": "redirect",
+   "label": "Redirect Service",
+   "kind": "service"
+  }
+ ],
+ "edges": [
+  {
+   "from": "client",
+   "to": "api",
+   "label": "POST /shorten"
+  },
+  {
+   "from": "api",
+   "to": "idgen",
+   "label": "get ID"
+  },
+  {
+   "from": "api",
+   "to": "db",
+   "label": "save mapping"
+  },
+  {
+   "from": "api",
+   "to": "cache",
+   "label": "warm cache"
+  },
+  {
+   "from": "client",
+   "to": "redirect",
+   "label": "GET short URL"
+  },
+  {
+   "from": "redirect",
+   "to": "cache",
+   "label": "cache lookup"
+  },
+  {
+   "from": "redirect",
+   "to": "db",
+   "label": "cache miss"
+  }
+ ],
+ "steps": [
+  {
+   "say": "A client submits a long URL, starting the write path.",
+   "show": [
+    "client",
+    "api",
+    "client->api"
+   ]
+  },
+  {
+   "say": "The API asks the ID generator for a unique short code.",
+   "show": [
+    "idgen",
+    "api->idgen"
+   ]
+  },
+  {
+   "say": "The API saves the code-to-URL mapping in the database.",
+   "show": [
+    "db",
+    "api->db"
+   ]
+  },
+  {
+   "say": "It also warms the cache so reads stay fast.",
+   "show": [
+    "cache",
+    "api->cache"
+   ]
+  },
+  {
+   "say": "Later, a client opens the short URL, starting the read path.",
+   "show": [
+    "redirect",
+    "client->redirect"
+   ]
+  },
+  {
+   "say": "The redirect service checks cache first, then falls back to the database.",
+   "show": [
+    "redirect->cache",
+    "redirect->db"
+   ]
+  }
+ ]
+}

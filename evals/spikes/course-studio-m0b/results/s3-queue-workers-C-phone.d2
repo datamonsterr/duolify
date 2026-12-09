@@ -1,0 +1,12 @@
+direction: down
+client: "User Client" { shape: person; style.fill: "#e8efff" }
+api: "Upload API" { shape: rectangle; style.fill: "#ffffff" }
+queue: "Job Queue" { shape: queue; style.fill: "#e5e0ff" }
+worker: "Resize Worker" { shape: rectangle; style.fill: "#ffffff" }
+storage: "Object Storage" { shape: stored_data; style.fill: "#fde7d9" }
+db: "Status DB" { shape: cylinder; style.fill: "#fde7d9" }
+client -> api: "upload image"
+api -> queue: "enqueue job"
+queue -> worker: "deliver job"
+worker -> storage: "save resized"
+worker -> db: "update status"

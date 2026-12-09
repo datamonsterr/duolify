@@ -1,0 +1,31 @@
+{
+ "title": "Hypotenuse of a 3-4 Triangle",
+ "steps": [
+  {
+   "latex": "c^2 = a^2 + b^2",
+   "say": "The Pythagorean theorem relates the legs to the hypotenuse."
+  },
+  {
+   "latex": "c^2 = 3^2 + 4^2",
+   "say": "Substitute the leg lengths three and four."
+  },
+  {
+   "latex": "c^2 = 9 + 16",
+   "say": "Square each leg."
+  },
+  {
+   "latex": "c^2 = 25",
+   "say": "Add the squares together."
+  },
+  {
+   "latex": "c = 5",
+   "say": "Take the square root to get the hypotenuse."
+  }
+ ],
+ "plot": null,
+ "figure": {
+  "kind": "right_triangle",
+  "a": 3,
+  "b": 4
+ }
+}

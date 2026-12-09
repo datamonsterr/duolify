@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "Frame 1 shows a dangling, premature 'fill cache' arrow pointing into empty space, breaking clean visual consistency."}
+```

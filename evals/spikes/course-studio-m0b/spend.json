@@ -1,0 +1,75 @@
+{
+ "model": "glm-5.3-flash",
+ "calls": 13,
+ "tokens_in": 4466,
+ "tokens_out": 4350,
+ "usd": 0.00284,
+ "cases": {
+  "m1-derivative-slope": {
+   "calls": 1,
+   "repaired": false,
+   "errors_first": [],
+   "errors_final": []
+  },
+  "m2-complete-square": {
+   "calls": 1,
+   "repaired": false,
+   "errors_first": [],
+   "errors_final": []
+  },
+  "m3-pythagoras": {
+   "calls": 2,
+   "repaired": true,
+   "errors_first": [
+    "title: over 48 chars"
+   ],
+   "errors_final": []
+  },
+  "m4-compound-vs-simple": {
+   "calls": 2,
+   "repaired": true,
+   "errors_first": [
+    "title: over 48 chars"
+   ],
+   "errors_final": []
+  },
+  "m5-matrix-vector": {
+   "calls": 1,
+   "repaired": false,
+   "errors_first": [],
+   "errors_final": []
+  },
+  "s1-url-shortener": {
+   "calls": 1,
+   "repaired": false,
+   "errors_first": [],
+   "errors_final": []
+  },
+  "s2-cache-aside": {
+   "calls": 2,
+   "repaired": true,
+   "errors_first": [
+    "steps: an item is revealed twice"
+   ],
+   "errors_final": []
+  },
+  "s3-queue-workers": {
+   "calls": 1,
+   "repaired": false,
+   "errors_first": [],
+   "errors_final": []
+  },
+  "s4-cdn-origin": {
+   "calls": 1,
+   "repaired": false,
+   "errors_first": [],
+   "errors_final": []
+  },
+  "s5-rate-limiter": {
+   "calls": 1,
+   "repaired": false,
+   "errors_first": [],
+   "errors_final": []
+  }
+ }
+}

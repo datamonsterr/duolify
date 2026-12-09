@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "Frame 1 shows the 'fill cache' edge pointing into empty space before the cache node is introduced, violating the step sequence."}
+```

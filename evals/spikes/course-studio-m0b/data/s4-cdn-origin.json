@@ -1,0 +1,99 @@
+{
+ "title": "How a CDN Serves a Page",
+ "nodes": [
+  {
+   "id": "browser",
+   "label": "Browser",
+   "kind": "client"
+  },
+  {
+   "id": "dns",
+   "label": "DNS",
+   "kind": "dns"
+  },
+  {
+   "id": "edge",
+   "label": "Edge Cache",
+   "kind": "cdn"
+  },
+  {
+   "id": "origin",
+   "label": "Origin Server",
+   "kind": "storage"
+  },
+  {
+   "id": "html_page",
+   "label": "Web Page",
+   "kind": "external"
+  }
+ ],
+ "edges": [
+  {
+   "from": "browser",
+   "to": "dns",
+   "label": "resolve CDN"
+  },
+  {
+   "from": "browser",
+   "to": "edge",
+   "label": "request page"
+  },
+  {
+   "from": "edge",
+   "to": "origin",
+   "label": "cache miss"
+  },
+  {
+   "from": "origin",
+   "to": "edge",
+   "label": "return page"
+  },
+  {
+   "from": "edge",
+   "to": "browser",
+   "label": "serve page"
+  }
+ ],
+ "steps": [
+  {
+   "say": "The user's browser wants to load a web page hosted behind a CDN.",
+   "show": [
+    "browser",
+    "html_page"
+   ]
+  },
+  {
+   "say": "DNS resolution finds the nearest edge cache location for the user.",
+   "show": [
+    "dns",
+    "browser->dns"
+   ]
+  },
+  {
+   "say": "The browser sends its request to that nearby edge cache server.",
+   "show": [
+    "edge",
+    "browser->edge"
+   ]
+  },
+  {
+   "say": "On a cache miss, the edge cache fetches the page from the origin server.",
+   "show": [
+    "origin",
+    "edge->origin"
+   ]
+  },
+  {
+   "say": "The origin returns the page, and the edge caches it for future requests.",
+   "show": [
+    "origin->edge"
+   ]
+  },
+  {
+   "say": "The edge cache delivers the page to the browser, completing the request.",
+   "show": [
+    "edge->browser"
+   ]
+  }
+ ]
+}
