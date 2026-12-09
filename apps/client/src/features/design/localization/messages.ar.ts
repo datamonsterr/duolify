@@ -70,12 +70,19 @@ export const ar: Record<MessageId, Message> = {
   "outline.chat_stale":
     "الاقتراح قديم. تعديلاتك اليدوية محفوظة. أعد تحميل المخطط وراجع سعرًا جديدًا.",
   "outline.chat_reload": "إعادة تحميل المخطط المحفوظ",
-  "outline.chat_quote": "حتى {count} رصيد · إصدار السعر {version}",
+  "outline.chat_quote": {
+    zero: "حتى {count} رصيد · إصدار السعر {version}",
+    one: "حتى {count} رصيد · إصدار السعر {version}",
+    two: "حتى {count} رصيدين · إصدار السعر {version}",
+    few: "حتى {count} أرصدة · إصدار السعر {version}",
+    many: "حتى {count} رصيدًا · إصدار السعر {version}",
+    other: "حتى {count} رصيد · إصدار السعر {version}",
+  },
   "outline.chat_daily_credits":
     "يمكن استخدام الأرصدة اليومية المجانية، ثم الأرصدة المشتراة.",
   "outline.chat_purchased_credits": "تتطلب أرصدة مشتراة.",
   "outline.chat_free_manual":
-    "يستهلك الاقتراح المسلّم الأرصدة حتى عند تجاهله. التعديلات اليدوية مجانية.",
+    "يستهلك الاقتراح الذي تم تسليمه أرصدة حتى عند تجاهله. التعديلات اليدوية مجانية.",
   "outline.chat_expires": "ينتهي {date}",
   "outline.chat_expired": "انتهى السعر أو تغيّر المخطط. راجع سعرًا جديدًا.",
   "outline.chat_confirm": "أكّد واقترح تغييرًا",
@@ -88,24 +95,22 @@ export const ar: Record<MessageId, Message> = {
   "outline.chat_delivered_note":
     "استنادًا إلى الإصدار المحفوظ {revision}. لا يتغير المخطط إلا عند التطبيق.",
   "outline.chat_connection_error": "الاتصال غير متاح. مخططك وطلبك محفوظان.",
-  "outline.chat_error": "{message}. مخططك وطلبك محفوظان.",
+  "outline.chat_error": "{message} مخططك وطلبك محفوظان.",
   "outline.chat_proposal_failed":
     "تعذّر اقتراح تغيير. أُعيدت الأرصدة المحجوزة. راجع سعرًا جديدًا وحاول مجددًا.",
   "outline.chat_open": "فتح محادثة المخطط",
   "outline.reload_error":
     "تعذّر تحميل مخططك. تعديلاتك محفوظة؛ حاول التحميل مجددًا.",
-  "outline.create_title": "أنشئ مخطط",
-  "outline.create_title_suffix": "دورتك",
+  "outline.create_title": "أنشئ مخطط الدورة",
   "outline.create_confirmed":
     "تم تأكيد المخطط. لم تُنشأ أي دورة. يتطلب الإنشاء مراجعة وتأكيدًا منفصلين.",
-  "outline.create_revision_confirmed": "المؤكد",
-  "outline.create_revision": {
-    zero: "الإصدار {revision}: لا وحدات",
-    one: "الإصدار {revision}: وحدة واحدة",
-    two: "الإصدار {revision}: وحدتان",
-    few: "الإصدار {revision}: {count} وحدات",
-    many: "الإصدار {revision}: {count} وحدة",
-    other: "الإصدار {revision}: {count} وحدة",
+  "outline.create_revision_confirmed": {
+    zero: "الإصدار المؤكد {revision}: لا وحدات",
+    one: "الإصدار المؤكد {revision}: وحدة واحدة",
+    two: "الإصدار المؤكد {revision}: وحدتان",
+    few: "الإصدار المؤكد {revision}: {count} وحدات",
+    many: "الإصدار المؤكد {revision}: {count} وحدة",
+    other: "الإصدار المؤكد {revision}: {count} وحدة",
   },
   "outline.create_lesson_note":
     "يسجّلك هذا في الدورة. تُعدّ الدروس عند الوصول إليها.",
@@ -126,8 +131,20 @@ export const ar: Record<MessageId, Message> = {
   "outline.create_expires": "ينتهي {date}",
   "outline.create_expired": "انتهت صلاحية السعر. راجع تكلفة إنشاء جديدة.",
   "outline.create_insufficient": "لا توجد أرصدة مؤهلة كافية. تعديلاتك محفوظة.",
-  "outline.create_button": "أنشئ المخطط",
-  "outline.create_button_accessible": "أنشئ المخطط · حتى {count} رصيد",
+  "outline.create_confirm_button": {
+    zero: "أنشئ المخطط · حتى {count} رصيد",
+    one: "أنشئ المخطط · حتى {count} رصيد",
+    two: "أنشئ المخطط · حتى {count} رصيدين",
+    few: "أنشئ المخطط · حتى {count} أرصدة",
+    many: "أنشئ المخطط · حتى {count} رصيدًا",
+    other: "أنشئ المخطط · حتى {count} رصيد",
+  },
+  "courses.cancel_draft": "ألغِ واحتفظ بالمسودة",
+  "courses.creation_steps": "خطوات الإنشاء",
+  "courses.step_brief": "الموجز",
+  "courses.step_preview": "المعاينة",
+  "courses.step_outline": "المخطط",
+  "courses.step_create": "الإنشاء",
   "outline.create_review": "راجع تكلفة الإنشاء",
   "outline.create_resume": "استئناف الحالة",
   "outline.create_credits": "احصل على أرصدة — تعديلاتك محفوظة",
@@ -140,6 +157,7 @@ export const ar: Record<MessageId, Message> = {
   "outline.create_cost_unavailable":
     "التكلفة غير متاحة. تعديلاتك محفوظة؛ اتصل بالإنترنت وحاول مجددًا.",
   "outline.create_back": "العودة إلى المخطط",
+  "outline.back_to_outline": "العودة إلى المخطط",
   "outline.create_balance_after":
     " → {balance}. تُعاد الأرصدة المتبقية بعد المهمة.",
   "outline.create_default_failure": "تعديلاتك محفوظة.",

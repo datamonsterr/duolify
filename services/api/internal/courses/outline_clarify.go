@@ -190,7 +190,6 @@ func (s *Service) answerClarification(w http.ResponseWriter, r *http.Request, ow
 		}
 		stored = current
 	}
-	shown := !in.Skipped && len(stored) == 0
 	if !in.Skipped {
 		next := Clarification{QuestionID: in.QuestionID, Question: strings.TrimSpace(in.Question), Answer: strings.TrimSpace(in.Answer)}
 		replaced := false
@@ -222,13 +221,6 @@ func (s *Service) answerClarification(w http.ResponseWriter, r *http.Request, ow
 		return
 	}
 	s.clarifyEvent(ctx, r, owner, "outline_clarify_answered", map[string]any{"skipped": in.Skipped})
-	if shown {
-		count := len(in.QuestionIDs)
-		if count < 1 {
-			count = 1
-		}
-		s.clarifyEvent(ctx, r, owner, "outline_clarify_shown", map[string]any{"question_count": count})
-	}
 	respond(w, 200, d)
 }
 

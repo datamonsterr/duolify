@@ -74,7 +74,7 @@ it("localizes the Arabic outline creation review and controls", async () => {
     </UiPreferencesProvider>,
   );
   expect(
-    screen.getByRole("heading", { name: "أنشئ مخطط دورتك" }),
+    screen.getByRole("heading", { name: "أنشئ مخطط الدورة" }),
   ).toBeVisible();
   expect(
     screen.getByRole("button", { name: "راجع تكلفة الإنشاء" }),

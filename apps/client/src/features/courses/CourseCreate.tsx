@@ -219,17 +219,11 @@ export function CourseCreate({
     setError("");
   }
   return (
-    <section
-      className="course-create"
-      aria-label={`${t("outline.create_title")} ${t("outline.create_title_suffix")}`}
-    >
-      <h2>
-        {t("outline.create_title")} {t("outline.create_title_suffix")}
-      </h2>
+    <section className="course-create" aria-label={t("outline.create_title")}>
+      <h2>{t("outline.create_title")}</h2>
       <p role="status">{t("outline.create_confirmed")}</p>
       <p>
-        {t("outline.create_revision_confirmed")}{" "}
-        {t("outline.create_revision", {
+        {t("outline.create_revision_confirmed", {
           revision: snapshot.revision,
           count: snapshot.outline.length,
         })}
@@ -300,9 +294,6 @@ export function CourseCreate({
             <p role="alert">{t("outline.create_insufficient")}</p>
           )}
           <Button
-            aria-label={t("outline.create_button_accessible", {
-              count: number(terms.content_ceiling),
-            })}
             disabled={
               busy ||
               expired ||
@@ -312,7 +303,7 @@ export function CourseCreate({
             }
             onClick={() => void create()}
           >
-            {t("outline.create_button", {
+            {t("outline.create_confirm_button", {
               count: number(terms.content_ceiling),
             })}
           </Button>

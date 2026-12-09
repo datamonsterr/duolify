@@ -167,6 +167,25 @@ test.describe("F16a outline clarification answer", () => {
     const topic = "Python programming";
     const open = await openOutline(page, topic, { analytics: true });
     const [question] = await expectQuestions(open, topic);
+    const read = () => capturedEvents(request, open.learnerId);
+    await expect
+      .poll(
+        async () =>
+          (await read()).filter(
+            ({ event }) => event === "outline_clarify_shown",
+          ).length,
+        {
+          timeout: 20_000,
+        },
+      )
+      .toBe(1);
+    expect(
+      (await read()).find(({ event }) => event === "outline_clarify_shown")
+        ?.properties,
+    ).toMatchObject({
+      source: "client",
+      question_count: open.questions.length,
+    });
     await flow.step("questions and quick replies");
 
     const requests: string[] = [];
@@ -231,7 +250,6 @@ test.describe("F16a outline clarification answer", () => {
     await expect(page.getByText(/Outline confirmed/)).toBeVisible();
     await flow.step("reload, resume and confirm the answer-shaped outline");
 
-    const read = () => capturedEvents(request, open.learnerId);
     await expect
       .poll(async () => (await read()).map(({ event }) => event).sort(), {
         timeout: 20_000,
@@ -241,7 +259,7 @@ test.describe("F16a outline clarification answer", () => {
     expect(
       events.find(({ event }) => event === "outline_clarify_shown")?.properties,
     ).toMatchObject({
-      source: "api",
+      source: "client",
       question_count: open.questions.length,
     });
     expect(
@@ -253,6 +271,7 @@ test.describe("F16a outline clarification answer", () => {
       question.question_id,
       question.text,
       question.options[0],
+      "Everyday examples",
     ]) {
       expect(JSON.stringify(events)).not.toContain(privateText);
     }
@@ -332,7 +351,7 @@ test.describe("F16c skip outline clarification", () => {
       page.getByRole("button", { name: "Confirm outline", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Back to preview", exact: true }),
+      page.getByRole("button", { name: "Back to Outline", exact: true }),
     ).toBeVisible();
     await flow.step("narrow outline shows clarifications and actions");
   });
