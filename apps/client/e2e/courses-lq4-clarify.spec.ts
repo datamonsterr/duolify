@@ -13,12 +13,22 @@ const questions = [
   {
     question_id: "prior",
     text: "How much do you already know about variables?",
-    options: ["I already know variables", "Start from zero"],
+    options: [
+      "I already know variables",
+      "Start from zero",
+      "I can write simple code",
+      "New to programming",
+    ],
   },
   {
     question_id: "result",
     text: "What should you be able to do at the end?",
-    options: ["Read code", "Write small programs"],
+    options: [
+      "Read code",
+      "Write small programs",
+      "Build a project",
+      "Explain the ideas",
+    ],
   },
 ];
 
@@ -62,6 +72,26 @@ async function open(
   );
   await page.route("**/v1/quotes/*/accept", (route) =>
     route.fulfill({ json: {} }),
+  );
+  await page.route("**/v1/course-creations/quote", (route) =>
+    route.fulfill({
+      json: {
+        id: "creation-quote",
+        content_ceiling: 55,
+        audio_ceiling: 0,
+        pricing_version: "fixture",
+        expires_at: new Date(Date.now() + 600000).toISOString(),
+      },
+    }),
+  );
+  await page.route("**/v1/course-creations", (route) =>
+    route.fulfill({
+      json: {
+        id: "creation-job",
+        state: "enrolled",
+        course_id: "course-fixture",
+      },
+    }),
   );
   await page.route("**/v1/courses/preview", (route) =>
     route.fulfill({
@@ -160,6 +190,14 @@ test("a vague brief gets questions; an answer becomes a quoted proposal the lear
   const chat = page.getByLabel("Outline chat");
   await expect(chat.getByText(questions[0].text)).toBeVisible();
   await expect(chat.getByText(questions[1].text)).toBeVisible();
+  for (const question of questions) {
+    await expect(
+      chat.getByRole("group", { name: question.text }).getByRole("button"),
+    ).toHaveCount(question.options.length);
+  }
+  await expect(
+    chat.getByRole("button", { name: "Skip all questions" }),
+  ).toBeVisible();
   await chat.getByRole("button", { name: "I already know variables" }).click();
   // The answer goes through the existing cost review and quoted proposal path.
   await expect(page.getByText(/up to 7 credits/i)).toBeVisible();
@@ -226,6 +264,14 @@ test("skipping every question still lets the learner confirm the outline", async
     page.getByText(/Outline confirmed. No course has been created/),
   ).toBeVisible();
   expect(state.proposals).toBe(0);
+  await page.getByRole("button", { name: "Review creation cost" }).click();
+  await expect(
+    page.getByRole("button", { name: "Create outline · up to 55 credits" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Create outline · up to 55 credits" })
+    .click();
+  await expect(page).toHaveURL(/\/course\/course-fixture$/);
 });
 
 test("a brief that settles the outline shows no questions", async ({

@@ -208,8 +208,16 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 	// Answers: stored on the draft without a new revision; the same question replaces its answer.
 	draftID, _ := newDraft("Python")
 	path := "/v1/outline-drafts/" + draftID + "/clarifications"
+	questionIDs := []string{}
 	answer := func(id, question, text string) (int, map[string]any) {
-		return call("POST", path, map[string]any{"question_id": id, "question": question, "answer": text}, token)
+		found := false
+		for _, questionID := range questionIDs {
+			found = found || questionID == id
+		}
+		if !found {
+			questionIDs = append(questionIDs, id)
+		}
+		return call("POST", path, map[string]any{"question_ids": questionIDs, "question_id": id, "question": question, "answer": text}, token)
 	}
 	if code, out := answer("prior", "How much do you know?", "Start from zero"); code != 200 || out["revision"] != float64(1) {
 		t.Fatal("answer", code, out)
@@ -252,14 +260,14 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 			t.Fatal(name, c)
 		}
 	}
-	if c, _ := call("POST", path, map[string]any{"question_id": "prior", "question": "Q?", "answer": "A"}, other); c != 404 {
+	if c, _ := call("POST", path, map[string]any{"question_ids": []string{"prior", "result", "third"}, "question_id": "prior", "question": "Q?", "answer": "A"}, other); c != 404 {
 		t.Fatal("foreign draft", c)
 	}
-	if c, _ := call("POST", "/v1/outline-drafts/00000000-0000-4000-8000-000000000000/clarifications", map[string]any{"question_id": "prior", "question": "Q?", "answer": "A"}, token); c != 404 {
+	if c, _ := call("POST", "/v1/outline-drafts/00000000-0000-4000-8000-000000000000/clarifications", map[string]any{"question_ids": []string{"prior"}, "question_id": "prior", "question": "Q?", "answer": "A"}, token); c != 404 {
 		t.Fatal("missing draft", c)
 	}
 	// Skip stores nothing and is not an answer.
-	if c, o := call("POST", path, map[string]any{"question_id": "skipped-one", "skipped": true}, token); c != 200 || len(o["clarifications"].([]any)) != 3 {
+	if c, o := call("POST", path, map[string]any{"question_ids": []string{"prior", "result", "third"}, "question_id": "prior", "skipped": true}, token); c != 200 || len(o["clarifications"].([]any)) != 3 {
 		t.Fatal("skip", c, o)
 	}
 	// The latest-draft read carries them too (reload).
@@ -274,11 +282,54 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 	if done := run(create(draftID)); done["state"] != "enrolled" {
 		t.Fatal(done)
 	}
+	var storedRequest []byte
+	if err = db.Pool.QueryRow(ctx, `SELECT request FROM course_creations WHERE draft_id=$1::uuid`, draftID).Scan(&storedRequest); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(storedRequest), "clarifications") {
+		t.Fatal("terminal creation retained learner clarifications", string(storedRequest))
+	}
+	if _, err = db.Pool.Exec(ctx, `UPDATE outline_drafts SET confirmed=NULL WHERE id=$1::uuid`, draftID); err != nil {
+		t.Fatal("prepare creation-row guard", err)
+	}
+	if c, refused := call("POST", path, map[string]any{"question_ids": []string{"prior", "result"}, "question_id": "prior", "question": "Q?", "answer": "A"}, token); c != 409 || refused["code"] != "outline_confirmed" {
+		t.Fatal("draft with a creation row accepted clarification", c, refused)
+	}
 	fixture.mu.Lock()
 	sent := fixture.last.GetClarifications()
 	fixture.mu.Unlock()
 	if len(sent) != 2 || sent[0].GetQuestionId() != "prior" || sent[0].GetAnswer() != "I already know variables" || sent[1].GetQuestion() != "What should you do at the end?" {
 		t.Fatal("planner clarifications", sent)
+	}
+	// A new preview question set replaces answers from the prior set.
+	repreviewID, _ := newDraft("Cooking")
+	for _, id := range []string{"old1", "old2", "old3"} {
+		if c, _ := call("POST", "/v1/outline-drafts/"+repreviewID+"/clarifications", map[string]any{"question_ids": []string{"old1", "old2", "old3"}, "question_id": id, "question": "Old?", "answer": "Old"}, token); c != 200 {
+			t.Fatal("old answer", c)
+		}
+	}
+	if c, saved := call("POST", "/v1/outline-drafts/"+repreviewID+"/clarifications", map[string]any{"question_ids": []string{"new1", "new2"}, "question_id": "new1", "question": "New?", "answer": "New"}, token); c != 200 || len(saved["clarifications"].([]any)) != 1 || saved["clarifications"].([]any)[0].(map[string]any)["question_id"] != "new1" {
+		t.Fatal("re-preview did not replace the old answer set", c, saved)
+	}
+	// Confirmed drafts reject clarification writes with a stable conflict code.
+	if c, _ := call("POST", "/v1/outline-drafts/"+repreviewID+"/confirm", map[string]any{"expected_revision": 1}, token); c != 200 {
+		t.Fatal("confirm re-preview draft", c)
+	}
+	if c, refused := call("POST", "/v1/outline-drafts/"+repreviewID+"/clarifications", map[string]any{"question_ids": []string{"new1", "new2"}, "question_id": "new1", "question": "New?", "answer": "Later"}, token); c != 409 || refused["code"] != "outline_confirmed" {
+		t.Fatal("confirmed draft accepted clarification", c, refused)
+	}
+	serializedID, _ := newDraft("Serialized cap")
+	longUnicode := strings.Repeat("🙂", courses.MaxClarifyText)
+	for i, id := range []string{"unicode1", "unicode2", "unicode3"} {
+		code, _ := call("POST", "/v1/outline-drafts/"+serializedID+"/clarifications", map[string]any{
+			"question_ids": []string{"unicode1", "unicode2", "unicode3"},
+			"question_id":  id,
+			"question":     longUnicode,
+			"answer":       longUnicode,
+		}, token)
+		if i < 2 && code != 200 || i == 2 && code != 400 {
+			t.Fatal("serialized clarification cap", i, code)
+		}
 	}
 
 	// Rollout flag: with OUTLINE_CLARIFY_ENABLED=false the endpoint is a 404 and nothing is stored.
@@ -293,7 +344,8 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 		_ = resp.Body.Close()
 	}
 	// Analytics context comes from the request headers, like the other API emitters.
-	ctxReq, _ := http.NewRequestWithContext(ctx, "POST", server.URL+path, strings.NewReader(`{"question_id":"context-check","skipped":true}`))
+	contextDraftID, _ := newDraft("Context")
+	ctxReq, _ := http.NewRequestWithContext(ctx, "POST", server.URL+"/v1/outline-drafts/"+contextDraftID+"/clarifications", strings.NewReader(`{"question_ids":["context-check"],"question_id":"context-check","skipped":true}`))
 	ctxReq.Header.Set("Content-Type", "application/json")
 	ctxReq.Header.Set("Authorization", "Bearer "+token)
 	ctxReq.Header.Set("X-Platform", "desktop")
@@ -314,14 +366,14 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 		t.Fatal("opted-out outline draft", optOutCode, optOutDraft)
 	}
 	optOutDraftID := optOutDraft["id"].(string)
-	if c, saved := call("POST", "/v1/outline-drafts/"+optOutDraftID+"/clarifications", map[string]any{"question_id": "space-goal", "question": "Which stars?", "answer": "Nearby stars"}, optedOutToken); c != 200 || len(saved["clarifications"].([]any)) != 1 {
+	if c, saved := call("POST", "/v1/outline-drafts/"+optOutDraftID+"/clarifications", map[string]any{"question_ids": []string{"space-goal"}, "question_id": "space-goal", "question": "Which stars?", "answer": "Nearby stars"}, optedOutToken); c != 200 || len(saved["clarifications"].([]any)) != 1 {
 		t.Fatal("opted-out clarification was not stored", c, saved)
 	}
 
 	// Skip-all: the Course is still created and the planner receives no clarifications.
 	skipID, _ := newDraft("Rust")
 	for _, id := range []string{"prior", "result"} {
-		if c, _ := call("POST", "/v1/outline-drafts/"+skipID+"/clarifications", map[string]any{"question_id": id, "skipped": true}, token); c != 200 {
+		if c, _ := call("POST", "/v1/outline-drafts/"+skipID+"/clarifications", map[string]any{"question_ids": []string{"prior", "result"}, "question_id": id, "skipped": true}, token); c != 200 {
 			t.Fatal("skip", c)
 		}
 	}
@@ -337,7 +389,7 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 
 	// Erasure cascade: the answers go with the draft and with the account.
 	var stored int
-	if err = db.Pool.QueryRow(ctx, `SELECT count(*) FROM outline_drafts WHERE learner_id=$1::uuid AND jsonb_array_length(clarifications)>0`, owner).Scan(&stored); err != nil || stored != 1 {
+	if err = db.Pool.QueryRow(ctx, `SELECT count(*) FROM outline_drafts WHERE learner_id=$1::uuid AND jsonb_array_length(clarifications)>0`, owner).Scan(&stored); err != nil || stored != 3 {
 		t.Fatal("stored drafts", stored, err)
 	}
 	if c, _ := call("DELETE", "/v1/outline-drafts/"+draftID, nil, token); c != 204 {
@@ -357,7 +409,7 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 	if c, _ := call("GET", "/v1/outline-drafts/"+expiredID, nil, token); c != 404 {
 		t.Fatal("expired draft readable", c)
 	}
-	if c, _ := call("POST", "/v1/outline-drafts/"+expiredID+"/clarifications", map[string]any{"question_id": "prior", "question": "Q?", "answer": "A"}, token); c != 404 {
+	if c, _ := call("POST", "/v1/outline-drafts/"+expiredID+"/clarifications", map[string]any{"question_ids": []string{"prior"}, "question_id": "prior", "question": "Q?", "answer": "A"}, token); c != 404 {
 		t.Fatal("expired draft accepts answers", c)
 	}
 	// Account erasure cascades through the draft to its answers.
@@ -371,7 +423,7 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 	if code != 201 {
 		t.Fatal(code, draft)
 	}
-	if c, _ := call("POST", "/v1/outline-drafts/"+draft["id"].(string)+"/clarifications", map[string]any{"question_id": "prior", "question": "Q?", "answer": "A"}, erased); c != 200 {
+	if c, _ := call("POST", "/v1/outline-drafts/"+draft["id"].(string)+"/clarifications", map[string]any{"question_ids": []string{"prior"}, "question_id": "prior", "question": "Q?", "answer": "A"}, erased); c != 200 {
 		t.Fatal(c)
 	}
 	// The export carries the answers to their owner.
@@ -427,8 +479,8 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 			answered++
 		}
 	}
-	// 3 stored answers + 1 replaced answer + the expired-draft attempt never emits; 3 skips.
-	if answered != 4 || skippedEvents != 3 {
+	// 8 answers (including replacements and the new preview set); 3 skips.
+	if answered != 10 || skippedEvents != 3 {
 		t.Fatal("answered events", answered, skippedEvents)
 	}
 }

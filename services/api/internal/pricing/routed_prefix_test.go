@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"testing"
+	"time"
 )
 
 // action -> engine skills file whose budget_tokens the routed prefix must cover.
@@ -16,6 +17,26 @@ var routedSkillFiles = map[string]string{
 	"lesson_content": "lesson_slides",
 	"tutor_short":    "tutor_chat",
 	"tutor_long":     "tutor_chat",
+}
+
+func TestOutlineQuoteIncludesClarificationAllowanceInSettlementBound(t *testing.T) {
+	raw, err := os.ReadFile("fixtures/usd_design_chat_owner_approved.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rate := ModelRate{Provider: "openrouter", Model: "fixture", Input: 35, Output: 141, CacheWrite: 35, CacheRead: 35, ContextMax: 100000}
+	p := QuotePolicy{TTLSeconds: 600, USDNanosPerCredit: 1500000, ActionModels: map[string]string{"outline": "primary"}, Models: map[string]ModelRate{"primary": rate}}
+	q, err := CalculateQuote(c, p, QuoteInput{Action: "outline"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := q.Bounds["input_tokens"], int64(4000); got != want {
+		t.Fatalf("outline settlement input bound %d, want base plus clarification allowance %d", got, want)
+	}
 }
 
 // Instruction tokens that move from the monolithic prompt into skills (already in the quote).
@@ -70,5 +91,13 @@ func TestRoutedWorstCaseInputStaysInsideTheProtectedBudget(t *testing.T) {
 	}
 	if err := enforceRouteBudget(route, "lesson_content", in, 6000, 25, 0.0015); err != nil {
 		t.Fatalf("routed worst case leaves the protected budget: %v", err)
+	}
+}
+
+func TestOutlinePrefixCoversMaximumClarifications(t *testing.T) {
+	// Three 300-rune questions and answers, serialized as JSON strings, remain inside
+	// the additional outline input allowance.
+	if routedPrefixTokens["outline"] < 3*2*300+100 {
+		t.Fatalf("outline prefix %d does not cover three maximum clarifications", routedPrefixTokens["outline"])
 	}
 }

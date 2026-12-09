@@ -139,6 +139,10 @@ func outlineError(w http.ResponseWriter, code int) {
 	respond(w, code, map[string]string{"error": "Outline unavailable. Your edits are kept; check titles and goals, then retry."})
 }
 
+func outlineConflict(w http.ResponseWriter, code string) {
+	respond(w, http.StatusConflict, map[string]string{"code": code, "error": "Outline is no longer accepting clarifications."})
+}
+
 // ServeOutlineHTTP runs behind authentication and has no Engine or Credits dependency.
 func (s *Service) ServeOutlineHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")

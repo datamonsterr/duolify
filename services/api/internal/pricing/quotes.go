@@ -219,6 +219,10 @@ func CalculateQuote(c Config, p QuotePolicy, in QuoteInput, now time.Time) (Quot
 		return q, errQuote
 	}
 	q.Bounds["input_tokens"], q.Bounds["output_tokens"] = maxInput, maxOutput
+	// Clarifications are included in the outline's provider limit and settlement bound.
+	if in.Action == "outline" {
+		q.Bounds["input_tokens"] += routedPrefixTokens[in.Action]
+	}
 	if key == "tutor" {
 		q.Bounds["input_tokens"] += q.Bounds["cached_context_tokens"]
 		if in.LargeContext {

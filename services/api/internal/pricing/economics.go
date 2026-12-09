@@ -89,15 +89,11 @@ func enforceRouteBudget(p QuotePolicy, action string, input, output, credits int
 // character and retains its separately costed protected standard envelope.
 var standardActions = []string{"preview", "outline", "outline_replan", "lesson_content", "narration", "tutor_short", "tutor_long", "quick_note"}
 
-// routedPrefixTokens is the most input tokens a routed prompt adds to a quote's input bound. The
-// quote already covers a monolithic prompt, which holds the task's instructions, so a routed one
-// adds at most the skill budget (`budget_tokens` in engine/config/skills/<task>.toml) minus the
-// instruction text that moved into skills (tutor chat: the region and persona paragraphs, 175
-// tokens). course_outline has no skills, so it adds nothing. A test keeps the table in step with
-// the skills files.
+// routedPrefixTokens adds protected input cost beyond each action's base budget. Outline also
+// adds its clarification allowance to the quote's runtime and settlement bound.
 var routedPrefixTokens = map[string]int64{
 	"preview":        500,
-	"outline":        0,
+	"outline":        2000, // maximum three 300-rune question and answer pairs plus JSON framing
 	"outline_replan": 200,
 	"lesson_content": 600,
 	"tutor_short":    225,

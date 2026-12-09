@@ -832,7 +832,11 @@ impl LlmProvider for MockProvider {
             })
             .to_string()
         } else {
-            serde_json::json!({
+            let lower_input = input.to_lowercase();
+            let vague_preview = ["teach me cooking", "python programming", "personal finance"]
+                .iter()
+                .any(|brief| lower_input.contains(brief));
+            let mut sample = serde_json::json!({
                 "title": "Sample",
                 "narration": "Sample explanation",
                 "summary": "Sample note",
@@ -884,8 +888,19 @@ impl LlmProvider for MockProvider {
                         ]
                     }
                 ]
-            })
-            .to_string()
+            });
+            if input.contains("clarifying_questions") {
+                sample["clarifying_questions"] = if vague_preview {
+                    serde_json::json!([{
+                        "question_id": "cooking-goal",
+                        "text": "What would you like to cook first?",
+                        "options": ["Simple meals", "Baking", "A specific dish", "Kitchen basics"]
+                    }])
+                } else {
+                    serde_json::json!([])
+                };
+            }
+            sample.to_string()
         };
         Ok(Completion {
             text,

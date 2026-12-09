@@ -209,6 +209,28 @@ it("keeps unsaved edits on failure and confirms only the returned saved revision
   expect(service.confirm).toHaveBeenCalledWith(savedDraft);
 });
 
+it("retries the first clarification draft save after a transient failure", async () => {
+  const service = fakeService();
+  vi.mocked(service.create).mockRejectedValueOnce(new Error("Offline"));
+  render(
+    <CourseOutline
+      briefRevision="brief"
+      initialValue={[outline[0]]}
+      onBack={vi.fn()}
+      questions={[
+        {
+          question_id: "goal",
+          text: "What would you like to learn?",
+          options: ["Basics", "Practice"],
+        },
+      ]}
+      service={service}
+    />,
+  );
+  await waitFor(() => expect(service.create).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.getByText("Outline saved.")).toBeTruthy());
+});
+
 it("requires explicit branch recovery and retains both stored copies", async () => {
   const service = fakeService();
   const current = {

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import posthog from "posthog-js/dist/module.no-external";
 import { configureAnalytics } from "../../lib/analytics";
+import { session } from "../accounts/session";
 import { ResponsivePanel } from "../design/sheet/ResponsivePanel";
 import {
   OutlineChat,
@@ -138,11 +139,15 @@ it("turns an answer into a quoted proposal and leaves the outline alone until Ap
     screen.getByRole("button", { name: "I already know variables" }),
   );
   await screen.findByText(/up to 9 credits/i);
-  expect(clarify.answer).toHaveBeenCalledWith(draft, {
-    question_id: "prior",
-    question: questions[0].text,
-    answer: "I already know variables",
-  });
+  expect(clarify.answer).toHaveBeenCalledWith(
+    draft,
+    {
+      question_id: "prior",
+      question: questions[0].text,
+      answer: "I already know variables",
+    },
+    questions.map((question) => question.question_id),
+  );
   // The existing proposal path: the request is quoted, never generated without consent.
   expect(service.quote).toHaveBeenCalledWith(
     answeredDraft,
@@ -228,8 +233,14 @@ it("skips every question without a paid call or a proposal", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Skip all questions" }));
   await waitFor(() => expect(clarify.skip).toHaveBeenCalledTimes(2));
-  expect(clarify.skip).toHaveBeenCalledWith(draft, "prior");
-  expect(clarify.skip).toHaveBeenCalledWith(draft, "result");
+  expect(clarify.skip).toHaveBeenCalledWith(draft, "prior", [
+    "prior",
+    "result",
+  ]);
+  expect(clarify.skip).toHaveBeenCalledWith(draft, "result", [
+    "prior",
+    "result",
+  ]);
   await waitFor(() => expect(screen.queryByText(questions[0].text)).toBeNull());
   expect(screen.queryByText(questions[1].text)).toBeNull();
   expect(service.quote).not.toHaveBeenCalled();
@@ -239,6 +250,39 @@ it("skips every question without a paid call or a proposal", async () => {
   expect(document.activeElement).toBe(
     screen.getByLabelText("Ask for an outline change"),
   );
+});
+
+it("keeps skipped questions dismissed for the browser session after remount", async () => {
+  const current = vi.spyOn(session, "current").mockReturnValue({
+    id: learnerId,
+    display_name: "Learner",
+    locale: "en",
+    time_zone: "UTC",
+    background: "",
+    analytics_opt_out: false,
+  });
+  const { service, clarify } = services();
+  const props = {
+    draft,
+    dirty: false,
+    onDraft: vi.fn(),
+    service,
+    clarify,
+    questions,
+  };
+  const key = `outline-clarify-skipped:${learnerId}:${draft.id}:prior,result`;
+  sessionStorage.removeItem(key);
+  const first = render(<OutlineChat {...props} />);
+  fireEvent.click(screen.getByRole("button", { name: "Skip all questions" }));
+  await waitFor(() => expect(clarify.skip).toHaveBeenCalledTimes(2));
+  first.unmount();
+  render(<OutlineChat {...props} />);
+  expect(
+    screen.queryByRole("button", { name: "Skip all questions" }),
+  ).toBeNull();
+  expect(clarify.skip).toHaveBeenCalledTimes(2);
+  sessionStorage.removeItem(key);
+  current.mockRestore();
 });
 
 it("keeps the questions when an answer cannot be saved", async () => {
@@ -303,6 +347,14 @@ it("has English and Arabic copy for every clarify string", async () => {
     createFormatter("ar").t("outline.clarify.badge", { count: 2 }),
   ).not.toBe(createFormatter("en").t("outline.clarify.badge", { count: 2 }));
   expect("outline.clarify.save_first" in createFormatter("en")).toBe(false);
+  for (const id of [
+    "outline.save",
+    "outline.confirm",
+    "outline.back_preview",
+  ] as const) {
+    expect(createFormatter("ar").t(id)).not.toBe(createFormatter("en").t(id));
+    expect(createFormatter("ar").t(id)).not.toMatch(/save|confirm|preview/i);
+  }
   const en = createFormatter("en");
   const ar = createFormatter("ar");
   for (const id of ids) {

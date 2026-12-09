@@ -491,7 +491,7 @@ func (s *Service) RunCreation(ctx context.Context, id string) error {
 		if _, err = tx.Exec(ctx, `INSERT INTO course_enrollments(learner_id,course_id) VALUES($1::uuid,$2::uuid)`, owner, courseID); err != nil {
 			return err
 		}
-		if err = tx.QueryRow(ctx, `UPDATE course_creations SET state='enrolled',course_id=$2::uuid WHERE id=$1::uuid AND state='validated' AND reservation_id=$3::uuid RETURNING id::text`, id, courseID, reservation).Scan(&locked); err != nil {
+		if err = tx.QueryRow(ctx, `UPDATE course_creations SET state='enrolled',course_id=$2::uuid,request=request-'clarifications' WHERE id=$1::uuid AND state='validated' AND reservation_id=$3::uuid RETURNING id::text`, id, courseID, reservation).Scan(&locked); err != nil {
 			return err
 		}
 		return nil
@@ -556,7 +556,7 @@ func (s *Service) failCreation(ctx context.Context, owner, id, quoteID, expected
 	}
 	changed := false
 	transition := func(tx pgx.Tx, _ credits.Reservation) error {
-		tag, err := tx.Exec(ctx, `UPDATE course_creations SET state='failed' WHERE id=$1::uuid AND state=$2 AND ($3::text='' OR reservation_id IS NULL OR reservation_id=NULLIF($3::text,'')::uuid) AND quote_id=$4::uuid`, id, expected, reservation, quoteID)
+		tag, err := tx.Exec(ctx, `UPDATE course_creations SET state='failed',request=request-'clarifications' WHERE id=$1::uuid AND state=$2 AND ($3::text='' OR reservation_id IS NULL OR reservation_id=NULLIF($3::text,'')::uuid) AND quote_id=$4::uuid`, id, expected, reservation, quoteID)
 		if err != nil {
 			return err
 		}

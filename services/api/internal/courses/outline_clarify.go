@@ -24,6 +24,7 @@ const (
 	MaxClarifyText         = 300
 	MaxClarifyOption       = 120
 	MaxClarifyAnswer       = 300
+	maxClarificationsJSON  = 6000
 )
 
 var clarifyVersion = regexp.MustCompile(`^[A-Za-z0-9_.+-]{1,100}$`)
@@ -38,10 +39,25 @@ type Clarification struct {
 }
 
 type clarifyInput struct {
-	QuestionID string `json:"question_id"`
-	Question   string `json:"question"`
-	Answer     string `json:"answer"`
-	Skipped    bool   `json:"skipped"`
+	QuestionIDs []string `json:"question_ids"`
+	QuestionID  string   `json:"question_id"`
+	Question    string   `json:"question"`
+	Answer      string   `json:"answer"`
+	Skipped     bool     `json:"skipped"`
+}
+
+func (in clarifyInput) validQuestionSet() bool {
+	if len(in.QuestionIDs) == 0 || len(in.QuestionIDs) > MaxClarifyingQuestions {
+		return false
+	}
+	seen := make(map[string]bool, len(in.QuestionIDs))
+	for _, id := range in.QuestionIDs {
+		if !clarifyID.MatchString(id) || seen[id] {
+			return false
+		}
+		seen[id] = true
+	}
+	return seen[in.QuestionID]
 }
 
 // validClarifyingQuestions reports whether the preview's questions meet the contract.
@@ -111,7 +127,7 @@ func (s *Service) answerClarification(w http.ResponseWriter, r *http.Request, ow
 		return
 	}
 	var in clarifyInput
-	if !decodeOutline(w, r, &in) || !in.validate() {
+	if !decodeOutline(w, r, &in) || !in.validate() || !in.validQuestionSet() {
 		outlineError(w, 400)
 		return
 	}
@@ -127,15 +143,33 @@ func (s *Service) answerClarification(w http.ResponseWriter, r *http.Request, ow
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var raw []byte
-	err = tx.QueryRow(ctx, `SELECT d.clarifications FROM outline_drafts d JOIN course_brief_revisions b ON b.id=d.brief_revision WHERE d.id=$1::uuid AND d.learner_id=$2::uuid AND b.expires_at>now() FOR UPDATE OF d`, id, owner).Scan(&raw)
+	var confirmed, hasCreation bool
+	err = tx.QueryRow(ctx, `SELECT d.clarifications,d.confirmed IS NOT NULL,EXISTS(SELECT 1 FROM course_creations c WHERE c.draft_id=d.id) FROM outline_drafts d JOIN course_brief_revisions b ON b.id=d.brief_revision WHERE d.id=$1::uuid AND d.learner_id=$2::uuid AND b.expires_at>now() FOR UPDATE OF d`, id, owner).Scan(&raw, &confirmed, &hasCreation)
 	if errors.Is(err, pgx.ErrNoRows) {
 		outlineError(w, 404)
+		return
+	}
+	if confirmed || hasCreation {
+		outlineConflict(w, "outline_confirmed")
 		return
 	}
 	var stored []Clarification
 	if err != nil || json.Unmarshal(raw, &stored) != nil {
 		outlineError(w, 503)
 		return
+	}
+	if len(in.QuestionIDs) > 0 {
+		allowed := make(map[string]bool, len(in.QuestionIDs))
+		for _, questionID := range in.QuestionIDs {
+			allowed[questionID] = true
+		}
+		current := stored[:0]
+		for _, answer := range stored {
+			if allowed[answer.QuestionID] {
+				current = append(current, answer)
+			}
+		}
+		stored = current
 	}
 	if !in.Skipped {
 		next := Clarification{QuestionID: in.QuestionID, Question: strings.TrimSpace(in.Question), Answer: strings.TrimSpace(in.Answer)}
@@ -152,11 +186,15 @@ func (s *Service) answerClarification(w http.ResponseWriter, r *http.Request, ow
 			}
 			stored = append(stored, next)
 		}
-		raw, _ = json.Marshal(stored)
-		if _, err = tx.Exec(ctx, `UPDATE outline_drafts SET clarifications=$3,updated_at=now() WHERE id=$1::uuid AND learner_id=$2::uuid`, id, owner, raw); err != nil {
-			outlineError(w, 503)
-			return
-		}
+	}
+	raw, _ = json.Marshal(stored)
+	if len(raw) > maxClarificationsJSON {
+		outlineError(w, 400)
+		return
+	}
+	if _, err = tx.Exec(ctx, `UPDATE outline_drafts SET clarifications=$3,updated_at=now() WHERE id=$1::uuid AND learner_id=$2::uuid`, id, owner, raw); err != nil {
+		outlineError(w, 503)
+		return
 	}
 	d, err := readOutline(ctx, tx, owner, id)
 	if err != nil || tx.Commit(ctx) != nil {

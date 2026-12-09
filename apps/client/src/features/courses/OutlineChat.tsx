@@ -58,30 +58,62 @@ export interface ProposalService {
 // Answers to the preview's clarifying questions (LQ-4). They are stored on the draft; they never
 // change the outline. The structure changes only through the quoted proposal an answer requests.
 export interface ClarifyService {
-  answer(draft: OutlineDraft, answer: Clarification): Promise<OutlineDraft>;
-  skip(draft: OutlineDraft, questionId: string): Promise<OutlineDraft>;
+  answer(
+    draft: OutlineDraft,
+    answer: Clarification,
+    questionIds: string[],
+  ): Promise<OutlineDraft>;
+  skip(
+    draft: OutlineDraft,
+    questionId: string,
+    questionIds: string[],
+  ): Promise<OutlineDraft>;
 }
 const clarifyPath = (draft: OutlineDraft) =>
   `/v1/outline-drafts/${encodeURIComponent(draft.id)}/clarifications`;
 const clarifyApi: ClarifyService = {
-  answer: (draft, answer) =>
-    session.request(clarifyPath(draft), "POST", answer),
-  skip: (draft, questionId) =>
+  answer: (draft, answer, questionIds) =>
+    session.request(clarifyPath(draft), "POST", {
+      ...answer,
+      question_ids: questionIds,
+    }),
+  skip: (draft, questionId, questionIds) =>
     session.request(clarifyPath(draft), "POST", {
       question_id: questionId,
+      question_ids: questionIds,
       skipped: true,
     }),
 };
 function unansweredQuestions(
   questions: ClarifyingQuestion[],
   draft: OutlineDraft,
+  skipped: string[] = [],
 ) {
   const answered = new Set(
     (draft.clarifications ?? []).map(
       (clarification) => clarification.question_id,
     ),
   );
+  for (const id of skipped) answered.add(id);
   return questions.filter((question) => !answered.has(question.question_id));
+}
+function skippedKey(draft: OutlineDraft, previewKey: string) {
+  const owner = session.current()?.id;
+  return owner
+    ? `outline-clarify-skipped:${owner}:${draft.id}:${previewKey}`
+    : undefined;
+}
+function readSkipped(key: string | undefined): string[] {
+  try {
+    const value: unknown = key
+      ? JSON.parse(sessionStorage.getItem(key) || "[]")
+      : [];
+    return Array.isArray(value)
+      ? value.filter((id): id is string => typeof id === "string")
+      : [];
+  } catch {
+    return [];
+  }
 }
 const input = (draft: OutlineDraft, request: string) => ({
   draft_id: draft.id,
@@ -161,15 +193,33 @@ export function OutlineChat({
   const answeredKey = JSON.stringify(
     (draft.clarifications ?? []).map((answer) => answer.question_id).sort(),
   );
+  const skipStorageKey = skippedKey(
+    draft,
+    questions
+      .map((question) => question.question_id)
+      .sort()
+      .join(","),
+  );
+  const [skippedState, setSkippedState] = useState(() => ({
+    key: skipStorageKey,
+    ids: readSkipped(skipStorageKey),
+  }));
+  const skipped =
+    skippedState.key === skipStorageKey
+      ? skippedState.ids
+      : readSkipped(skipStorageKey);
+  function setSkipped(ids: string[]) {
+    setSkippedState({ key: skipStorageKey, ids });
+  }
   const questionStateKey = `${draft.id}:${questionsKey}:${answeredKey}`;
   const [questionState, setQuestionState] = useState(() => ({
     key: questionStateKey,
-    open: unansweredQuestions(questions, draft),
+    open: unansweredQuestions(questions, draft, skipped),
   }));
   const open =
     questionState.key === questionStateKey
       ? questionState.open
-      : unansweredQuestions(questions, draft);
+      : unansweredQuestions(questions, draft, skipped);
   function setOpen(
     update:
       | ClarifyingQuestion[]
@@ -180,7 +230,11 @@ export function OutlineChat({
       open: typeof update === "function" ? update(open) : update,
     });
   }
-  const pendingQuestionCount = unansweredQuestions(questions, draft).length;
+  const pendingQuestionCount = unansweredQuestions(
+    questions,
+    draft,
+    skipped,
+  ).length;
   const previewKey = `${draft.id}:${questionsKey}`;
   useEffect(() => {
     if (visible && pendingQuestionCount > 0)
@@ -286,11 +340,15 @@ export function OutlineChat({
     await run(async () => {
       let saved: OutlineDraft;
       try {
-        saved = await clarify.answer(draft, {
-          question_id: question.question_id,
-          question: question.text,
-          answer: option,
-        });
+        saved = await clarify.answer(
+          draft,
+          {
+            question_id: question.question_id,
+            question: question.text,
+            answer: option,
+          },
+          questions.map((item) => item.question_id),
+        );
       } catch {
         setError(t("outline.clarify.error"));
         return;
@@ -313,7 +371,24 @@ export function OutlineChat({
   async function skipAll() {
     await run(async () => {
       for (const question of open)
-        await clarify.skip(draft, question.question_id);
+        await clarify.skip(
+          draft,
+          question.question_id,
+          questions.map((item) => item.question_id),
+        );
+      const next = [
+        ...new Set([
+          ...skipped,
+          ...open.map((question) => question.question_id),
+        ]),
+      ];
+      setSkipped(next);
+      try {
+        if (skipStorageKey)
+          sessionStorage.setItem(skipStorageKey, JSON.stringify(next));
+      } catch {
+        /* Current mounted state remains skipped if session storage is unavailable. */
+      }
       focusAfter.current = "request";
       setOpen([]);
     });

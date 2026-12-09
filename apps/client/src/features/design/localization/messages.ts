@@ -70,6 +70,9 @@ export const en = {
   "outline.goal_error": "Enter a lesson goal.",
   "outline.expand": "Expand {name}",
   "outline.collapse": "Collapse {name}",
+  "outline.save": "Save outline",
+  "outline.confirm": "Confirm outline",
+  "outline.back_preview": "Back to preview",
   "player.more_controls": "More controls",
   "lesson.estimate": {
     one: "About {count} credit per Lesson",

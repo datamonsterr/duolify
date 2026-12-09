@@ -1,4 +1,42 @@
 use super::*;
+
+#[tokio::test]
+async fn mock_preview_returns_questions_for_vague_briefs_only() {
+    for brief in ["teach me cooking", "Python programming", "Personal finance"] {
+        let result = <crate::MockProvider as crate::LlmProvider>::complete(
+            &crate::MockProvider,
+            "preview",
+            &format!("clarifying_questions brief topic {brief}"),
+        )
+        .await
+        .unwrap();
+        let result: serde_json::Value = serde_json::from_str(&result.text).unwrap();
+        assert_eq!(result["clarifying_questions"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            result["clarifying_questions"][0]["options"]
+                .as_array()
+                .unwrap()
+                .len(),
+            4
+        );
+    }
+
+    for brief in [
+        "Go programming beginner build small tools",
+        "Fractions beginner add unlike denominators",
+    ] {
+        let result = <crate::MockProvider as crate::LlmProvider>::complete(
+            &crate::MockProvider,
+            "preview",
+            &format!("clarifying_questions brief {brief}"),
+        )
+        .await
+        .unwrap();
+        let result: serde_json::Value = serde_json::from_str(&result.text).unwrap();
+        assert_eq!(result["clarifying_questions"], serde_json::json!([]));
+    }
+}
+
 #[test]
 fn mapping_fidelity_and_follow_up_bound() {
     let b = Brief {

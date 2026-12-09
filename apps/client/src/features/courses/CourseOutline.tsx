@@ -94,7 +94,7 @@ export function CourseOutline({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   async function persist(confirm = false) {
-    if (busy || conflict || !validOutline(value, confirm)) return;
+    if (busy || conflict || !validOutline(value, confirm)) return false;
     setBusy(true);
     setError("");
     setStatus("");
@@ -116,6 +116,7 @@ export function CourseOutline({
           "Outline confirmed. No course has been created. Creation needs a separate review and confirmation.",
         );
       }
+      return true;
     } catch (e) {
       const branches = conflictFrom(e);
       if (branches) {
@@ -137,11 +138,31 @@ export function CourseOutline({
   // untouched sample is free, so it happens once when there is something to ask.
   // A new preview (new questions) asks again; the same questions never save twice.
   const asked = useRef<string>(undefined);
+  const autoSaveInFlight = useRef(false);
+  const autoSaveAttempts = useRef({ key: "", count: 0 });
   const questionsKey = JSON.stringify(questions);
   useEffect(() => {
     if (asked.current === questionsKey) return;
-    asked.current = questionsKey;
-    if (questions.length > 0 && !draft) setTimeout(() => void persist(), 0);
+    if (autoSaveAttempts.current.key !== questionsKey)
+      autoSaveAttempts.current = { key: questionsKey, count: 0 };
+    if (
+      questions.length > 0 &&
+      !draft &&
+      !autoSaveInFlight.current &&
+      autoSaveAttempts.current.count < 2
+    )
+      setTimeout(() => {
+        if (autoSaveInFlight.current || asked.current === questionsKey) return;
+        autoSaveInFlight.current = true;
+        autoSaveAttempts.current.count++;
+        void persist()
+          .then((saved) => {
+            if (saved) asked.current = questionsKey;
+          })
+          .finally(() => {
+            autoSaveInFlight.current = false;
+          });
+      }, 0);
   });
   const [unanswered, setUnanswered] = useState(0);
   async function recover(next: OutlineDraft) {
@@ -243,20 +264,20 @@ export function CourseOutline({
                 disabled={!dirty || !validOutline(value)}
                 onClick={() => void persist()}
               >
-                Save outline
+                {t("outline.save")}
               </Button>
               <Button
                 disabled={!validOutline(value, true)}
                 onClick={() => void persist(true)}
               >
-                Confirm outline
+                {t("outline.confirm")}
               </Button>
               <LessonEstimateChip
                 lessonLength={lessonLength ?? "medium"}
                 surface="outline_confirm"
               />
               <Button variant="quiet" onClick={onBack}>
-                Back to preview
+                {t("outline.back_preview")}
               </Button>
             </div>
           </fieldset>
