@@ -51,6 +51,20 @@ pub struct Report {
     pub criteria: BTreeMap<String, Tally>,
 }
 
+fn record_lesson_checks(criteria: &mut BTreeMap<String, Tally>, input: &Value, lesson: &Value) {
+    for (criterion, passed) in crate::rubric::static_checks(input, lesson) {
+        let tally = criteria.entry(criterion).or_default();
+        tally.total += 1;
+        tally.passed += usize::from(passed);
+    }
+}
+
+fn record(criteria: &mut BTreeMap<String, Tally>, criterion: &str, passed: bool) {
+    let tally = criteria.entry(criterion.into()).or_default();
+    tally.total += 1;
+    tally.passed += usize::from(passed);
+}
+
 pub fn markdown(report: &Report) -> String {
     let judged = match &report.judge_blocker {
         None => format!("judge `{}`", report.judge),
@@ -158,11 +172,6 @@ pub async fn run(args: &[String]) -> Result<()> {
         judge_cost_usd: 0.0,
         criteria: BTreeMap::new(),
     };
-    let mut record = |criterion: &str, passed: bool| {
-        let tally = report.criteria.entry(criterion.into()).or_default();
-        tally.total += 1;
-        tally.passed += usize::from(passed);
-    };
     let mut cost = 0.0;
     let mut judge_cost = 0.0;
     let (mut lessons, mut delivered, mut outlines) = (0, 0, 0);
@@ -181,9 +190,7 @@ pub async fn run(args: &[String]) -> Result<()> {
             continue;
         };
         delivered += 1;
-        for (criterion, passed) in crate::rubric::static_checks(&case["input"], &lesson) {
-            record(&criterion, passed);
-        }
+        record_lesson_checks(&mut report.criteria, &case["input"], &lesson);
         let has_history = case["input"]["history"]
             .as_array()
             .is_some_and(|h| !h.is_empty());
@@ -198,7 +205,7 @@ pub async fn run(args: &[String]) -> Result<()> {
             let prompt = crate::rubric::prompt(criterion, &case["input"], &completion.text);
             let verdict = judge.verdict(&prompt, &completion.text, &prices).await?;
             judge_cost += verdict.cost_usd;
-            record(criterion, verdict.passed);
+            record(&mut report.criteria, criterion, verdict.passed);
         }
         println!(
             "{}: delivered, {} slides ({})",
@@ -210,16 +217,11 @@ pub async fn run(args: &[String]) -> Result<()> {
     for case in pick("course_outline") {
         outlines += 1;
         let text = serde_json::to_string(&case["input"]["outline"])?;
-        for (criterion, passed) in
-            crate::rubric::outline_checks(&case["input"], &case["input"]["outline"])
-        {
-            record(&criterion, passed);
-        }
         if let Some(judge) = &judge {
             let prompt = crate::rubric::prompt("R2", &case["input"], &text);
             let verdict = judge.verdict(&prompt, &text, &prices).await?;
             judge_cost += verdict.cost_usd;
-            record("R2", verdict.passed);
+            record(&mut report.criteria, "R2", verdict.passed);
         }
     }
     report.lessons = lessons;
@@ -245,6 +247,22 @@ mod tests {
         assert_eq!(tally(5, 10).audit_score(), 1);
         assert_eq!(tally(4, 10).audit_score(), 0);
         assert_eq!(tally(0, 0).audit_score(), 0);
+    }
+
+    #[test]
+    fn authored_outline_r1_does_not_change_generated_lesson_r1() {
+        let input = serde_json::json!({"lesson_length":"short"});
+        let failing_lesson = serde_json::json!({"slides": []});
+        let authored_outline =
+            serde_json::json!({"outline": [{"title":"A valid authored lesson"}]});
+        let mut criteria = BTreeMap::new();
+        record_lesson_checks(&mut criteria, &input, &failing_lesson);
+        let generated_r1 = criteria.get("R1").unwrap();
+        let before = (generated_r1.passed, generated_r1.total);
+        let _authored_outline_r1 =
+            crate::rubric::outline_checks(&authored_outline, &authored_outline["outline"]);
+        assert_eq!((generated_r1.passed, generated_r1.total), before);
+        assert_eq!(before, (0, 1));
     }
 
     #[test]

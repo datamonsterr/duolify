@@ -19,6 +19,34 @@ pub const CRITERIA: [&str; 4] = ["P1", "P2", "P3", "P4"];
 /// The deterministic plan checks scored when no judge of another family can run (design D10).
 pub const STATIC_CRITERIA: [&str; 4] = ["S1", "S2", "S3", "S4"];
 
+fn parse_efforts(value: &str) -> Result<Vec<&str>> {
+    let efforts: Vec<_> = value.split(',').collect();
+    let mut seen = std::collections::BTreeSet::new();
+    if efforts.is_empty()
+        || efforts
+            .iter()
+            .any(|effort| !matches!(*effort, "low" | "high" | "max") || !seen.insert(*effort))
+    {
+        bail!("--efforts must be a comma-separated list of unique low, high, or max values");
+    }
+    Ok(efforts)
+}
+
+fn priced_attempt_cost(attempts: &[engine_core::credits::Attempt], prices: &PriceTable) -> f64 {
+    attempts
+        .iter()
+        .map(|attempt| prices.attempt_cost_usd(attempt))
+        .sum()
+}
+
+fn record_case_failure(result: &mut CandidateResult, case_id: &str, error: String) {
+    result.outcomes.push(CaseOutcome {
+        case_id: case_id.into(),
+        error_codes: vec![error],
+        ..Default::default()
+    });
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Candidate {
     pub id: String,
@@ -48,7 +76,7 @@ pub struct CandidateResult {
     /// Mean over cases of the share of plan criteria that passed (0 for an undelivered plan).
     pub score: f64,
     pub per_criterion: BTreeMap<String, f64>,
-    /// Cost of attempts with measured usage; unmeasured attempts are counted separately below.
+    /// Cost of attempts, with unmeasured attempts priced at their worst-case envelope.
     pub total_cost_usd: f64,
     /// Attempts whose provider usage was unavailable.
     pub unknown_usage_attempts: usize,
@@ -353,7 +381,7 @@ pub async fn run(args: &[String]) -> Result<()> {
         );
     }
     let prices = PriceTable::load();
-    let efforts: Vec<&str> = efforts.split(',').collect();
+    let efforts = parse_efforts(&efforts)?;
     // One probe decides whether the judge can run at all; a blocker is recorded, never hidden.
     let (judge, judge_blocker) = match Judge::from_env("glm-5.3-flash") {
         Ok(judge) => match judge.probe().await {
@@ -452,29 +480,37 @@ async fn run_candidate(
         let live = match live {
             Ok(live) => live,
             // A provider outage (402, 401) is not a low score: the candidate is untested.
-            Err(err) if result.delivered == 0 && result.total_cost_usd == 0.0 => return Err(err),
             Err(err) => {
-                result.outcomes.push(CaseOutcome {
-                    case_id: case["id"].as_str().unwrap_or_default().into(),
-                    error_codes: vec![short(&err)],
-                    ..Default::default()
-                });
+                record_case_failure(
+                    &mut result,
+                    case["id"].as_str().unwrap_or_default(),
+                    short(&err),
+                );
                 continue;
             }
         };
         // Unknown-usage attempts retain their actual classified failure kind for reporting.
-        result.total_cost_usd += live
-            .attempts
-            .iter()
-            .filter(|a| !a.usage_unavailable)
-            .map(|a| prices.attempt_cost_usd(a))
-            .sum::<f64>();
+        result.total_cost_usd += priced_attempt_cost(&live.attempts, prices);
         let kinds = unmeasured_by_kind(&live.attempts);
         result.unknown_usage_attempts += kinds.values().sum::<usize>();
         for (kind, count) in kinds {
             *result.unmeasured_by_kind.entry(kind).or_default() += count;
         }
-        let output: Value = serde_json::from_str(&live.text)?;
+        let output: Value = match serde_json::from_str(&live.text) {
+            Ok(output) => output,
+            Err(err) => {
+                record_case_failure(
+                    &mut result,
+                    case["id"].as_str().unwrap_or_default(),
+                    format!("malformed_output: {}", err),
+                );
+                if let Some(outcome) = result.outcomes.last_mut() {
+                    outcome.output_tokens = live.attempts.iter().map(|a| a.output_tokens).sum();
+                    outcome.latency_ms = live.attempts.iter().map(|a| a.latency_ms).sum();
+                }
+                continue;
+            }
+        };
         let delivered = output["delivered"] == true && output["adhered"] == true;
         result.outcomes.push(CaseOutcome {
             case_id: case["id"].as_str().unwrap_or_default().into(),
@@ -492,16 +528,28 @@ async fn run_candidate(
         }
         result.delivered += 1;
         let mut case_passes = 0.0;
+        let mut case_criteria = Vec::new();
         if let Some(judge) = judge {
             let text = plan_text(&output["plans"]);
             for criterion in CRITERIA {
-                let verdict = judge
+                let verdict = match judge
                     .verdict(&prompt(criterion, &case["input"], &text), &text, prices)
-                    .await?;
+                    .await
+                {
+                    Ok(verdict) => verdict,
+                    Err(err) => {
+                        if let Some(outcome) = result.outcomes.last_mut() {
+                            outcome.error_codes.push(short(&err));
+                        }
+                        case_passes = 0.0;
+                        case_criteria.clear();
+                        break;
+                    }
+                };
                 result.judge_cost_usd += verdict.cost_usd;
                 if verdict.passed {
                     case_passes += 1.0;
-                    *passes.entry(criterion.into()).or_default() += 1.0;
+                    case_criteria.push(criterion);
                 }
             }
         } else {
@@ -511,6 +559,9 @@ async fn run_candidate(
                     *passes.entry(criterion).or_default() += 1.0;
                 }
             }
+        }
+        for criterion in case_criteria {
+            *passes.entry(criterion.into()).or_default() += 1.0;
         }
         result.score += case_passes / CRITERIA.len() as f64;
     }
@@ -526,6 +577,12 @@ async fn run_candidate(
         .iter()
         .map(|c| ((*c).to_string(), passes.get(*c).copied().unwrap_or(0.0) / n))
         .collect();
+    if result.delivered == 0 {
+        result.untested = result
+            .outcomes
+            .iter()
+            .find_map(|outcome| outcome.error_codes.first().cloned());
+    }
     Ok(result)
 }
 
@@ -624,6 +681,42 @@ mod tests {
         assert_eq!(kinds.get("provider_failure"), Some(&1));
         assert_eq!(kinds.get("timeout"), Some(&1));
         assert!(!kinds.contains_key("invalid_schema"));
+    }
+
+    #[test]
+    fn unknown_usage_attempts_are_included_at_their_worst_case_price() {
+        let prices = PriceTable::load();
+        let attempt = engine_core::credits::Attempt {
+            model: "glm-5.3-flash".into(),
+            usage_unavailable: true,
+            worst_case_nanos: 123_456,
+            ..Default::default()
+        };
+        assert_eq!(priced_attempt_cost(&[attempt], &prices), 0.000123456);
+    }
+
+    #[test]
+    fn a_case_failure_preserves_successful_candidate_results() {
+        let mut result = result("candidate", 0.75, 0.03);
+        result.outcomes.push(CaseOutcome {
+            case_id: "good-case".into(),
+            delivered: true,
+            ..Default::default()
+        });
+        record_case_failure(&mut result, "bad-case", "provider_failure".into());
+        assert_eq!(result.delivered, 10);
+        assert_eq!(result.score, 0.75);
+        assert_eq!(result.outcomes.len(), 2);
+        assert!(result.outcomes[0].delivered);
+        assert_eq!(result.outcomes[1].error_codes, ["provider_failure"]);
+    }
+
+    #[test]
+    fn efforts_reject_duplicates_unknown_values_and_empty_items() {
+        assert_eq!(parse_efforts("low,high").unwrap(), vec!["low", "high"]);
+        for invalid in ["low,low", "low,nope", "low,", ""] {
+            assert!(parse_efforts(invalid).is_err(), "accepted {invalid:?}");
+        }
     }
 
     #[test]
