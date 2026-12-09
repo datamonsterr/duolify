@@ -345,7 +345,7 @@ for (const mobile of [false, true]) {
 
       const discardBtn = page.getByRole("button", { name: "Discard" });
       await discardBtn.click();
-      expect(discardCalled).toBe(true);
+      await expect.poll(() => discardCalled).toBe(true);
       await expect(
         page.getByRole("heading", { name: "Proposed changes" }),
       ).toHaveCount(0);
