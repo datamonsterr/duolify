@@ -52,7 +52,7 @@
     "src/features/notes/NoteAnchorLine.tsx": 5,
     "src/features/notes/NotesPage.tsx": 58,
     "src/features/notes/QuickNotePanel.tsx": 18,
-    "src/features/pricing/PricingView.tsx": 68,
+    "src/features/pricing/PricingView.tsx": 66,
     "src/features/pricing/QuotePanel.tsx": 37,
     "src/features/sharing/ArchivedLessons.tsx": 5,
     "src/features/sharing/BirthDatePrompt.tsx": 10,
