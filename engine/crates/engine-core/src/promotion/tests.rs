@@ -835,9 +835,11 @@ fn complete_unique_coverage_of_the_pinned_cases_is_accepted() {
 fn a_duplicate_case_id_is_rejected() {
     // A case result recorded twice, with aggregates that agree with the duplicate.
     let mut r = report();
+    let course_preview_cases = total(&r, "course_preview");
     let dup = r["results"][0].clone();
     r["results"].as_array_mut().unwrap().push(dup);
-    r["task_reports"]["course_preview"] = task_report(2, 2);
+    r["task_reports"]["course_preview"] =
+        task_report(course_preview_cases + 1, course_preview_cases + 1);
     r["dataset_cases"] = json!(247);
     let why = verify(&r).unwrap_err();
     assert!(
