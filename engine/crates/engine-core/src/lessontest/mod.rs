@@ -746,13 +746,216 @@ pub(crate) fn decode_html_entities(s: &str, allow_angle_brackets: bool) -> Strin
     out
 }
 
+fn find_tag_end(bytes: &[u8], start: usize) -> Option<(usize, bool)> {
+    let mut quote: Option<u8> = None;
+    let mut last_non_ws = None;
+    let mut idx = start;
+    while idx < bytes.len() {
+        let b = bytes[idx];
+        match quote {
+            Some(q) if b == q => {
+                quote = None;
+                last_non_ws = Some(b);
+            }
+            Some(_) => {}
+            None if b == b'"' || b == b'\'' => {
+                quote = Some(b);
+                last_non_ws = Some(b);
+            }
+            None if b == b'>' => {
+                return Some((idx + 1, last_non_ws == Some(b'/')));
+            }
+            None => {
+                if !b.is_ascii_whitespace() {
+                    last_non_ws = Some(b);
+                }
+            }
+        }
+        idx += 1;
+    }
+    None
+}
+
+fn find_raw_text_end(html: &str, start: usize, tag_name: &str) -> usize {
+    let bytes = html.as_bytes();
+    let needle_len = tag_name.len();
+    let mut idx = start;
+    while idx + 2 + needle_len < bytes.len() {
+        if bytes[idx] == b'<'
+            && bytes[idx + 1] == b'/'
+            && bytes[idx + 2..idx + 2 + needle_len].eq_ignore_ascii_case(tag_name.as_bytes())
+        {
+            let after = bytes[idx + 2 + needle_len];
+            if after == b'>' || after == b'/' || after.is_ascii_whitespace() {
+                if let Some(gt) = bytes[idx + 2 + needle_len..]
+                    .iter()
+                    .position(|&b| b == b'>')
+                {
+                    return idx + 2 + needle_len + gt + 1;
+                }
+                return html.len();
+            }
+        }
+        idx += 1;
+    }
+    html.len()
+}
+
+fn parse_tag_name(after_open: &str) -> &str {
+    let end = after_open
+        .bytes()
+        .position(|b| !(b.is_ascii_alphanumeric() || b == b'-' || b == b':'))
+        .unwrap_or(after_open.len());
+    &after_open[..end]
+}
+
+fn skip_tag_kind(name: &str) -> Option<&'static str> {
+    if name.eq_ignore_ascii_case("code") {
+        Some("code")
+    } else if name.eq_ignore_ascii_case("pre") {
+        Some("pre")
+    } else if name.eq_ignore_ascii_case("script") {
+        Some("script")
+    } else if name.eq_ignore_ascii_case("style") {
+        Some("style")
+    } else {
+        None
+    }
+}
+
+fn replace_fetch_in_segment(text: &str, out: &mut String) {
+    static RE: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
+        Regex::new(r"(?i)\b(?:fetch|fetches|fetched|fetching)\b").unwrap()
+    });
+    let mut last = 0;
+    for m in RE.find_iter(text) {
+        out.push_str(&text[last..m.start()]);
+        let matched = m.as_str();
+        let (lower, title, upper) = match matched.to_ascii_lowercase().as_str() {
+            "fetch" => ("get", "Get", "GET"),
+            "fetches" => ("gets", "Gets", "GETS"),
+            "fetched" => ("got", "Got", "GOT"),
+            "fetching" => ("getting", "Getting", "GETTING"),
+            _ => {
+                out.push_str(matched);
+                last = m.end();
+                continue;
+            }
+        };
+        let replacement = if matched.bytes().all(|b| b.is_ascii_uppercase()) {
+            upper
+        } else if matched
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_uppercase)
+            && matched[1..].bytes().all(|b| b.is_ascii_lowercase())
+        {
+            title
+        } else {
+            lower
+        };
+        out.push_str(replacement);
+        last = m.end();
+    }
+    out.push_str(&text[last..]);
+}
+
+/// Rewrites whole-word `fetch` forms (`fetch`/`fetches`/`fetched`/`fetching`) to `get`/`gets`/`got`/`getting`
+/// in slide HTML text nodes only, preserving tags (including quoted `>`), comments, and content
+/// inside `<code>`, `<pre>`, `<script>`, and `<style>` elements (tracking nesting).
+fn rewrite_fetch_in_html(html: &str) -> String {
+    if !html
+        .as_bytes()
+        .windows(5)
+        .any(|w| w.eq_ignore_ascii_case(b"fetch"))
+    {
+        return html.to_owned();
+    }
+    let bytes = html.as_bytes();
+    let mut out = String::with_capacity(html.len());
+    let mut skip_stack: Vec<&'static str> = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'<' {
+            match bytes.get(i + 1) {
+                Some(b'!') => {
+                    let end = if html[i..].starts_with("<!--") {
+                        html[i + 4..]
+                            .find("-->")
+                            .map_or(html.len(), |p| i + 4 + p + 3)
+                    } else {
+                        find_tag_end(bytes, i + 2).map_or(html.len(), |(e, _)| e)
+                    };
+                    out.push_str(&html[i..end]);
+                    i = end;
+                    continue;
+                }
+                Some(b'/') => {
+                    let end = find_tag_end(bytes, i + 2).map_or(html.len(), |(e, _)| e);
+                    let name = parse_tag_name(&html[i + 2..end]);
+                    if let Some(tag) = skip_tag_kind(name)
+                        && let Some(pos) = skip_stack.iter().rposition(|t| *t == tag)
+                    {
+                        skip_stack.truncate(pos);
+                    }
+                    out.push_str(&html[i..end]);
+                    i = end;
+                    continue;
+                }
+                Some(b) if b.is_ascii_alphabetic() => {
+                    let Some((end, self_closing)) = find_tag_end(bytes, i + 1) else {
+                        out.push_str(&html[i..]);
+                        break;
+                    };
+                    let name = parse_tag_name(&html[i + 1..end]);
+                    out.push_str(&html[i..end]);
+                    i = end;
+                    if !self_closing {
+                        if name.eq_ignore_ascii_case("script") || name.eq_ignore_ascii_case("style")
+                        {
+                            let raw_end = find_raw_text_end(html, i, name);
+                            out.push_str(&html[i..raw_end]);
+                            i = raw_end;
+                        } else if let Some(tag) = skip_tag_kind(name) {
+                            skip_stack.push(tag);
+                        }
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        let mut j = if bytes[i] == b'<' { i + 1 } else { i };
+        while j < bytes.len() {
+            if bytes[j] == b'<'
+                && bytes
+                    .get(j + 1)
+                    .is_some_and(|b| b.is_ascii_alphabetic() || *b == b'/' || *b == b'!')
+            {
+                break;
+            }
+            j += 1;
+        }
+        let segment = &html[i..j];
+        if skip_stack.is_empty() {
+            replace_fetch_in_segment(segment, &mut out);
+        } else {
+            out.push_str(segment);
+        }
+        i = j;
+    }
+    out
+}
+
 /// Deterministic fix-up before acceptance: each slide's `duration_ms` is raised to 400 ms per
 /// narration word (at most the 60 s slide maximum); unambiguous HTML entities in `slide.html` are
-/// decoded to characters; timeline steps whose `target` is not an element id in the slide are
-/// dropped; a variant whose choices repeat its source question in the same order is
-/// rotated with `reorder_choices` (the same rule the retry pool uses when it is exhausted), so the
-/// correct text and answer stay identical; a variant whose choices are a reordering of the source
-/// choices gets `answer_index` pointing at the source's correct text.
+/// decoded to characters; whole-word `fetch`/`fetches`/`fetched`/`fetching` in `slide.html` text
+/// nodes (outside tags, comments, and `<code>`/`<pre>`/`<script>`/`<style>`) are rewritten to
+/// `get`/`gets`/`got`/`getting` preserving case shape; timeline steps whose `target` is not an
+/// element id in the slide are dropped; a variant whose choices repeat its source question in the
+/// same order is rotated with `reorder_choices` (the same rule the retry pool uses when it is
+/// exhausted), so the correct text and answer stay identical; a variant whose choices are a
+/// reordering of the source choices gets `answer_index` pointing at the source's correct text.
 /// Everything else is left for `validate_lesson`; `None` means nothing changed.
 pub fn prepare_lesson(text: &str) -> Option<String> {
     let mut v: serde_json::Value = serde_json::from_str(text).ok()?;
@@ -778,8 +981,9 @@ pub fn prepare_lesson(text: &str) -> Option<String> {
     for slide in slides.into_iter().flatten() {
         if let Some(html) = slide.get("html").and_then(serde_json::Value::as_str) {
             let decoded = decode_html_entities(html, true);
-            if decoded != html {
-                slide["html"] = serde_json::Value::String(decoded);
+            let rewritten = rewrite_fetch_in_html(&decoded);
+            if rewritten != html {
+                slide["html"] = serde_json::Value::String(rewritten);
                 changed = true;
             }
         }

@@ -765,3 +765,92 @@ fn lesson_prompt_bans_the_word_fetch_before_the_first_attempt() {
     assert!(lesson_rules().contains("never the word fetch"));
     assert!(crate::slide::dangerous_match("<p>the browser fetch step</p>").is_some());
 }
+
+#[test]
+fn prepare_lesson_rewrites_fetch_forms_in_slide_text_only() {
+    use serde_json::json;
+
+    let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot": "top", "role": "title", "description": "HTTP Caching", "start_ms": 0, "end_ms": 0}
+    ])))
+    .unwrap();
+    let html = r#"<div id="root"><h1 data-slot="top">HTTP Caching</h1><p>Fetching: The browser will Fetch the page, then fetches and fetched while fetching. Also FETCH, a &lt; 3, Browser -&gt; Cache.</p></div>"#;
+    lesson["slides"][0]["html"] = json!(html);
+
+    let raw = lesson.to_string();
+    assert!(crate::slide::dangerous_match(html).is_some());
+    assert!(check_generated(&raw, &[], "").is_err());
+
+    let prepared = prepare_lesson(&raw).expect("prepare_lesson should rewrite fetch in text");
+    let fixed: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    let fixed_html = fixed["slides"][0]["html"].as_str().unwrap();
+
+    assert_eq!(
+        fixed_html,
+        r#"<div id="root"><h1 data-slot="top">HTTP Caching</h1><p>Getting: The browser will Get the page, then gets and got while getting. Also GET, a < 3, Browser -> Cache.</p></div>"#
+    );
+    assert_eq!(crate::slide::dangerous_match(fixed_html), None);
+    check_generated(&prepared, &[], "").unwrap();
+    assert!(prepare_lesson(&prepared).is_none());
+}
+
+#[test]
+fn prepare_lesson_leaves_fetch_in_tags_comments_and_code_pre_script_style_untouched() {
+    use serde_json::json;
+
+    let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot": "top", "role": "title", "description": "HTTP Caching", "start_ms": 0, "end_ms": 0}
+    ])))
+    .unwrap();
+    let html = concat!(
+        r#"<div id="root"><h1 data-slot="top">Caching</h1>"#,
+        r#"<p id="fetch-step" class="fetch" data-note="a > b fetch">fetch</p>"#,
+        r#"<code>fetch(url)</code>"#,
+        r#"<code><code>inner fetch</code> outer fetch</code>"#,
+        r#"<pre><code>fetch</code> still pre: fetch</pre>"#,
+        r#"<!-- fetch comment <code>fetch</code> -->"#,
+        r#"<script>if (a < b) { fetch("/x"); }</script>"#,
+        r#"<style>.x::before { content: "fetch"; }</style>"#,
+        r#"</div>"#,
+    );
+    lesson["slides"][0]["html"] = json!(html);
+
+    let prepared =
+        prepare_lesson(&lesson.to_string()).expect("prepare_lesson should rewrite p text node");
+    let fixed: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    let fixed_html = fixed["slides"][0]["html"].as_str().unwrap();
+
+    assert_eq!(
+        fixed_html,
+        concat!(
+            r#"<div id="root"><h1 data-slot="top">Caching</h1>"#,
+            r#"<p id="fetch-step" class="fetch" data-note="a > b fetch">get</p>"#,
+            r#"<code>fetch(url)</code>"#,
+            r#"<code><code>inner fetch</code> outer fetch</code>"#,
+            r#"<pre><code>fetch</code> still pre: fetch</pre>"#,
+            r#"<!-- fetch comment <code>fetch</code> -->"#,
+            r#"<script>if (a < b) { fetch("/x"); }</script>"#,
+            r#"<style>.x::before { content: "fetch"; }</style>"#,
+            r#"</div>"#,
+        )
+    );
+    assert!(crate::slide::dangerous_match(fixed_html).is_some());
+    assert!(prepare_lesson(&prepared).is_none());
+}
+
+#[test]
+fn prepare_lesson_does_not_rewrite_fetch_substrings() {
+    use serde_json::json;
+
+    let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot": "top", "role": "title", "description": "Caching", "start_ms": 0, "end_ms": 0}
+    ])))
+    .unwrap();
+    lesson["slides"][0]["html"] = json!(
+        r#"<div id="root"><h1 data-slot="top">Caching</h1><p>Use prefetch, a fetcher, or fetch_helper.</p></div>"#
+    );
+
+    let raw = lesson.to_string();
+    assert!(prepare_lesson(&raw).is_none());
+    check_generated(&raw, &[], "").unwrap();
+}
