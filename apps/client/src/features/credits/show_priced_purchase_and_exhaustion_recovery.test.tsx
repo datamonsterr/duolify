@@ -209,7 +209,7 @@ it("disables external purchase controls for native platforms", async () => {
   ).toBeDisabled();
   expect(
     screen.getByRole("button", { name: "Checkout unavailable" }),
-  ).toHaveAccessibleDescription(/Live sales require verified payment products/);
+  ).toHaveAccessibleDescription("Purchases aren’t available yet.");
   expect(
     screen.queryByRole("link", { name: /checkout/i }),
   ).not.toBeInTheDocument();

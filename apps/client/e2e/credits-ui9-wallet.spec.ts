@@ -4,6 +4,8 @@ import { apiBase } from "./servers";
 
 // E22 UI-9: wallet and shop in plain money language (N4 labels, Pricing details disclosure).
 const UUID = "6f138569-1c4e-4c58-9a1b-0d6f0b1a2c3d";
+const shopOperationalCopy =
+  /Permitted channel|illustrative preview|live payment channels|verified store billing is configured|no external checkout is offered|price catalogue only|billing verification|verified payment products|launch approval|preparing illustrative checkout/i;
 const wallet = {
   available: 226,
   check_in: 180,
@@ -200,6 +202,9 @@ test("E22 UI-9 shop: plain panel and expanded pricing details, exposure event, d
   await expect(details).toHaveCount(1);
   await expect(details).not.toHaveAttribute("open", "");
   await expectNoLeaks(page, request);
+  expect
+    .soft(await learnerText(page), "collapsed Shop copy")
+    .not.toMatch(shopOperationalCopy);
   await details.locator("summary").click();
   await expect(details).toHaveAttribute("open", "");
   const { version, effective_from } = await (
@@ -214,14 +219,51 @@ test("E22 UI-9 shop: plain panel and expanded pricing details, exposure event, d
       `Approved pricing · ${version} · Effective ${effective} (UTC)`,
     ),
   ).toBeVisible();
-  await expect(page.getByRole("main")).not.toContainText(
-    /Permitted channel|illustrative preview|live payment channels|verified store billing is configured|no external checkout is offered/i,
-  );
+  expect
+    .soft(await page.getByRole("main").innerText(), "expanded Shop copy")
+    .not.toMatch(shopOperationalCopy);
 
   const live = page.getByRole("button", { name: "Checkout unavailable" });
+  const preview = page.getByRole("button", { name: "Preview checkout" });
   await expect(live).toBeDisabled();
   await expect(live).toHaveAttribute("data-unavailable");
-  await expect(page.locator("#sale-requirements")).toBeVisible();
+  const availability = "Purchases aren’t available yet.";
+  await expect(page.getByText(availability, { exact: true })).toHaveCount(1);
+  await expect(
+    page.getByRole("status").filter({ hasText: availability }),
+  ).toBeVisible();
+  await expect(live).toHaveAccessibleDescription(availability);
+  await expect(preview).toHaveAccessibleDescription(availability);
+});
+
+test("E22 UI-9 Shop uses plain status while preview checkout is pending", async ({
+  page,
+}) => {
+  let finishCheckout!: () => void;
+  const checkoutPending = new Promise<void>((resolve) => {
+    finishCheckout = resolve;
+  });
+  await page.route("**/v1/credits/checkouts", async (route) => {
+    await checkoutPending;
+    await route.fulfill({ status: 503 });
+  });
+  await page.goto("/credits");
+  await page.getByRole("button", { name: "Shop" }).click();
+  await page.getByRole("radio", { name: "Try" }).check();
+  const preview = page.getByRole("button", { name: "Preview checkout" });
+  await expect(preview).toBeEnabled();
+  try {
+    await preview.click();
+    const busy = page.getByRole("status").filter({ hasText: /^Preparing/ });
+    await expect(busy).toBeVisible();
+    expect(await busy.innerText()).not.toMatch(shopOperationalCopy);
+    await expect(busy).toHaveText("Preparing checkout preview…");
+    await expect(preview).toBeDisabled();
+  } finally {
+    finishCheckout();
+  }
+  await expect(page.getByRole("alert")).toContainText("Checkout unavailable.");
+  await expect(preview).toBeEnabled();
 });
 
 test("E22 UI-9 each Shop offer group starts with closed pricing details", async ({

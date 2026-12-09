@@ -421,8 +421,13 @@ describe("wallet in plain money language", () => {
     expect(live).toBeDisabled();
     expect(live).toHaveAttribute("data-unavailable");
     expect(live).toHaveAttribute("aria-describedby", "sale-requirements");
-    expect(document.getElementById("sale-requirements")).toHaveTextContent(
-      "Live sales require verified payment products",
+    expect(document.getElementById("sale-requirements")).toHaveAttribute(
+      "role",
+      "status",
     );
+    expect(live).toHaveAccessibleDescription("Purchases aren’t available yet.");
+    expect(
+      screen.getByRole("button", { name: "Preview checkout" }),
+    ).toHaveAccessibleDescription("Purchases aren’t available yet.");
   });
 });

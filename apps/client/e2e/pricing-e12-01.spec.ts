@@ -60,7 +60,7 @@ for (const width of [1280, 390, 320]) {
     await expect(unavailable).toHaveCSS("border-top-style", "dashed");
     await expect(unavailable).not.toHaveCSS("border-top-width", "0px");
     await expect(unavailable).toHaveAccessibleDescription(
-      /Live sales require verified payment products and launch approval/,
+      "Purchases aren’t available yet.",
     );
     await page.getByRole("button", { name: "Costs" }).click();
     await expect(page.getByText("190 credits", { exact: true })).toBeVisible();
