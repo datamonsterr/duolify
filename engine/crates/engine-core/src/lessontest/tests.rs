@@ -81,8 +81,8 @@ fn request_lesson_length_reaches_the_prompt_targets() {
     let context = lesson_context(&value, Some(request_lesson_length("long"))).to_string();
     assert!(context.contains(r#""lesson_length":"long""#));
     let prompt = lesson_prompt(&context);
-    assert!(prompt.contains("short 3 slides, 2 questions"));
-    assert!(prompt.contains("long 8 slides, 5 questions"));
+    assert!(prompt.contains("short 3 slides/2 questions"));
+    assert!(prompt.contains("long 8 slides/5 questions"));
     assert!(prompt.contains(r#""lesson_length":"long""#));
 }
 
