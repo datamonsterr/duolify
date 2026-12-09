@@ -369,6 +369,31 @@ export function trackControl(controlId: CourseControl, courseId?: string) {
   }
 }
 
+/** Lesson length and Credit estimate: closed length and surface enums, Credits and ids only. */
+export function trackLessonEstimateShown(properties: {
+  course_id?: string;
+  lesson_length: "short" | "medium" | "long";
+  credits: number;
+  surface: "preview" | "outline_confirm" | "course_settings";
+}) {
+  if (!identity || identity.optedOut || !uuid.test(identity.learnerId)) return;
+  try {
+    if (posthog.has_opted_out_capturing()) return;
+    posthog.capture("lesson_estimate_shown", {
+      distinct_id: identity.learnerId,
+      platform: identity.platform,
+      app_version: identity.appVersion ?? appVersion,
+      source: "client",
+      ...(properties.course_id ? { course_id: properties.course_id } : {}),
+      lesson_length: properties.lesson_length,
+      credits: properties.credits,
+      surface: properties.surface,
+    });
+  } catch {
+    // Analytics is derived data; it never blocks the estimate.
+  }
+}
+
 // Example courses catalogue: openspec/changes/example-courses. Closed enum only, no course text.
 export function trackExampleCoursesViewed(
   surface: "courses" | "learn_empty" | "onboarding",

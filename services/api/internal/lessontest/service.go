@@ -22,6 +22,7 @@ import (
 	"github.com/datamonsterr/duolify/services/api/internal/credits"
 	"github.com/datamonsterr/duolify/services/api/internal/gamification"
 	"github.com/datamonsterr/duolify/services/api/internal/player"
+	"github.com/datamonsterr/duolify/services/api/internal/pricing"
 	"github.com/datamonsterr/duolify/services/api/internal/steering"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -59,7 +60,9 @@ type Options struct {
 	SessionTTL          time.Duration
 	// ReviewQuestionsDisabled is the REVIEW_QUESTIONS_ENABLED=false kill switch; the zero value keeps review on.
 	ReviewQuestionsDisabled bool
-	Now                     func() time.Time
+	// LessonLengthDisabled defaults legacy unbound jobs to medium; length-bound queued jobs keep their terms.
+	LessonLengthDisabled bool
+	Now                  func() time.Time
 }
 
 // Service manages lesson generation, player delivery, and gated testing.
@@ -526,6 +529,46 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 	}
 
 	if state == "queued" {
+		quoted, quoteErr := pricing.ReadQuote(ctx, s.opts.Pool, owner, quoteID)
+		if quoteErr != nil {
+			if errors.Is(quoteErr, pgx.ErrNoRows) || pricing.IsInvalidQuote(quoteErr) {
+				return fail("quote_unavailable", fmt.Errorf("lesson quote: %w", quoteErr))
+			}
+			return fmt.Errorf("lesson quote: %w", quoteErr)
+		}
+		if quoted.Action != "lesson_content" {
+			return fail("quote_unavailable", errors.New("generation quote is not lesson_content"))
+		}
+		lessonLength := quoted.Input.LessonLength
+		if lessonLength != "" {
+			if !pricing.ValidLessonLength(lessonLength) {
+				return fail("quote_price_mismatch", errors.New("lesson quote has an invalid bound length"))
+			}
+		} else {
+			if err = s.opts.Pool.QueryRow(ctx, `SELECT lesson_length FROM courses WHERE id=$1::uuid`, courseID).Scan(&lessonLength); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return fail("quote_unavailable", fmt.Errorf("course lesson length: %w", err))
+				}
+				return fmt.Errorf("course lesson length: %w", err)
+			}
+			if s.opts.LessonLengthDisabled {
+				lessonLength = "medium"
+			}
+			var rawConfig []byte
+			if err = s.opts.Pool.QueryRow(ctx, `SELECT config FROM pricing_versions WHERE version=$1`, quoted.PricingVersion).Scan(&rawConfig); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return fail("quote_unavailable", fmt.Errorf("lesson quote pricing version: %w", err))
+				}
+				return fmt.Errorf("lesson quote pricing version: %w", err)
+			}
+			quoteConfig, parseErr := pricing.Parse(rawConfig)
+			if parseErr != nil {
+				return fail("quote_unavailable", fmt.Errorf("lesson quote pricing config: %w", parseErr))
+			}
+			if !pricing.QuoteCoversLessonLength(quoteConfig, quoted, lessonLength) {
+				return fail("quote_price_mismatch", errors.New("legacy lesson quote no longer covers the effective lesson length"))
+			}
+		}
 		job, e := s.opts.Financial.ReserveAction(ctx, owner, quoteID, "lesson_content")
 		if e != nil || job.State != "reserved" {
 			return fail("insufficient_credits", fmt.Errorf("reserve credits failed: %w", e))
@@ -542,7 +585,6 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 		if e = s.opts.Financial.Claim(ctx, owner, reservation); e != nil {
 			return fail("claim_error", fmt.Errorf("claim error: %w", e))
 		}
-
 		var authoredID, title, goal string
 		var pos int
 		var planJSON []byte
@@ -666,7 +708,8 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 		}
 
 		req := &enginev1.GenerateLessonRequest{
-			Outline: outline,
+			LessonLength: lessonLength,
+			Outline:      outline,
 			Lesson: &enginev1.LessonRef{
 				LessonId: authoredID,
 				Title:    title,

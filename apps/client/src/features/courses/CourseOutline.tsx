@@ -1,3 +1,5 @@
+import { LessonEstimateChip } from "./LessonEstimateChip";
+import type { LessonLength } from "./lessonLength";
 import { useEffect, useState } from "react";
 import { Button } from "../design/Button";
 import { OutlineChat } from "./OutlineChat";
@@ -21,6 +23,7 @@ import {
 
 export function CourseOutline({
   briefRevision,
+  lessonLength,
   initialValue,
   initialDraft,
   onBack,
@@ -29,6 +32,8 @@ export function CourseOutline({
   service = outlineApi,
 }: {
   briefRevision: string;
+  /** The brief's lesson length, for the Credit estimate shown before confirming. */
+  lessonLength?: LessonLength;
   initialValue: Outline;
   initialDraft?: OutlineDraft;
   onBack: () => void;
@@ -225,6 +230,10 @@ export function CourseOutline({
               >
                 Confirm outline
               </Button>
+              <LessonEstimateChip
+                lessonLength={lessonLength ?? "medium"}
+                surface="outline_confirm"
+              />
               <Button variant="quiet" onClick={onBack}>
                 Back to preview
               </Button>

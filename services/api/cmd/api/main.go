@@ -185,7 +185,7 @@ func run(ctx context.Context, args []string) (result error) {
 		enableInputGuard(backend, events, logger)
 		// Error-level signal for quoted actions the engine would refuse (route mismatch).
 		go pricing.CheckActiveRoutes(ctx, db.Pool, logger, backend.Providers)
-		outlineService := courses.New(courses.Options{Pool: db.Pool, OutlineEngine: backend, Financial: creditService, Events: events})
+		outlineService := courses.New(courses.Options{Pool: db.Pool, OutlineEngine: backend, Financial: creditService, Events: events, LessonLengthDisabled: !cfg.LessonLengthEnabled})
 		go outlineService.Maintain(ctx, logger)
 		redis, err := cache.New(cfg.RedisURL)
 		if err != nil {
@@ -220,7 +220,7 @@ func run(ctx context.Context, args []string) (result error) {
 		}
 		queues = append(queues, notesQueue)
 		if cfg.LessonTestTracerEnabled {
-			lessonService := lessontest.New(lessontest.Options{Pool: db.Pool, Engine: backend, Financial: creditService, Events: events, Casts: characters.NewService(db.Pool, nil, events), Objects: player.NewS3(os.Getenv), AssetOrigin: os.Getenv("LESSON_ASSET_ORIGIN"), ReviewQuestionsDisabled: !cfg.ReviewQuestionsEnabled})
+			lessonService := lessontest.New(lessontest.Options{Pool: db.Pool, Engine: backend, Financial: creditService, Events: events, Casts: characters.NewService(db.Pool, nil, events), Objects: player.NewS3(os.Getenv), AssetOrigin: os.Getenv("LESSON_ASSET_ORIGIN"), ReviewQuestionsDisabled: !cfg.ReviewQuestionsEnabled, LessonLengthDisabled: !cfg.LessonLengthEnabled})
 			lessonQueue, err := lessonService.LessonQueue(logger)
 			if err != nil {
 				return err
@@ -388,6 +388,7 @@ func run(ctx context.Context, args []string) (result error) {
 			MaxVariantsPerTest:      cfg.LessonTestMaxVariantsPerTest,
 			SessionTTL:              cfg.LessonTestSessionTTL,
 			ReviewQuestionsDisabled: !cfg.ReviewQuestionsEnabled,
+			LessonLengthDisabled:    !cfg.LessonLengthEnabled,
 		})
 		lessonHandler = lessonPreparer
 	}
@@ -403,11 +404,11 @@ func run(ctx context.Context, args []string) (result error) {
 		narrationRecovery = recovery
 		narrationVoices = recovery.HTTP()
 	}
-	quotesService := pricing.NewQuotes(db.Pool).WithEvents(events)
+	quotesService := pricing.NewQuotes(db.Pool).WithEvents(events).WithLessonLengthEnabled(cfg.LessonLengthEnabled)
 	quotesService.SetEnvironment(os.Getenv("DUOLIFY_ENV"))
 	quotesService.SetOwnerID(os.Getenv("PRICING_OWNER_ID"))
 
-	courseService := courses.New(courses.Options{Pool: db.Pool, Objects: player.NewS3(os.Getenv), Engine: backend, ProposalEngine: backend, OutlineEngine: backend, Financial: creditService, Pricing: runtimePricing, Events: events, Environment: os.Getenv("DUOLIFY_ENV"), LiveApproved: os.Getenv("COURSE_BRIEF_CHAT_LIVE_APPROVED") == "true"})
+	courseService := courses.New(courses.Options{Pool: db.Pool, Objects: player.NewS3(os.Getenv), Engine: backend, ProposalEngine: backend, OutlineEngine: backend, Financial: creditService, Pricing: runtimePricing, Events: events, Environment: os.Getenv("DUOLIFY_ENV"), LiveApproved: os.Getenv("COURSE_BRIEF_CHAT_LIVE_APPROVED") == "true", LessonLengthDisabled: !cfg.LessonLengthEnabled})
 	// Publishing needs an 18+ account (ADR 0012); no age data exists yet, so it fails closed.
 	lessonObjects := player.NewS3(os.Getenv)
 	sharingService := sharing.NewService(db.Pool, events, sharing.ConfigFromEnv(os.Getenv)).WithObjects(lessonObjects, os.Getenv("LESSON_ASSET_ORIGIN")).
@@ -482,6 +483,7 @@ func run(ctx context.Context, args []string) (result error) {
 		LessonTestTracerEnabled: cfg.LessonTestTracerEnabled,
 		RetentionReviewEnabled:  cfg.RetentionReviewEnabled,
 		ConfidenceTapEnabled:    cfg.ConfidenceTapEnabled,
+		LessonLengthDisabled:    !cfg.LessonLengthEnabled,
 		LessonTest:              lessonHandler,
 		Review:                  reviewHandler,
 		Postgres:                db.Ping,

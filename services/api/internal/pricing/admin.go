@@ -1238,6 +1238,9 @@ func adverseValue(old, next any, path string, removed map[string]bool) bool {
 		if strings.Contains(path, "actions.") && strings.HasSuffix(path, ".credits") {
 			return newNumber > oldNumber
 		}
+		if strings.HasPrefix(path, "lesson_content_by_length.") {
+			return newNumber > oldNumber
+		}
 		lowerIsAdverse := strings.Contains(path, "daily_free") || ((strings.Contains(path, "packs") || strings.Contains(path, "plans")) && strings.Contains(path, "credits")) || strings.Contains(path, "concurr") || strings.Contains(path, "limit") || strings.Contains(path, "max_") || strings.Contains(path, "eligible")
 		if strings.Contains(path, "amount_minor") || strings.Contains(path, "price") {
 			return newNumber > oldNumber

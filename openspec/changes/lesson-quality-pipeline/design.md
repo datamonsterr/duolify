@@ -72,3 +72,5 @@ The source list came from a research pass that did not open the primary papers, 
 ## 5. Rollout
 
 Each piece ships behind a flag: `course_plan`, `outline_clarify`, `lesson_length`, `review_questions`. The plan and teaching core ship together after the eval gate passes on the live golden set.
+
+When `LESSON_LENGTH_ENABLED=false`, new Courses, lesson estimates and lesson-content quotes/prepares use `medium`; existing Course rows are not rewritten. Accepted quotes that bind a length keep those terms when prepared and in queued generation jobs. A legacy quote without a bound length is checked against the effective Course length again before the worker calls the Engine; if its quoted price no longer covers that length, generation fails before reserving Credits. New Course copies default to `medium`; copying the source Course's length is outside LQ-3. Older app builds that create a course-less quote while per-length prices differ can receive `409 stale quote` when preparing a Lesson for a Course with another effective length.

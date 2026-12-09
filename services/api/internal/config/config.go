@@ -29,6 +29,7 @@ type Config struct {
 	RetentionReviewEnabled        bool
 	ConfidenceTapEnabled          bool
 	InteractionCardsEnabled       bool
+	LessonLengthEnabled           bool
 	ChatEdgeEnabled               bool
 	EdgeServiceSecret             string
 	LessonTestMinGap              int
@@ -60,6 +61,8 @@ func Load(getenv func(string) string) (Config, error) {
 		// KR-3 release flags are off until explicitly enabled.
 		RetentionReviewEnabled: false,
 		ConfidenceTapEnabled:   false,
+		// Rollout flag: false defaults new Courses, quotes, estimates and prepares to medium.
+		LessonLengthEnabled: true,
 	}
 	if value := getenv("LESSON_TEST_MIN_GAP"); value != "" {
 		if val, err := strconv.Atoi(value); err == nil && val > 0 {
@@ -132,6 +135,13 @@ func Load(getenv func(string) string) (Config, error) {
 		cfg.InteractionCardsEnabled, err = strconv.ParseBool(value)
 		if err != nil {
 			return Config{}, fmt.Errorf("INTERACTION_CARDS_ENABLED is invalid")
+		}
+	}
+	if value := getenv("LESSON_LENGTH_ENABLED"); value != "" {
+		var err error
+		cfg.LessonLengthEnabled, err = strconv.ParseBool(value)
+		if err != nil {
+			return Config{}, fmt.Errorf("LESSON_LENGTH_ENABLED is invalid")
 		}
 	}
 	if value := getenv("CHAT_EDGE_ENABLED"); value != "" {

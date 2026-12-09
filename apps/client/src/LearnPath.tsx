@@ -274,6 +274,7 @@ export function LearnPath({ courseId }: { courseId: string }) {
               <CloseButton onClick={() => setQuotingId(null)} />
             </div>
             <QuotePanel
+              courseId={courseId}
               consent={{
                 onAccepted: (quote) =>
                   void prepareWithQuote(quotingId, quote.id),

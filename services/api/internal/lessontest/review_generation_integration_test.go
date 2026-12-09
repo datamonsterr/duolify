@@ -38,6 +38,7 @@ type reviewFixture struct {
 	db                           *store.Store
 	engine                       *mockLessonEngine
 	service                      *lessontest.Service
+	serviceOptions               lessontest.Options
 	owner, lesson, course, token string
 	login                        func(string) string
 	call                         func(string, string, any, string) (int, map[string]any, string)
@@ -54,6 +55,14 @@ func newReviewFixtureWithEvents(t *testing.T, events analytics.Events) *reviewFi
 }
 
 func newReviewFixtureWithOptions(t *testing.T, events analytics.Events, tweak func(*lessontest.Options)) *reviewFixture {
+	return newReviewFixtureWithRollout(t, events, tweak, false)
+}
+
+func newReviewFixtureWithLessonLengthDisabled(t *testing.T, disabled bool) *reviewFixture {
+	return newReviewFixtureWithRollout(t, nil, nil, disabled)
+}
+
+func newReviewFixtureWithRollout(t *testing.T, events analytics.Events, tweak func(*lessontest.Options), lessonLengthDisabled bool) *reviewFixture {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	t.Cleanup(cancel)
@@ -161,12 +170,13 @@ func newReviewFixtureWithOptions(t *testing.T, events analytics.Events, tweak fu
 		},
 	}
 
-	coursesService := courses.New(courses.Options{Pool: db.Pool, Financial: financial})
+	coursesService := courses.New(courses.Options{Pool: db.Pool, Financial: financial, LessonLengthDisabled: lessonLengthDisabled})
 	lessonOpts := lessontest.Options{Objects: new(playerfixture.MemoryObjects), AssetOrigin: playerfixture.AssetOrigin,
-		Pool:      db.Pool,
-		Engine:    mockEngine,
-		Financial: financial,
-		Events:    events,
+		Pool:                 db.Pool,
+		Engine:               mockEngine,
+		Financial:            financial,
+		Events:               events,
+		LessonLengthDisabled: lessonLengthDisabled,
 	}
 	if tweak != nil {
 		tweak(&lessonOpts)
@@ -182,10 +192,11 @@ func newReviewFixtureWithOptions(t *testing.T, events analytics.Events, tweak fu
 	deps := httpapi.Dependencies{
 		Steering:                steering.New(steering.Options{Pool: db.Pool, Engine: steeringScreen{}}),
 		Accounts:                auth,
-		Quotes:                  pricing.NewQuotes(db.Pool),
+		Quotes:                  pricing.NewQuotes(db.Pool).WithLessonLengthEnabled(!lessonLengthDisabled),
 		CourseBrief:             coursesService,
 		Credits:                 financial,
 		LessonTestTracerEnabled: true,
+		LessonLengthDisabled:    lessonLengthDisabled,
 	}
 	server := httptest.NewServer(httpapi.NewWithLessonTest(deps, lessonService, logger))
 	t.Cleanup(server.Close)
@@ -279,7 +290,7 @@ func newReviewFixtureWithOptions(t *testing.T, events analytics.Events, tweak fu
 
 	_ = unitID
 	_ = lesson2ID
-	return &reviewFixture{financial: financial, db: db, engine: mockEngine, service: lessonService, owner: learnerID, lesson: lesson1ID, course: courseID, token: token, call: call, login: login}
+	return &reviewFixture{financial: financial, db: db, engine: mockEngine, service: lessonService, serviceOptions: lessonOpts, owner: learnerID, lesson: lesson1ID, course: courseID, token: token, call: call, login: login}
 }
 
 func (f *reviewFixture) prepare(t *testing.T) string {

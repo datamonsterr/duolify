@@ -65,9 +65,12 @@ type Dependencies struct {
 	LessonTestTracerEnabled bool
 	RetentionReviewEnabled  bool
 	ConfidenceTapEnabled    bool
-	LessonTest              http.Handler
-	Review                  http.Handler
-	Accounts                interface {
+	// LessonLengthDisabled is the LESSON_LENGTH_ENABLED=false kill switch (zero value: enabled).
+	// The flag also controls effective length for new Courses, lesson quotes and estimates.
+	LessonLengthDisabled bool
+	LessonTest           http.Handler
+	Review               http.Handler
+	Accounts             interface {
 		http.Handler
 		Protect(http.Handler) http.Handler
 	}
@@ -146,6 +149,7 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			ServeCoursesListHTTP(http.ResponseWriter, *http.Request)
 			ServeCourseSelectHTTP(http.ResponseWriter, *http.Request)
 			ServeCourseLevelHTTP(http.ResponseWriter, *http.Request)
+			ServeCourseLessonLengthHTTP(http.ResponseWriter, *http.Request)
 		}); ok {
 			h := deps.Accounts.Protect(http.HandlerFunc(creation.ServeCreationHTTP))
 			mux.Handle("/v1/course-creations", h)
@@ -156,6 +160,9 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			mux.Handle("POST /v1/courses/{id}/select", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseSelectHTTP)))
 			mux.Handle("POST /v1/courses/{id}/level", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLevelHTTP)))
 			mux.Handle("PUT /v1/courses/{id}/level", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLevelHTTP)))
+			if !deps.LessonLengthDisabled {
+				mux.Handle("PUT /v1/courses/{id}/lesson-length", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLessonLengthHTTP)))
+			}
 		}
 		if outlines, ok := deps.CourseBrief.(interface {
 			ServeOutlineHTTP(http.ResponseWriter, *http.Request)
@@ -176,6 +183,8 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 		mux.Handle("POST /v1/quotes", deps.Quotes)
 		mux.Handle("GET /v1/quotes/{id}", deps.Quotes)
 		mux.Handle("POST /v1/quotes/{id}/accept", deps.Quotes)
+		mux.Handle("GET /v1/lesson-estimate", deps.Quotes)
+		mux.Handle("GET /v1/courses/{id}/lesson-estimate", deps.Quotes)
 	}
 	if deps.Credits != nil && deps.Accounts != nil {
 		mux.Handle("POST /v1/payments/stripe/webhook", deps.Credits)
@@ -259,6 +268,7 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 		// Process-wide flags, identical for every caller: public and revalidated by ETag.
 		httpcache.WriteJSON(w, r, http.StatusOK, httpcache.Public, map[string]any{
 			"lesson_test_tracer_enabled": deps.LessonTestTracerEnabled,
+			"lesson_length_enabled":      !deps.LessonLengthDisabled,
 			// E15-07 release flag: the Marketplace stays hidden until moderation, takedown and legal approval.
 			"marketplace_enabled": marketplace,
 			"chat_edge_enabled":   deps.ChatEdge != nil && deps.Accounts != nil,

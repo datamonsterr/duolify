@@ -284,6 +284,23 @@ func TestGenerateMissingPublishedLessonsIntegration(t *testing.T) {
 		}
 	})
 
+	t.Run("quote_carries_the_copy_lesson_length", func(t *testing.T) {
+		if _, err := pool.Exec(ctx, `UPDATE courses SET lesson_length='long' WHERE id=$1::uuid`, copyID); err != nil {
+			t.Fatal(err)
+		}
+		q, err := e.s.QuoteMissing(ctx, learner, copyID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stored, err := pricing.ReadQuote(ctx, pool, learner, q.QuoteID)
+		if err != nil || stored.Input.CourseID != copyID || stored.Input.LessonLength != "long" {
+			t.Fatalf("stored quote input: %+v %v", stored.Input, err)
+		}
+		if _, err = pool.Exec(ctx, `UPDATE courses SET lesson_length='medium' WHERE id=$1::uuid`, copyID); err != nil {
+			t.Fatal(err)
+		}
+	})
+
 	t.Run("refusals_happen_before_the_engine_and_charge_nothing", func(t *testing.T) {
 		q, err := e.s.QuoteMissing(ctx, learner, copyID)
 		if err != nil {

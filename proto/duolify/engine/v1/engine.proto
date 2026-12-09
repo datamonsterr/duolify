@@ -598,6 +598,9 @@ message GenerateLessonRequest {
   UsageLimits limits = 5;
   // Immutable validated JSON, data only, below trusted lesson/Course policy.
   string character_personas_json = 6;
+  // Course lesson length: short (3 Slides, 2 questions), medium (5, 3) or long (8, 5).
+  // Empty means medium.
+  string lesson_length = 7;
   repeated CourseInstruction instructions = 20;
 }
 

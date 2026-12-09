@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -75,7 +76,10 @@ type Config struct {
 	EffectiveFrom time.Time            `json:"effective_from"`
 	Currency      string               `json:"currency"`
 	Actions       map[string]Action    `json:"actions"`
-	Narration     struct {
+	// LessonContentByLength optionally prices one generated Lesson per Course lesson length.
+	// A missing object or key uses actions.lesson_content.
+	LessonContentByLength map[string]int `json:"lesson_content_by_length,omitempty"`
+	Narration             struct {
 		Credits    int    `json:"credits"`
 		Characters int    `json:"characters"`
 		Rounding   string `json:"rounding"`
@@ -101,6 +105,21 @@ type Config struct {
 	DesignChatPolicy map[string]string `json:"design_chat_policy,omitempty"`
 	// QuotePolicySource names the existing version whose quote policy approval pins. Empty inherits the parent's.
 	QuotePolicySource string `json:"quote_policy_source,omitempty"`
+}
+
+// LessonLengths are the Course lesson lengths, shortest first.
+var LessonLengths = []string{"short", "medium", "long"}
+
+// ValidLessonLength reports whether length is a Course lesson length.
+func ValidLessonLength(length string) bool { return slices.Contains(LessonLengths, length) }
+
+// LessonContentCredits is the lesson_content price for a Course lesson length: the per-length
+// price when configured, else the single lesson_content price.
+func (c Config) LessonContentCredits(length string) int {
+	if credits, ok := c.LessonContentByLength[length]; ok {
+		return credits
+	}
+	return c.Actions["lesson_content"].Credits
 }
 
 // TranscriptionConfig describes a duration-priced platform-funded future task.
