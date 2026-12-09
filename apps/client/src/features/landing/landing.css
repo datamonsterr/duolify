@@ -8,16 +8,19 @@
   top: 0;
   z-index: 10;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
-  block-size: 56px;
+  gap: var(--space-1) var(--space-2);
+  min-block-size: 56px;
+  padding-block: var(--space-1);
   padding-inline: var(--space-4);
   background: var(--canvas);
   border-block-end: 1px solid var(--line);
 }
 .landing-bar nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
@@ -211,10 +214,6 @@
   letter-spacing: normal;
   font-size: var(--font-size-caption);
 }
-.landing-bar select {
-  max-inline-size: 6rem;
-}
-
 .landing-bar .landing-theme {
   inline-size: 44px;
   min-block-size: 44px;
