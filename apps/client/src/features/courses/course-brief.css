@@ -178,7 +178,8 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
-.course-brief-cancel {
+.course-brief-cancel,
+.course-create .outline-actions a {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--size-target);
@@ -244,8 +245,8 @@
 .creation-cost h3 {
   margin-block-start: 0;
 }
-.course-create > .duo-button {
-  margin-inline-end: var(--space-3);
+.course-create .outline-actions {
+  align-items: center;
 }
 
 .course-lesson-length {

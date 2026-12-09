@@ -298,16 +298,18 @@ export function CourseCreate({
           {t("outline.create_resume")}
         </Button>
       )}
-      {(error || terms) && (
-        <AppLink href="/credits">{t("outline.create_credits")}</AppLink>
-      )}
-      <Button
-        variant="quiet"
-        disabled={busy || (!!job && job.state !== "failed")}
-        onClick={onBack}
-      >
-        {t("outline.create_back")}
-      </Button>
+      <div className="outline-actions">
+        {(error || terms) && (
+          <AppLink href="/credits">{t("outline.create_credits")}</AppLink>
+        )}
+        <Button
+          variant="quiet"
+          disabled={busy || (!!job && job.state !== "failed")}
+          onClick={onBack}
+        >
+          {t("outline.create_back")}
+        </Button>
+      </div>
     </section>
   );
 }
