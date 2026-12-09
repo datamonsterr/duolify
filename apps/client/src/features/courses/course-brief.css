@@ -201,7 +201,7 @@
   margin: 0;
   padding: 0;
   border: 2px solid var(--line);
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--surface);
   cursor: pointer;
 }
@@ -209,7 +209,7 @@
   content: "";
   inline-size: 10px;
   block-size: 10px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--primary);
   transform: scale(0);
 }
