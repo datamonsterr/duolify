@@ -77,7 +77,7 @@ export const en = {
   "outline.sample_title": "Sample outline",
   "outline.sample_badge": "Sample · Manual edits and undo are free",
   "outline.sample_description":
-    "Reload to see your saved outline and last 50 edits. Confirm to save your pick. This step creates no course.",
+    "Reload to see your saved outline and last {count} edits. Confirm to save your pick. This step creates no course.",
   "outline.sample_edit": "Edit units and lessons",
   "outline.sample_review": "Review sample outline",
   "outline.resume_unsaved": "Resume unsaved outline",
@@ -108,7 +108,69 @@ export const en = {
     "Could not select this draft. Both copies are kept; retry.",
   "outline.chat_title": "Outline chat",
   "outline.chat_open": "Open outline chat",
-  "outline.reload_error": "Could not load your outline. Try loading it again.",
+  "outline.reload_error":
+    "Could not load your outline. Your edits are kept; try loading again.",
+  "outline.create_title": "Create course outline",
+  "outline.create_confirmed":
+    "Outline confirmed. No course has been created. Creation needs a separate review and confirmation.",
+  "outline.create_revision": "Revision {revision}: {count} units",
+  "outline.create_lesson_note":
+    "This enrolls you. Lessons are made as you reach them.",
+  "outline.create_preparing": "Preparing your outline… Your edits are kept.",
+  "outline.create_ready": "Course ready. Opening your path…",
+  "outline.create_saving": "Saving your outline…",
+  "outline.create_failed": "Couldn't create it",
+  "outline.create_released":
+    "Your {count} reserved credits were released. Your edits are saved.",
+  "outline.create_retry": "Try again",
+  "outline.create_reserve": "Reserve up to {count} credits",
+  "outline.create_content":
+    "Content up to {count}; audio {audio}. Later lessons include voice.",
+  "outline.create_terms":
+    "Check-in Credits → purchased/subscription {count}; held only after Create. Original terms {version}.",
+  "outline.create_balance": "Eligible balance {balance}",
+  "outline.create_expires": "Expires {date}",
+  "outline.create_expired": "Quote expired. Review a fresh creation cost.",
+  "outline.create_insufficient":
+    "Not enough eligible credits. Your edits are kept.",
+  "outline.create_button": "Create outline",
+  "outline.create_review": "Review creation cost",
+  "outline.create_resume": "Resume status",
+  "outline.create_credits": "Get credits — your edits are kept",
+  "outline.create_unavailable":
+    "Can't create now. Your edits stay saved. Resume status to try again.",
+  "outline.create_status_unavailable":
+    "Can't get status. Your edits stay saved. Connect, then resume.",
+  "outline.create_connection_lost":
+    "Connection lost. Your edits are kept. Resume status to reconnect to this job.",
+  "outline.create_cost_unavailable":
+    "Cost unavailable. Your edits are kept; connect and retry.",
+  "outline.create_back": "Back to outline",
+  "outline.create_balance_after":
+    " → {balance}. Unused credits return after the job.",
+  "outline.create_default_failure": "Your edits are saved.",
+  "outline.create_failure_prefix": "Your",
+  "outline.create_failure_suffix":
+    "reserved credits were released. Your edits are saved.",
+  "preview.quote_unavailable":
+    "Quote unavailable. Your brief is kept; connect and retry.",
+  "preview.preparing": "Preparing preview… Your brief is kept.",
+  "preview.invalid": "Invalid preview. Your brief is kept.",
+  "preview.unavailable":
+    "Preview unavailable. Your brief is kept; retry with a fresh quote.",
+  "preview.ready": "Ready to preview?",
+  "preview.quote_terms": "Up to {count} credits · Original terms {version}",
+  "preview.purchased_required":
+    "Purchased credits required. Daily free credits cannot pay for previews.",
+  "preview.brief_saved":
+    "Your brief stays saved. Preview won't make a course or join you.",
+  "preview.expires": "Expires {date}",
+  "preview.expired": "Quote expired. Review a fresh quote before continuing.",
+  "preview.confirm": "Confirm & preview · {count}",
+  "preview.renew": "Renew preview quote",
+  "preview.review_cost": "Review preview cost",
+  "preview.credits": "Get credits — your brief is kept",
+  "preview.back_brief": "Back to brief",
   "preview.personalized": "Personalized preview",
   "preview.sample_badge": "Sample · No course has been created",
   "preview.course_title": "Course preview",

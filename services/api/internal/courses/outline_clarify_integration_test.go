@@ -353,6 +353,29 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 	if sent := repreview.GetClarifications(); repreview.GetDraftId() != repreviewID || len(sent) != 1 || sent[0].GetQuestionId() != "new1" || sent[0].GetAnswer() != "New" {
 		t.Fatal("planner received obsolete answers after re-preview", repreview)
 	}
+	// A reloaded draft has no in-memory preview question set. Confirming with that
+	// unknown set must preserve saved answers rather than treating it as empty.
+	reloadedID, _ := newDraft("Cooking")
+	if c, saved := call("POST", "/v1/outline-drafts/"+reloadedID+"/clarifications", map[string]any{
+		"question_ids": []string{"prior"}, "question_id": "prior", "question": "How much cooking have you done?", "answer": "Some basics",
+	}, token); c != 200 || len(saved["clarifications"].([]any)) != 1 {
+		t.Fatal("save clarification before reload", c, saved)
+	}
+	if _, loaded := call("GET", "/v1/outline-drafts/"+reloadedID, nil, token); len(loaded["clarifications"].([]any)) != 1 {
+		t.Fatal("reload lost clarification", loaded)
+	}
+	if c, snapshot := confirm(reloadedID, nil); c != 200 {
+		t.Fatal("confirm reloaded draft without preview questions", c, snapshot)
+	}
+	if done := run(create(reloadedID)); done["state"] != "enrolled" {
+		t.Fatal("reloaded creation", done)
+	}
+	fixture.mu.Lock()
+	reloaded := fixture.last
+	fixture.mu.Unlock()
+	if sent := reloaded.GetClarifications(); reloaded.GetDraftId() != reloadedID || len(sent) != 1 || sent[0].GetAnswer() != "Some basics" {
+		t.Fatal("creation lost answers after reload and confirm", reloaded)
+	}
 	serializedID, _ := newDraft("Serialized cap")
 	longUnicode := strings.Repeat("🙂", courses.MaxClarifyText)
 	for i, id := range []string{"unicode1", "unicode2", "unicode3"} {
@@ -434,7 +457,7 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 
 	// Erasure cascade: the answers go with the draft and with the account.
 	var stored int
-	if err = db.Pool.QueryRow(ctx, `SELECT count(*) FROM outline_drafts WHERE learner_id=$1::uuid AND jsonb_array_length(clarifications)>0`, owner).Scan(&stored); err != nil || stored != 3 {
+	if err = db.Pool.QueryRow(ctx, `SELECT count(*) FROM outline_drafts WHERE learner_id=$1::uuid AND jsonb_array_length(clarifications)>0`, owner).Scan(&stored); err != nil || stored != 4 {
 		t.Fatal("stored drafts", stored, err)
 	}
 	if c, _ := call("DELETE", "/v1/outline-drafts/"+draftID, nil, token); c != 204 {
@@ -555,8 +578,8 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 			answered++
 		}
 	}
-	// 10 answers (including replacements and the new preview set); 3 skips.
-	if answered != 10 || skippedEvents != 3 {
+	// 11 answers (including replacements, the new preview set and reload recovery); 3 skips.
+	if answered != 11 || skippedEvents != 3 {
 		t.Fatal("answered events", answered, skippedEvents)
 	}
 }

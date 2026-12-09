@@ -413,14 +413,14 @@ func (s *Service) confirmOutline(w http.ResponseWriter, r *http.Request, owner, 
 		return
 	}
 	c := ConfirmedOutline{DraftID: d.ID, Revision: d.Revision, ContentHash: d.Outline.Hash(), Outline: d.Outline}
-	// Preserve a same-revision replay from clients that omit the question snapshot.
-	if in.Questions == nil && !s.opts.OutlineClarifyDisabled && d.Confirmed != nil && d.Confirmed.clarifications != nil {
-		respond(w, 200, c)
-		return
-	}
-	// Prune the saved answers and freeze them under the same lock as answer writes and enqueue.
-	checked := d.Clarifications[:0]
-	if !s.opts.OutlineClarifyDisabled {
+	// Freeze answers under the same lock as answer writes and enqueue. An omitted
+	// question set means the client resumed without its preview; preserve stored
+	// answers. A known empty set is encoded as [] and deliberately prunes them.
+	checked := d.Clarifications
+	if s.opts.OutlineClarifyDisabled {
+		checked = nil
+	} else if in.Questions != nil {
+		checked = make([]Clarification, 0, len(d.Clarifications))
 		for _, answer := range d.Clarifications {
 			if question, ok := questions[answer.QuestionID]; ok && question == answer.Question {
 				checked = append(checked, answer)

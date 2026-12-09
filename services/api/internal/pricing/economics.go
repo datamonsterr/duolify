@@ -127,8 +127,9 @@ func outlineClarificationAllowance(p QuotePolicy, input, output, credits int64, 
 		}
 		worst := (Quote{Policy: route, Rate: rate, Input: QuoteInput{Model: model}}).WorstRate()
 		inputRate := max(worst.Input, worst.CacheRead, worst.CacheWrite)
-		cost := (float64(input)*float64(inputRate) + float64(output)*float64(worst.Output)) * float64(route.MaxAttempts) / 1e9
-		return cost <= jobLimit
+		reservationCostNanos := (input*inputRate + output*worst.Output) * int64(route.MaxAttempts)
+		jobLimitNanos := int64(jobLimit * 1e9)
+		return reservationCostNanos <= jobLimitNanos
 	}
 	if !fits(p) {
 		return 0

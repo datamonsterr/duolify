@@ -123,9 +123,7 @@ describe("Recover generation and retry in CourseCreate", () => {
     );
     await screen.findByText(/Reserve up to 55 credits/);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /Create outline · up to/i }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Create outline" }));
     await waitFor(() => {
       expect(service.accept).toHaveBeenCalledWith("quote-fresh-2");
       expect(service.create).toHaveBeenCalledWith(snapshot, "quote-fresh-2");

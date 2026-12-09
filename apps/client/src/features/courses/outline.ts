@@ -115,7 +115,7 @@ export interface OutlineService {
   ): Promise<OutlineDraft>;
   confirm(
     draft: OutlineDraft,
-    questions: ClarifyingQuestion[],
+    questions?: ClarifyingQuestion[] | null,
   ): Promise<ConfirmedOutline>;
 }
 export function conflictFrom(error: unknown): OutlineConflict | undefined {
@@ -154,10 +154,14 @@ export const outlineApi: OutlineService = {
       "POST",
       {
         expected_revision: draft.revision,
-        questions: questions.map(({ question_id, text }) => ({
-          question_id,
-          question: text.trim(),
-        })),
+        ...(questions == null
+          ? {}
+          : {
+              questions: questions.map(({ question_id, text }) => ({
+                question_id,
+                question: text.trim(),
+              })),
+            }),
       },
     ),
 };

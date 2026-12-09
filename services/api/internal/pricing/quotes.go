@@ -310,12 +310,27 @@ func CalculateQuote(c Config, p QuotePolicy, in QuoteInput, now time.Time) (Quot
 	if json.Unmarshal(c.Limits, &operational) != nil {
 		return q, errQuote
 	}
-	if in.Action == "outline" {
+	switch in.Action {
+	case "outline":
 		allowance := outlineClarificationAllowance(p, maxInput, maxOutput, credits, operational.ProtectedCost, operational.Job)
 		delete(q.Bounds, outlineClarificationBudget)
 		if allowance > 0 {
 			q.Bounds["input_tokens"] += allowance
 			q.Bounds[outlineClarificationBudget] = allowance
+		}
+	case "preview":
+		// Preview generates the questions before the learner can review an outline.
+		// Carry the active outline route's allowance as quote metadata so clients can
+		// hide questions when a later outline request cannot carry their answers.
+		var outline struct {
+			InputTokens  int64 `json:"input_tokens"`
+			OutputTokens int64 `json:"output_tokens"`
+		}
+		if outlineAction, ok := c.Actions["outline"]; ok && json.Unmarshal(limits["outline"], &outline) == nil {
+			allowance := outlineClarificationAllowance(p, outline.InputTokens, outline.OutputTokens, int64(outlineAction.Credits), operational.ProtectedCost, operational.Job)
+			if allowance > 0 {
+				q.Bounds[outlineClarificationBudget] = allowance
+			}
 		}
 	}
 	q.Bounds["max_cost_nanos"] = int64(operational.Job * 1e9)

@@ -288,6 +288,25 @@ it.each(["reused ID", "zero questions"])(
   },
 );
 
+it("omits an unknown question set when confirming a resumed draft", async () => {
+  const request = vi.spyOn(session, "request").mockResolvedValue({
+    draft_id: "draft",
+    revision: 3,
+    content_hash: "hash",
+    outline: savedDraft.outline,
+  });
+  try {
+    await outlineApi.confirm(savedDraft, null);
+    expect(request).toHaveBeenCalledWith(
+      "/v1/outline-drafts/draft/confirm",
+      "POST",
+      { expected_revision: savedDraft.revision },
+    );
+  } finally {
+    request.mockRestore();
+  }
+});
+
 it("holds confirmation until skip finishes and uses the returned draft revision", async () => {
   let finishSkip!: (draft: OutlineDraft) => void;
   const request = vi.spyOn(session, "request").mockImplementation(
@@ -345,6 +364,11 @@ it("renders Arabic sample outline copy and save status while preserving outline 
     </UiPreferencesProvider>,
   );
   expect(screen.getByRole("heading", { name: "مخطط نموذجي" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "حفظ المخطط" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "تأكيد المخطط" })).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "العودة إلى المعاينة" }),
+  ).toBeVisible();
   expect(
     screen.getByText("نموذج · التعديلات اليدوية والتراجع عنها مجانًا"),
   ).toBeVisible();

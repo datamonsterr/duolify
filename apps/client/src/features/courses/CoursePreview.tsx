@@ -23,7 +23,7 @@ import { trackQuoteShown } from "../../lib/analytics";
 
 type PreviewQuote = Pick<
   ActionQuote,
-  "id" | "content_ceiling" | "pricing_version" | "expires_at"
+  "id" | "content_ceiling" | "pricing_version" | "expires_at" | "bounds"
 >;
 export type Preview = {
   sample_outline: {
@@ -85,7 +85,7 @@ export function CoursePreview({
   onStep?: (step: number) => void;
   demoEpoch?: number;
 }) {
-  const { reducedMotion, number, t } = useUiPreferences();
+  const { reducedMotion, number, t, preferences } = useUiPreferences();
   const [quoted, setQuoted] = useState<{
     revision: string;
     quote: PreviewQuote;
@@ -215,7 +215,7 @@ export function CoursePreview({
         setQuoted({ revision: revision.id, quote: next });
     } catch {
       if (current === operation.current)
-        setError("Quote unavailable. Your brief is kept; connect and retry.");
+        setError(t("preview.quote_unavailable"));
     } finally {
       if (current === operation.current) setBusy(false);
     }
@@ -252,7 +252,9 @@ export function CoursePreview({
         !result.sample_outline?.units?.length ||
         !result.example_slides?.length
       )
-        throw new Error("Invalid preview. Your brief is kept.");
+        throw new Error(t("preview.invalid"));
+      if (quote.bounds && !(quote.bounds.outline_clarification_tokens > 0))
+        result = { ...result, clarifying_questions: [] };
       setPreview(result);
       setIndex(0);
       setPlaying(false);
@@ -260,11 +262,7 @@ export function CoursePreview({
     } catch (e) {
       if (current === operation.current) {
         setQuoted(undefined);
-        setError(
-          e instanceof Error
-            ? e.message
-            : "Preview unavailable. Your brief is kept; retry with a fresh quote.",
-        );
+        setError(e instanceof Error ? e.message : t("preview.unavailable"));
       }
     } finally {
       if (current === operation.current) setBusy(false);
@@ -290,7 +288,7 @@ export function CoursePreview({
             briefRevision={revision.id}
             visible={outline}
             lessonLength={lengthFromBrief(revision.brief.lesson_length)}
-            questions={preview?.clarifying_questions ?? []}
+            questions={preview ? (preview.clarifying_questions ?? []) : null}
             initialValue={editor.value}
             initialDraft={editor.draft}
             onConfirmed={(snapshot) => {
@@ -318,7 +316,7 @@ export function CoursePreview({
             )}
           </Button>
         )}
-        {busy && <p role="status">Preparing preview… Your brief is kept.</p>}
+        {busy && <p role="status">{t("preview.preparing")}</p>}
         {error && <p role="alert">{error}</p>}
         {preview ? (
           <>
@@ -403,7 +401,7 @@ export function CoursePreview({
           <>
             {quote && (
               <div aria-live="polite">
-                <h2>Ready to preview?</h2>
+                <h2>{t("preview.ready")}</h2>
                 <h3>{revision.brief.topic}</h3>
                 <dl>
                   {briefFields
@@ -420,13 +418,12 @@ export function CoursePreview({
                   surface="preview"
                 />
                 <p>
-                  Up to {number(quote.content_ceiling)} credits · Original terms{" "}
-                  {quote.pricing_version}
+                  {t("preview.quote_terms", {
+                    count: number(quote.content_ceiling),
+                    version: quote.pricing_version,
+                  })}
                 </p>
-                <p>
-                  Purchased credits required. Daily free credits cannot pay for
-                  previews.
-                </p>
+                <p>{t("preview.purchased_required")}</p>
                 {paidBalance !== undefined && (
                   <p>
                     Eligible balance {number(paidBalance)} →{" "}
@@ -440,15 +437,16 @@ export function CoursePreview({
                       Not enough eligible credits. Your brief is kept.
                     </p>
                   )}
+                <p>{t("preview.brief_saved")}</p>
                 <p>
-                  Your confirmed brief stays saved. This preview creates no
-                  course or enrollment.
+                  {t("preview.expires", {
+                    date: new Date(quote.expires_at).toLocaleString(
+                      preferences.locale,
+                    ),
+                  })}
                 </p>
-                <p>Expires {new Date(quote.expires_at).toLocaleString()}</p>
                 {expired ? (
-                  <p role="alert">
-                    Quote expired. Review a fresh quote before continuing.
-                  </p>
+                  <p role="alert">{t("preview.expired")}</p>
                 ) : (
                   <Button
                     disabled={
@@ -458,21 +456,21 @@ export function CoursePreview({
                     }
                     onClick={() => void generate()}
                   >
-                    Confirm &amp; preview · {number(quote.content_ceiling)}
+                    {t("preview.confirm", {
+                      count: number(quote.content_ceiling),
+                    })}
                   </Button>
                 )}
               </div>
             )}
             <Button disabled={busy} onClick={() => void review()}>
-              {quote ? "Renew preview quote" : "Review preview cost"}
+              {quote ? t("preview.renew") : t("preview.review_cost")}
             </Button>
             {(quote || error) && (
-              <AppLink href="/credits">
-                Get credits — your brief is kept
-              </AppLink>
+              <AppLink href="/credits">{t("preview.credits")}</AppLink>
             )}
             <Button variant="quiet" onClick={back}>
-              Back to brief
+              {t("preview.back_brief")}
             </Button>
           </>
         )}

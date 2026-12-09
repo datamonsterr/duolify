@@ -285,4 +285,23 @@ test.describe("F16c skip outline clarification", () => {
     expect(await capturedEvents(request, open.learnerId)).toEqual([]);
     await flow.step("created course after skipping clarification");
   });
+
+  test("F16c clarifications and outline actions stay visible on a narrow screen", async ({
+    page,
+    flow,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const open = await openOutline(page, "teach me cooking");
+    await expectQuestions(open, "teach me cooking");
+    await expect(
+      page.getByRole("button", { name: "Save outline", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Confirm outline", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Back to preview", exact: true }),
+    ).toBeVisible();
+    await flow.step("narrow outline shows clarifications and actions");
+  });
 });

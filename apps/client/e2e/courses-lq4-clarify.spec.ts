@@ -266,11 +266,9 @@ test("skipping every question still lets the learner confirm the outline", async
   expect(state.proposals).toBe(0);
   await page.getByRole("button", { name: "Review creation cost" }).click();
   await expect(
-    page.getByRole("button", { name: "Create outline · up to 55 credits" }),
+    page.getByRole("button", { name: "Create outline" }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Create outline · up to 55 credits" })
-    .click();
+  await page.getByRole("button", { name: "Create outline" }).click();
   await expect(page).toHaveURL(/\/course\/course-fixture$/);
 });
 

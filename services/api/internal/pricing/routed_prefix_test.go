@@ -63,6 +63,17 @@ func TestOutlineQuoteIncludesClarificationAllowanceInSettlementBound(t *testing.
 	if want := int64(c.Actions["outline"].Credits); q.ContentCeiling != want || q.ContentMinimum != want {
 		t.Fatalf("outline quote changed credit price: got %d–%d, want %d", q.ContentMinimum, q.ContentCeiling, want)
 	}
+	p.ActionModels["preview"] = "primary"
+	preview, err := CalculateQuote(c, p, QuoteInput{Action: "preview"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview.Bounds["outline_clarification_tokens"] != routedPrefixTokens["outline"] {
+		t.Fatalf("preview quote did not expose the outline route's clarification allowance: %v", preview.Bounds)
+	}
+	if preview.Bounds["input_tokens"] != 2000 || preview.ContentCeiling != int64(c.Actions["preview"].Credits) {
+		t.Fatalf("preview allowance changed preview bounds or credit price: %v, %d", preview.Bounds, preview.ContentCeiling)
+	}
 	for _, provider := range []string{"openrouter", "zai"} {
 		t.Run(provider, func(t *testing.T) {
 			q, err := CalculateQuote(c, p.ForProvider(provider), QuoteInput{Action: "outline"}, time.Now())

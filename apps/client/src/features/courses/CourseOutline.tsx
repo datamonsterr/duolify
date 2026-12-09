@@ -48,9 +48,10 @@ export function CourseOutline({
   onConfirmed?: (snapshot: ConfirmedOutline) => void;
   service?: OutlineService;
   // The preview's clarifying questions (LQ-4), shown in the outline chat.
-  questions?: ClarifyingQuestion[];
+  questions?: ClarifyingQuestion[] | null;
 }) {
-  const { t } = useUiPreferences();
+  const { t, number } = useUiPreferences();
+  const currentQuestions = questions ?? [];
   const [working] = useState(() => readWorkingOutline(briefRevision));
   const [draft, setDraft] = useState(working ? working.draft : initialDraft);
   const [value, setValue] = useState(
@@ -150,7 +151,7 @@ export function CourseOutline({
     if (autoSaveAttempts.current.key !== questionsKey)
       autoSaveAttempts.current = { key: questionsKey, count: 0 };
     if (
-      questions.length > 0 &&
+      currentQuestions.length > 0 &&
       !draft &&
       !autoSaveInFlight.current &&
       autoSaveAttempts.current.count < 2
@@ -196,7 +197,7 @@ export function CourseOutline({
     <section className="course-outline" aria-label={t("outline.sample_editor")}>
       <h2>{t("outline.sample_title")}</h2>
       <p className="sample-badge">{t("outline.sample_badge")}</p>
-      <p>{t("outline.sample_description")}</p>
+      <p>{t("outline.sample_description", { count: number(50) })}</p>
       {error && <p role="alert">{error}</p>}
       {conflict && (
         <div aria-label={t("outline.recover")}>
@@ -293,6 +294,7 @@ export function CourseOutline({
             title={t("outline.chat_title")}
             triggerLabel={t("outline.chat_open")}
             sheetId="outline_chat"
+            alwaysVisible={currentQuestions.length > 0}
             onVisibilityChange={setChatPanelVisible}
             hint={
               unanswered > 0
@@ -304,7 +306,7 @@ export function CourseOutline({
               key={draft.id}
               draft={draft}
               dirty={dirty || busy || !!conflict}
-              questions={questions}
+              questions={currentQuestions}
               visible={visible && chatPanelVisible}
               onOpenQuestions={setUnanswered}
               onClarificationPending={setClarificationPending}

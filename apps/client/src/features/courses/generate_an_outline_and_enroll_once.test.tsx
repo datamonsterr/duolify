@@ -1,6 +1,8 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { CourseCreate } from "./CourseCreate";
+import { UiPreferencesProvider } from "../design/localization/Preferences";
+import { loadArabic } from "../design/localization/messages";
 
 it("accepts check-in funding with final quote consent and keeps edits after failure", async () => {
   const snapshot = {
@@ -38,10 +40,46 @@ it("accepts check-in funding with final quote consent and keeps edits after fail
   fireEvent.click(screen.getByRole("button", { name: "Review creation cost" }));
   await screen.findByText(/Reserve up to 55 credits/);
   expect(service.create).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: /Create outline.*55/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Create outline" }));
   await waitFor(() =>
     expect(service.create).toHaveBeenCalledWith(snapshot, "quote"),
   );
   expect(service.accept).toHaveBeenCalledWith("quote");
-  expect(await screen.findByRole("alert")).toHaveTextContent(/edits are kept/);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /edits stay saved/,
+  );
+});
+
+it("localizes the Arabic outline creation review and controls", async () => {
+  await loadArabic();
+  render(
+    <UiPreferencesProvider initialPreferences={{ locale: "ar" }}>
+      <CourseCreate
+        snapshot={{
+          draft_id: "draft",
+          revision: 1,
+          content_hash: "hash",
+          outline: [],
+        }}
+        onBack={() => {}}
+        service={{
+          quote: vi.fn(),
+          wallet: vi.fn(),
+          accept: vi.fn(),
+          create: vi.fn(),
+          get: vi.fn(),
+          watch: vi.fn(),
+        }}
+      />
+    </UiPreferencesProvider>,
+  );
+  expect(
+    screen.getByRole("heading", { name: "أنشئ مخطط دورتك" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "راجع تكلفة الإنشاء" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "العودة إلى المخطط" }),
+  ).toBeVisible();
 });

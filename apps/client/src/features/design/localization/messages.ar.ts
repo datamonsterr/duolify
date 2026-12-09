@@ -33,7 +33,7 @@ export const ar: Record<MessageId, Message> = {
   "outline.sample_title": "مخطط نموذجي",
   "outline.sample_badge": "نموذج · التعديلات اليدوية والتراجع عنها مجانًا",
   "outline.sample_description":
-    "يبقى مخططك المحفوظ وآخر ٥٠ تعديلًا متاحين بعد إعادة التحميل. يحفظ التأكيد هنا اختيارك فقط، ولا ينشئ دورة.",
+    "أعد التحميل لرؤية مخططك المحفوظ وآخر {count} تعديلًا. أكّد لحفظ اختيارك. لا تنشئ هذه الخطوة دورة.",
   "outline.sample_edit": "تعديل وحدات النموذج ودروسه",
   "outline.sample_review": "مراجعة المخطط النموذجي",
   "outline.resume_unsaved": "متابعة المخطط غير المحفوظ",
@@ -65,7 +65,66 @@ export const ar: Record<MessageId, Message> = {
   "outline.chat_title": "محادثة المخطط",
   "outline.chat_open": "فتح محادثة المخطط",
   "outline.reload_error":
-    "المخطط المحفوظ غير متاح. حاول مجددًا دون إعادة إرسال طلبك.",
+    "تعذّر تحميل مخططك. تعديلاتك محفوظة؛ حاول التحميل مجددًا.",
+  "outline.create_title": "أنشئ مخطط دورتك",
+  "outline.create_confirmed":
+    "تم تأكيد المخطط. لم تُنشأ أي دورة. يتطلب الإنشاء مراجعة وتأكيدًا منفصلين.",
+  "outline.create_revision": "الإصدار {revision}: {count} وحدات",
+  "outline.create_lesson_note":
+    "يسجّلك هذا في الدورة. تُعدّ الدروس عند الوصول إليها.",
+  "outline.create_preparing": "جارٍ إعداد مخططك… تعديلاتك محفوظة.",
+  "outline.create_ready": "الدورة جاهزة. جارٍ فتح مسارك…",
+  "outline.create_saving": "جارٍ حفظ مخططك…",
+  "outline.create_failed": "تعذّر إنشاء الدورة",
+  "outline.create_released":
+    "أُعيد {count} من الأرصدة المحجوزة. تعديلاتك محفوظة.",
+  "outline.create_retry": "حاول مجددًا",
+  "outline.create_reserve": "احجز حتى {count} رصيدًا",
+  "outline.create_content":
+    "محتوى حتى {count}؛ صوت {audio}. تشمل الدروس اللاحقة السرد الصوتي.",
+  "outline.create_terms":
+    "أرصدة تسجيل الحضور ← المشتراة/الاشتراك {count}؛ لا تُحجز إلا بعد الإنشاء. الشروط الأصلية {version}.",
+  "outline.create_balance": "الرصيد المؤهل {balance}",
+  "outline.create_expires": "ينتهي {date}",
+  "outline.create_expired": "انتهت صلاحية السعر. راجع تكلفة إنشاء جديدة.",
+  "outline.create_insufficient": "لا توجد أرصدة مؤهلة كافية. تعديلاتك محفوظة.",
+  "outline.create_button": "أنشئ المخطط",
+  "outline.create_review": "راجع تكلفة الإنشاء",
+  "outline.create_resume": "استئناف الحالة",
+  "outline.create_credits": "احصل على أرصدة — تعديلاتك محفوظة",
+  "outline.create_unavailable":
+    "تعذّر الإنشاء الآن. تعديلاتك محفوظة. استأنف الحالة وحاول مجددًا.",
+  "outline.create_status_unavailable":
+    "تعذّر جلب الحالة. تعديلاتك محفوظة. اتصل بالإنترنت ثم استأنف.",
+  "outline.create_connection_lost":
+    "انقطع الاتصال. تعديلاتك محفوظة. استأنف الحالة للاتصال بهذه المهمة مجددًا.",
+  "outline.create_cost_unavailable":
+    "التكلفة غير متاحة. تعديلاتك محفوظة؛ اتصل بالإنترنت وحاول مجددًا.",
+  "outline.create_back": "العودة إلى المخطط",
+  "outline.create_balance_after":
+    " → {balance}. تُعاد الأرصدة المتبقية بعد المهمة.",
+  "outline.create_default_failure": "تعديلاتك محفوظة.",
+  "outline.create_failure_prefix": "رصيدك",
+  "outline.create_failure_suffix": "المحجوز أُعيد إليك. تعديلاتك محفوظة.",
+  "preview.quote_unavailable":
+    "السعر غير متاح. موجزك محفوظ؛ اتصل بالإنترنت وحاول مجددًا.",
+  "preview.preparing": "جارٍ إعداد المعاينة… موجزك محفوظ.",
+  "preview.invalid": "المعاينة غير صالحة. موجزك محفوظ.",
+  "preview.unavailable":
+    "المعاينة غير متاحة. موجزك محفوظ؛ راجع سعرًا جديدًا وحاول مجددًا.",
+  "preview.ready": "هل أنت مستعد لمعاينة الدورة؟",
+  "preview.quote_terms": "حتى {count} رصيدًا · الشروط الأصلية {version}",
+  "preview.purchased_required":
+    "تتطلب المعاينة أرصدة مشتراة. لا يمكن استخدام الأرصدة اليومية المجانية للمعاينة.",
+  "preview.brief_saved":
+    "يبقى موجزك محفوظًا. لا تنشئ المعاينة دورة ولا تسجّلك فيها.",
+  "preview.expires": "ينتهي {date}",
+  "preview.expired": "انتهت صلاحية السعر. راجع سعرًا جديدًا قبل المتابعة.",
+  "preview.confirm": "أكّد وأنشئ المعاينة · {count}",
+  "preview.renew": "جدّد سعر المعاينة",
+  "preview.review_cost": "راجع تكلفة المعاينة",
+  "preview.credits": "احصل على أرصدة — موجزك محفوظ",
+  "preview.back_brief": "العودة إلى الموجز",
   "preview.personalized": "معاينة مخصصة",
   "preview.sample_badge": "نموذج · لم تُنشأ أي دورة",
   "preview.course_title": "معاينة الدورة",
