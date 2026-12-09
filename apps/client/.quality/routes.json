@@ -34,7 +34,11 @@
     {
       "path": "/lesson/sky",
       "name": "Lesson player",
-      "waitFor": ".stage-frame iframe[title='Slide 1']"
+      "waitFor": ".stage-frame iframe[title='Slide 1']",
+      "ignore": [
+        "console:Unrecognized Content-Security-Policy directive 'navigate-to'"
+      ],
+      "ignoreReason": "Tracked in #551; remove this entry when the Slide CSP drops navigate-to."
     },
     {
       "path": "/credits",
