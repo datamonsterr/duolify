@@ -73,7 +73,7 @@ pub struct CandidateResult {
     pub delivered: usize,
     /// `judge` (P1 to P4, design D2) or `static` (S1 to S4, no judge could run).
     pub rubric: String,
-    /// Mean over cases of the share of plan criteria that passed (0 for an undelivered plan).
+    /// Mean over eligible cases of the share of plan criteria that passed.
     pub score: f64,
     pub per_criterion: BTreeMap<String, f64>,
     /// Cost of attempts, with unmeasured attempts priced at their worst-case envelope.
@@ -138,6 +138,47 @@ fn unmeasured_by_kind(attempts: &[engine_core::credits::Attempt]) -> BTreeMap<St
             .or_insert(0) += 1;
     }
     kinds
+}
+
+fn finalize_scoring(
+    result: &mut CandidateResult,
+    passes: BTreeMap<String, f64>,
+    eligible_cases: usize,
+    judge_used: bool,
+) {
+    let n = eligible_cases as f64;
+    if n > 0.0 {
+        result.score /= n;
+    }
+    result.mean_cost_usd = if n > 0.0 {
+        result.total_cost_usd / n
+    } else {
+        0.0
+    };
+    let names = if judge_used {
+        CRITERIA
+    } else {
+        STATIC_CRITERIA
+    };
+    result.per_criterion = names
+        .iter()
+        .map(|c| {
+            (
+                (*c).to_string(),
+                if n > 0.0 {
+                    passes.get(*c).copied().unwrap_or(0.0) / n
+                } else {
+                    0.0
+                },
+            )
+        })
+        .collect();
+    if result.delivered == 0 {
+        result.untested = result
+            .outcomes
+            .iter()
+            .find_map(|outcome| outcome.error_codes.first().cloned());
+    }
 }
 
 /// The D2 candidates. Z.ai GLM runs on the owner's bundle (ADR 0030); the OpenRouter ones need
@@ -365,10 +406,14 @@ pub async fn run(args: &[String]) -> Result<()> {
     }
     let data = PathBuf::from(arg(args, "--data").context("--data <golden.jsonl> required")?);
     let out = PathBuf::from(arg(args, "--out").context("--out <dir> required")?);
-    let revision = arg(args, "--revision").unwrap_or_default();
+    let revision = arg(args, "--revision").context("--revision <sha> required")?;
     let efforts = arg(args, "--efforts").unwrap_or_else(|| "low,high".into());
     let bytes = std::fs::read(&data).with_context(|| format!("read {}", data.display()))?;
-    let sha256 = crate::compute_sha256(&bytes);
+    let sha256 = crate::runner::verify_pinned_file(
+        &arg(args, "--dataset").unwrap_or_else(|| "datamonsterr/duolify-golden".into()),
+        &revision,
+        &bytes,
+    )?;
     let cases: Vec<Value> = String::from_utf8(bytes)?
         .lines()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
@@ -475,11 +520,12 @@ async fn run_candidate(
         ..Default::default()
     };
     let mut passes: BTreeMap<String, f64> = BTreeMap::new();
+    let mut eligible_cases = 0usize;
     for case in cases {
         let live = crate::live::evaluate("course_outline", &case["input"], &router, None).await;
         let live = match live {
             Ok(live) => live,
-            // A provider outage (402, 401) is not a low score: the candidate is untested.
+            // Provider outages are excluded from score and mean-cost denominators.
             Err(err) => {
                 record_case_failure(
                     &mut result,
@@ -489,13 +535,6 @@ async fn run_candidate(
                 continue;
             }
         };
-        // Unknown-usage attempts retain their actual classified failure kind for reporting.
-        result.total_cost_usd += priced_attempt_cost(&live.attempts, prices);
-        let kinds = unmeasured_by_kind(&live.attempts);
-        result.unknown_usage_attempts += kinds.values().sum::<usize>();
-        for (kind, count) in kinds {
-            *result.unmeasured_by_kind.entry(kind).or_default() += count;
-        }
         let output: Value = match serde_json::from_str(&live.text) {
             Ok(output) => output,
             Err(err) => {
@@ -511,6 +550,15 @@ async fn run_candidate(
                 continue;
             }
         };
+        // Count cost only for cases with a parseable response; outages and malformed responses
+        // cannot distort the candidate's mean-cost denominator.
+        result.total_cost_usd += priced_attempt_cost(&live.attempts, prices);
+        let kinds = unmeasured_by_kind(&live.attempts);
+        result.unknown_usage_attempts += kinds.values().sum::<usize>();
+        for (kind, count) in kinds {
+            *result.unmeasured_by_kind.entry(kind).or_default() += count;
+        }
+        eligible_cases += 1;
         let delivered = output["delivered"] == true && output["adhered"] == true;
         result.outcomes.push(CaseOutcome {
             case_id: case["id"].as_str().unwrap_or_default().into(),
@@ -538,12 +586,7 @@ async fn run_candidate(
                 {
                     Ok(verdict) => verdict,
                     Err(err) => {
-                        if let Some(outcome) = result.outcomes.last_mut() {
-                            outcome.error_codes.push(short(&err));
-                        }
-                        case_passes = 0.0;
-                        case_criteria.clear();
-                        break;
+                        return Err(err).context("judge failed; candidate score is provisional");
                     }
                 };
                 result.judge_cost_usd += verdict.cost_usd;
@@ -565,24 +608,7 @@ async fn run_candidate(
         }
         result.score += case_passes / CRITERIA.len() as f64;
     }
-    let n = cases.len() as f64;
-    result.score /= n;
-    result.mean_cost_usd = result.total_cost_usd / n;
-    let names = if judge.is_some() {
-        CRITERIA
-    } else {
-        STATIC_CRITERIA
-    };
-    result.per_criterion = names
-        .iter()
-        .map(|c| ((*c).to_string(), passes.get(*c).copied().unwrap_or(0.0) / n))
-        .collect();
-    if result.delivered == 0 {
-        result.untested = result
-            .outcomes
-            .iter()
-            .find_map(|outcome| outcome.error_codes.first().cloned());
-    }
+    finalize_scoring(&mut result, passes, eligible_cases, judge.is_some());
     Ok(result)
 }
 
@@ -714,6 +740,38 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(priced_attempt_cost(&[attempt], &prices), 0.000123456);
+    }
+
+    #[test]
+    fn scoring_uses_only_eligible_cases_for_score_criteria_and_cost_means() {
+        let mut scored = CandidateResult {
+            cases: 4,
+            delivered: 2,
+            score: 1.5,
+            total_cost_usd: 0.06,
+            ..Default::default()
+        };
+        finalize_scoring(&mut scored, BTreeMap::from([("S1".into(), 1.0)]), 2, false);
+        assert_eq!(scored.score, 0.75);
+        assert_eq!(scored.per_criterion["S1"], 0.5);
+        assert_eq!(scored.mean_cost_usd, 0.03);
+    }
+
+    #[test]
+    fn zero_deliveries_are_untested_and_judge_scores_use_judge_criteria() {
+        let mut failed = CandidateResult {
+            cases: 3,
+            outcomes: vec![CaseOutcome {
+                error_codes: vec!["provider_failure".into()],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        finalize_scoring(&mut failed, BTreeMap::new(), 0, true);
+        assert_eq!(failed.untested.as_deref(), Some("provider_failure"));
+        assert_eq!(failed.mean_cost_usd, 0.0);
+        assert_eq!(failed.per_criterion.len(), CRITERIA.len());
+        assert!(failed.per_criterion.values().all(|v| *v == 0.0));
     }
 
     #[test]

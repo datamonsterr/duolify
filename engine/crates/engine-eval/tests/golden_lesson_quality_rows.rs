@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 const GOLDEN: &str = include_str!("../../../../evals/datasets/duolify-golden/golden.jsonl");
 const PINS: &str = include_str!("../../../../evals/pinned-datasets.toml");
 /// The 199-case revision these rows extend, and the digest of its exact bytes.
-const BASE_ROWS: usize = 199;
-const BASE_SHA: &str = "19e1b2393992e277b5791001c81a807ab2dab2fd02088c76c545a4e532a2c3cd";
+const BASE_ROWS: usize = 246;
+const BASE_SHA: &str = "5c5a16308b82dfdee0b35287c629e60785217c001a5457f45f83e15cafe5b2e3";
 
 fn rows() -> Vec<Value> {
     GOLDEN
@@ -35,6 +35,15 @@ fn the_new_revision_is_pinned_to_the_exact_golden_bytes() {
             .any(|v| v.as_str() == Some(digest(GOLDEN).as_str())),
         "pinned-datasets.toml has no digest for the committed golden.jsonl"
     );
+}
+
+#[test]
+fn lq6_revision_pin_matches_the_exact_committed_dataset() {
+    let pins: toml::Table = toml::from_str(PINS).unwrap();
+    let digest = pins["datamonsterr/duolify-golden"].as_table().unwrap()
+        ["feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48"]
+        .as_str().unwrap();
+    assert_eq!(digest, engine_eval::compute_sha256(GOLDEN.as_bytes()));
 }
 
 #[test]

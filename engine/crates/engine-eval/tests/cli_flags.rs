@@ -67,3 +67,39 @@ fn quality_sample_rejects_unknown_flags_after_help() {
         "{stderr}"
     );
 }
+
+#[test]
+fn both_live_quality_clis_require_revision_before_reading_data() {
+    for (command, args) in [
+        (
+            "planner-ab",
+            vec!["--data", "/missing", "--out", "/missing"],
+        ),
+        (
+            "quality-sample",
+            vec!["--data", "/missing", "--out", "/missing"],
+        ),
+    ] {
+        let output = run_args(command, &args);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            !output.status.success(),
+            "{command} accepted missing revision"
+        );
+        assert!(stderr.contains("--revision <sha> required"), "{stderr}");
+        assert!(
+            !stderr.contains("No such file"),
+            "read happened first: {stderr}"
+        );
+    }
+}
+
+#[test]
+fn both_live_quality_clis_report_missing_flag_values() {
+    for command in ["planner-ab", "quality-sample"] {
+        let output = run_args(command, &["--data"]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success());
+        assert!(stderr.contains("missing value for --data"), "{stderr}");
+    }
+}

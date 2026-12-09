@@ -53,3 +53,13 @@ run = "cargo run -q -p engine-eval --bin duolify-eval -- compare"
 description = "Run offline judge calibration with mock fixtures"
 dir = "engine"
 run = "cargo run -p engine-eval --bin duolify-eval -- judge-calibrate --mock"
+
+["engine:planner-ab"]
+description = "Live planner A/B on the pinned golden course outlines; needs generator and judge credentials"
+dir = "engine"
+run = "cargo run -p engine-eval --bin duolify-eval -- planner-ab --data ../evals/datasets/duolify-golden/golden.jsonl"
+
+["engine:quality-sample"]
+description = "Live lesson and generated-outline quality sample on the pinned golden dataset"
+dir = "engine"
+run = "cargo run -p engine-eval --bin duolify-eval -- quality-sample --data ../evals/datasets/duolify-golden/golden.jsonl"

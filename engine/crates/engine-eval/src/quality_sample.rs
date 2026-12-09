@@ -48,7 +48,16 @@ pub struct Report {
     pub outlines: usize,
     pub cost_usd: f64,
     pub judge_cost_usd: f64,
+    pub partial: bool,
+    pub error: Option<String>,
     pub criteria: BTreeMap<String, Tally>,
+}
+
+fn write_report(out: &std::path::Path, report: &Report) -> Result<()> {
+    std::fs::create_dir_all(out)?;
+    std::fs::write(out.join("report.json"), serde_json::to_vec_pretty(report)?)?;
+    std::fs::write(out.join("report.md"), markdown(report))?;
+    Ok(())
 }
 
 fn record_lesson_checks(criteria: &mut BTreeMap<String, Tally>, input: &Value, lesson: &Value) {
@@ -63,6 +72,12 @@ fn record(criteria: &mut BTreeMap<String, Tally>, criterion: &str, passed: bool)
     let tally = criteria.entry(criterion.into()).or_default();
     tally.total += 1;
     tally.passed += usize::from(passed);
+}
+
+fn outline_judge_input(input: &Value, generated: Value) -> Value {
+    let mut judged = input.clone();
+    judged["outline"] = generated;
+    judged
 }
 
 pub fn markdown(report: &Report) -> String {
@@ -81,6 +96,12 @@ pub fn markdown(report: &Report) -> String {
         report.cost_usd,
         report.judge_cost_usd
     );
+    if report.partial {
+        out.push_str(&format!(
+            "\n**Partial report:** {}\n",
+            report.error.as_deref().unwrap_or("evaluation stopped")
+        ));
+    }
     for (criterion, tally) in &report.criteria {
         let kind = if crate::rubric::JUDGED.contains(&criterion.as_str()) {
             "judge"
@@ -112,9 +133,11 @@ pub async fn run(args: &[String]) -> Result<()> {
     }
     let data = PathBuf::from(arg(args, "--data").context("--data <golden.jsonl> required")?);
     let out = PathBuf::from(arg(args, "--out").context("--out <dir> required")?);
+    let revision = arg(args, "--revision").context("--revision <sha> required")?;
     let limit: usize = arg(args, "--limit").map_or(Ok(usize::MAX), |l| l.parse())?;
     let bytes = std::fs::read(&data)?;
-    let sha256 = crate::compute_sha256(&bytes);
+    let sha256 =
+        crate::runner::verify_pinned_file("datamonsterr/duolify-golden", &revision, &bytes)?;
     let cases: Vec<Value> = String::from_utf8(bytes)?
         .lines()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
@@ -160,7 +183,7 @@ pub async fn run(args: &[String]) -> Result<()> {
     let router = engine_providers::eval_router(&cfg)?;
     let prices = PriceTable::load();
     let mut report = Report {
-        dataset_revision: arg(args, "--revision").unwrap_or_default(),
+        dataset_revision: revision,
         dataset_sha256: sha256,
         generator,
         judge: judge.as_ref().map(|j| j.model.clone()).unwrap_or_default(),
@@ -170,6 +193,8 @@ pub async fn run(args: &[String]) -> Result<()> {
         outlines: 0,
         cost_usd: 0.0,
         judge_cost_usd: 0.0,
+        partial: false,
+        error: None,
         criteria: BTreeMap::new(),
     };
     let mut cost = 0.0;
@@ -177,7 +202,18 @@ pub async fn run(args: &[String]) -> Result<()> {
     let (mut lessons, mut delivered, mut outlines) = (0, 0, 0);
     for case in pick("lesson_slides") {
         lessons += 1;
-        let run = crate::live::evaluate("lesson_slides", &case["input"], &router, None).await?;
+        let run = match crate::live::evaluate("lesson_slides", &case["input"], &router, None).await
+        {
+            Ok(run) => run,
+            Err(err) => {
+                return Err(write_partial(
+                    &out,
+                    &mut report,
+                    (lessons, delivered, outlines, cost, judge_cost),
+                    &err,
+                )?);
+            }
+        };
         cost += run
             .attempts
             .iter()
@@ -203,7 +239,17 @@ pub async fn run(args: &[String]) -> Result<()> {
             }
             let judge = judge.as_ref().expect("filtered on a judge");
             let prompt = crate::rubric::prompt(criterion, &case["input"], &completion.text);
-            let verdict = judge.verdict(&prompt, &completion.text, &prices).await?;
+            let verdict = match judge.verdict(&prompt, &completion.text, &prices).await {
+                Ok(verdict) => verdict,
+                Err(err) => {
+                    return Err(write_partial(
+                        &out,
+                        &mut report,
+                        (lessons, delivered, outlines, cost, judge_cost),
+                        &err,
+                    )?);
+                }
+            };
             judge_cost += verdict.cost_usd;
             record(&mut report.criteria, criterion, verdict.passed);
         }
@@ -216,10 +262,44 @@ pub async fn run(args: &[String]) -> Result<()> {
     }
     for case in pick("course_outline") {
         outlines += 1;
-        let text = serde_json::to_string(&case["input"]["outline"])?;
+        let run = match crate::live::evaluate("course_outline", &case["input"], &router, None).await
+        {
+            Ok(run) => run,
+            Err(err) => {
+                return Err(write_partial(
+                    &out,
+                    &mut report,
+                    (lessons, delivered, outlines, cost, judge_cost),
+                    &err,
+                )?);
+            }
+        };
+        cost += run
+            .attempts
+            .iter()
+            .map(|a| prices.attempt_cost_usd(a))
+            .sum::<f64>();
+        let Some(completion) = run.completion else {
+            continue;
+        };
+        let text = completion.text;
+        let Ok(generated_outline) = serde_json::from_str::<Value>(&text) else {
+            continue;
+        };
         if let Some(judge) = &judge {
-            let prompt = crate::rubric::prompt("R2", &case["input"], &text);
-            let verdict = judge.verdict(&prompt, &text, &prices).await?;
+            let judge_input = outline_judge_input(&case["input"], generated_outline);
+            let prompt = crate::rubric::prompt("R2", &judge_input, &text);
+            let verdict = match judge.verdict(&prompt, &text, &prices).await {
+                Ok(verdict) => verdict,
+                Err(err) => {
+                    return Err(write_partial(
+                        &out,
+                        &mut report,
+                        (lessons, delivered, outlines, cost, judge_cost),
+                        &err,
+                    )?);
+                }
+            };
             judge_cost += verdict.cost_usd;
             record(&mut report.criteria, "R2", verdict.passed);
         }
@@ -229,11 +309,40 @@ pub async fn run(args: &[String]) -> Result<()> {
     report.outlines = outlines;
     report.cost_usd = cost;
     report.judge_cost_usd = judge_cost;
-    std::fs::create_dir_all(&out)?;
-    std::fs::write(out.join("report.json"), serde_json::to_vec_pretty(&report)?)?;
-    std::fs::write(out.join("report.md"), markdown(&report))?;
+    write_report(&out, &report)?;
     println!("{}", markdown(&report));
     Ok(())
+}
+
+fn write_partial(
+    out: &std::path::Path,
+    report: &mut Report,
+    progress: (usize, usize, usize, f64, f64),
+    err: &anyhow::Error,
+) -> Result<anyhow::Error> {
+    (
+        report.lessons,
+        report.delivered,
+        report.outlines,
+        report.cost_usd,
+        report.judge_cost_usd,
+    ) = progress;
+    report.partial = true;
+    report.error = Some(
+        format!("{err:#}")
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .take(200)
+            .collect(),
+    );
+    write_report(out, report)?;
+    Ok(anyhow::anyhow!(
+        "{} (partial report written to {})",
+        report.error.as_deref().unwrap_or("evaluation failed"),
+        out.display()
+    ))
 }
 
 #[cfg(test)]
@@ -247,6 +356,15 @@ mod tests {
         assert_eq!(tally(5, 10).audit_score(), 1);
         assert_eq!(tally(4, 10).audit_score(), 0);
         assert_eq!(tally(0, 0).audit_score(), 0);
+    }
+
+    #[test]
+    fn r2_judge_context_uses_the_generated_outline() {
+        let input = serde_json::json!({"outline":[{"title":"authored"}],"brief":{}});
+        let generated = serde_json::json!([{"title":"generated"}]);
+        let judged = outline_judge_input(&input, generated);
+        assert_eq!(judged["outline"][0]["title"], "generated");
+        assert_eq!(input["outline"][0]["title"], "authored");
     }
 
     #[test]
@@ -293,6 +411,8 @@ mod tests {
             outlines: 0,
             cost_usd: 0.01,
             judge_cost_usd: 0.002,
+            partial: false,
+            error: None,
             criteria,
         });
         assert!(md.contains("| R4 | judge | 3 | 4 | 0.75 | 1 |"));
