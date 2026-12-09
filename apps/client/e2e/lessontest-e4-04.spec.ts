@@ -221,11 +221,15 @@ for (const mobile of [false, true]) {
     await expect(
       page.getByText("What makes the Sun rise in the east?"),
     ).toBeVisible();
-    await expect(page.getByText("Resolved 0 of 2")).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
 
     // Select wrong choice for Q1
     if (!mobile) {
       await page.keyboard.press("1");
+      // Enter submits the rendered selection; wait for it so the keypress cannot outrun React.
+      await expect(page.getByRole("radio").nth(0)).toBeChecked();
       await page.keyboard.press("Enter");
     } else {
       await page.getByLabel("The Sun orbits Earth daily.").check();
@@ -234,7 +238,7 @@ for (const mobile of [false, true]) {
 
     // Verify correction sheet
     await expect(page.getByText(/Not quite — here's why/i)).toBeVisible();
-    await expect(page.getByText("Retry queue 1")).toBeVisible();
+    await expect(page.getByText("You'll see this idea again")).toBeVisible();
 
     // Learner decides to leave mid-test (e.g. exit to course)
     sessionState = "mid_test_resumed";
@@ -251,8 +255,10 @@ for (const mobile of [false, true]) {
     await expect(
       page.getByText("What shape are planetary orbits?"),
     ).toBeVisible();
-    await expect(page.getByText("Resolved 0 of 2")).toBeVisible();
-    await expect(page.getByText("Retry queue 1")).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
+    await expect(page.getByText("You'll see this idea again")).toBeVisible();
 
     // --- PHASE 3: Offline answer buffering ---
     offlineBlocked = true;
@@ -260,6 +266,8 @@ for (const mobile of [false, true]) {
     // Answer Q2 while offline
     if (!mobile) {
       await page.keyboard.press("2");
+      // Enter submits the rendered selection; wait for it so the keypress cannot outrun React.
+      await expect(page.getByRole("radio").nth(1)).toBeChecked();
       await page.keyboard.press("Enter");
     } else {
       await page.getByLabel("Ellipses").check();
@@ -289,6 +297,8 @@ for (const mobile of [false, true]) {
     // Answer v1Sunrise while offline
     if (!mobile) {
       await page.keyboard.press("2");
+      // Enter submits the rendered selection; wait for it so the keypress cannot outrun React.
+      await expect(page.getByRole("radio").nth(1)).toBeChecked();
       await page.keyboard.press("Enter");
     } else {
       await page
@@ -319,8 +329,8 @@ for (const mobile of [false, true]) {
       await page.evaluate(() => window.dispatchEvent(new Event("online")));
     }
 
-    // Verify verified pass screen: "Lesson complete!"
-    await expect(page.getByText(/Lesson complete!/i)).toBeVisible();
+    // Verify verified pass screen: "One idea clearer."
+    await expect(page.getByText(/One idea clearer/i)).toBeVisible();
     expect(receivedOperations.length).toBeGreaterThanOrEqual(1);
 
     // Duplicate answer check: re-sending the final answer does NOT record a second completion

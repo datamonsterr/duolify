@@ -35,7 +35,7 @@ for (const status of [400, 410, 500]) {
       page.getByText("Waiting to sync", { exact: true }),
     ).toHaveCount(0);
     await expect(
-      page.getByText("Lesson complete!", { exact: true }),
+      page.getByText("One idea clearer.", { exact: true }),
     ).toHaveCount(0);
     expect(
       await page.evaluate(() =>

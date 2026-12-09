@@ -112,13 +112,17 @@ for (const mobile of [false, true]) {
 
     await expect(page.getByText("What shines by its own light?")).toBeVisible();
     await expect(page.getByText("Review", { exact: true })).toBeVisible();
-    await expect(page.getByText("Resolved 0 of 1")).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
 
     await page.getByLabel("Moons").check();
     await page.getByRole("button", { name: /Check/i }).click();
     await expect(page.getByText(/Not quite — here's why/i)).toBeVisible();
     await expect(page.getByText("Stars make their own light.")).toBeVisible();
-    await expect(page.getByText("Resolved 0 of 1")).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
     await page.getByRole("button", { name: /Continue/i }).click();
 
     await expect(page.getByText("What do planets orbit?")).toBeVisible();
@@ -126,6 +130,6 @@ for (const mobile of [false, true]) {
     await page.getByLabel("A star").check();
     await page.getByRole("button", { name: /Check/i }).click();
     await page.getByRole("button", { name: /Continue/i }).click();
-    await expect(page.getByText(/Lesson complete!/i)).toBeVisible();
+    await expect(page.getByText(/One idea clearer/i)).toBeVisible();
   });
 }

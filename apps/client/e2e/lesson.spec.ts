@@ -53,5 +53,5 @@ test("a learner opens a course and proceeds to the lesson test", async ({
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("link", { name: "Take lesson test" }).click();
   await expect(page).toHaveURL("/lesson/sky/test");
-  await expect(page.getByText("Lesson complete!")).toHaveCount(0);
+  await expect(page.getByText("One idea clearer.")).toHaveCount(0);
 });

@@ -84,8 +84,12 @@ describe("generate topic-linked retry pools with lessons - LessonTest", () => {
     );
 
     // Initial chips
-    expect(screen.getByText("Resolved 0 of 2")).toBeInTheDocument();
-    expect(screen.getByText("Retry queue 0")).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
+    expect(
+      screen.queryByText("You'll see this idea again"),
+    ).not.toBeInTheDocument();
 
     // Q1 prompt is displayed
     expect(
@@ -111,7 +115,7 @@ describe("generate topic-linked retry pools with lessons - LessonTest", () => {
     expect(
       await screen.findByText("What shape are planetary orbits?"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Retry queue 1")).toBeInTheDocument();
+    expect(screen.getByText("You'll see this idea again")).toBeInTheDocument();
 
     // Answer Q2 correctly
     fireEvent.click(screen.getByLabelText("Ellipses"));
@@ -130,7 +134,9 @@ describe("generate topic-linked retry pools with lessons - LessonTest", () => {
     expect(
       screen.getByText(/Retry variant · Same idea, fresh wording/i),
     ).toBeInTheDocument();
-    expect(screen.getByText("Resolved 1 of 2")).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "1");
 
     // Answer retry variant correctly
     fireEvent.click(screen.getByLabelText("Earth turns toward the Sun"));

@@ -152,7 +152,9 @@ test("Home hides Review when nothing is due, and lesson pass + Sure miss highlig
   await page.getByRole("button", { name: "Check" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
 
-  await expect(page.getByText("Lesson complete!")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "One idea clearer.", level: 1 }),
+  ).toBeVisible();
   expect(submittedConfidences).toEqual(["sure", "think_so"]);
 });
 

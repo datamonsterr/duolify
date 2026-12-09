@@ -1,3 +1,4 @@
+import type { lessonTestAr } from "../../lessontest/messages";
 import { guidedAr } from "../../guided-chat/messages";
 import { onboardingAr } from "../../onboarding/messages";
 import { mascotAr } from "../../../components/mascot/messages";
@@ -763,4 +764,5 @@ export const ar: Record<MessageId, Message> = {
     other: "{count} سؤال",
   },
   "outline.clarify.error": "تعذّر حفظ إجابتك. مخططك محفوظ؛ حاول مرة أخرى.",
+  ...({} as typeof lessonTestAr),
 };

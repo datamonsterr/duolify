@@ -1,3 +1,4 @@
+import type { lessonTestEn } from "../../lessontest/messages";
 import { guidedEn } from "../../guided-chat/messages";
 import { onboardingEn } from "../../onboarding/messages";
 import { mascotEn } from "../../../components/mascot/messages";
@@ -781,6 +782,7 @@ export const en = {
   },
   "outline.clarify.error":
     "Couldn't save your answer. Your outline is kept; try again.",
+  ...({} as typeof lessonTestEn),
 } satisfies Record<string, Message>;
 export type MessageId = keyof typeof en;
 // The Arabic catalogue is its own chunk: English readers never download it.
@@ -809,7 +811,7 @@ export const expanded = Object.fromEntries(
   Object.entries(en).map(([id, message]) => [id, expandMessage(message)]),
 ) as Record<MessageId, Message>;
 /** Lazy copy: a feature chunk adds its own strings when it loads, keeping them out of the
- * first-load bundle. The ids are typed through `guidedEn`; only the values arrive late. */
+ * first-load bundle. The main catalogues import their message IDs by type. */
 export function registerMessages(
   enPart: Record<string, Message>,
   arPart: Record<string, Message>,
