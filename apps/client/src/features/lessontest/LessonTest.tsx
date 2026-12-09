@@ -28,6 +28,7 @@ import {
   emitMascotCue,
   useMascotAppearance,
 } from "../../components/mascot";
+import "./messages";
 
 const SR_ONLY: React.CSSProperties = {
   position: "absolute",

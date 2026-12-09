@@ -9,6 +9,7 @@ import { AppLink, navigateTo } from "../../lib/navigation";
 import { Mascot, type MascotAppearance } from "../../components/mascot";
 import { TeachBack } from "./TeachBack";
 import type { LessonCastSnapshot } from "../characters/types";
+import "./messages";
 
 export interface FinishNextLesson {
   id?: string;
