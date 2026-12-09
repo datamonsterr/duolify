@@ -660,6 +660,26 @@ mod tests {
     }
 
     #[test]
+    fn markdown_reports_none_when_no_candidate_delivered_a_plan() {
+        let mut failed = result("provider-failure", 0.0, 0.0);
+        failed.delivered = 0;
+        let report = Report {
+            generated_at_millis: 0,
+            dataset: "d".into(),
+            dataset_revision: "r".into(),
+            dataset_sha256: "s".into(),
+            judge_model: String::new(),
+            judge_blocker: None,
+            tolerance: TOLERANCE,
+            cases: vec!["c".into()],
+            selected: select(&[failed.clone()]).map(str::to_owned),
+            results: vec![failed],
+        };
+        assert!(report.selected.is_none());
+        assert!(markdown(&report).contains("Selected: none"));
+    }
+
+    #[test]
     fn unknown_usage_attempts_keep_their_classified_kind() {
         let attempts = [
             engine_core::credits::Attempt {
