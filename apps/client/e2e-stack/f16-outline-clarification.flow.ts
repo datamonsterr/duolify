@@ -157,6 +157,57 @@ test.skip(
   "Requires the local mock stack and analytics sink",
 );
 
+test.describe("F16d Arabic course creation locale", () => {
+  test.use({ flowId: "F16d" });
+  test("keeps Arabic from Courses through preview and outline", async ({
+    page,
+    flow,
+  }) => {
+    await signUp(page, uniqueEmail("f16d"), flow, "/courses");
+    await awaitFirstCheckIn(page, flow);
+    await page.getByRole("button", { name: "Language" }).click();
+    await page.getByRole("menuitemradio", { name: "العربية" }).click();
+    const expectArabic = async () => {
+      await expect
+        .poll(() =>
+          page.evaluate(() => [
+            document.documentElement.lang,
+            document.documentElement.dir,
+          ]),
+        )
+        .toEqual(["ar", "rtl"]);
+    };
+    await expectArabic();
+    await page
+      .getByRole("toolbar", { name: "الدورات" })
+      .getByRole("link", { name: "أنشئ دورة" })
+      .click();
+    await expectArabic();
+
+    await page.locator('input[type="text"]').fill("teach me cooking");
+    await page.locator('input[type="text"]').press("Enter");
+    for (let i = 0; i < 12; i++) {
+      const skip = page.getByRole("button", { name: "تخطَّ", exact: true });
+      if (!(await skip.count())) break;
+      await skip.click();
+    }
+    await page.getByRole("button", { name: "تأكيد", exact: true }).click();
+    await expectArabic();
+    await page.getByRole("button", { name: "راجع تكلفة المعاينة" }).click();
+    await page.getByRole("button", { name: /أكّد وأنشئ المعاينة/ }).click();
+    await expect(
+      page.getByRole("heading", { name: "معاينة الدورة" }),
+    ).toBeVisible({ timeout: 120_000 });
+    await expectArabic();
+    await page.getByRole("button", { name: "مراجعة المخطط النموذجي" }).click();
+    await expect(
+      page.getByRole("heading", { name: "مخطط نموذجي" }),
+    ).toBeVisible();
+    await expectArabic();
+    await flow.step("Arabic outline");
+  });
+});
+
 test.describe("F16a outline clarification answer", () => {
   test.use({ flowId: "F16a" });
   test("F16a vague Python brief, quoted answer and applied outline proposal", async ({
@@ -317,11 +368,18 @@ test.describe("F16c skip outline clarification", () => {
     flow,
   }) => {
     const topic = "teach me cooking";
-    const open = await openOutline(page, topic, { analytics: false });
+    const open = await openOutline(page, topic, { analytics: true });
     await expectQuestions(open, topic);
     const skip = open.chat.getByRole("button", { name: "Skip all questions" });
     await skip.click();
     await expect(skip).toHaveCount(0);
+    await expect
+      .poll(async () =>
+        (await capturedEvents(request, open.learnerId)).filter(
+          ({ event }) => event === "outline_clarify_answered",
+        ),
+      )
+      .toMatchObject([{ properties: { source: "api", skipped: true } }]);
     await page
       .getByRole("button", { name: "Confirm outline", exact: true })
       .click();
@@ -333,7 +391,6 @@ test.describe("F16c skip outline clarification", () => {
     await expect(
       page.getByRole("heading", { name: topic, exact: true }),
     ).toBeVisible();
-    expect(await capturedEvents(request, open.learnerId)).toEqual([]);
     await flow.step("created course after skipping clarification");
   });
 
