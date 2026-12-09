@@ -2,6 +2,7 @@
 //! `course_outline` cases, judge each plan set on the plan rubric, and pick the cheapest
 //! candidate within 0.05 of the best mean judge score. Offline evidence, never promotion
 //! evidence by itself: the chosen route still needs the live golden run (ADR 0019).
+use crate::cli::check_flags;
 use crate::judge_live::Judge;
 use crate::runner::PriceTable;
 use anyhow::{Context, Result, bail};
@@ -324,26 +325,13 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 
 const USAGE: &str = "usage: duolify-eval planner-ab --data <golden.jsonl> --revision <sha> --out <dir> [--dataset <name>] [--efforts low,high]";
 
-fn check_flags(args: &[String]) -> Result<bool> {
-    let mut i = 2;
-    while let Some(flag) = args.get(i).map(String::as_str) {
-        if flag == "--help" || flag == "-h" {
-            return Ok(true);
-        }
-        if !["--data", "--out", "--revision", "--dataset", "--efforts"].contains(&flag) {
-            bail!("unknown flag: {flag}\n{USAGE}");
-        }
-        if args.get(i + 1).is_none_or(|value| value.starts_with('-')) {
-            bail!("missing value for {flag}\n{USAGE}");
-        }
-        i += 2;
-    }
-    Ok(false)
-}
-
 /// `duolify-eval planner-ab --data <golden.jsonl> --revision <sha> --out <dir> [--efforts low,high]`
 pub async fn run(args: &[String]) -> Result<()> {
-    if check_flags(args)? {
+    if check_flags(
+        args,
+        &["--data", "--out", "--revision", "--dataset", "--efforts"],
+        USAGE,
+    )? {
         println!("{USAGE}");
         return Ok(());
     }

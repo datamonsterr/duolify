@@ -2,9 +2,10 @@
 //! lessons from the golden `lesson_slides` rows on the pinned LLM route, check R1, R3, R9 and R10
 //! statically and judge R4 to R8 (and R2 on the `course_outline` rows) with another family.
 //! A sampling report, not promotion evidence.
+use crate::cli::check_flags;
 use crate::judge_live::Judge;
 use crate::runner::PriceTable;
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -90,25 +91,8 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 /// `duolify-eval quality-sample --data <golden.jsonl> --revision <sha> --out <dir> [--limit N]`
 const USAGE: &str = "usage: duolify-eval quality-sample --data <golden.jsonl> --revision <sha> --out <dir> [--limit N]";
 
-fn check_flags(args: &[String]) -> Result<bool> {
-    let mut i = 2;
-    while let Some(flag) = args.get(i).map(String::as_str) {
-        if flag == "--help" || flag == "-h" {
-            return Ok(true);
-        }
-        if !["--data", "--out", "--revision", "--limit"].contains(&flag) {
-            bail!("unknown flag: {flag}\n{USAGE}");
-        }
-        if args.get(i + 1).is_none_or(|value| value.starts_with('-')) {
-            bail!("missing value for {flag}\n{USAGE}");
-        }
-        i += 2;
-    }
-    Ok(false)
-}
-
 pub async fn run(args: &[String]) -> Result<()> {
-    if check_flags(args)? {
+    if check_flags(args, &["--data", "--out", "--revision", "--limit"], USAGE)? {
         println!("{USAGE}");
         return Ok(());
     }
