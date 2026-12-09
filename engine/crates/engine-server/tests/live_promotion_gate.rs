@@ -17,8 +17,8 @@ use wiremock::{
     Mock, MockServer, Request as Received, Respond, ResponseTemplate, matchers::method,
 };
 
-const REV: &str = "c27b6e45370bcdb286066bd5e472b222b4bf7219";
-const SHA: &str = "add11ae2647610452e72cbe924dcef2606a91b655876cc7008ac0fe78e36f4ea";
+const REV: &str = "00bf216924a8d605d7d23206cb63a7891d240ae5";
+const SHA: &str = "5c5a16308b82dfdee0b35287c629e60785217c001a5457f45f83e15cafe5b2e3";
 const SCREENS: [&str; 4] = [
     "steer_screen",
     "character_screen",

@@ -35,7 +35,7 @@ const GOLDEN: &str = include_str!("../../../../../evals/datasets/duolify-golden/
 /// promote. Update the revision when the golden copy is re-pinned.
 const PINNED_GOLDEN: &[(&str, &str, &str)] = &[(
     "datamonsterr/duolify-golden",
-    "c27b6e45370bcdb286066bd5e472b222b4bf7219",
+    "00bf216924a8d605d7d23206cb63a7891d240ae5",
     GOLDEN,
 )];
 

@@ -244,8 +244,8 @@ covering the configured route (`LLM_BASE_URL`).
 ## Live set (`datamonsterr/duolify-golden`)
 
 LQ-4 (`outline_clarify`, change `lesson-quality-pipeline`) adds five live `course_preview` rows
-(`live-preview-clarify-*`) in revision `f71e37be09a7ad02c906f08a52b16b39f740751c` (HF branch
-`lq4-outline-clarify`, 204 cases: the first 199 rows are byte-identical to `922d07b1…`). Three
+(`live-preview-clarify-*`) in revision `00bf216924a8d605d7d23206cb63a7891d240ae5` (HF branch
+`lq4-clarify-5c5a1630`, 246 cases: the first 241 rows are byte-identical to `c27b6e45…`). Three
 vague-depth briefs (Python, personal finance, Spanish; no level or topics) must return at least
 one clarifying question (`clarifying_question_count`, `path_at_least`), two briefs that state
 level, goal and topics must return none (`path_equals` 0); every row also needs `delivered`.
