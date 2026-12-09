@@ -214,10 +214,6 @@
   letter-spacing: normal;
   font-size: var(--font-size-caption);
 }
-.landing-bar select {
-  max-inline-size: 6rem;
-}
-
 .landing-bar .landing-theme {
   inline-size: 44px;
   min-block-size: 44px;
