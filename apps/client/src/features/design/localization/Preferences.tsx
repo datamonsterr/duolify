@@ -84,13 +84,7 @@ export function UiPreferencesProvider({
 }) {
   const [preferences, setPreferences] = useState<Preferences>(() => {
     try {
-      const stored = adapter?.load();
-      return sanitizePreferences({
-        ...initialPreferences,
-        ...(stored && typeof stored === "object"
-          ? (stored as Partial<Preferences>)
-          : {}),
-      });
+      return sanitizePreferences(adapter?.load() ?? initialPreferences);
     } catch {
       return sanitizePreferences(initialPreferences);
     }

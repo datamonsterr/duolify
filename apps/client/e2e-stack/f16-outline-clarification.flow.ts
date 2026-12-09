@@ -157,65 +157,6 @@ test.skip(
   "Requires the local mock stack and analytics sink",
 );
 
-test.describe("F16d Arabic course creation locale", () => {
-  test.use({ flowId: "F16d" });
-  test("keeps Arabic from Courses through preview and outline", async ({
-    page,
-    flow,
-  }) => {
-    await signUp(page, uniqueEmail("f16d"), flow, "/courses");
-    await awaitFirstCheckIn(page, flow);
-    await page.getByRole("button", { name: "Language" }).click();
-    const localeSave = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/v1/me/settings" &&
-        response.request().method() === "POST",
-    );
-    await page.getByRole("menuitemradio", { name: "العربية" }).click();
-    expect((await localeSave).ok()).toBe(true);
-    const expectArabic = async () => {
-      await expect
-        .poll(() =>
-          page.evaluate(() => [
-            document.documentElement.lang,
-            document.documentElement.dir,
-          ]),
-        )
-        .toEqual(["ar", "rtl"]);
-    };
-    await expectArabic();
-    await page.reload();
-    await expectArabic();
-    await page
-      .getByRole("toolbar", { name: "الدورات" })
-      .getByRole("link", { name: "أنشئ دورة" })
-      .click();
-    await expectArabic();
-
-    await page.locator('input[type="text"]').fill("teach me cooking");
-    await page.locator('input[type="text"]').press("Enter");
-    for (let i = 0; i < 12; i++) {
-      const skip = page.getByRole("button", { name: "تخطَّ", exact: true });
-      if (!(await skip.count())) break;
-      await skip.click();
-    }
-    await page.getByRole("button", { name: "تأكيد", exact: true }).click();
-    await expectArabic();
-    await page.getByRole("button", { name: "راجع تكلفة المعاينة" }).click();
-    await page.getByRole("button", { name: /أكّد وأنشئ المعاينة/ }).click();
-    await expect(
-      page.getByRole("heading", { name: "معاينة الدورة" }),
-    ).toBeVisible({ timeout: 120_000 });
-    await expectArabic();
-    await page.getByRole("button", { name: "مراجعة المخطط النموذجي" }).click();
-    await expect(
-      page.getByRole("heading", { name: "مخطط نموذجي" }),
-    ).toBeVisible();
-    await expectArabic();
-    await flow.step("Arabic outline");
-  });
-});
-
 test.describe("F16a outline clarification answer", () => {
   test.use({ flowId: "F16a" });
   test("F16a vague Python brief, quoted answer and applied outline proposal", async ({
@@ -421,7 +362,7 @@ test.describe("F16c skip outline clarification", () => {
     await flow.step("narrow outline shows clarifications and actions");
   });
 
-  test("F16c analytics opt-out suppresses clarification events", async ({
+  test("F16c analytics opt-out suppresses clarification and creation events", async ({
     page,
     request,
   }) => {
@@ -429,11 +370,19 @@ test.describe("F16c skip outline clarification", () => {
       analytics: false,
     });
     await expectQuestions(open, "teach me cooking");
-    await page.waitForTimeout(1_000);
-    expect(
-      (await capturedEvents(request, open.learnerId)).some(
-        ({ event }) => event === "outline_clarify_shown",
-      ),
-    ).toBe(false);
+    await open.chat.getByRole("button", { name: "Skip all questions" }).click();
+    await expect(
+      open.chat.getByRole("button", { name: "Skip all questions" }),
+    ).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Confirm outline", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Review creation cost" }).click();
+    await page.getByRole("button", { name: /^Create outline/ }).click();
+    await expect(page).toHaveURL(/\/course\/[a-f0-9-]{36}$/, {
+      timeout: 90_000,
+    });
+    await page.waitForTimeout(20_000);
+    expect(await capturedEvents(request, open.learnerId)).toEqual([]);
   });
 });

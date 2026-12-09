@@ -6,7 +6,6 @@ import { clearLessonCache } from "../player/cache";
 import { clearLeagueCache } from "../gamification/league-cache";
 import { clearSyncQueue } from "../player/sync";
 import { clearLocalDrafts } from "../guided-chat/drafts";
-import { accountPreferences } from "../design/localization/preference-storage";
 import {
   clearOfflineIdentity,
   readOfflineIdentity,
@@ -307,7 +306,6 @@ export const session = {
     };
   },
   clear() {
-    if (learner?.id) accountPreferences(learner.id).clear();
     clearOfflineIdentity();
     clearLeagueCache();
     void clearLessonCache().catch(() => {});

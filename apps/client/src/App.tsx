@@ -4,7 +4,6 @@ import {
   UiPreferencesProvider,
   useUiPreferences,
 } from "./features/design/localization/Preferences";
-import { accountPreferences } from "./features/design/localization/preference-storage";
 import { resolveLocale } from "./features/design/localization/messages";
 import { AuthError, session } from "./features/accounts/session";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -160,10 +159,8 @@ function withPreload<T extends object>(
   return Object.assign(wrapper, { preload: () => page.preload?.() });
 }
 function AccountShell() {
-  const learnerId = session.current()?.id;
   return (
     <UiPreferencesProvider
-      adapter={learnerId ? accountPreferences(learnerId) : undefined}
       initialPreferences={{ locale: resolveLocale(session.current()?.locale) }}
     >
       <DailyCheckIn />
