@@ -132,7 +132,7 @@
     "generation_usd_per_request": 0.5,
     "platform_usd_per_day": 50,
     "preview": { "input_tokens": 2000, "output_tokens": 2500, "slides": 2 },
-    "outline": { "input_tokens": 2000, "output_tokens": 6000 },
+    "outline": { "input_tokens": 4000, "output_tokens": 6000 },
     "lesson_content": {
       "input_tokens": 8000,
       "output_tokens": 14000,

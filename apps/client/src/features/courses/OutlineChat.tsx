@@ -84,18 +84,27 @@ const clarifyApi: ClarifyService = {
       skipped: true,
     }),
 };
+function matchesClarification(
+  question: ClarifyingQuestion,
+  answer: Clarification,
+) {
+  return (
+    question.question_id === answer.question_id &&
+    question.text.trim() === answer.question
+  );
+}
 function unansweredQuestions(
   questions: ClarifyingQuestion[],
   draft: OutlineDraft,
   skipped: string[] = [],
 ) {
-  const answered = new Set(
-    (draft.clarifications ?? []).map(
-      (clarification) => clarification.question_id,
-    ),
+  return questions.filter(
+    (question) =>
+      !skipped.includes(question.question_id) &&
+      !draft.clarifications?.some((answer) =>
+        matchesClarification(question, answer),
+      ),
   );
-  for (const id of skipped) answered.add(id);
-  return questions.filter((question) => !answered.has(question.question_id));
 }
 function skippedKey(draft: OutlineDraft, previewKey: string) {
   const owner = session.current()?.id;
@@ -159,9 +168,10 @@ function restore(key: string | undefined): {
   request?: string;
   quoteId?: string;
   proposalId?: string;
+  clarification?: Clarification;
 } {
   try {
-    return key ? JSON.parse(sessionStorage.getItem(key) || "{}") : {};
+    return key ? (JSON.parse(sessionStorage.getItem(key) || "{}") ?? {}) : {};
   } catch {
     return {};
   }
@@ -176,6 +186,7 @@ export function OutlineChat({
   visible = true,
   clarify = clarifyApi,
   onOpenQuestions,
+  onClarificationPending,
 }: {
   draft: OutlineDraft;
   dirty: boolean;
@@ -187,31 +198,25 @@ export function OutlineChat({
   clarify?: ClarifyService;
   // Reports how many questions are still unanswered (the closed mobile sheet shows a hint).
   onOpenQuestions?: (count: number) => void;
+  onClarificationPending?: (pending: boolean) => void;
 }) {
   const { t } = useUiPreferences();
   const questionsKey = JSON.stringify(questions);
-  const answeredKey = JSON.stringify(
-    (draft.clarifications ?? []).map((answer) => answer.question_id).sort(),
-  );
-  const skipStorageKey = skippedKey(
-    draft,
-    questions
-      .map((question) => question.question_id)
-      .sort()
-      .join(","),
-  );
+  const answeredKey = JSON.stringify(draft.clarifications ?? []);
+  const previewKey = `${draft.id}:${questionsKey}`;
+  const skipStorageKey = skippedKey(draft, questionsKey);
   const [skippedState, setSkippedState] = useState(() => ({
-    key: skipStorageKey,
+    key: previewKey,
     ids: readSkipped(skipStorageKey),
   }));
   const skipped =
-    skippedState.key === skipStorageKey
+    skippedState.key === previewKey
       ? skippedState.ids
       : readSkipped(skipStorageKey);
   function setSkipped(ids: string[]) {
-    setSkippedState({ key: skipStorageKey, ids });
+    setSkippedState({ key: previewKey, ids });
   }
-  const questionStateKey = `${draft.id}:${questionsKey}:${answeredKey}`;
+  const questionStateKey = `${previewKey}:${answeredKey}`;
   const [questionState, setQuestionState] = useState(() => ({
     key: questionStateKey,
     open: unansweredQuestions(questions, draft, skipped),
@@ -235,7 +240,6 @@ export function OutlineChat({
     draft,
     skipped,
   ).length;
-  const previewKey = `${draft.id}:${questionsKey}`;
   useEffect(() => {
     if (visible && pendingQuestionCount > 0)
       trackOutlineClarifyShown(previewKey, pendingQuestionCount);
@@ -249,12 +253,37 @@ export function OutlineChat({
   const key = recoveryKey(draft.id);
   const [saved] = useState(() => restore(key));
   const [request, setRequest] = useState(saved.request ?? "");
-  const [quote, setQuote] = useState<Quote>();
+  const [requestClarification, setRequestClarification] = useState(
+    saved.clarification,
+  );
+  const [pendingQuote, setQuote] = useState<Quote>();
   const [quoteRevision, setQuoteRevision] = useState(0);
   const [proposal, setProposal] = useState<Proposal>();
   const [resumeId, setResumeId] = useState(saved.proposalId ?? "");
   const [resumeQuote, setResumeQuote] = useState(saved.quoteId ?? "");
   const [busy, setBusy] = useState(false);
+  const staleAnswer =
+    requestClarification &&
+    !questions.some((question) =>
+      matchesClarification(question, requestClarification),
+    );
+  const quote = staleAnswer ? undefined : pendingQuote;
+  if (staleAnswer && !busy) {
+    setRequest("");
+    setRequestClarification(undefined);
+    setQuote(undefined);
+  }
+  useEffect(() => {
+    if (!key) return;
+    const { clarification } = restore(key);
+    if (
+      clarification &&
+      !questions.some((question) =>
+        matchesClarification(question, clarification),
+      )
+    )
+      remember(key, {});
+  }, [key, questions, busy]);
   const lock = useRef(false);
   const decisionStatus = useRef<HTMLParagraphElement>(null);
   const [error, setError] = useState("");
@@ -291,9 +320,10 @@ export function OutlineChat({
   const expired =
     !!quote &&
     (Date.parse(quote.expires_at) <= now || quoteRevision !== draft.revision);
-  async function run(work: () => Promise<void>) {
+  async function run(work: () => Promise<void>, updatesClarifications = false) {
     if (lock.current) return;
     lock.current = true;
+    if (updatesClarifications) onClarificationPending?.(true);
     setBusy(true);
     setError("");
     try {
@@ -305,6 +335,7 @@ export function OutlineChat({
     } finally {
       lock.current = false;
       setBusy(false);
+      if (updatesClarifications) onClarificationPending?.(false);
     }
   }
   function received(p: Proposal) {
@@ -338,15 +369,16 @@ export function OutlineChat({
   async function answer(question: ClarifyingQuestion, option: string) {
     if (dirty) return;
     await run(async () => {
+      const clarification = {
+        question_id: question.question_id,
+        question: question.text.trim(),
+        answer: option.trim(),
+      };
       let saved: OutlineDraft;
       try {
         saved = await clarify.answer(
           draft,
-          {
-            question_id: question.question_id,
-            question: question.text,
-            answer: option,
-          },
+          clarification,
           questions.map((item) => item.question_id),
         );
       } catch {
@@ -360,38 +392,37 @@ export function OutlineChat({
       // The answer becomes an ordinary outline-chat request: quote, consent, proposal, Apply.
       const text = `${question.text} ${option}`.slice(0, 1000);
       setRequest(text);
+      setRequestClarification(clarification);
       setProposal(undefined);
       setQuote(undefined);
-      remember(key, { request: text });
+      remember(key, { request: text, clarification });
       focusAfter.current = "quote";
       setQuote(await service.quote(saved, text));
       setQuoteRevision(saved.revision);
-    });
+    }, true);
   }
   async function skipAll() {
+    if (dirty) return;
     await run(async () => {
-      for (const question of open)
-        await clarify.skip(
-          draft,
-          question.question_id,
-          questions.map((item) => item.question_id),
-        );
-      const next = [
-        ...new Set([
-          ...skipped,
-          ...open.map((question) => question.question_id),
-        ]),
-      ];
-      setSkipped(next);
+      const questionIds = questions.map((question) => question.question_id);
+      const next = [...skipped];
+      let saved = draft;
       try {
-        if (skipStorageKey)
-          sessionStorage.setItem(skipStorageKey, JSON.stringify(next));
-      } catch {
-        /* Current mounted state remains skipped if session storage is unavailable. */
+        for (const { question_id } of open) {
+          saved = await clarify.skip(saved, question_id, questionIds);
+          next.push(question_id);
+        }
+      } finally {
+        if (next.length > skipped.length) {
+          onDraft(saved);
+          setSkipped(next);
+          remember(skipStorageKey, next);
+          const remaining = unansweredQuestions(questions, saved, next);
+          if (remaining.length === 0) focusAfter.current = "request";
+          setOpen(remaining);
+        }
       }
-      focusAfter.current = "request";
-      setOpen([]);
-    });
+    }, true);
   }
   const names = new Map(
     (proposal?.base_outline ?? draft.outline).flatMap(
@@ -448,10 +479,11 @@ export function OutlineChat({
         <textarea
           ref={requestBox}
           maxLength={1000}
-          value={request}
+          value={staleAnswer ? "" : request}
           disabled={busy}
           onChange={(e) => {
             setRequest(e.target.value);
+            setRequestClarification(undefined);
             setQuote(undefined);
             remember(key, {
               request: e.target.value,
@@ -507,6 +539,7 @@ export function OutlineChat({
                 void run(async () => {
                   if (expired || dirty) return;
                   await service.accept(quote.id);
+                  setRequestClarification(undefined);
                   setResumeQuote(quote.id);
                   setResumeId("");
                   setProposal(undefined);

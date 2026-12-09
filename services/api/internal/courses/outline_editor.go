@@ -86,6 +86,13 @@ type ConfirmedOutline struct {
 	Revision    int64   `json:"revision"`
 	ContentHash string  `json:"content_hash"`
 	Outline     Outline `json:"outline"`
+
+	clarifications []Clarification
+}
+
+type storedOutlineConfirmation struct {
+	ConfirmedOutline
+	ClarificationsChecked bool `json:"clarifications_checked"`
 }
 
 // OutlineDraft is an owned mutable head with bounded persistent undo and confirmation.
@@ -268,7 +275,14 @@ func scanOutline(row pgx.Row) (OutlineDraft, error) {
 		d.Clarifications = []Clarification{}
 	}
 	if len(confirmed) > 0 {
-		err = json.Unmarshal(confirmed, &d.Confirmed)
+		var snapshot storedOutlineConfirmation
+		if err = json.Unmarshal(confirmed, &snapshot); err != nil {
+			return d, err
+		}
+		if snapshot.ClarificationsChecked {
+			snapshot.clarifications = d.Clarifications
+		}
+		d.Confirmed = &snapshot.ConfirmedOutline
 	}
 	return d, err
 }
@@ -366,9 +380,15 @@ func (s *Service) saveOutline(w http.ResponseWriter, r *http.Request, owner, id 
 
 func (s *Service) confirmOutline(w http.ResponseWriter, r *http.Request, owner, id string) {
 	var in struct {
-		ExpectedRevision int64 `json:"expected_revision"`
+		ExpectedRevision int64                   `json:"expected_revision"`
+		Questions        []clarificationQuestion `json:"questions"`
 	}
 	if !decodeOutline(w, r, &in) || in.ExpectedRevision < 1 {
+		outlineError(w, 400)
+		return
+	}
+	questions, valid := currentClarificationQuestions(in.Questions)
+	if !valid {
 		outlineError(w, 400)
 		return
 	}
@@ -393,8 +413,23 @@ func (s *Service) confirmOutline(w http.ResponseWriter, r *http.Request, owner, 
 		return
 	}
 	c := ConfirmedOutline{DraftID: d.ID, Revision: d.Revision, ContentHash: d.Outline.Hash(), Outline: d.Outline}
-	raw, _ := json.Marshal(c)
-	if _, err = tx.Exec(ctx, `UPDATE outline_drafts SET confirmed=$2 WHERE id=$1::uuid`, id, raw); err != nil {
+	// Preserve a same-revision replay from clients that omit the question snapshot.
+	if in.Questions == nil && !s.opts.OutlineClarifyDisabled && d.Confirmed != nil && d.Confirmed.clarifications != nil {
+		respond(w, 200, c)
+		return
+	}
+	// Prune the saved answers and freeze them under the same lock as answer writes and enqueue.
+	checked := d.Clarifications[:0]
+	if !s.opts.OutlineClarifyDisabled {
+		for _, answer := range d.Clarifications {
+			if question, ok := questions[answer.QuestionID]; ok && question == answer.Question {
+				checked = append(checked, answer)
+			}
+		}
+	}
+	raw, _ := json.Marshal(storedOutlineConfirmation{ConfirmedOutline: c, ClarificationsChecked: true})
+	answers, _ := json.Marshal(checked)
+	if _, err = tx.Exec(ctx, `UPDATE outline_drafts SET confirmed=$2,clarifications=$3 WHERE id=$1::uuid`, id, raw, answers); err != nil {
 		outlineError(w, 503)
 		return
 	}

@@ -167,25 +167,33 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 		}
 		return draft["id"].(string), brief["id"].(string)
 	}
-	create := func(id string) map[string]any {
-		if c, _ := call("POST", "/v1/outline-drafts/"+id+"/confirm", map[string]any{"expected_revision": 1}, token); c != 200 {
-			t.Fatal("confirm", c)
+	confirm := func(id string, questions []map[string]string) (int, map[string]any) {
+		in := map[string]any{"expected_revision": 1}
+		if questions != nil {
+			in["questions"] = questions
 		}
+		return call("POST", "/v1/outline-drafts/"+id+"/confirm", in, token)
+	}
+	quoteDraft := func(id string) string {
 		in := map[string]any{"draft_id": id, "expected_revision": 1}
 		c, q := call("POST", "/v1/course-creations/quote", in, token)
 		if c != 201 {
 			t.Fatal(c, q)
 		}
-		if c, _ = call("POST", "/v1/quotes/"+q["id"].(string)+"/accept", map[string]any{}, token); c != 200 {
+		return q["id"].(string)
+	}
+	submit := func(id, quoteID string) map[string]any {
+		if c, _ := call("POST", "/v1/quotes/"+quoteID+"/accept", map[string]any{}, token); c != 200 {
 			t.Fatal(c)
 		}
-		in["quote_id"] = q["id"]
+		in := map[string]any{"draft_id": id, "expected_revision": 1, "quote_id": quoteID}
 		c, creation := call("POST", "/v1/course-creations", in, token)
 		if c != 202 {
 			t.Fatal(c, creation)
 		}
 		return creation
 	}
+	create := func(id string) map[string]any { return submit(id, quoteDraft(id)) }
 	run := func(creation map[string]any) map[string]any {
 		if err := queue.Start(ctx); err != nil {
 			t.Fatal(err)
@@ -275,9 +283,19 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 	if len(latest["clarifications"].([]any)) != 3 {
 		t.Fatal("reload", latest)
 	}
-	// Creation sends all stored answers to the planner as untrusted data.
+	// Creation sends answers to the confirmed preview questions as untrusted data.
 	if _, err = db.Pool.Exec(ctx, `UPDATE outline_drafts SET clarifications=$2 WHERE id=$1::uuid`, draftID, clarifyJSON(want)); err != nil {
 		t.Fatal(err)
+	}
+	currentQuestions := []map[string]string{
+		{"question_id": "prior", "question": "How much do you know?"},
+		{"question_id": "result", "question": "What should you do at the end?"},
+	}
+	if c, snapshot := confirm(draftID, currentQuestions); c != 200 {
+		t.Fatal("confirm with current questions", c, snapshot)
+	}
+	if c, snapshot := confirm(draftID, nil); c != 200 {
+		t.Fatal("replay confirmed revision", c, snapshot)
 	}
 	if done := run(create(draftID)); done["state"] != "enrolled" {
 		t.Fatal(done)
@@ -308,15 +326,32 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 			t.Fatal("old answer", c)
 		}
 	}
-	if c, saved := call("POST", "/v1/outline-drafts/"+repreviewID+"/clarifications", map[string]any{"question_ids": []string{"new1", "new2"}, "question_id": "new1", "question": "New?", "answer": "New"}, token); c != 200 || len(saved["clarifications"].([]any)) != 1 || saved["clarifications"].([]any)[0].(map[string]any)["question_id"] != "new1" {
+	if c, saved := call("POST", "/v1/outline-drafts/"+repreviewID+"/clarifications", map[string]any{"question_ids": []string{"old1", "old2", "new1"}, "question_id": "new1", "question": "New?", "answer": "New"}, token); c != 200 || len(saved["clarifications"].([]any)) != 3 || saved["clarifications"].([]any)[2].(map[string]any)["question_id"] != "new1" {
 		t.Fatal("re-preview did not replace the old answer set", c, saved)
 	}
-	// Confirmed drafts reject clarification writes with a stable conflict code.
-	if c, _ := call("POST", "/v1/outline-drafts/"+repreviewID+"/confirm", map[string]any{"expected_revision": 1}, token); c != 200 {
-		t.Fatal("confirm re-preview draft", c)
+	// A removed ID and a reused ID with new question text are both obsolete at confirmation.
+	if c, snapshot := confirm(repreviewID, []map[string]string{
+		{"question_id": "old2", "question": "A different question?"},
+		{"question_id": "new1", "question": " New? "},
+	}); c != 200 {
+		t.Fatal("confirm re-preview draft", c, snapshot)
 	}
+	_, pruned := call("GET", "/v1/outline-drafts/"+repreviewID, nil, token)
+	if got := clarifyJSON(pruned["clarifications"]); got != `[{"answer":"New","question":"New?","question_id":"new1"}]` {
+		t.Fatal("stale answers remained on confirmed draft", got)
+	}
+	// Confirmed drafts reject clarification writes with a stable conflict code.
 	if c, refused := call("POST", "/v1/outline-drafts/"+repreviewID+"/clarifications", map[string]any{"question_ids": []string{"new1", "new2"}, "question_id": "new1", "question": "New?", "answer": "Later"}, token); c != 409 || refused["code"] != "outline_confirmed" {
 		t.Fatal("confirmed draft accepted clarification", c, refused)
+	}
+	if done := run(create(repreviewID)); done["state"] != "enrolled" {
+		t.Fatal("re-preview creation", done)
+	}
+	fixture.mu.Lock()
+	repreview := fixture.last
+	fixture.mu.Unlock()
+	if sent := repreview.GetClarifications(); repreview.GetDraftId() != repreviewID || len(sent) != 1 || sent[0].GetQuestionId() != "new1" || sent[0].GetAnswer() != "New" {
+		t.Fatal("planner received obsolete answers after re-preview", repreview)
 	}
 	serializedID, _ := newDraft("Serialized cap")
 	longUnicode := strings.Repeat("🙂", courses.MaxClarifyText)
@@ -370,12 +405,22 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 		t.Fatal("opted-out clarification was not stored", c, saved)
 	}
 
-	// Skip-all: the Course is still created and the planner receives no clarifications.
+	// Re-preview with zero questions prunes even a previously stored answer.
 	skipID, _ := newDraft("Rust")
+	if _, err = db.Pool.Exec(ctx, `UPDATE outline_drafts SET clarifications=$2 WHERE id=$1::uuid`, skipID, clarifyJSON(want)); err != nil {
+		t.Fatal(err)
+	}
 	for _, id := range []string{"prior", "result"} {
 		if c, _ := call("POST", "/v1/outline-drafts/"+skipID+"/clarifications", map[string]any{"question_ids": []string{"prior", "result"}, "question_id": id, "skipped": true}, token); c != 200 {
 			t.Fatal("skip", c)
 		}
+	}
+	if c, snapshot := confirm(skipID, []map[string]string{}); c != 200 {
+		t.Fatal("confirm without questions", c, snapshot)
+	}
+	_, empty := call("GET", "/v1/outline-drafts/"+skipID, nil, token)
+	if got := clarifyJSON(empty["clarifications"]); got != "[]" {
+		t.Fatal("zero questions did not clear old answers", got)
 	}
 	if done := run(create(skipID)); done["state"] != "enrolled" {
 		t.Fatal("skip-all must still create the Course", done)
@@ -436,6 +481,37 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 	if err = db.Pool.QueryRow(ctx, `SELECT count(*) FROM outline_drafts WHERE id=$1::uuid`, draft["id"]).Scan(&stored); err != nil || stored != 0 {
 		t.Fatal("account erasure keeps drafts", stored, err)
 	}
+	// Quotes issued without the optional budget cannot forward even freshly confirmed answers.
+	legacyID, _ := newDraft("Legacy quote")
+	if _, err = db.Pool.Exec(ctx, `UPDATE outline_drafts SET clarifications=$2 WHERE id=$1::uuid`, legacyID, clarifyJSON(want)); err != nil {
+		t.Fatal(err)
+	}
+	if c, snapshot := confirm(legacyID, currentQuestions); c != 200 {
+		t.Fatal("confirm for legacy quote", c, snapshot)
+	}
+	var legacyQuoteID string
+	if err = db.Pool.QueryRow(ctx, `INSERT INTO pricing_quotes(learner_id,owner_reference,pricing_version,snapshot,created_at,expires_at)
+		SELECT learner_id,owner_reference,pricing_version,snapshot #- '{bounds,outline_clarification_tokens}',created_at,expires_at
+		FROM pricing_quotes WHERE id=$1::uuid RETURNING id::text`, quoteDraft(legacyID)).Scan(&legacyQuoteID); err != nil {
+		t.Fatal(err)
+	}
+	legacyCreation := submit(legacyID, legacyQuoteID)
+	if err = db.Pool.QueryRow(ctx, `SELECT request FROM course_creations WHERE draft_id=$1::uuid`, legacyID).Scan(&storedRequest); err != nil || strings.Contains(string(storedRequest), "clarifications") {
+		t.Fatal("legacy quote enqueued optional answers", string(storedRequest), err)
+	}
+	// A pre-upgrade queue entry may already have answers in its request.
+	if _, err = db.Pool.Exec(ctx, `UPDATE course_creations SET request=request || jsonb_build_object('clarifications',$2::jsonb) WHERE draft_id=$1::uuid`, legacyID, clarifyJSON(want)); err != nil {
+		t.Fatal(err)
+	}
+	if done := run(legacyCreation); done["state"] != "enrolled" {
+		t.Fatal("legacy queued course creation", done)
+	}
+	fixture.mu.Lock()
+	legacyRequest := fixture.last
+	fixture.mu.Unlock()
+	if legacyRequest.GetDraftId() != legacyID || len(legacyRequest.GetClarifications()) != 0 {
+		t.Fatal("legacy queued request reached planner with obsolete answers", legacyRequest)
+	}
 
 	// Analytics: counts and flags only; no model-generated id, question or answer text.
 	if err = events.Close(); err != nil {
@@ -479,7 +555,7 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 			answered++
 		}
 	}
-	// 8 answers (including replacements and the new preview set); 3 skips.
+	// 10 answers (including replacements and the new preview set); 3 skips.
 	if answered != 10 || skippedEvents != 3 {
 		t.Fatal("answered events", answered, skippedEvents)
 	}

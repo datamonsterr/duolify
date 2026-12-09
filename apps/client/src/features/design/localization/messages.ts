@@ -73,6 +73,57 @@ export const en = {
   "outline.save": "Save outline",
   "outline.confirm": "Confirm outline",
   "outline.back_preview": "Back to preview",
+  "outline.sample_editor": "Sample outline editor",
+  "outline.sample_title": "Sample outline",
+  "outline.sample_badge": "Sample · Manual edits and undo are free",
+  "outline.sample_description":
+    "Reload to see your saved outline and last 50 edits. Confirm to save your pick. This step creates no course.",
+  "outline.sample_edit": "Edit units and lessons",
+  "outline.sample_review": "Review sample outline",
+  "outline.resume_unsaved": "Resume unsaved outline",
+  "outline.resume_saved": "Resume saved outline",
+  "outline.saving": "Saving outline…",
+  "outline.saved": "Outline saved.",
+  "outline.unsaved": "Unsaved changes. Save your outline before leaving.",
+  "outline.saved_loaded": "Saved outline loaded.",
+  "outline.confirmed":
+    "Outline confirmed. No course has been created. Creation needs a separate review and confirmation.",
+  "outline.confirmed_revision": "Confirmed revision {revision} · {count} units",
+  "outline.save_validation":
+    "Give each unit and lesson a title. Add a goal to each lesson.",
+  "outline.save_error":
+    "Could not save. Your edits are kept; connect and retry.",
+  "outline.edits_kept": "Your edits are kept.",
+  "outline.conflict":
+    "A newer outline is saved. Both drafts are kept. Choose which to continue.",
+  "outline.recover": "Recover outline drafts",
+  "outline.newer_saved": "Newer saved outline",
+  "outline.recovery_copy": "My recovery copy",
+  "outline.recovery_revision": "{label} · revision {revision}",
+  "outline.use_newer": "Use newer saved outline",
+  "outline.use_recovery": "Continue my recovery copy",
+  "outline.recovery_loaded":
+    "Selected outline loaded. The other saved draft is kept.",
+  "outline.recovery_error":
+    "Could not select this draft. Both copies are kept; retry.",
+  "outline.chat_title": "Outline chat",
+  "outline.chat_open": "Open outline chat",
+  "outline.reload_error": "Could not load your outline. Try loading it again.",
+  "preview.personalized": "Personalized preview",
+  "preview.sample_badge": "Sample · No course has been created",
+  "preview.course_title": "Course preview",
+  "preview.sample_description":
+    "These examples show the approach. Lesson content is prepared one lesson at a time.",
+  "preview.sample_frame": "Preview sample {index}",
+  "preview.sample_progress": "Sample {index} of {count} ·",
+  "preview.sample_playback":
+    "Starts paused. If playback fails, you can still read the text above.",
+  "preview.sample_play": "Play sample",
+  "preview.sample_pause": "Pause sample",
+  "preview.sample_previous": "Previous sample",
+  "preview.sample_next": "Next sample",
+  "preview.regenerate_cost": "Regenerate preview — review fresh cost",
+  "preview.discard": "Discard preview",
   "player.more_controls": "More controls",
   "lesson.estimate": {
     one: "About {count} credit per Lesson",

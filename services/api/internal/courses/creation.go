@@ -204,15 +204,10 @@ func (s *Service) ServeCreationHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		outline.Units = append(outline.Units, unit)
 	}
-	// The Learner's answers to the preview's clarifying questions go to the planner as data; a
-	// Learner who skipped every question sends none.
-	var answers []byte
-	var clarified []Clarification
-	if tx.QueryRow(ctx, `SELECT clarifications FROM outline_drafts WHERE id=$1::uuid`, in.DraftID).Scan(&answers) != nil || json.Unmarshal(answers, &clarified) != nil {
-		outlineError(w, 503)
-		return
+	request := &enginev1.GenerateCourseOutlineRequest{Topic: brief.Topic, Learner: profile, Brief: brief.proto(), EditedOutline: outline, OutlineRevision: snapshot.Revision, DraftId: snapshot.DraftID}
+	if !s.opts.OutlineClarifyDisabled && q.AllowsOutlineClarifications() {
+		request.Clarifications = clarificationsProto(snapshot.clarifications)
 	}
-	request := &enginev1.GenerateCourseOutlineRequest{Topic: brief.Topic, Learner: profile, Brief: brief.proto(), EditedOutline: outline, OutlineRevision: snapshot.Revision, DraftId: snapshot.DraftID, Clarifications: clarificationsProto(clarified)}
 	raw, err := protojson.Marshal(request)
 	if err != nil {
 		outlineError(w, 400)
@@ -401,6 +396,13 @@ func (s *Service) RunCreation(ctx context.Context, id string) error {
 	if state == "queued" {
 		if s.opts.OutlineEngine == nil {
 			return errors.New("outline engine unavailable")
+		}
+		// Older queued requests may already contain answers without a budgeted confirmation.
+		if len(request.Clarifications) > 0 {
+			quote, quoteErr := pricing.ReadQuote(ctx, s.opts.Pool, owner, quoteID)
+			if s.opts.OutlineClarifyDisabled || quoteErr != nil || !quote.AllowsOutlineClarifications() {
+				request.Clarifications = nil
+			}
 		}
 		if ctx.Err() != nil {
 			return s.failCreation(context.WithoutCancel(ctx), owner, id, quoteID, "queued", "", nil)

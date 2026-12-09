@@ -3,8 +3,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { OutlineEditor, type Outline } from "../design/chat/OutlineEditor";
 import { configureUiAnalytics } from "../../lib/analytics";
 import { CourseOutline } from "./CourseOutline";
-import { AuthError } from "../accounts/session";
-import type { OutlineDraft, OutlineService } from "./outline";
+import { AuthError, session } from "../accounts/session";
+import { UiPreferencesProvider } from "../design/localization/Preferences";
+import { loadArabic } from "../design/localization/messages";
+import { outlineApi, type OutlineDraft, type OutlineService } from "./outline";
 
 const posthog = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -206,7 +208,7 @@ it("keeps unsaved edits on failure and confirms only the returned saved revision
       }),
     ),
   );
-  expect(service.confirm).toHaveBeenCalledWith(savedDraft);
+  expect(service.confirm).toHaveBeenCalledWith(savedDraft, []);
 });
 
 it("retries the first clarification draft save after a transient failure", async () => {
@@ -229,6 +231,132 @@ it("retries the first clarification draft save after a transient failure", async
   );
   await waitFor(() => expect(service.create).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.getByText("Outline saved.")).toBeTruthy());
+});
+
+it.each(["reused ID", "zero questions"])(
+  "confirms with the current preview's question set after regenerating to %s",
+  async (kind) => {
+    const request = vi.spyOn(session, "request").mockResolvedValue({
+      draft_id: "draft",
+      revision: 3,
+      content_hash: "hash",
+      outline: savedDraft.outline,
+    });
+    try {
+      const props = {
+        briefRevision: "brief",
+        initialDraft: savedDraft,
+        initialValue: savedDraft.outline,
+        onBack: vi.fn(),
+        service: { ...fakeService(), confirm: outlineApi.confirm },
+      };
+      const oldQuestion = {
+        question_id: "goal",
+        text: "What would you like to learn?",
+        options: ["Basics", "Practice"],
+      };
+      const { rerender } = render(
+        <CourseOutline {...props} questions={[oldQuestion]} />,
+      );
+      const current = {
+        ...oldQuestion,
+        text: "  What would you like to build?  ",
+      };
+      rerender(
+        <CourseOutline
+          {...props}
+          questions={kind === "reused ID" ? [current] : []}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Confirm outline" }));
+      await waitFor(() =>
+        expect(request).toHaveBeenCalledWith(
+          "/v1/outline-drafts/draft/confirm",
+          "POST",
+          {
+            expected_revision: 3,
+            questions:
+              kind === "reused ID"
+                ? [{ question_id: "goal", question: current.text.trim() }]
+                : [],
+          },
+        ),
+      );
+    } finally {
+      request.mockRestore();
+    }
+  },
+);
+
+it("holds confirmation until skip finishes and uses the returned draft revision", async () => {
+  let finishSkip!: (draft: OutlineDraft) => void;
+  const request = vi.spyOn(session, "request").mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finishSkip = resolve;
+      }),
+  );
+  try {
+    const service = fakeService();
+    const questions = [
+      {
+        question_id: "goal",
+        text: "What would you like to learn?",
+        options: ["Basics", "Practice"],
+      },
+    ];
+    render(
+      <CourseOutline
+        briefRevision="brief"
+        initialDraft={savedDraft}
+        initialValue={savedDraft.outline}
+        onBack={vi.fn()}
+        service={service}
+        questions={questions}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Skip all questions" }));
+    const confirm = screen.getByRole("button", { name: "Confirm outline" });
+    expect(confirm).toBeDisabled();
+    expect(screen.getByDisplayValue("Moon")).toBeDisabled();
+    const pruned = { ...savedDraft, revision: 4, clarifications: [] };
+    finishSkip(pruned);
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(service.confirm).toHaveBeenCalledWith(pruned, questions),
+    );
+  } finally {
+    request.mockRestore();
+  }
+});
+
+it("renders Arabic sample outline copy and save status while preserving outline data", async () => {
+  await loadArabic();
+  const service = fakeService();
+  render(
+    <UiPreferencesProvider initialPreferences={{ locale: "ar" }}>
+      <CourseOutline
+        briefRevision="brief"
+        initialValue={savedDraft.outline}
+        onBack={vi.fn()}
+        service={service}
+      />
+    </UiPreferencesProvider>,
+  );
+  expect(screen.getByRole("heading", { name: "مخطط نموذجي" })).toBeVisible();
+  expect(
+    screen.getByText("نموذج · التعديلات اليدوية والتراجع عنها مجانًا"),
+  ).toBeVisible();
+  expect(
+    screen.getByText("تغييرات غير محفوظة. احفظ مخططك قبل المغادرة."),
+  ).toHaveAttribute("role", "status");
+  expect(screen.getByDisplayValue("Moon")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "حفظ المخطط" }));
+  expect(await screen.findByText("تم حفظ المخطط.")).toHaveAttribute(
+    "role",
+    "status",
+  );
 });
 
 it("requires explicit branch recovery and retains both stored copies", async () => {
@@ -278,6 +406,8 @@ it("requires explicit branch recovery and retains both stored copies", async () 
     "My changes",
   );
   fireEvent.click(screen.getByRole("button", { name: "Confirm outline" }));
-  await waitFor(() => expect(service.confirm).toHaveBeenCalledWith(selected));
+  await waitFor(() =>
+    expect(service.confirm).toHaveBeenCalledWith(selected, []),
+  );
   expect(service.save).toHaveBeenCalledTimes(2);
 });

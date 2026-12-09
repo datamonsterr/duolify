@@ -29,6 +29,58 @@ export const ar: Record<MessageId, Message> = {
   "outline.save": "حفظ المخطط",
   "outline.confirm": "تأكيد المخطط",
   "outline.back_preview": "العودة إلى المعاينة",
+  "outline.sample_editor": "محرر المخطط النموذجي",
+  "outline.sample_title": "مخطط نموذجي",
+  "outline.sample_badge": "نموذج · التعديلات اليدوية والتراجع عنها مجانًا",
+  "outline.sample_description":
+    "يبقى مخططك المحفوظ وآخر ٥٠ تعديلًا متاحين بعد إعادة التحميل. يحفظ التأكيد هنا اختيارك فقط، ولا ينشئ دورة.",
+  "outline.sample_edit": "تعديل وحدات النموذج ودروسه",
+  "outline.sample_review": "مراجعة المخطط النموذجي",
+  "outline.resume_unsaved": "متابعة المخطط غير المحفوظ",
+  "outline.resume_saved": "متابعة المخطط المحفوظ",
+  "outline.saving": "جارٍ حفظ المخطط…",
+  "outline.saved": "تم حفظ المخطط.",
+  "outline.unsaved": "تغييرات غير محفوظة. احفظ مخططك قبل المغادرة.",
+  "outline.saved_loaded": "تم تحميل المخطط المحفوظ.",
+  "outline.confirmed":
+    "تم تأكيد المخطط. لم تُنشأ أي دورة. يتطلب إنشاء الدورة مراجعة وتأكيدًا منفصلين.",
+  "outline.confirmed_revision":
+    "الإصدار المؤكّد {revision} · عدد الوحدات {count}",
+  "outline.save_validation":
+    "أدخل عنوانًا وهدفًا لكل درس وعنوانًا لكل وحدة قبل الحفظ.",
+  "outline.save_error":
+    "تعذّر الحفظ. تعديلاتك محفوظة. اتصل بالإنترنت وحاول مجددًا.",
+  "outline.edits_kept": "تعديلاتك محفوظة.",
+  "outline.conflict":
+    "حُفظ مخطط أحدث. كلا المخططين محفوظان. اختر أيهما تريد متابعته.",
+  "outline.recover": "استعادة مسودات المخطط",
+  "outline.newer_saved": "المخطط المحفوظ الأحدث",
+  "outline.recovery_copy": "نسخة الاستعادة الخاصة بي",
+  "outline.recovery_revision": "{label} · الإصدار {revision}",
+  "outline.use_newer": "استخدام المخطط المحفوظ الأحدث",
+  "outline.use_recovery": "متابعة نسخة الاستعادة",
+  "outline.recovery_loaded": "تم تحميل المخطط المحدد. المسودة الأخرى محفوظة.",
+  "outline.recovery_error":
+    "تعذّر اختيار هذه المسودة. النسختان محفوظتان. حاول مجددًا.",
+  "outline.chat_title": "محادثة المخطط",
+  "outline.chat_open": "فتح محادثة المخطط",
+  "outline.reload_error":
+    "المخطط المحفوظ غير متاح. حاول مجددًا دون إعادة إرسال طلبك.",
+  "preview.personalized": "معاينة مخصصة",
+  "preview.sample_badge": "نموذج · لم تُنشأ أي دورة",
+  "preview.course_title": "معاينة الدورة",
+  "preview.sample_description":
+    "توضح هذه النماذج طريقة التعلّم. يُعدّ محتوى الدروس درسًا تلو الآخر.",
+  "preview.sample_frame": "نموذج المعاينة {index}",
+  "preview.sample_progress": "النموذج {index} من {count} ·",
+  "preview.sample_playback":
+    "يبدأ النموذج متوقفًا. إذا تعذّر تشغيله، يمكنك قراءة النص أعلاه.",
+  "preview.sample_play": "تشغيل النموذج",
+  "preview.sample_pause": "إيقاف النموذج مؤقتًا",
+  "preview.sample_previous": "النموذج السابق",
+  "preview.sample_next": "النموذج التالي",
+  "preview.regenerate_cost": "إعادة إنشاء المعاينة · راجع التكلفة الجديدة",
+  "preview.discard": "تجاهل المعاينة",
   "player.more_controls": "المزيد من عناصر التحكم",
   "settings.sec_look": "المظهر واللغة",
   "settings.sec_audio": "الدروس والصوت",

@@ -85,7 +85,7 @@ export function CoursePreview({
   onStep?: (step: number) => void;
   demoEpoch?: number;
 }) {
-  const { reducedMotion, number } = useUiPreferences();
+  const { reducedMotion, number, t } = useUiPreferences();
   const [quoted, setQuoted] = useState<{
     revision: string;
     quote: PreviewQuote;
@@ -283,7 +283,7 @@ export function CoursePreview({
       />
     );
   return (
-    <section className="course-preview" aria-label="Personalized preview">
+    <section className="course-preview" aria-label={t("preview.personalized")}>
       {editor && (
         <div hidden={!outline} className="outline-surface">
           <CourseOutline
@@ -311,27 +311,26 @@ export function CoursePreview({
       <div hidden={outline}>
         {(savedOutline || workingOutline) && !preview && (
           <Button onClick={editOutline}>
-            {workingOutline ? "Resume unsaved outline" : "Resume saved outline"}
+            {t(
+              workingOutline
+                ? "outline.resume_unsaved"
+                : "outline.resume_saved",
+            )}
           </Button>
         )}
         {busy && <p role="status">Preparing preview… Your brief is kept.</p>}
         {error && <p role="alert">{error}</p>}
         {preview ? (
           <>
-            <span className="sample-badge">
-              Sample · No course has been created
-            </span>
-            <h2>Course preview</h2>
-            <p>
-              These examples show the approach. Lesson content is prepared one
-              lesson at a time.
-            </p>
+            <span className="sample-badge">{t("preview.sample_badge")}</span>
+            <h2>{t("preview.course_title")}</h2>
+            <p>{t("preview.sample_description")}</p>
             <>
               {slide && (
                 <>
                   <SandboxFrame
                     ref={frame}
-                    title={`Preview sample ${index + 1}`}
+                    title={t("preview.sample_frame", { index: index + 1 })}
                     html={csp + slide.html}
                     onLoad={() => {
                       sendCommand(frame.current?.contentWindow ?? null, {
@@ -345,9 +344,11 @@ export function CoursePreview({
                   />
                   <p>{slide.narration}</p>
                   <p>
-                    Sample {index + 1} of {preview.example_slides.length} ·
-                    Starts paused. The explanation above remains available if
-                    playback fails.
+                    {t("preview.sample_progress", {
+                      index: index + 1,
+                      count: preview.example_slides.length,
+                    })}{" "}
+                    {t("preview.sample_playback")}
                   </p>
                   <Button
                     onClick={() => {
@@ -357,7 +358,9 @@ export function CoursePreview({
                       setPlaying(!playing);
                     }}
                   >
-                    {playing ? "Pause sample" : "Play sample"}
+                    {t(
+                      playing ? "preview.sample_pause" : "preview.sample_play",
+                    )}
                   </Button>
                   <Button
                     variant="quiet"
@@ -367,7 +370,7 @@ export function CoursePreview({
                       setPlaying(false);
                     }}
                   >
-                    Previous sample
+                    {t("preview.sample_previous")}
                   </Button>
                   <Button
                     variant="quiet"
@@ -377,7 +380,7 @@ export function CoursePreview({
                       setPlaying(false);
                     }}
                   >
-                    Next sample
+                    {t("preview.sample_next")}
                   </Button>
                 </>
               )}
@@ -386,14 +389,14 @@ export function CoursePreview({
                   editOutline();
                 }}
               >
-                Review sample outline
+                {t("outline.sample_review")}
               </Button>
               <Button variant="quiet" onClick={() => void review()}>
-                Regenerate preview — review fresh cost
+                {t("preview.regenerate_cost")}
               </Button>
             </>
             <Button variant="quiet" onClick={back}>
-              Discard preview
+              {t("preview.discard")}
             </Button>
           </>
         ) : (

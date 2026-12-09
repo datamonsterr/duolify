@@ -2,38 +2,31 @@ use super::*;
 
 #[tokio::test]
 async fn mock_preview_returns_questions_for_vague_briefs_only() {
-    for brief in ["teach me cooking", "Python programming", "Personal finance"] {
-        let result = <crate::MockProvider as crate::LlmProvider>::complete(
-            &crate::MockProvider,
-            "preview",
-            &format!("clarifying_questions brief topic {brief}"),
-        )
-        .await
-        .unwrap();
-        let result: serde_json::Value = serde_json::from_str(&result.text).unwrap();
-        assert_eq!(result["clarifying_questions"].as_array().unwrap().len(), 1);
-        assert_eq!(
-            result["clarifying_questions"][0]["options"]
-                .as_array()
-                .unwrap()
-                .len(),
-            4
-        );
-    }
-
-    for brief in [
-        "Go programming beginner build small tools",
-        "Fractions beginner add unlike denominators",
+    let mut brief = Brief {
+        topic: "Python programming".into(),
+        ..Brief::default()
+    };
+    for (goal, include_topics, expected) in [
+        ("", "", 1),
+        ("Write a command-line tool", "", 0),
+        ("", "Loops, CSV files", 0),
     ] {
+        brief.goal = goal.into();
+        brief.include_topics = include_topics.into();
+        let data = preview_prompt(&brief, serde_json::json!({}));
         let result = <crate::MockProvider as crate::LlmProvider>::complete(
             &crate::MockProvider,
             "preview",
-            &format!("clarifying_questions brief {brief}"),
+            &data,
         )
         .await
         .unwrap();
+        assert!(validate_preview(&result.text));
         let result: serde_json::Value = serde_json::from_str(&result.text).unwrap();
-        assert_eq!(result["clarifying_questions"], serde_json::json!([]));
+        assert_eq!(
+            result["clarifying_questions"].as_array().unwrap().len(),
+            expected
+        );
     }
 }
 

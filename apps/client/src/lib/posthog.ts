@@ -23,6 +23,8 @@ export const posthog = createLazyPosthog({
       }
     ).init(key, {
       api_host: import.meta.env.VITE_POSTHOG_HOST || "https://us.i.posthog.com",
+      // The disposable analytics sink receives events from Playwright's browser.
+      opt_out_useragent_filter: key === "phc_duolify_e2e",
       defaults: "2026-08-30",
       autocapture: false,
       capture_pageview: false,

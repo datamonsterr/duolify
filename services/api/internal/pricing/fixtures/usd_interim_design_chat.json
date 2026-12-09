@@ -42,7 +42,7 @@
     "platform_usd_per_day": 50,
     "free_concurrent_generation": 1,
     "preview": { "input_tokens": 2000, "output_tokens": 2500, "slides": 2 },
-    "outline": { "input_tokens": 2000, "output_tokens": 6000 },
+    "outline": { "input_tokens": 4000, "output_tokens": 6000 },
     "lesson_content": { "input_tokens": 8000, "output_tokens": 14000, "slides": 8, "test_questions": 5, "retry_variants_per_question": 2, "narration_characters": 1440 },
     "tutor": { "cached_context_tokens": 12000, "prompt_tokens": 48000, "short_input_tokens": 500, "short_output_tokens": 250, "long_input_tokens": 1000, "long_output_tokens": 650, "concurrent_free_streams": 1 },
     "quick_note": { "input_tokens": 1200, "output_tokens": 300 },

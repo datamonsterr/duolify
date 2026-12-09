@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	enginev1 "github.com/datamonsterr/duolify/services/api/gen/duolify/engine/v1"
+	"github.com/datamonsterr/duolify/services/api/internal/pricing"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -24,7 +25,6 @@ const (
 	MaxClarifyText         = 300
 	MaxClarifyOption       = 120
 	MaxClarifyAnswer       = 300
-	maxClarificationsJSON  = 6000
 )
 
 var clarifyVersion = regexp.MustCompile(`^[A-Za-z0-9_.+-]{1,100}$`)
@@ -36,6 +36,25 @@ type Clarification struct {
 	QuestionID string `json:"question_id"`
 	Question   string `json:"question"`
 	Answer     string `json:"answer"`
+}
+
+type clarificationQuestion struct {
+	QuestionID string `json:"question_id"`
+	Question   string `json:"question"`
+}
+
+func currentClarificationQuestions(questions []clarificationQuestion) (map[string]string, bool) {
+	if len(questions) > MaxClarifyingQuestions {
+		return nil, false
+	}
+	current := make(map[string]string, len(questions))
+	for _, question := range questions {
+		if !clarifyID.MatchString(question.QuestionID) || !clarifyText(question.Question, MaxClarifyText) || current[question.QuestionID] != "" {
+			return nil, false
+		}
+		current[question.QuestionID] = strings.TrimSpace(question.Question)
+	}
+	return current, true
 }
 
 type clarifyInput struct {
@@ -188,7 +207,7 @@ func (s *Service) answerClarification(w http.ResponseWriter, r *http.Request, ow
 		}
 	}
 	raw, _ = json.Marshal(stored)
-	if len(raw) > maxClarificationsJSON {
+	if len(raw) > pricing.MaxOutlineClarificationJSONBytes {
 		outlineError(w, 400)
 		return
 	}

@@ -221,11 +221,17 @@ it("uses stored answers after OutlineChat remounts and does not quote them again
 
 it("skips every question without a paid call or a proposal", async () => {
   const { service, clarify } = services();
+  const first = { ...draft, revision: draft.revision + 1 };
+  const latest = { ...draft, revision: draft.revision + 2 };
+  vi.mocked(clarify.skip)
+    .mockResolvedValueOnce(first)
+    .mockResolvedValueOnce(latest);
+  const onDraft = vi.fn();
   render(
     <OutlineChat
       draft={draft}
       dirty={false}
-      onDraft={vi.fn()}
+      onDraft={onDraft}
       service={service}
       clarify={clarify}
       questions={questions}
@@ -237,11 +243,12 @@ it("skips every question without a paid call or a proposal", async () => {
     "prior",
     "result",
   ]);
-  expect(clarify.skip).toHaveBeenCalledWith(draft, "result", [
+  expect(clarify.skip).toHaveBeenCalledWith(first, "result", [
     "prior",
     "result",
   ]);
   await waitFor(() => expect(screen.queryByText(questions[0].text)).toBeNull());
+  expect(onDraft).toHaveBeenLastCalledWith(latest);
   expect(screen.queryByText(questions[1].text)).toBeNull();
   expect(service.quote).not.toHaveBeenCalled();
   expect(clarify.answer).not.toHaveBeenCalled();
@@ -250,6 +257,45 @@ it("skips every question without a paid call or a proposal", async () => {
   expect(document.activeElement).toBe(
     screen.getByLabelText("Ask for an outline change"),
   );
+});
+
+it("keeps a question open for retry when a later skip fails", async () => {
+  const { service, clarify } = services();
+  const first = { ...draft, revision: draft.revision + 1 };
+  vi.mocked(clarify.skip)
+    .mockResolvedValueOnce(first)
+    .mockRejectedValueOnce(new Error("Offline"))
+    .mockResolvedValueOnce(first);
+  const onDraft = vi.fn();
+  function Chat() {
+    const [current, setCurrent] = useState(draft);
+    return (
+      <OutlineChat
+        draft={current}
+        dirty={false}
+        onDraft={(next) => {
+          onDraft(next);
+          setCurrent(next);
+        }}
+        service={service}
+        clarify={clarify}
+        questions={questions}
+      />
+    );
+  }
+  render(<Chat />);
+  fireEvent.click(screen.getByRole("button", { name: "Skip all questions" }));
+  await screen.findByRole("alert");
+  expect(onDraft).toHaveBeenLastCalledWith(first);
+  expect(screen.queryByText(questions[0].text)).toBeNull();
+  expect(screen.getByText(questions[1].text)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Skip all questions" }));
+  await waitFor(() => expect(screen.queryByText(questions[1].text)).toBeNull());
+  expect(clarify.skip).toHaveBeenCalledTimes(3);
+  expect(vi.mocked(clarify.skip).mock.lastCall?.slice(0, 2)).toEqual([
+    first,
+    "result",
+  ]);
 });
 
 it("keeps skipped questions dismissed for the browser session after remount", async () => {
@@ -270,18 +316,20 @@ it("keeps skipped questions dismissed for the browser session after remount", as
     clarify,
     questions,
   };
-  const key = `outline-clarify-skipped:${learnerId}:${draft.id}:prior,result`;
-  sessionStorage.removeItem(key);
   const first = render(<OutlineChat {...props} />);
   fireEvent.click(screen.getByRole("button", { name: "Skip all questions" }));
-  await waitFor(() => expect(clarify.skip).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.queryByText(questions[0].text)).toBeNull());
   first.unmount();
-  render(<OutlineChat {...props} />);
+  const second = render(<OutlineChat {...props} />);
   expect(
     screen.queryByRole("button", { name: "Skip all questions" }),
   ).toBeNull();
   expect(clarify.skip).toHaveBeenCalledTimes(2);
-  sessionStorage.removeItem(key);
+  const regenerated = { ...questions[0], text: "Have you used loops?" };
+  second.rerender(
+    <OutlineChat {...props} questions={[regenerated, questions[1]]} />,
+  );
+  expect(screen.getByText(regenerated.text)).toBeTruthy();
   current.mockRestore();
 });
 
@@ -404,6 +452,60 @@ it("shows questions from a new preview instead of keeping the old ones", () => {
   // An unchanged question list (a new array each render) does not reset answered questions.
   rerender(<OutlineChat {...props} questions={fresh.map((q) => ({ ...q }))} />);
   expect(screen.getByText(fresh[0].text)).toBeTruthy();
+});
+
+it("reopens a stored answer when a regenerated question reuses its ID", () => {
+  const { service, clarify } = services();
+  const answeredDraft = {
+    ...draft,
+    clarifications: [
+      {
+        question_id: questions[0].question_id,
+        question: questions[0].text,
+        answer: questions[0].options[0],
+      },
+    ],
+  };
+  const props = {
+    draft: answeredDraft,
+    dirty: false,
+    onDraft: vi.fn(),
+    service,
+    clarify,
+  };
+  const { rerender } = render(<OutlineChat {...props} questions={questions} />);
+  expect(screen.queryByText(questions[0].text)).toBeNull();
+  const regenerated = { ...questions[0], text: "Have you used loops?" };
+  rerender(<OutlineChat {...props} questions={[regenerated, questions[1]]} />);
+  expect(screen.getByText(regenerated.text)).toBeTruthy();
+  expect(clarify.answer).not.toHaveBeenCalled();
+});
+
+it("clears an unaccepted answer quote when the next preview has zero questions", async () => {
+  const { service, clarify } = services();
+  const props = {
+    draft,
+    dirty: false,
+    onDraft: vi.fn(),
+    service,
+    clarify,
+  };
+  const { rerender } = render(<OutlineChat {...props} questions={questions} />);
+  fireEvent.click(screen.getByRole("button", { name: "Start from zero" }));
+  await screen.findByRole("button", { name: /Confirm.*suggest change/ });
+  rerender(<OutlineChat {...props} questions={[]} />);
+  const input = screen.getByLabelText("Ask for an outline change");
+  expect(input).toHaveValue("");
+  expect(
+    screen.queryByRole("button", { name: /Confirm.*suggest change/ }),
+  ).toBeNull();
+  expect(screen.queryByText(questions[0].text)).toBeNull();
+  expect(clarify.skip).not.toHaveBeenCalled();
+  expect(service.accept).not.toHaveBeenCalled();
+
+  fireEvent.change(input, { target: { value: "Add more exercises" } });
+  rerender(<OutlineChat {...props} questions={questions} />);
+  expect(input).toHaveValue("Add more exercises");
 });
 
 it("reports the unanswered count so a closed mobile sheet can hint at it", async () => {

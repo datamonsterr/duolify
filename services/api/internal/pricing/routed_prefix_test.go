@@ -1,6 +1,7 @@
 package pricing
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -28,15 +29,76 @@ func TestOutlineQuoteIncludesClarificationAllowanceInSettlementBound(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	rate := ModelRate{Provider: "openrouter", Model: "fixture", Input: 35, Output: 141, CacheWrite: 35, CacheRead: 35, ContextMax: 100000}
-	p := QuotePolicy{TTLSeconds: 600, USDNanosPerCredit: 1500000, ActionModels: map[string]string{"outline": "primary"}, Models: map[string]ModelRate{"primary": rate}}
+	var limits struct {
+		Outline struct {
+			InputTokens int64 `json:"input_tokens"`
+		} `json:"outline"`
+	}
+	if err := json.Unmarshal(c.Limits, &limits); err != nil {
+		t.Fatal(err)
+	}
+	base := limits.Outline.InputTokens
+	p := QuotePolicy{
+		TTLSeconds: 600, USDNanosPerCredit: 1500000, MaxAttempts: 2,
+		ActionModels:         map[string]string{"outline": "primary"},
+		ProviderActionModels: map[string]map[string]string{"zai": {"outline": "zai"}},
+		FallbackModels:       map[string]string{"primary": "fallback", "zai": "zai_retry"},
+		Models: map[string]ModelRate{
+			"primary":   {Provider: "openrouter", Model: "tencent/hy4-flash", Input: 35, Output: 141, CacheWrite: 35, CacheRead: 2, ContextMax: 1048576},
+			"fallback":  {Provider: "openrouter", Model: "z-ai/glm-5.3-flash", Input: 40, Output: 79, CacheWrite: 40, CacheRead: 30, ContextMax: 1048576},
+			"zai":       {Provider: "zai", Model: "glm-5.3-flash", Input: 40, Output: 79, CacheWrite: 40, CacheRead: 30, ContextMax: 1048576},
+			"zai_retry": {Provider: "zai", Model: "glm-5.3-flash", Input: 40, Output: 79, CacheWrite: 40, CacheRead: 30, ContextMax: 1048576},
+		},
+	}
 	q, err := CalculateQuote(c, p, QuoteInput{Action: "outline"}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := q.Bounds["input_tokens"], int64(4000); got != want {
+	if got, want := q.Bounds["input_tokens"], base+routedPrefixTokens["outline"]; got != want {
 		t.Fatalf("outline settlement input bound %d, want base plus clarification allowance %d", got, want)
 	}
+	if got := q.Bounds["input_tokens"] - base; got < int64(3*2*300*len("界")+200) {
+		t.Fatalf("outline settlement has %d additional input tokens, too few for three maximum CJK pairs plus JSON framing", got)
+	}
+	if want := int64(c.Actions["outline"].Credits); q.ContentCeiling != want || q.ContentMinimum != want {
+		t.Fatalf("outline quote changed credit price: got %d–%d, want %d", q.ContentMinimum, q.ContentCeiling, want)
+	}
+	for _, provider := range []string{"openrouter", "zai"} {
+		t.Run(provider, func(t *testing.T) {
+			q, err := CalculateQuote(c, p.ForProvider(provider), QuoteInput{Action: "outline"}, time.Now())
+			if err != nil || q.Bounds["input_tokens"] != base+routedPrefixTokens["outline"] || q.Bounds["outline_clarification_tokens"] != routedPrefixTokens["outline"] {
+				t.Fatalf("routed outline quote did not pin its clarification allowance: %v, %v", q.Bounds, err)
+			}
+		})
+	}
+	t.Run("legacy route cannot afford allowance", func(t *testing.T) {
+		legacy := QuotePolicy{
+			TTLSeconds: 600, USDNanosPerCredit: 1500000, MaxAttempts: 1,
+			ActionModels: map[string]string{"outline": "sonnet"},
+			Models: map[string]ModelRate{"sonnet": {
+				Provider: "anthropic", Model: "claude-sonnet-5-5", Input: 2000, Output: 10000, CacheWrite: 2500, CacheRead: 100, ContextMax: 100000,
+			}},
+		}
+		q, err := CalculateQuote(c, legacy, QuoteInput{Action: "outline"}, time.Now())
+		if err != nil || q.Bounds["input_tokens"] != base || q.Bounds["outline_clarification_tokens"] != 0 || q.ContentCeiling != int64(c.Actions["outline"].Credits) {
+			t.Fatalf("legacy quote changed base bounds or price: %v, %v", q.Bounds, err)
+		}
+	})
+	t.Run("quote job budget can fit only the base outline", func(t *testing.T) {
+		// At $0.0021 the Hy4/GLM route can reserve its base outline, but the expanded one costs $0.0025.
+		if got := outlineClarificationAllowance(p, base, q.Bounds["output_tokens"], q.ContentCeiling, 0.0015, 0.0021); got != 0 {
+			t.Fatalf("allowance %d exceeds the job budget", got)
+		}
+	})
+	t.Run("fallback context can fit only the base outline", func(t *testing.T) {
+		fallback := p.Models["fallback"]
+		fallback.ContextMax = base + q.Bounds["output_tokens"]
+		p.Models["fallback"] = fallback
+		limited, err := CalculateQuote(c, p, QuoteInput{Action: "outline"}, time.Now())
+		if err != nil || limited.Bounds["input_tokens"] != base || limited.AllowsOutlineClarifications() {
+			t.Fatalf("expanded outline does not fit fallback context: %v, %v", limited.Bounds, err)
+		}
+	})
 }
 
 // Instruction tokens that move from the monolithic prompt into skills (already in the quote).
@@ -91,13 +153,5 @@ func TestRoutedWorstCaseInputStaysInsideTheProtectedBudget(t *testing.T) {
 	}
 	if err := enforceRouteBudget(route, "lesson_content", in, 6000, 25, 0.0015); err != nil {
 		t.Fatalf("routed worst case leaves the protected budget: %v", err)
-	}
-}
-
-func TestOutlinePrefixCoversMaximumClarifications(t *testing.T) {
-	// Three 300-rune questions and answers, serialized as JSON strings, remain inside
-	// the additional outline input allowance.
-	if routedPrefixTokens["outline"] < 3*2*300+100 {
-		t.Fatalf("outline prefix %d does not cover three maximum clarifications", routedPrefixTokens["outline"])
 	}
 }
