@@ -145,8 +145,11 @@ for (const width of [1280, 390]) {
       expect(new Set(lefts).size).toBe(3);
       const get = main.getByRole("button", { name: "Get credits" });
       const button = (await get.boundingBox())!;
-      const columns = (await main.locator(".wallet-columns").boundingBox())!;
-      expect(button.x + button.width).toBeCloseTo(columns.x + columns.width);
+      const rightColumn = (await main
+        .locator(".wallet-columns > :last-child")
+        .boundingBox())!;
+      expect(button.x + button.width / 2).toBeGreaterThan(rightColumn.x);
+      expect(button.y + button.height).toBeLessThan(rightColumn.y);
     }
 
     // The disclosure is closed, opens from the keyboard and shows the version.
