@@ -1,0 +1,113 @@
+{
+  "initScript": "screens-fixture.js",
+  "routes": [
+    {
+      "path": "/",
+      "name": "Landing",
+      "waitFor": "#landing-h1",
+      "ignore": [
+        "text-clip:.landing-bar .brand-wordmark",
+        "text-clip:#landing-h1",
+        "text-clip:.landing-pillars .landing-card > h2",
+        "text-clip:#landing-how",
+        "text-clip:#landing-join"
+      ]
+    },
+    {
+      "path": "/sign-in",
+      "name": "Sign-in welcome",
+      "waitFor": ".auth-welcome [data-welcome-primary]",
+      "ignore": [
+        "text-clip:.auth-header .brand-wordmark",
+        "text-clip:.auth-welcome .auth-copy > h1"
+      ]
+    },
+    {
+      "path": "/sign-in?returning=true",
+      "name": "Returning learner sign-in",
+      "waitFor": ".auth-steps .guided-signin",
+      "ignore": [
+        "text-clip:.auth-header .brand-wordmark",
+        "text-clip:.auth-steps .auth-copy > h1",
+        "text-clip:.guided-signin .guided-sr-only[role='log'] > p"
+      ]
+    },
+    {
+      "path": "/?screen=learner",
+      "name": "Learner home",
+      "waitFor": ".path .node.current",
+      "ignore": ["text-clip:.sidebar .brand-wordmark"]
+    },
+    {
+      "path": "/courses",
+      "name": "Courses",
+      "waitFor": ".courses-page .course-card",
+      "ignore": [
+        "text-clip:.sidebar .brand-wordmark",
+        "text-clip:#courses-heading.courses-title",
+        "text-clip:.courses-page > p.courses-title[role='status']",
+        "text-clip:.course-card a.course-title > bdi"
+      ]
+    },
+    {
+      "path": "/course/astronomy",
+      "name": "Course path",
+      "waitFor": ".path .node.current",
+      "ignore": ["text-clip:.sidebar .brand-wordmark"]
+    },
+    {
+      "path": "/lesson/sky",
+      "name": "Lesson player",
+      "waitFor": ".stage-frame iframe[title='Slide 1']",
+      "ignore": ["text-clip:.immersive-root > .player > h1"]
+    },
+    {
+      "path": "/credits",
+      "name": "Credits wallet",
+      "waitFor": ".wallet-card-available .wallet-card-value",
+      "ignore": [
+        "text-clip:.sidebar .brand-wordmark",
+        "text-clip:#pricing-heading",
+        "text-clip:.wallet-cards-grid .wallet-card > .wallet-card-value",
+        "text-clip:.wallet-activity-card > h3"
+      ]
+    },
+    {
+      "path": "/credits?screen=pricing",
+      "name": "Pricing offers",
+      "waitFor": ".pricing-offers .pricing-card",
+      "ignore": [
+        "text-clip:.sidebar .brand-wordmark",
+        "text-clip:#pricing-heading",
+        "text-clip:.pricing:has(.pricing-offers) > div > h2:first-of-type",
+        "text-clip:.pricing-offers > label.pricing-card > h3",
+        "tap-target:.pricing-offers > label.pricing-card > input[type='radio'][name='offer']"
+      ]
+    },
+    {
+      "path": "/profile",
+      "name": "Learner profile",
+      "waitFor": "[data-learner-id] .course-levels-list",
+      "ignore": [
+        "text-clip:.sidebar .brand-wordmark",
+        "text-clip:section[data-learner-id] > h1",
+        "text-clip:.guided-profile .guided-sr-only[role='log'] > p",
+        "text-clip:.guided-profile .gc-summary > div > dt",
+        "text-clip:#per-course-level-heading",
+        "text-clip:.course-levels-list .guided-level > h3",
+        "text-clip:.guided-level .gc-summary > div > dt",
+        "text-clip:.guided-level .guided-sr-only[role='log'] > p"
+      ]
+    },
+    {
+      "path": "/settings",
+      "name": "Settings",
+      "waitFor": ".settings-page[aria-busy='false']",
+      "ignore": [
+        "text-clip:.sidebar .brand-wordmark",
+        "text-clip:.settings-head > h1",
+        "text-clip:.settings-page > form > fieldset[data-section='look'] > legend"
+      ]
+    }
+  ]
+}

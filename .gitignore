@@ -33,6 +33,8 @@ dist-session/
 coverage/
 playwright-report/
 test-results/
+/apps/client/reports/
+/apps/client/.stryker-tmp/
 .turbo/
 
 # Tauri

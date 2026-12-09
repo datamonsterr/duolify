@@ -1,0 +1,54 @@
+name: Client quality gates
+
+on:
+  pull_request:
+    paths:
+      - 'apps/client/**'
+      - '.github/workflows/quality-gates.yml'
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    uses: datamonsterr/agent-home/.github/workflows/mutation.yml@v1.0.0-rc.3
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      gates-ref: v1.0.0-rc.3
+      working-directory: apps/client
+      package-manager: pnpm
+      node-version: '24'
+      install-command: pnpm install --frozen-lockfile
+      mutate: &credit_modules |-
+        src/features/courses/lessonLength.ts
+        src/features/credits/checkout.ts
+        src/features/credits/reservations.ts
+        src/features/pricing/format.ts
+        src/features/pricing/query.ts
+        src/features/pricing/quotes.ts
+        src/features/pricing/types.ts
+      critical: *credit_modules
+      threshold: 80
+
+  screens:
+    uses: datamonsterr/agent-home/.github/workflows/screens.yml@v1.0.0-rc.3
+    with:
+      gates-ref: v1.0.0-rc.3
+      working-directory: apps/client
+      node-version: '24'
+      install-command: >-
+        npm exec --yes --package=pnpm@12.18.0 -- pnpm install --frozen-lockfile &&
+        VITE_API_URL='' VITE_MOCK_API=true npm exec --yes --package=pnpm@12.18.0 -- pnpm build &&
+        cp src/features/pricing/fixtures/approved.json dist/quality-pricing.json
+      start-command: npm exec --yes --package=pnpm@12.18.0 -- pnpm preview --host 127.0.0.1 --port 4173 --strictPort
+      base-url: http://127.0.0.1:4173
+      routes-file: .quality/routes.json

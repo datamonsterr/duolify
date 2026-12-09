@@ -1,0 +1,29 @@
+{
+  "mutate": [
+    "src/features/courses/lessonLength.ts",
+    "src/features/credits/checkout.ts",
+    "src/features/credits/reservations.ts",
+    "src/features/pricing/format.ts",
+    "src/features/pricing/query.ts",
+    "src/features/pricing/quotes.ts",
+    "src/features/pricing/types.ts"
+  ],
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "testRunner": "vitest",
+  "testFiles": [
+    "src/features/courses/lesson_length_estimate.test.tsx",
+    "src/features/credits/*.test.tsx",
+    "src/features/pricing/*.test.tsx",
+    "src/features/notes/useVoiceQuickNote.test.tsx",
+    "src/test/learn-path-prepare-quote.test.tsx"
+  ],
+  "vitest": {
+    "configFile": "vite.config.ts",
+    "related": true
+  },
+  "reporters": ["html", "json", "clear-text", "progress"],
+  "thresholds": { "high": 80, "low": 60, "break": null },
+  "ignoreStatic": true,
+  "coverageAnalysis": "perTest",
+  "cleanTempDir": "always"
+}
