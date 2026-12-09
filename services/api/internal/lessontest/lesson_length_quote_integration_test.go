@@ -185,6 +185,50 @@ func TestLegacyCourselessQuotePriceChangeBetweenPrepareAndWorkerFailsBeforeReser
 	}
 }
 
+func TestMalformedPersistedLessonQuoteFailsTerminallyBeforeReservation(t *testing.T) {
+	f := newReviewFixture(t)
+	ctx := t.Context()
+	var version, quoteID, generationID string
+	if err := f.db.Pool.QueryRow(ctx, `SELECT version FROM pricing_versions WHERE approved AND effective_from<=now() AND EXISTS(SELECT 1 FROM pricing_activation_events a WHERE a.version=pricing_versions.version) ORDER BY effective_from DESC LIMIT 1`).Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Pool.QueryRow(ctx, `INSERT INTO pricing_quotes(learner_id,owner_reference,pricing_version,snapshot,created_at,expires_at) VALUES($1::uuid,'malformed-fixture',$2,'{"action":42}',now(),now()+interval '5 minutes') RETURNING id::text`, f.owner, version).Scan(&quoteID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Pool.Exec(ctx, `INSERT INTO pricing_quote_consents(quote_id) VALUES($1::uuid)`, quoteID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE course_lesson_stubs SET status='generating' WHERE id=$1::uuid`, f.lesson); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Pool.QueryRow(ctx, `INSERT INTO lesson_generations(learner_id,course_id,lesson_id,quote_id,state) VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,'queued') RETURNING id::text`, f.owner, f.course, f.lesson, quoteID).Scan(&generationID); err != nil {
+		t.Fatal(err)
+	}
+	var creditJobsBefore, creditJobsAfter int
+	if err := f.db.Pool.QueryRow(ctx, `SELECT count(*) FROM credit_jobs`).Scan(&creditJobsBefore); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.service.RunLessonGeneration(ctx, generationID); err == nil {
+		t.Fatal("malformed persisted quote remained retryable")
+	}
+	if f.engine.request != nil {
+		t.Fatal("engine was called with a malformed persisted quote")
+	}
+	var state, errorCode, reservationID string
+	if err := f.db.Pool.QueryRow(ctx, `SELECT state,COALESCE(error_code,''),COALESCE(reservation_id::text,'') FROM lesson_generations WHERE id=$1::uuid`, generationID).Scan(&state, &errorCode, &reservationID); err != nil {
+		t.Fatal(err)
+	}
+	if state != "failed" || errorCode != "quote_unavailable" || reservationID != "" {
+		t.Fatalf("malformed quote state=%s error=%s reservation=%s", state, errorCode, reservationID)
+	}
+	if err := f.db.Pool.QueryRow(ctx, `SELECT count(*) FROM credit_jobs`).Scan(&creditJobsAfter); err != nil || creditJobsAfter != creditJobsBefore {
+		t.Fatalf("malformed quote created credit jobs: before=%d after=%d err=%v", creditJobsBefore, creditJobsAfter, err)
+	}
+	if err := f.service.RunLessonGeneration(ctx, generationID); err != nil {
+		t.Fatalf("terminal failure retried instead of remaining terminal: %v", err)
+	}
+}
+
 func activateLengthPrices(t *testing.T, f *reviewFixture, byLength string) {
 	t.Helper()
 	ctx := t.Context()

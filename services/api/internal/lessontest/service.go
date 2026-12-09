@@ -531,6 +531,9 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 	if state == "queued" {
 		quoted, quoteErr := pricing.ReadQuote(ctx, s.opts.Pool, owner, quoteID)
 		if quoteErr != nil {
+			if errors.Is(quoteErr, pgx.ErrNoRows) || pricing.IsInvalidQuote(quoteErr) {
+				return fail("quote_unavailable", fmt.Errorf("lesson quote: %w", quoteErr))
+			}
 			return fmt.Errorf("lesson quote: %w", quoteErr)
 		}
 		if quoted.Action != "lesson_content" {
@@ -543,6 +546,9 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 			}
 		} else {
 			if err = s.opts.Pool.QueryRow(ctx, `SELECT lesson_length FROM courses WHERE id=$1::uuid`, courseID).Scan(&lessonLength); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return fail("quote_unavailable", fmt.Errorf("course lesson length: %w", err))
+				}
 				return fmt.Errorf("course lesson length: %w", err)
 			}
 			if s.opts.LessonLengthDisabled {
@@ -550,11 +556,14 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 			}
 			var rawConfig []byte
 			if err = s.opts.Pool.QueryRow(ctx, `SELECT config FROM pricing_versions WHERE version=$1`, quoted.PricingVersion).Scan(&rawConfig); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return fail("quote_unavailable", fmt.Errorf("lesson quote pricing version: %w", err))
+				}
 				return fmt.Errorf("lesson quote pricing version: %w", err)
 			}
 			quoteConfig, parseErr := pricing.Parse(rawConfig)
 			if parseErr != nil {
-				return fmt.Errorf("lesson quote pricing config: %w", parseErr)
+				return fail("quote_unavailable", fmt.Errorf("lesson quote pricing config: %w", parseErr))
 			}
 			if !pricing.QuoteCoversLessonLength(quoteConfig, quoted, lessonLength) {
 				return fail("quote_price_mismatch", errors.New("legacy lesson quote no longer covers the effective lesson length"))

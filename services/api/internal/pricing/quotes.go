@@ -177,6 +177,9 @@ func (q Quote) WorstRate() ModelRate {
 
 var errQuote = errors.New("quote unavailable: invalid action, bounds or missing rate")
 
+// IsInvalidQuote identifies a persisted quote snapshot that cannot be decoded or validated.
+func IsInvalidQuote(err error) bool { return errors.Is(err, errQuote) }
+
 // CalculateQuote rounds the aggregate narration amount once, using integers only.
 func CalculateQuote(c Config, p QuotePolicy, in QuoteInput, now time.Time) (Quote, error) {
 	q := Quote{PricingVersion: c.Version, Action: in.Action, Currency: c.Currency, Input: in, Policy: p, CreatedAt: now, Bounds: map[string]int64{}}
@@ -688,7 +691,7 @@ func ReadQuote(ctx context.Context, conn db.DBTX, owner, id string) (Quote, erro
 	}
 	var q Quote
 	if err = json.Unmarshal(row.Snapshot, &q); err != nil {
-		return q, err
+		return q, fmt.Errorf("%w: malformed persisted quote", errQuote)
 	}
 	q.ID = id
 	q.Accepted = row.Accepted
