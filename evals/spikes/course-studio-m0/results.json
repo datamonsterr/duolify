@@ -1,0 +1,3651 @@
+{
+ "meta": {
+  "model": "glm-5.3-flash",
+  "briefs": 20,
+  "started": "2026-12-07T12:31Z",
+  "budget_usd": 6.0,
+  "tool_cap": 60,
+  "concurrency": 4,
+  "glm_usd": 0.4328
+ },
+ "runs": [
+  {
+   "brief": "spanish-ser-estar-a2",
+   "mode": "a_html",
+   "area": "language",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 1,
+   "tokens_in": 688,
+   "tokens_out": 2019,
+   "usd": 0.00111,
+   "latency_s": 31.32,
+   "wall_s": 31.32,
+   "words_over_40": false,
+   "repaired": false,
+   "fail_cats": []
+  },
+  {
+   "brief": "go-slices-beginner",
+   "mode": "a_html",
+   "area": "code",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 1,
+   "tokens_in": 692,
+   "tokens_out": 2492,
+   "usd": 0.00135,
+   "latency_s": 36.96,
+   "wall_s": 36.96,
+   "words_over_40": false,
+   "repaired": false,
+   "fail_cats": []
+  },
+  {
+   "brief": "go-slices-beginner",
+   "mode": "b_duo",
+   "area": "code",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 7221,
+   "tokens_out": 2600,
+   "usd": 0.00238,
+   "latency_s": null,
+   "wall_s": 37.25,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": [
+    "variant_pool[].variants[].choices"
+   ]
+  },
+  {
+   "brief": "spanish-ser-estar-a2",
+   "mode": "c_tools",
+   "area": "language",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 18,
+   "tokens_in": 70106,
+   "tokens_out": 1694,
+   "usd": 0.01023,
+   "latency_s": 43.8,
+   "wall_s": 43.8,
+   "words_over_40": false,
+   "tool_calls": 41,
+   "tool_counts": {
+    "catalog_search": 1,
+    "plan_get": 1,
+    "catalog_get": 4,
+    "scene_add": 6,
+    "element_add": 15,
+    "narrate": 6,
+    "character_place": 2,
+    "dialog_say": 2,
+    "checkpoint_add": 1,
+    "test_set": 1,
+    "validate": 1,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 1,
+   "rejected_writes": 0,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "spanish-ser-estar-a2",
+   "mode": "b_duo",
+   "area": "language",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [
+    "duo:variant_pool[2].variants[0].answer_index: must point at the source's correct text"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 7956,
+   "tokens_out": 4171,
+   "usd": 0.00328,
+   "latency_s": null,
+   "wall_s": 50.13,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": [
+    "variant_pool[].variants[].answer_index"
+   ]
+  },
+  {
+   "brief": "go-slices-beginner",
+   "mode": "c_tools",
+   "area": "code",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 30,
+   "tokens_in": 133247,
+   "tokens_out": 4361,
+   "usd": 0.01694,
+   "latency_s": 107.5,
+   "wall_s": 107.5,
+   "words_over_40": false,
+   "tool_calls": 57,
+   "tool_counts": {
+    "plan_get": 1,
+    "catalog_search": 1,
+    "catalog_get": 4,
+    "scene_add": 5,
+    "element_add": 22,
+    "narrate": 5,
+    "transition_set": 5,
+    "animate": 2,
+    "checkpoint_add": 3,
+    "character_place": 2,
+    "dialog_say": 2,
+    "test_set": 2,
+    "validate": 2,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 2,
+   "rejected_writes": 9,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "photo-exposure-intermediate",
+   "mode": "b_duo",
+   "area": "science",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [
+    "duo:variant_pool[0].variants[0].answer_index: must point at the source's correct text"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 7508,
+   "tokens_out": 3180,
+   "usd": 0.00272,
+   "latency_s": null,
+   "wall_s": 41.03,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": [
+    "variant_pool[].variants[].answer_index"
+   ]
+  },
+  {
+   "brief": "diagram-water-cycle",
+   "mode": "b_duo",
+   "area": "diagram",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 7177,
+   "tokens_out": 2629,
+   "usd": 0.00239,
+   "latency_s": 36.07,
+   "wall_s": 36.07,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": []
+  },
+  {
+   "brief": "photo-exposure-intermediate",
+   "mode": "a_html",
+   "area": "science",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "duration",
+    "regions",
+    "root",
+    "slide_count=151",
+    "slide_shape"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 9551,
+   "tokens_out": 10897,
+   "usd": 0.00688,
+   "latency_s": 131.59,
+   "wall_s": 131.59,
+   "words_over_40": false,
+   "repaired": true,
+   "fail_cats": []
+  },
+  {
+   "brief": "photo-exposure-intermediate",
+   "mode": "c_tools",
+   "area": "science",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 30,
+   "tokens_in": 138074,
+   "tokens_out": 4153,
+   "usd": 0.01876,
+   "latency_s": 90.3,
+   "wall_s": 90.3,
+   "words_over_40": false,
+   "tool_calls": 53,
+   "tool_counts": {
+    "plan_get": 1,
+    "catalog_search": 1,
+    "catalog_get": 2,
+    "scene_add": 8,
+    "element_add": 18,
+    "narrate": 7,
+    "chart_add": 2,
+    "animate": 2,
+    "character_place": 2,
+    "dialog_say": 2,
+    "checkpoint_add": 1,
+    "test_set": 3,
+    "validate": 3,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 3,
+   "rejected_writes": 2,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "diagram-water-cycle",
+   "mode": "a_html",
+   "area": "diagram",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "test_topics",
+    "variant_pool"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 4148,
+   "tokens_out": 5815,
+   "usd": 0.00353,
+   "latency_s": 74.72,
+   "wall_s": 74.72,
+   "words_over_40": false,
+   "repaired": true,
+   "fail_cats": []
+  },
+  {
+   "brief": "code-python-comprehension",
+   "mode": "b_duo",
+   "area": "code",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "duo:scenes[1].elements[2].text: no markup, URLs, entities or backslashes",
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 7444,
+   "tokens_out": 3105,
+   "usd": 0.00267,
+   "latency_s": 40.18,
+   "wall_s": 40.18,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 4,
+   "fail_cats": []
+  },
+  {
+   "brief": "diagram-water-cycle",
+   "mode": "c_tools",
+   "area": "diagram",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 30,
+   "tokens_in": 133062,
+   "tokens_out": 3518,
+   "usd": 0.01809,
+   "latency_s": 80.85,
+   "wall_s": 80.85,
+   "words_over_40": false,
+   "tool_calls": 49,
+   "tool_counts": {
+    "catalog_search": 1,
+    "plan_get": 1,
+    "scene_add": 6,
+    "element_add": 18,
+    "narrate": 6,
+    "checkpoint_add": 2,
+    "animate": 2,
+    "transition_set": 2,
+    "character_place": 2,
+    "dialog_say": 2,
+    "test_set": 3,
+    "validate": 3,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 3,
+   "rejected_writes": 3,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "code-python-comprehension",
+   "mode": "a_html",
+   "area": "code",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "test_topics",
+    "unsafe_html:&#"
+   ],
+   "why_final": [
+    "test_topics"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 4161,
+   "tokens_out": 5594,
+   "usd": 0.00342,
+   "latency_s": null,
+   "wall_s": 70.19,
+   "words_over_40": false,
+   "repaired": true,
+   "fail_cats": [
+    "test_topics"
+   ]
+  },
+  {
+   "brief": "question-fractions",
+   "mode": "b_duo",
+   "area": "math",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "duo:variant_pool: one entry per tested topic",
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [
+    "duo:variant_pool[0].variants[0].answer_index: must point at the source's correct text",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 7161,
+   "tokens_out": 2573,
+   "usd": 0.00236,
+   "latency_s": null,
+   "wall_s": 33.42,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": [
+    "variant_pool[].variants[].answer_index",
+    "variant_pool[].variants[].choices"
+   ]
+  },
+  {
+   "brief": "question-fractions",
+   "mode": "a_html",
+   "area": "math",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "test_topics",
+    "variant_pool"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 3634,
+   "tokens_out": 5005,
+   "usd": 0.00305,
+   "latency_s": 63.35,
+   "wall_s": 63.35,
+   "words_over_40": false,
+   "repaired": true,
+   "fail_cats": []
+  },
+  {
+   "brief": "code-python-comprehension",
+   "mode": "c_tools",
+   "area": "code",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 37,
+   "tokens_in": 183457,
+   "tokens_out": 5583,
+   "usd": 0.02398,
+   "latency_s": 106.82,
+   "wall_s": 106.82,
+   "words_over_40": false,
+   "tool_calls": 54,
+   "tool_counts": {
+    "catalog_search": 1,
+    "plan_get": 1,
+    "catalog_get": 2,
+    "scene_add": 6,
+    "element_add": 19,
+    "narrate": 6,
+    "animate": 2,
+    "character_place": 2,
+    "dialog_say": 4,
+    "checkpoint_add": 1,
+    "transition_set": 1,
+    "test_set": 4,
+    "validate": 4,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 4,
+   "rejected_writes": 2,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "celestial-coordinates",
+   "mode": "a_html",
+   "area": "science",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 1,
+   "tokens_in": 717,
+   "tokens_out": 2400,
+   "usd": 0.00131,
+   "latency_s": 34.79,
+   "wall_s": 34.79,
+   "words_over_40": false,
+   "repaired": false,
+   "fail_cats": []
+  },
+  {
+   "brief": "celestial-coordinates",
+   "mode": "b_duo",
+   "area": "science",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "duo:scenes[0].cast: required",
+    "duo:scenes[4].cast: required"
+   ],
+   "why_final": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 7344,
+   "tokens_out": 2831,
+   "usd": 0.00252,
+   "latency_s": null,
+   "wall_s": 35.12,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 2,
+   "fail_cats": [
+    "variant_pool[].variants[].choices"
+   ]
+  },
+  {
+   "brief": "question-fractions",
+   "mode": "c_tools",
+   "area": "math",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 40,
+   "tokens_in": 176133,
+   "tokens_out": 2494,
+   "usd": 0.02128,
+   "latency_s": 75.59,
+   "wall_s": 75.59,
+   "words_over_40": false,
+   "tool_calls": 55,
+   "tool_counts": {
+    "plan_get": 1,
+    "scene_add": 6,
+    "catalog_get": 3,
+    "element_add": 16,
+    "narrate": 6,
+    "checkpoint_add": 2,
+    "animate": 3,
+    "character_place": 4,
+    "dialog_say": 7,
+    "transition_set": 2,
+    "test_set": 2,
+    "validate": 2,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 2,
+   "rejected_writes": 1,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c01",
+   "mode": "b_duo",
+   "area": "code",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "duo:variant_pool: one entry per tested topic",
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 6963,
+   "tokens_out": 2338,
+   "usd": 0.00221,
+   "latency_s": 30.75,
+   "wall_s": 30.75,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 2,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c01",
+   "mode": "a_html",
+   "area": "code",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 1,
+   "tokens_in": 680,
+   "tokens_out": 2879,
+   "usd": 0.00154,
+   "latency_s": 39.78,
+   "wall_s": 39.78,
+   "words_over_40": false,
+   "repaired": false,
+   "fail_cats": []
+  },
+  {
+   "brief": "celestial-coordinates",
+   "mode": "c_tools",
+   "area": "science",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 24,
+   "tokens_in": 114558,
+   "tokens_out": 3317,
+   "usd": 0.01631,
+   "latency_s": 71.33,
+   "wall_s": 71.33,
+   "words_over_40": false,
+   "tool_calls": 60,
+   "tool_counts": {
+    "catalog_search": 1,
+    "plan_get": 1,
+    "catalog_get": 4,
+    "scene_add": 6,
+    "element_add": 20,
+    "narrate": 6,
+    "animate": 6,
+    "transition_set": 6,
+    "character_place": 2,
+    "dialog_say": 2,
+    "checkpoint_add": 1,
+    "test_set": 2,
+    "validate": 2,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 2,
+   "rejected_writes": 1,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c02",
+   "mode": "b_duo",
+   "area": "math",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 7235,
+   "tokens_out": 2824,
+   "usd": 0.0025,
+   "latency_s": null,
+   "wall_s": 35.77,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": [
+    "variant_pool[].variants[].choices"
+   ]
+  },
+  {
+   "brief": "routing-c02",
+   "mode": "a_html",
+   "area": "math",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "shape:AttributeError"
+   ],
+   "why_final": [
+    "test_topics",
+    "variant_pool"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 4214,
+   "tokens_out": 5775,
+   "usd": 0.00352,
+   "latency_s": null,
+   "wall_s": 65.45,
+   "words_over_40": false,
+   "repaired": true,
+   "fail_cats": [
+    "test_topics",
+    "variant_pool"
+   ]
+  },
+  {
+   "brief": "routing-c01",
+   "mode": "c_tools",
+   "area": "code",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 22,
+   "tokens_in": 96029,
+   "tokens_out": 4213,
+   "usd": 0.01319,
+   "latency_s": 103.04,
+   "wall_s": 103.04,
+   "words_over_40": false,
+   "tool_calls": 44,
+   "tool_counts": {
+    "plan_get": 1,
+    "catalog_get": 4,
+    "scene_add": 5,
+    "element_add": 19,
+    "narrate": 5,
+    "validate": 3,
+    "character_place": 2,
+    "dialog_say": 2,
+    "test_set": 2,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 3,
+   "rejected_writes": 5,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c03",
+   "mode": "b_duo",
+   "area": "diagram",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 7144,
+   "tokens_out": 2473,
+   "usd": 0.00231,
+   "latency_s": 32.49,
+   "wall_s": 32.49,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c03",
+   "mode": "a_html",
+   "area": "diagram",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "words>40:slide2=43"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 3797,
+   "tokens_out": 5058,
+   "usd": 0.0031,
+   "latency_s": 65.61,
+   "wall_s": 65.61,
+   "words_over_40": false,
+   "repaired": true,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c02",
+   "mode": "c_tools",
+   "area": "math",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 27,
+   "tokens_in": 117321,
+   "tokens_out": 3633,
+   "usd": 0.0169,
+   "latency_s": 95.32,
+   "wall_s": 95.32,
+   "words_over_40": false,
+   "tool_calls": 46,
+   "tool_counts": {
+    "plan_get": 1,
+    "catalog_search": 1,
+    "catalog_get": 4,
+    "scene_add": 5,
+    "element_add": 16,
+    "narrate": 5,
+    "character_place": 2,
+    "dialog_say": 2,
+    "checkpoint_add": 1,
+    "test_set": 4,
+    "validate": 4,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 4,
+   "rejected_writes": 1,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c04",
+   "mode": "b_duo",
+   "area": "comparison",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 7112,
+   "tokens_out": 2417,
+   "usd": 0.00228,
+   "latency_s": 31.96,
+   "wall_s": 31.96,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c03",
+   "mode": "c_tools",
+   "area": "diagram",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 22,
+   "tokens_in": 110946,
+   "tokens_out": 4680,
+   "usd": 0.01589,
+   "latency_s": 88.83,
+   "wall_s": 88.83,
+   "words_over_40": false,
+   "tool_calls": 49,
+   "tool_counts": {
+    "plan_get": 1,
+    "catalog_search": 1,
+    "catalog_get": 2,
+    "scene_add": 5,
+    "element_add": 15,
+    "narrate": 5,
+    "character_place": 2,
+    "dialog_say": 2,
+    "animate": 1,
+    "transition_set": 1,
+    "checkpoint_add": 3,
+    "test_set": 5,
+    "validate": 5,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 5,
+   "rejected_writes": 3,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c04",
+   "mode": "a_html",
+   "area": "comparison",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "test_topics",
+    "variant_pool"
+   ],
+   "why_final": [
+    "test_topics",
+    "variant_pool"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 3814,
+   "tokens_out": 5087,
+   "usd": 0.00312,
+   "latency_s": null,
+   "wall_s": 67.88,
+   "words_over_40": false,
+   "repaired": true,
+   "fail_cats": [
+    "test_topics",
+    "variant_pool"
+   ]
+  },
+  {
+   "brief": "routing-c05",
+   "mode": "b_duo",
+   "area": "timeline",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 7255,
+   "tokens_out": 2706,
+   "usd": 0.00244,
+   "latency_s": 36.72,
+   "wall_s": 36.72,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c04",
+   "mode": "c_tools",
+   "area": "comparison",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 22,
+   "tokens_in": 131360,
+   "tokens_out": 5290,
+   "usd": 0.0164,
+   "latency_s": 94.78,
+   "wall_s": 94.78,
+   "words_over_40": false,
+   "tool_calls": 57,
+   "tool_counts": {
+    "catalog_search": 1,
+    "plan_get": 1,
+    "scene_add": 5,
+    "catalog_get": 3,
+    "element_add": 14,
+    "narrate": 5,
+    "animate": 2,
+    "chart_add": 1,
+    "character_place": 2,
+    "dialog_say": 4,
+    "checkpoint_add": 1,
+    "transition_set": 5,
+    "test_set": 6,
+    "validate": 6,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 6,
+   "rejected_writes": 0,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c05",
+   "mode": "a_html",
+   "area": "timeline",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "test_topics",
+    "variant_pool"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 3975,
+   "tokens_out": 6207,
+   "usd": 0.0037,
+   "latency_s": 77.19,
+   "wall_s": 77.19,
+   "words_over_40": false,
+   "repaired": true,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c05",
+   "mode": "c_tools",
+   "area": "timeline",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 26,
+   "tokens_in": 106343,
+   "tokens_out": 2852,
+   "usd": 0.01407,
+   "latency_s": 68.45,
+   "wall_s": 68.45,
+   "words_over_40": false,
+   "tool_calls": 44,
+   "tool_counts": {
+    "plan_get": 1,
+    "scene_add": 5,
+    "catalog_get": 4,
+    "element_add": 11,
+    "narrate": 5,
+    "transition_set": 4,
+    "character_place": 2,
+    "dialog_say": 2,
+    "chart_add": 2,
+    "animate": 1,
+    "checkpoint_add": 2,
+    "test_set": 2,
+    "validate": 2,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 2,
+   "rejected_writes": 1,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c06",
+   "mode": "a_html",
+   "area": "language",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 1,
+   "tokens_in": 674,
+   "tokens_out": 2665,
+   "usd": 0.00143,
+   "latency_s": 36.91,
+   "wall_s": 36.91,
+   "words_over_40": false,
+   "repaired": false,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c06",
+   "mode": "b_duo",
+   "area": "language",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].answer_index: must point at the source's correct text"
+   ],
+   "why_final": [
+    "duo:variant_pool[1].variants[0].answer_index: must point at the source's correct text",
+    "duo:variant_pool[2].variants[0].answer_index: must point at the source's correct text"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 7133,
+   "tokens_out": 2669,
+   "usd": 0.0024,
+   "latency_s": null,
+   "wall_s": 33.56,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": [
+    "variant_pool[].variants[].answer_index"
+   ]
+  },
+  {
+   "brief": "routing-c07",
+   "mode": "a_html",
+   "area": "science",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 1,
+   "tokens_in": 674,
+   "tokens_out": 2539,
+   "usd": 0.00137,
+   "latency_s": 34.94,
+   "wall_s": 34.94,
+   "words_over_40": false,
+   "repaired": false,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c06",
+   "mode": "c_tools",
+   "area": "language",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 19,
+   "tokens_in": 87011,
+   "tokens_out": 2766,
+   "usd": 0.01225,
+   "latency_s": 55.09,
+   "wall_s": 55.09,
+   "words_over_40": false,
+   "tool_calls": 47,
+   "tool_counts": {
+    "plan_get": 1,
+    "scene_add": 5,
+    "catalog_search": 1,
+    "catalog_get": 4,
+    "element_add": 10,
+    "narrate": 5,
+    "character_place": 4,
+    "dialog_say": 4,
+    "transition_set": 5,
+    "checkpoint_add": 1,
+    "test_set": 3,
+    "validate": 3,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 3,
+   "rejected_writes": 0,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c07",
+   "mode": "b_duo",
+   "area": "science",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 7175,
+   "tokens_out": 2624,
+   "usd": 0.00239,
+   "latency_s": 34.65,
+   "wall_s": 34.65,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c07",
+   "mode": "c_tools",
+   "area": "science",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 15,
+   "tokens_in": 71564,
+   "tokens_out": 2904,
+   "usd": 0.01094,
+   "latency_s": 54.36,
+   "wall_s": 54.36,
+   "words_over_40": false,
+   "tool_calls": 47,
+   "tool_counts": {
+    "scene_add": 5,
+    "catalog_get": 2,
+    "element_add": 18,
+    "narrate": 5,
+    "chart_add": 1,
+    "animate": 2,
+    "character_place": 2,
+    "dialog_say": 2,
+    "checkpoint_add": 3,
+    "test_set": 3,
+    "validate": 3,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 3,
+   "rejected_writes": 4,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c08",
+   "mode": "b_duo",
+   "area": "code",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 7348,
+   "tokens_out": 2871,
+   "usd": 0.00254,
+   "latency_s": 36.59,
+   "wall_s": 36.59,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c08",
+   "mode": "a_html",
+   "area": "code",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "test_topics",
+    "variant_pool"
+   ],
+   "why_final": [
+    "test_topics",
+    "variant_pool"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 3475,
+   "tokens_out": 4674,
+   "usd": 0.00286,
+   "latency_s": null,
+   "wall_s": 56.81,
+   "words_over_40": false,
+   "repaired": true,
+   "fail_cats": [
+    "test_topics",
+    "variant_pool"
+   ]
+  },
+  {
+   "brief": "routing-c09",
+   "mode": "a_html",
+   "area": "math",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 1,
+   "tokens_in": 692,
+   "tokens_out": 2634,
+   "usd": 0.00142,
+   "latency_s": 36.37,
+   "wall_s": 36.37,
+   "words_over_40": false,
+   "repaired": false,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c09",
+   "mode": "b_duo",
+   "area": "math",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [
+    "duo:variant_pool[1].variants[0].answer_index: must point at the source's correct text",
+    "duo:variant_pool[2].variants[0].answer_index: must point at the source's correct text"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 7196,
+   "tokens_out": 2624,
+   "usd": 0.00239,
+   "latency_s": null,
+   "wall_s": 33.87,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": [
+    "variant_pool[].variants[].answer_index"
+   ]
+  },
+  {
+   "brief": "routing-c08",
+   "mode": "c_tools",
+   "area": "code",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 22,
+   "tokens_in": 110847,
+   "tokens_out": 4369,
+   "usd": 0.01259,
+   "latency_s": 101.91,
+   "wall_s": 101.91,
+   "words_over_40": false,
+   "tool_calls": 60,
+   "tool_counts": {
+    "catalog_search": 1,
+    "plan_get": 1,
+    "catalog_get": 4,
+    "scene_add": 5,
+    "element_add": 19,
+    "narrate": 5,
+    "transition_set": 5,
+    "animate": 2,
+    "validate": 4,
+    "character_place": 2,
+    "dialog_say": 7,
+    "checkpoint_add": 1,
+    "test_set": 3,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 4,
+   "rejected_writes": 9,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c10",
+   "mode": "b_duo",
+   "area": "comparison",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 7483,
+   "tokens_out": 3157,
+   "usd": 0.0027,
+   "latency_s": 41.08,
+   "wall_s": 41.08,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c10",
+   "mode": "a_html",
+   "area": "comparison",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "test_topics",
+    "variant_choices",
+    "variant_pool"
+   ],
+   "why_final": [
+    "test_topics",
+    "variant_pool"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 3922,
+   "tokens_out": 5421,
+   "usd": 0.0033,
+   "latency_s": null,
+   "wall_s": 72.1,
+   "words_over_40": false,
+   "repaired": true,
+   "fail_cats": [
+    "test_topics",
+    "variant_pool"
+   ]
+  },
+  {
+   "brief": "routing-c11",
+   "mode": "a_html",
+   "area": "diagram",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 1,
+   "tokens_in": 684,
+   "tokens_out": 2432,
+   "usd": 0.00132,
+   "latency_s": 33.16,
+   "wall_s": 33.16,
+   "words_over_40": false,
+   "repaired": false,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c10",
+   "mode": "c_tools",
+   "area": "comparison",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 25,
+   "tokens_in": 109127,
+   "tokens_out": 2991,
+   "usd": 0.01419,
+   "latency_s": 66.33,
+   "wall_s": 66.33,
+   "words_over_40": false,
+   "tool_calls": 45,
+   "tool_counts": {
+    "plan_get": 1,
+    "catalog_search": 1,
+    "scene_add": 6,
+    "element_add": 15,
+    "narrate": 7,
+    "chart_add": 2,
+    "character_place": 2,
+    "dialog_say": 3,
+    "checkpoint_add": 1,
+    "test_set": 3,
+    "validate": 3,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 3,
+   "rejected_writes": 3,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c11",
+   "mode": "b_duo",
+   "area": "diagram",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[2].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 7109,
+   "tokens_out": 2414,
+   "usd": 0.00227,
+   "latency_s": 30.73,
+   "wall_s": 30.73,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c09",
+   "mode": "c_tools",
+   "area": "math",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "capped"
+   ],
+   "why_final": [
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "llm_calls": 39,
+   "tokens_in": 205293,
+   "tokens_out": 7686,
+   "usd": 0.02396,
+   "latency_s": null,
+   "wall_s": 150.85,
+   "words_over_40": false,
+   "tool_calls": 60,
+   "tool_counts": {
+    "plan_get": 1,
+    "catalog_get": 2,
+    "scene_add": 5,
+    "element_add": 24,
+    "narrate": 5,
+    "animate": 2,
+    "transition_set": 2,
+    "character_place": 2,
+    "dialog_say": 3,
+    "checkpoint_add": 2,
+    "test_set": 6,
+    "validate": 5,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": true,
+   "filled_defaults": true,
+   "validate_calls": 5,
+   "rejected_writes": 10,
+   "error": null,
+   "fail_cats": [
+    "variant_pool[].variants[].choices"
+   ]
+  },
+  {
+   "brief": "routing-c12",
+   "mode": "b_duo",
+   "area": "language",
+   "valid_first": false,
+   "valid_final": false,
+   "why_first": [
+    "duo:test[0].topic_note: unknown field"
+   ],
+   "why_final": [
+    "duo:scenes[2].script[1].say: 16 words > 14",
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "llm_calls": 2,
+   "tokens_in": 7053,
+   "tokens_out": 2410,
+   "usd": 0.00226,
+   "latency_s": null,
+   "wall_s": 35.33,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 1,
+   "fail_cats": [
+    "scenes[].script[].say",
+    "variant_pool[].variants[].choices"
+   ]
+  },
+  {
+   "brief": "routing-c11",
+   "mode": "c_tools",
+   "area": "diagram",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 28,
+   "tokens_in": 130262,
+   "tokens_out": 3391,
+   "usd": 0.01541,
+   "latency_s": 87.23,
+   "wall_s": 87.23,
+   "words_over_40": false,
+   "tool_calls": 56,
+   "tool_counts": {
+    "catalog_search": 2,
+    "plan_get": 1,
+    "catalog_get": 4,
+    "scene_add": 5,
+    "element_add": 16,
+    "narrate": 5,
+    "animate": 3,
+    "transition_set": 4,
+    "checkpoint_add": 2,
+    "character_place": 2,
+    "dialog_say": 5,
+    "test_set": 3,
+    "validate": 3,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 3,
+   "rejected_writes": 2,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "compound-interest",
+   "mode": "a_html",
+   "area": "math",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 1,
+   "tokens_in": 688,
+   "tokens_out": 2281,
+   "usd": 0.00124,
+   "latency_s": 33.74,
+   "wall_s": 33.74,
+   "words_over_40": false,
+   "repaired": false,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c12",
+   "mode": "a_html",
+   "area": "language",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "test_topics",
+    "unsafe_html:http:",
+    "variant_pool"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 4141,
+   "tokens_out": 6374,
+   "usd": 0.00381,
+   "latency_s": 88.46,
+   "wall_s": 88.46,
+   "words_over_40": false,
+   "repaired": true,
+   "fail_cats": []
+  },
+  {
+   "brief": "compound-interest",
+   "mode": "b_duo",
+   "area": "math",
+   "valid_first": false,
+   "valid_final": true,
+   "why_first": [
+    "duo:variant_pool: one entry per tested topic",
+    "duo:variant_pool[0].variants[0].choices: must be the exact source choice strings reordered",
+    "duo:variant_pool[1].variants[0].choices: must be the exact source choice strings reordered"
+   ],
+   "why_final": [],
+   "llm_calls": 2,
+   "tokens_in": 7635,
+   "tokens_out": 3581,
+   "usd": 0.00294,
+   "latency_s": 45.31,
+   "wall_s": 45.31,
+   "words_over_40": false,
+   "repaired": true,
+   "first_error_count": 3,
+   "fail_cats": []
+  },
+  {
+   "brief": "routing-c12",
+   "mode": "c_tools",
+   "area": "language",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 28,
+   "tokens_in": 141428,
+   "tokens_out": 5024,
+   "usd": 0.01918,
+   "latency_s": 97.83,
+   "wall_s": 97.83,
+   "words_over_40": false,
+   "tool_calls": 53,
+   "tool_counts": {
+    "plan_get": 1,
+    "catalog_get": 3,
+    "scene_add": 5,
+    "element_add": 13,
+    "narrate": 5,
+    "transition_set": 5,
+    "checkpoint_add": 3,
+    "animate": 2,
+    "character_place": 2,
+    "dialog_say": 3,
+    "test_set": 5,
+    "validate": 5,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 5,
+   "rejected_writes": 0,
+   "error": null,
+   "fail_cats": []
+  },
+  {
+   "brief": "compound-interest",
+   "mode": "c_tools",
+   "area": "math",
+   "valid_first": true,
+   "valid_final": true,
+   "why_first": [],
+   "why_final": [],
+   "llm_calls": 29,
+   "tokens_in": 148166,
+   "tokens_out": 6447,
+   "usd": 0.01993,
+   "latency_s": 117.59,
+   "wall_s": 117.59,
+   "words_over_40": false,
+   "tool_calls": 55,
+   "tool_counts": {
+    "catalog_search": 1,
+    "plan_get": 1,
+    "catalog_get": 3,
+    "scene_add": 6,
+    "element_add": 14,
+    "narrate": 6,
+    "animate": 3,
+    "character_place": 2,
+    "dialog_say": 3,
+    "transition_set": 2,
+    "checkpoint_add": 3,
+    "chart_add": 2,
+    "test_set": 4,
+    "validate": 4,
+    "finish": 1
+   },
+   "finish_attempts": 1,
+   "capped": false,
+   "filled_defaults": false,
+   "validate_calls": 4,
+   "rejected_writes": 1,
+   "error": null,
+   "fail_cats": []
+  }
+ ],
+ "summary": {
+  "a_html": {
+   "n": 20,
+   "valid_first": 0.45,
+   "valid_final": 0.75,
+   "usd_per_lesson": 0.00262,
+   "llm_calls_mean": 1.6,
+   "latency_p50_s": 36.96,
+   "latency_p95_s": 131.59,
+   "valid_latency_n": 15,
+   "over_40_words_rate": 0.0,
+   "failed_briefs_by_category": {
+    "test_topics": 5,
+    "variant_pool": 4
+   }
+  },
+  "b_duo": {
+   "n": 20,
+   "valid_first": 0.0,
+   "valid_final": 0.55,
+   "usd_per_lesson": 0.0025,
+   "llm_calls_mean": 2.0,
+   "latency_p50_s": 36.07,
+   "latency_p95_s": 45.31,
+   "valid_latency_n": 11,
+   "over_40_words_rate": 0.0,
+   "failed_briefs_by_category": {
+    "variant_pool[].variants[].choices": 5,
+    "variant_pool[].variants[].answer_index": 5,
+    "scenes[].script[].say": 1
+   }
+  },
+  "c_tools": {
+   "n": 20,
+   "valid_first": 0.95,
+   "valid_final": 0.95,
+   "usd_per_lesson": 0.01652,
+   "llm_calls_mean": 26.6,
+   "latency_p50_s": 88.83,
+   "latency_p95_s": 117.59,
+   "valid_latency_n": 19,
+   "over_40_words_rate": 0.0,
+   "failed_briefs_by_category": {
+    "variant_pool[].variants[].choices": 1
+   },
+   "tool_calls_mean": 51.6,
+   "tool_calls_p50": 53,
+   "tool_calls_p95": 60,
+   "capped": 1,
+   "filled_defaults": 1
+  }
+ },
+ "doc_errors": {
+  "b_duo": {
+   "scene_valid_rate": 0.95,
+   "final_doc_error_categories": {
+    "variant_pool[].variants[].choices: must be the exact source choice strings reordered": 11,
+    "variant_pool[].variants[].answer_index: must point at the source's correct text": 7,
+    "scenes[].script[].say: N words > N": 1
+   }
+  },
+  "c_tools": {
+   "scene_valid_rate": 1.0,
+   "final_doc_error_categories": {
+    "variant_pool[].variants[].choices: must be the exact source choice strings reordered": 1
+   }
+  }
+ },
+ "judge": {
+  "source": "claude-code-subagent",
+  "model": "claude-haiku-5-5",
+  "criteria": [
+   "R2",
+   "R4",
+   "R5",
+   "R6",
+   "R7"
+  ],
+  "unparseable": 0,
+  "missing": 0,
+  "usd": 0.0,
+  "per_lesson": {
+   "a_html__celestial-coordinates": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": false
+   },
+   "a_html__compound-interest": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__diagram-water-cycle": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__go-slices-beginner": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__photo-exposure-intermediate": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__question-fractions": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "a_html__routing-c01": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c03": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c05": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c06": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c07": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c09": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c11": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c12": {
+    "R2": false,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__spanish-ser-estar-a2": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "b_duo__code-python-comprehension": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__compound-interest": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__diagram-water-cycle": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": false
+   },
+   "b_duo__routing-c01": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c03": {
+    "R2": false,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c04": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c05": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c07": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": false
+   },
+   "b_duo__routing-c08": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c10": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": false
+   },
+   "b_duo__routing-c11": {
+    "R2": false,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__celestial-coordinates": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__code-python-comprehension": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__compound-interest": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__diagram-water-cycle": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__go-slices-beginner": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__photo-exposure-intermediate": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__question-fractions": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c01": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c02": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c03": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c04": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c05": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c06": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c07": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c08": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c10": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c11": {
+    "R2": false,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c12": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__spanish-ser-estar-a2": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   }
+  },
+  "summary": {
+   "a_html": {
+    "judged": 15,
+    "score_valid": 0.933,
+    "score_all": 0.7,
+    "per_criterion": {
+     "R2": 0.933,
+     "R4": 1.0,
+     "R5": 0.867,
+     "R6": 0.933,
+     "R7": 0.933
+    }
+   },
+   "b_duo": {
+    "judged": 11,
+    "score_valid": 0.636,
+    "score_all": 0.35,
+    "per_criterion": {
+     "R2": 0.818,
+     "R4": 1.0,
+     "R5": 0.636,
+     "R6": 0.0,
+     "R7": 0.727
+    }
+   },
+   "c_tools": {
+    "judged": 19,
+    "score_valid": 0.768,
+    "score_all": 0.73,
+    "per_criterion": {
+     "R2": 0.947,
+     "R4": 1.0,
+     "R5": 0.895,
+     "R6": 0.0,
+     "R7": 1.0
+    }
+   }
+  },
+  "note": "reply parsing per rubric.rs parse_verdict; unparseable or missing replies count as FAIL; only lessons that passed the contract are judged (score_all counts the others as 0); headline pass: lessons recompiled with the escaping fix, changed lessons rejudged blind",
+  "superseded": {
+   "note": "original verdicts replaced by a rejudge (files in out/judge/verdicts-superseded/)",
+   "per_lesson": {
+    "b_duo__code-python-comprehension": {
+     "R4": false
+    },
+    "b_duo__compound-interest": {
+     "R4": true
+    },
+    "b_duo__diagram-water-cycle": {
+     "R4": false
+    },
+    "b_duo__routing-c01": {
+     "R4": false
+    },
+    "b_duo__routing-c03": {
+     "R4": false
+    },
+    "b_duo__routing-c04": {
+     "R4": false
+    },
+    "b_duo__routing-c05": {
+     "R4": false
+    },
+    "b_duo__routing-c07": {
+     "R4": false
+    },
+    "b_duo__routing-c08": {
+     "R4": false
+    },
+    "b_duo__routing-c10": {
+     "R4": false
+    },
+    "b_duo__routing-c11": {
+     "R4": false
+    }
+   },
+   "summary": {
+    "a_html": {
+     "judged": 15,
+     "score_valid": 0.933,
+     "score_all": 0.7,
+     "per_criterion": {
+      "R2": 0.933,
+      "R4": 1.0,
+      "R5": 0.867,
+      "R6": 0.933,
+      "R7": 0.933
+     }
+    },
+    "b_duo": {
+     "judged": 11,
+     "score_valid": 0.455,
+     "score_all": 0.25,
+     "per_criterion": {
+      "R2": 0.818,
+      "R4": 0.091,
+      "R5": 0.636,
+      "R6": 0.0,
+      "R7": 0.727
+     }
+    },
+    "c_tools": {
+     "judged": 19,
+     "score_valid": 0.768,
+     "score_all": 0.73,
+     "per_criterion": {
+      "R2": 0.947,
+      "R4": 1.0,
+      "R5": 0.895,
+      "R6": 0.0,
+      "R7": 1.0
+     }
+    }
+   }
+  },
+  "observations": {
+   "judge_route": "Claude Code subagents on claude-haiku-5-5, one subagent per criterion x mode; filenames exposed the mode to the judge (bias risk)",
+   "scope": "only contract-valid run-1 lessons were judged (a 15, b 11, c 19); judge scores are conditional on validity",
+   "R6": "explanation words per test item: a 25.9, b 15.0, c 16.3. All three modes have one `explanation` field; the .duo prompt and 400-char cap did not elicit per-wrong-answer feedback. Same in b and c, so not a mode effect",
+   "R4_b": "first slide of all 11 judged (b) lessons is a title_hook scene with a hook (10/11 contain a question); no ordering bug. The original R4 verdicts for b (1/11 PASS, 10/11 quoted the last Summary slide) were superseded by a blind rejudge (prompts renamed item01..item11, original verdicts kept in out/judge/verdicts-superseded/R4/): 11/11 PASS. Procedure difference: the rejudge instruction added 'base your verdict and evidence on the first slide of the slides array'. a and c R4 were not rejudged blind (original verdicts: 15/15 and 19/19 PASS)",
+   "variants": "variants are model-written in b and c (test_set args / doc); the compiler never changes them (answer_index rewritten by prepare(): b 0/33, c 0/60). The 7 variant keys flagged by the R7 judge were verified: the model rewrote the prompt to ask something else (other data, 'why green', 'inputs' instead of 'products', 3 pm instead of morning) and kept the source's correct text as the key, which the same-correct-text rule accepts"
+  }
+ },
+ "recompile_esc": {
+  "changed_judged": [
+   "c_tools__spanish-ser-estar-a2",
+   "c_tools__go-slices-beginner",
+   "c_tools__photo-exposure-intermediate",
+   "b_duo__code-python-comprehension",
+   "b_duo__routing-c01",
+   "c_tools__celestial-coordinates",
+   "c_tools__routing-c01",
+   "b_duo__routing-c03",
+   "c_tools__routing-c03",
+   "b_duo__routing-c05",
+   "c_tools__routing-c04",
+   "c_tools__routing-c05",
+   "b_duo__routing-c07",
+   "c_tools__routing-c07",
+   "b_duo__routing-c10",
+   "c_tools__routing-c10",
+   "c_tools__routing-c11",
+   "c_tools__routing-c12",
+   "c_tools__compound-interest"
+  ],
+  "validity_before": {
+   "b_duo": 11,
+   "c_tools": 19
+  },
+  "validity_after": {
+   "b_duo": 11,
+   "c_tools": 19
+  },
+  "quiz_lint_failures": [],
+  "now_invalid": [],
+  "prepare": {
+   "duration_raised": 0,
+   "variant_index_fixed": 0,
+   "skipped_malformed": 0
+  }
+ },
+ "judges": {
+  "claude-code-subagent": {
+   "source": "claude-code-subagent",
+   "model": "claude-haiku-5-5",
+   "criteria": [
+    "R2",
+    "R4",
+    "R5",
+    "R6",
+    "R7"
+   ],
+   "unparseable": 0,
+   "missing": 0,
+   "usd": 0.0,
+   "per_lesson": {
+    "a_html__celestial-coordinates": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": false
+    },
+    "a_html__compound-interest": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__diagram-water-cycle": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__go-slices-beginner": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__photo-exposure-intermediate": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__question-fractions": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "a_html__routing-c01": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c03": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c05": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c06": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c07": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c09": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c11": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c12": {
+     "R2": false,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__spanish-ser-estar-a2": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "b_duo__code-python-comprehension": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__compound-interest": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__diagram-water-cycle": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": false
+    },
+    "b_duo__routing-c01": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c03": {
+     "R2": false,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c04": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c05": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c07": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": false
+    },
+    "b_duo__routing-c08": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c10": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c11": {
+     "R2": false,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__celestial-coordinates": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__code-python-comprehension": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__compound-interest": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__diagram-water-cycle": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__go-slices-beginner": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__photo-exposure-intermediate": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__question-fractions": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c01": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c02": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c03": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c04": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c05": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c06": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c07": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c08": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c10": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c11": {
+     "R2": false,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c12": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__spanish-ser-estar-a2": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": false
+    }
+   },
+   "summary": {
+    "a_html": {
+     "judged": 15,
+     "score_valid": 0.933,
+     "score_all": 0.7,
+     "per_criterion": {
+      "R2": 0.933,
+      "R4": 1.0,
+      "R5": 0.867,
+      "R6": 0.933,
+      "R7": 0.933
+     }
+    },
+    "b_duo": {
+     "judged": 11,
+     "score_valid": 0.655,
+     "score_all": 0.36,
+     "per_criterion": {
+      "R2": 0.818,
+      "R4": 1.0,
+      "R5": 0.636,
+      "R6": 0.0,
+      "R7": 0.818
+     }
+    },
+    "c_tools": {
+     "judged": 19,
+     "score_valid": 0.779,
+     "score_all": 0.74,
+     "per_criterion": {
+      "R2": 0.947,
+      "R4": 1.0,
+      "R5": 1.0,
+      "R6": 0.0,
+      "R7": 0.947
+     }
+    }
+   },
+   "note": "reply parsing per rubric.rs parse_verdict; unparseable or missing replies count as FAIL; only lessons that passed the contract are judged (score_all counts the others as 0)",
+   "superseded": {
+    "note": "original verdicts replaced by a rejudge (files in out/judge/verdicts-superseded/)",
+    "per_lesson": {
+     "b_duo__code-python-comprehension": {
+      "R4": false
+     },
+     "b_duo__compound-interest": {
+      "R4": true
+     },
+     "b_duo__diagram-water-cycle": {
+      "R4": false
+     },
+     "b_duo__routing-c01": {
+      "R4": false
+     },
+     "b_duo__routing-c03": {
+      "R4": false
+     },
+     "b_duo__routing-c04": {
+      "R4": false
+     },
+     "b_duo__routing-c05": {
+      "R4": false
+     },
+     "b_duo__routing-c07": {
+      "R4": false
+     },
+     "b_duo__routing-c08": {
+      "R4": false
+     },
+     "b_duo__routing-c10": {
+      "R4": false
+     },
+     "b_duo__routing-c11": {
+      "R4": false
+     }
+    },
+    "summary": {
+     "a_html": {
+      "judged": 15,
+      "score_valid": 0.933,
+      "score_all": 0.7,
+      "per_criterion": {
+       "R2": 0.933,
+       "R4": 1.0,
+       "R5": 0.867,
+       "R6": 0.933,
+       "R7": 0.933
+      }
+     },
+     "b_duo": {
+      "judged": 11,
+      "score_valid": 0.473,
+      "score_all": 0.26,
+      "per_criterion": {
+       "R2": 0.818,
+       "R4": 0.091,
+       "R5": 0.636,
+       "R6": 0.0,
+       "R7": 0.818
+      }
+     },
+     "c_tools": {
+      "judged": 19,
+      "score_valid": 0.779,
+      "score_all": 0.74,
+      "per_criterion": {
+       "R2": 0.947,
+       "R4": 1.0,
+       "R5": 1.0,
+       "R6": 0.0,
+       "R7": 0.947
+      }
+     }
+    }
+   },
+   "observations": {
+    "judge_route": "Claude Code subagents on claude-haiku-5-5, one subagent per criterion x mode; filenames exposed the mode to the judge (bias risk)",
+    "scope": "only contract-valid run-1 lessons were judged (a 15, b 11, c 19); judge scores are conditional on validity",
+    "R6": "explanation words per test item: a 25.9, b 15.0, c 16.3. All three modes have one `explanation` field; the .duo prompt and 400-char cap did not elicit per-wrong-answer feedback. Same in b and c, so not a mode effect",
+    "R4_b": "first slide of all 11 judged (b) lessons is a title_hook scene with a hook (10/11 contain a question); no ordering bug. The original R4 verdicts for b (1/11 PASS, 10/11 quoted the last Summary slide) were superseded by a blind rejudge (prompts renamed item01..item11, original verdicts kept in out/judge/verdicts-superseded/R4/): 11/11 PASS. Procedure difference: the rejudge instruction added 'base your verdict and evidence on the first slide of the slides array'. a and c R4 were not rejudged blind (original verdicts: 15/15 and 19/19 PASS)",
+    "variants": "variants are model-written in b and c (test_set args / doc); the compiler never changes them (answer_index rewritten by prepare(): b 0/33, c 0/60). The 7 variant keys flagged by the R7 judge were verified: the model rewrote the prompt to ask something else (other data, 'why green', 'inputs' instead of 'products', 3 pm instead of morning) and kept the source's correct text as the key, which the same-correct-text rule accepts"
+   }
+  },
+  "claude-code-subagent:esc-fix": {
+   "source": "claude-code-subagent",
+   "model": "claude-haiku-5-5",
+   "criteria": [
+    "R2",
+    "R4",
+    "R5",
+    "R6",
+    "R7"
+   ],
+   "unparseable": 0,
+   "missing": 0,
+   "usd": 0.0,
+   "per_lesson": {
+    "a_html__celestial-coordinates": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": false
+    },
+    "a_html__compound-interest": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__diagram-water-cycle": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__go-slices-beginner": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__photo-exposure-intermediate": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__question-fractions": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "a_html__routing-c01": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c03": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c05": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c06": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c07": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c09": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c11": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__routing-c12": {
+     "R2": false,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "a_html__spanish-ser-estar-a2": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": true,
+     "R7": true
+    },
+    "b_duo__code-python-comprehension": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__compound-interest": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__diagram-water-cycle": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": false
+    },
+    "b_duo__routing-c01": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c03": {
+     "R2": false,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c04": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c05": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c07": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": false
+    },
+    "b_duo__routing-c08": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "b_duo__routing-c10": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": false
+    },
+    "b_duo__routing-c11": {
+     "R2": false,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__celestial-coordinates": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__code-python-comprehension": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__compound-interest": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__diagram-water-cycle": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__go-slices-beginner": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__photo-exposure-intermediate": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__question-fractions": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c01": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c02": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c03": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c04": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c05": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c06": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c07": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c08": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c10": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c11": {
+     "R2": false,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__routing-c12": {
+     "R2": true,
+     "R4": true,
+     "R5": false,
+     "R6": false,
+     "R7": true
+    },
+    "c_tools__spanish-ser-estar-a2": {
+     "R2": true,
+     "R4": true,
+     "R5": true,
+     "R6": false,
+     "R7": true
+    }
+   },
+   "summary": {
+    "a_html": {
+     "judged": 15,
+     "score_valid": 0.933,
+     "score_all": 0.7,
+     "per_criterion": {
+      "R2": 0.933,
+      "R4": 1.0,
+      "R5": 0.867,
+      "R6": 0.933,
+      "R7": 0.933
+     }
+    },
+    "b_duo": {
+     "judged": 11,
+     "score_valid": 0.636,
+     "score_all": 0.35,
+     "per_criterion": {
+      "R2": 0.818,
+      "R4": 1.0,
+      "R5": 0.636,
+      "R6": 0.0,
+      "R7": 0.727
+     }
+    },
+    "c_tools": {
+     "judged": 19,
+     "score_valid": 0.768,
+     "score_all": 0.73,
+     "per_criterion": {
+      "R2": 0.947,
+      "R4": 1.0,
+      "R5": 0.895,
+      "R6": 0.0,
+      "R7": 1.0
+     }
+    }
+   },
+   "note": "reply parsing per rubric.rs parse_verdict; unparseable or missing replies count as FAIL; only lessons that passed the contract are judged (score_all counts the others as 0); headline pass: lessons recompiled with the escaping fix, changed lessons rejudged blind",
+   "superseded": {
+    "note": "original verdicts replaced by a rejudge (files in out/judge/verdicts-superseded/)",
+    "per_lesson": {
+     "b_duo__code-python-comprehension": {
+      "R4": false
+     },
+     "b_duo__compound-interest": {
+      "R4": true
+     },
+     "b_duo__diagram-water-cycle": {
+      "R4": false
+     },
+     "b_duo__routing-c01": {
+      "R4": false
+     },
+     "b_duo__routing-c03": {
+      "R4": false
+     },
+     "b_duo__routing-c04": {
+      "R4": false
+     },
+     "b_duo__routing-c05": {
+      "R4": false
+     },
+     "b_duo__routing-c07": {
+      "R4": false
+     },
+     "b_duo__routing-c08": {
+      "R4": false
+     },
+     "b_duo__routing-c10": {
+      "R4": false
+     },
+     "b_duo__routing-c11": {
+      "R4": false
+     }
+    },
+    "summary": {
+     "a_html": {
+      "judged": 15,
+      "score_valid": 0.933,
+      "score_all": 0.7,
+      "per_criterion": {
+       "R2": 0.933,
+       "R4": 1.0,
+       "R5": 0.867,
+       "R6": 0.933,
+       "R7": 0.933
+      }
+     },
+     "b_duo": {
+      "judged": 11,
+      "score_valid": 0.455,
+      "score_all": 0.25,
+      "per_criterion": {
+       "R2": 0.818,
+       "R4": 0.091,
+       "R5": 0.636,
+       "R6": 0.0,
+       "R7": 0.727
+      }
+     },
+     "c_tools": {
+      "judged": 19,
+      "score_valid": 0.768,
+      "score_all": 0.73,
+      "per_criterion": {
+       "R2": 0.947,
+       "R4": 1.0,
+       "R5": 0.895,
+       "R6": 0.0,
+       "R7": 1.0
+      }
+     }
+    }
+   },
+   "observations": {
+    "judge_route": "Claude Code subagents on claude-haiku-5-5, one subagent per criterion x mode; filenames exposed the mode to the judge (bias risk)",
+    "scope": "only contract-valid run-1 lessons were judged (a 15, b 11, c 19); judge scores are conditional on validity",
+    "R6": "explanation words per test item: a 25.9, b 15.0, c 16.3. All three modes have one `explanation` field; the .duo prompt and 400-char cap did not elicit per-wrong-answer feedback. Same in b and c, so not a mode effect",
+    "R4_b": "first slide of all 11 judged (b) lessons is a title_hook scene with a hook (10/11 contain a question); no ordering bug. The original R4 verdicts for b (1/11 PASS, 10/11 quoted the last Summary slide) were superseded by a blind rejudge (prompts renamed item01..item11, original verdicts kept in out/judge/verdicts-superseded/R4/): 11/11 PASS. Procedure difference: the rejudge instruction added 'base your verdict and evidence on the first slide of the slides array'. a and c R4 were not rejudged blind (original verdicts: 15/15 and 19/19 PASS)",
+    "variants": "variants are model-written in b and c (test_set args / doc); the compiler never changes them (answer_index rewritten by prepare(): b 0/33, c 0/60). The 7 variant keys flagged by the R7 judge were verified: the model rewrote the prompt to ask something else (other data, 'why green', 'inputs' instead of 'products', 3 pm instead of morning) and kept the source's correct text as the key, which the same-correct-text rule accepts"
+   }
+  }
+ },
+ "judge_pre_esc_fix": {
+  "source": "claude-code-subagent",
+  "model": "claude-haiku-5-5",
+  "criteria": [
+   "R2",
+   "R4",
+   "R5",
+   "R6",
+   "R7"
+  ],
+  "unparseable": 0,
+  "missing": 0,
+  "usd": 0.0,
+  "per_lesson": {
+   "a_html__celestial-coordinates": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": false
+   },
+   "a_html__compound-interest": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__diagram-water-cycle": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__go-slices-beginner": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__photo-exposure-intermediate": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__question-fractions": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "a_html__routing-c01": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c03": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c05": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c06": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c07": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c09": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c11": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__routing-c12": {
+    "R2": false,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "a_html__spanish-ser-estar-a2": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": true,
+    "R7": true
+   },
+   "b_duo__code-python-comprehension": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__compound-interest": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__diagram-water-cycle": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": false
+   },
+   "b_duo__routing-c01": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c03": {
+    "R2": false,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c04": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c05": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c07": {
+    "R2": true,
+    "R4": true,
+    "R5": false,
+    "R6": false,
+    "R7": false
+   },
+   "b_duo__routing-c08": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c10": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "b_duo__routing-c11": {
+    "R2": false,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__celestial-coordinates": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__code-python-comprehension": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__compound-interest": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__diagram-water-cycle": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__go-slices-beginner": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__photo-exposure-intermediate": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__question-fractions": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c01": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c02": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c03": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c04": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c05": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c06": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c07": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c08": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c10": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c11": {
+    "R2": false,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__routing-c12": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": true
+   },
+   "c_tools__spanish-ser-estar-a2": {
+    "R2": true,
+    "R4": true,
+    "R5": true,
+    "R6": false,
+    "R7": false
+   }
+  },
+  "summary": {
+   "a_html": {
+    "judged": 15,
+    "score_valid": 0.933,
+    "score_all": 0.7,
+    "per_criterion": {
+     "R2": 0.933,
+     "R4": 1.0,
+     "R5": 0.867,
+     "R6": 0.933,
+     "R7": 0.933
+    }
+   },
+   "b_duo": {
+    "judged": 11,
+    "score_valid": 0.655,
+    "score_all": 0.36,
+    "per_criterion": {
+     "R2": 0.818,
+     "R4": 1.0,
+     "R5": 0.636,
+     "R6": 0.0,
+     "R7": 0.818
+    }
+   },
+   "c_tools": {
+    "judged": 19,
+    "score_valid": 0.779,
+    "score_all": 0.74,
+    "per_criterion": {
+     "R2": 0.947,
+     "R4": 1.0,
+     "R5": 1.0,
+     "R6": 0.0,
+     "R7": 0.947
+    }
+   }
+  },
+  "note": "reply parsing per rubric.rs parse_verdict; unparseable or missing replies count as FAIL; only lessons that passed the contract are judged (score_all counts the others as 0)",
+  "superseded": {
+   "note": "original verdicts replaced by a rejudge (files in out/judge/verdicts-superseded/)",
+   "per_lesson": {
+    "b_duo__code-python-comprehension": {
+     "R4": false
+    },
+    "b_duo__compound-interest": {
+     "R4": true
+    },
+    "b_duo__diagram-water-cycle": {
+     "R4": false
+    },
+    "b_duo__routing-c01": {
+     "R4": false
+    },
+    "b_duo__routing-c03": {
+     "R4": false
+    },
+    "b_duo__routing-c04": {
+     "R4": false
+    },
+    "b_duo__routing-c05": {
+     "R4": false
+    },
+    "b_duo__routing-c07": {
+     "R4": false
+    },
+    "b_duo__routing-c08": {
+     "R4": false
+    },
+    "b_duo__routing-c10": {
+     "R4": false
+    },
+    "b_duo__routing-c11": {
+     "R4": false
+    }
+   },
+   "summary": {
+    "a_html": {
+     "judged": 15,
+     "score_valid": 0.933,
+     "score_all": 0.7,
+     "per_criterion": {
+      "R2": 0.933,
+      "R4": 1.0,
+      "R5": 0.867,
+      "R6": 0.933,
+      "R7": 0.933
+     }
+    },
+    "b_duo": {
+     "judged": 11,
+     "score_valid": 0.473,
+     "score_all": 0.26,
+     "per_criterion": {
+      "R2": 0.818,
+      "R4": 0.091,
+      "R5": 0.636,
+      "R6": 0.0,
+      "R7": 0.818
+     }
+    },
+    "c_tools": {
+     "judged": 19,
+     "score_valid": 0.779,
+     "score_all": 0.74,
+     "per_criterion": {
+      "R2": 0.947,
+      "R4": 1.0,
+      "R5": 1.0,
+      "R6": 0.0,
+      "R7": 0.947
+     }
+    }
+   }
+  },
+  "observations": {
+   "judge_route": "Claude Code subagents on claude-haiku-5-5, one subagent per criterion x mode; filenames exposed the mode to the judge (bias risk)",
+   "scope": "only contract-valid run-1 lessons were judged (a 15, b 11, c 19); judge scores are conditional on validity",
+   "R6": "explanation words per test item: a 25.9, b 15.0, c 16.3. All three modes have one `explanation` field; the .duo prompt and 400-char cap did not elicit per-wrong-answer feedback. Same in b and c, so not a mode effect",
+   "R4_b": "first slide of all 11 judged (b) lessons is a title_hook scene with a hook (10/11 contain a question); no ordering bug. The original R4 verdicts for b (1/11 PASS, 10/11 quoted the last Summary slide) were superseded by a blind rejudge (prompts renamed item01..item11, original verdicts kept in out/judge/verdicts-superseded/R4/): 11/11 PASS. Procedure difference: the rejudge instruction added 'base your verdict and evidence on the first slide of the slides array'. a and c R4 were not rejudged blind (original verdicts: 15/15 and 19/19 PASS)",
+   "variants": "variants are model-written in b and c (test_set args / doc); the compiler never changes them (answer_index rewritten by prepare(): b 0/33, c 0/60). The 7 variant keys flagged by the R7 judge were verified: the model rewrote the prompt to ask something else (other data, 'why green', 'inputs' instead of 'products', 3 pm instead of morning) and kept the source's correct text as the key, which the same-correct-text rule accepts"
+  }
+ }
+}
