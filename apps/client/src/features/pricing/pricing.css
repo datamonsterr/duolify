@@ -193,27 +193,6 @@
   padding: 0;
   margin-inline-start: auto;
 }
-.pricing-details {
-  margin-block: var(--space-3);
-  font-size: var(--font-size-caption);
-}
-.pricing-details summary {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--size-target);
-  color: var(--info);
-  font-weight: var(--weight-strong);
-  cursor: pointer;
-}
-.pricing-details-body {
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-.pricing-details-body p {
-  margin: 0;
-}
 /* Small segmented control (as on My courses): Wallet / Shop / Costs and Packs / Plans stay on one row. */
 .pricing-seg {
   display: flex;
@@ -246,28 +225,4 @@
   background: var(--surface);
   color: var(--text);
   font-weight: var(--weight-heavy);
-}
-.pricing-details summary {
-  list-style: none;
-}
-.pricing-details summary::-webkit-details-marker {
-  display: none;
-}
-.pricing-details summary::before {
-  content: "";
-  inline-size: var(--space-2);
-  block-size: var(--space-2);
-  margin-inline-end: var(--space-2);
-  border-inline-end: 2px solid currentcolor;
-  border-block-end: 2px solid currentcolor;
-  transform: rotate(-45deg);
-}
-.pricing-details[open] summary::before {
-  transform: rotate(45deg);
-}
-:dir(rtl) .pricing-details summary::before {
-  transform: rotate(135deg);
-}
-:dir(rtl) .pricing-details[open] summary::before {
-  transform: rotate(45deg);
 }

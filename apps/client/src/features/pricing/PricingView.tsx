@@ -174,14 +174,9 @@ export function PricingView() {
     }
   }
   const reset = dailyReset(activeWallet.daily_free);
-  // Support-only facts live behind "Pricing details": the catalogue version, each offer's
-  // version and the channel/preview status.
-  const pricingDetails = (
-    group: "wallet" | "shop" | "costs",
-    offers: { name: string }[] = [],
-  ) =>
+  const pricingDetails = (offers: { name: string }[] = []) =>
     c && (
-      <PricingDetails>
+      <PricingDetails key={surface}>
         <p>
           Approved pricing · {c.version} · Effective{" "}
           {date(new Date(c.effective_from), "UTC")} (UTC)
@@ -199,13 +194,6 @@ export function PricingView() {
               Intl.DateTimeFormat().resolvedOptions().timeZone,
               { dateStyle: "medium", timeStyle: "short" },
             )}
-          </p>
-        )}
-        {group === "shop" && (
-          <p>
-            {native
-              ? "Native store purchases unavailable until verified store billing is configured. No external checkout is offered."
-              : "Permitted channel: web/desktop illustrative preview. Live payment channels are not enabled."}
           </p>
         )}
       </PricingDetails>
@@ -320,7 +308,7 @@ export function PricingView() {
                 trackView={false}
               />
             )}
-            {surface === "wallet" && pricingDetails("wallet")}
+            {surface === "wallet" && pricingDetails()}
             {(surface === "pack_list" || surface === "plan_list") && (
               <>
                 <h2>Make room for your next idea.</h2>
@@ -469,10 +457,7 @@ export function PricingView() {
                         </label>
                       ))}
                 </fieldset>
-                {pricingDetails(
-                  "shop",
-                  surface === "pack_list" ? c.packs : c.plans,
-                )}
+                {pricingDetails(surface === "pack_list" ? c.packs : c.plans)}
                 {!!activeWallet.source_debt && activeWallet.source_debt > 0 && (
                   <p role="status" className="pricing-debt-note">
                     Paid AI features are paused pending resolution of a payment
@@ -628,7 +613,7 @@ export function PricingView() {
                     </div>
                   ))}
                 </dl>
-                {pricingDetails("costs")}
+                {pricingDetails()}
                 <p>{messages.readonly}</p>
                 <Button onClick={() => navigate("pack_list")}>
                   Review packs and plans
