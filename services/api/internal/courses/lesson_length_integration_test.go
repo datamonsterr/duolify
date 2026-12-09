@@ -243,5 +243,18 @@ func TestCourseLessonLengthAndEstimateIntegration(t *testing.T) {
 	if code, _ := call("POST", "/v1/quotes", map[string]any{"action": "tutor_short", "course_id": courseID}, token); code != 409 {
 		t.Fatalf("course id on another action: %d", code)
 	}
+	const noVoicesVersion = "test-lq3-no-lesson-voices"
+	if _, err = db.Pool.Exec(ctx, `WITH stamp AS (SELECT now() AS at), source AS (SELECT config FROM pricing_versions WHERE version=$1) INSERT INTO pricing_versions(version,effective_from,approved,config) SELECT $2,stamp.at,true,jsonb_set(jsonb_set(source.config,'{version}',to_jsonb($2::text)),'{effective_from}',to_jsonb(stamp.at)) FROM source CROSS JOIN stamp`, cfg.Version, noVoicesVersion); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Pool.Exec(ctx, `INSERT INTO pricing_quote_policies(version,policy) SELECT $2,jsonb_set(policy,'{voices}','[]'::jsonb) FROM pricing_quote_policies WHERE version=$1`, cfg.Version, noVoicesVersion); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Pool.Exec(ctx, `INSERT INTO pricing_activation_events(version) VALUES($1)`, noVoicesVersion); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := call("GET", path+"?narration=true", nil, token); code != 404 {
+		t.Fatalf("estimate with no allowed narration voice: %d, want quote-policy rejection", code)
+	}
 	_ = generatedID
 }

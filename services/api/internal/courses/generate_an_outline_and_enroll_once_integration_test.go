@@ -32,6 +32,14 @@ import (
 )
 
 func TestGenerateOutlineEnrollOnceIntegration(t *testing.T) {
+	runGenerateOutlineEnrollOnceIntegration(t, false)
+}
+
+func TestCourseCreationRolloutOffDefaultsToMediumIntegration(t *testing.T) {
+	runGenerateOutlineEnrollOnceIntegration(t, true)
+}
+
+func runGenerateOutlineEnrollOnceIntegration(t *testing.T, lessonLengthDisabled bool) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	container, err := postgres.Run(ctx, "postgres:18", postgres.WithDatabase("outline"), postgres.WithUsername("fixture"), postgres.WithPassword("test-only"), postgres.BasicWaitStrategies())
@@ -66,7 +74,7 @@ func TestGenerateOutlineEnrollOnceIntegration(t *testing.T) {
 	}
 	financial := credits.NewServiceWithCatalogue(db.Pool, nil, cat, nil)
 	fixture := new(creationEngine)
-	service := courses.New(courses.Options{Pool: db.Pool, OutlineEngine: fixture, Financial: financial})
+	service := courses.New(courses.Options{Pool: db.Pool, OutlineEngine: fixture, Financial: financial, LessonLengthDisabled: lessonLengthDisabled})
 	queue, err := service.CreationQueue(logger)
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +110,7 @@ func TestGenerateOutlineEnrollOnceIntegration(t *testing.T) {
 	}
 	token := login("outline@example.test")
 
-	code, brief := call("POST", "/v1/course-brief/confirm", map[string]any{"confirmed": true, "brief": map[string]string{"topic": "Sky"}}, token)
+	code, brief := call("POST", "/v1/course-brief/confirm", map[string]any{"confirmed": true, "brief": map[string]string{"topic": "Sky", "lesson_length": "15 minutes"}}, token)
 	if code != 201 {
 		t.Fatal(code, brief)
 	}
@@ -174,6 +182,17 @@ func TestGenerateOutlineEnrollOnceIntegration(t *testing.T) {
 		t.Fatal(completed)
 	}
 	courseID := completed["course_id"].(string)
+	var lessonLength string
+	if err = db.Pool.QueryRow(ctx, `SELECT lesson_length FROM courses WHERE id=$1::uuid`, courseID).Scan(&lessonLength); err != nil {
+		t.Fatal(err)
+	}
+	wantLength := "long"
+	if lessonLengthDisabled {
+		wantLength = "medium"
+	}
+	if lessonLength != wantLength {
+		t.Fatalf("created Course lesson length %q, want %q (disabled=%v)", lessonLength, wantLength, lessonLengthDisabled)
+	}
 	if _, err := db.Pool.Exec(ctx, `UPDATE course_lesson_stubs SET plan=NULL WHERE learner_id=$1`, owner); err == nil {
 		t.Fatal("stored lesson plan could be changed")
 	}

@@ -458,7 +458,7 @@ func (s *Service) RunCreation(ctx context.Context, id string) error {
 		} else if err != nil {
 			return err
 		}
-		if err = tx.QueryRow(ctx, `INSERT INTO courses(learner_id,creation_id,title,description,lesson_length) VALUES($1::uuid,$2::uuid,$3,$4,$5) RETURNING id::text`, owner, id, o.Title, o.Description, LessonLengthFromBrief(request.GetBrief().GetLessonLength())).Scan(&courseID); err != nil {
+		if err = tx.QueryRow(ctx, `INSERT INTO courses(learner_id,creation_id,title,description,lesson_length) VALUES($1::uuid,$2::uuid,$3,$4,$5) RETURNING id::text`, owner, id, o.Title, o.Description, s.lessonLengthFromBrief(request.GetBrief().GetLessonLength())).Scan(&courseID); err != nil {
 			return err
 		}
 		for i, u := range o.Units {

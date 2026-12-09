@@ -41,3 +41,21 @@ func TestLessonLengthFromBrief(t *testing.T) {
 		}
 	}
 }
+
+func TestNewCourseLessonLengthUsesRolloutFlag(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		disabled bool
+		want     string
+	}{
+		{name: "enabled uses brief", want: "long"},
+		{name: "disabled defaults to medium", disabled: true, want: "medium"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := New(Options{LessonLengthDisabled: tc.disabled})
+			if got := service.lessonLengthFromBrief("15 minutes"); got != tc.want {
+				t.Fatalf("lesson length %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

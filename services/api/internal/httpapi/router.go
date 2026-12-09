@@ -66,6 +66,7 @@ type Dependencies struct {
 	RetentionReviewEnabled  bool
 	ConfidenceTapEnabled    bool
 	// LessonLengthDisabled is the LESSON_LENGTH_ENABLED=false kill switch (zero value: enabled).
+	// The flag also controls effective length for new Courses, lesson quotes and estimates.
 	LessonLengthDisabled bool
 	LessonTest           http.Handler
 	Review               http.Handler

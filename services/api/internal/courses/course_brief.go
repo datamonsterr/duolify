@@ -84,6 +84,8 @@ type Options struct {
 	Events       analytics.Events
 	Environment  string
 	LiveApproved bool
+	// LessonLengthDisabled makes newly created Courses use the legacy medium length.
+	LessonLengthDisabled bool
 }
 
 // Service owns request-local clarification and immutable revisions.
@@ -91,6 +93,13 @@ type Service struct{ opts Options }
 
 // New constructs a brief service with no learner wallet dependency.
 func New(opts Options) *Service { return &Service{opts: opts} }
+
+func (s *Service) lessonLengthFromBrief(text string) string {
+	if s.opts.LessonLengthDisabled {
+		return "medium"
+	}
+	return LessonLengthFromBrief(text)
+}
 
 type bounds struct {
 	InputTokens            uint32 `json:"input_tokens"`
