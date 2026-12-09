@@ -91,7 +91,12 @@ for (const mobile of [false, true]) {
     await expect(
       page.getByRole("link", { name: "JavaScript Essentials", exact: true }),
     ).toHaveCount(1);
+    await expect(page.locator(".example-courses article")).toHaveCount(0);
+    await page.getByRole("tab", { name: "Discover" }).click();
     await expect(page.locator(".example-courses article")).toHaveCount(1);
+    await expect(
+      page.getByRole("link", { name: "JavaScript Essentials", exact: true }),
+    ).toHaveCount(0);
     await page
       .getByRole("button", { name: "Start Product Management Foundations" })
       .click();
