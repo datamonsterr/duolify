@@ -748,7 +748,8 @@ pub(crate) fn decode_html_entities(s: &str, allow_angle_brackets: bool) -> Strin
 
 /// Deterministic fix-up before acceptance: each slide's `duration_ms` is raised to 400 ms per
 /// narration word (at most the 60 s slide maximum); unambiguous HTML entities in `slide.html` are
-/// decoded to characters; a variant whose choices repeat its source question in the same order is
+/// decoded to characters; timeline steps whose `target` is not an element id in the slide are
+/// dropped; a variant whose choices repeat its source question in the same order is
 /// rotated with `reorder_choices` (the same rule the retry pool uses when it is exhausted), so the
 /// correct text and answer stay identical; a variant whose choices are a reordering of the source
 /// choices gets `answer_index` pointing at the source's correct text.
@@ -780,6 +781,26 @@ pub fn prepare_lesson(text: &str) -> Option<String> {
             if decoded != html {
                 slide["html"] = serde_json::Value::String(decoded);
                 changed = true;
+            }
+        }
+        // A step aimed at an id the slide lacks animates nothing: drop it instead of spending a
+        // repair turn. Every other step check stays with `timeline::steps`.
+        if slide
+            .get("timeline")
+            .is_some_and(serde_json::Value::is_array)
+        {
+            let ids = timeline::element_ids(slide["html"].as_str().unwrap_or_default());
+            if let Some(steps) = slide
+                .get_mut("timeline")
+                .and_then(serde_json::Value::as_array_mut)
+            {
+                let before = steps.len();
+                steps.retain(|step| {
+                    step.get("target")
+                        .and_then(serde_json::Value::as_str)
+                        .is_none_or(|target| ids.contains(target))
+                });
+                changed |= steps.len() != before;
             }
         }
         let words = slide["narration"]

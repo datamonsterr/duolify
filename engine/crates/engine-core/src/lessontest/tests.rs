@@ -689,3 +689,70 @@ fn timeline_steps_reports_all_invalid_steps_with_available_ids_and_word_count() 
         "{err}"
     );
 }
+
+#[test]
+fn prepare_lesson_decodes_gt_and_drops_dangling_timeline_targets() {
+    use serde_json::json;
+
+    let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot": "top", "role": "title", "description": "Stars", "start_ms": 0, "end_ms": 0}
+    ])))
+    .unwrap();
+    lesson["slides"][0]["html"] =
+        json!(r#"<div id="root"><h1 data-slot="top">Browser -&gt; Cache</h1></div>"#);
+
+    let mut slide2 = lesson["slides"][0].clone();
+    slide2["slide_id"] = json!("s2");
+    slide2["html"] = json!(r#"<div id="root"><h1 id="title" data-slot="top">Stars</h1></div>"#);
+    slide2["timeline"] = json!([
+        {"at": 0, "target": "title", "effect": "highlight", "dur": 300},
+        {"at": 500, "target": "missing", "effect": "reveal", "dur": 300}
+    ]);
+    lesson["slides"].as_array_mut().unwrap().push(slide2);
+
+    let raw = lesson.to_string();
+    assert!(check_generated(&raw, &[], "").is_err());
+
+    let prepared = prepare_lesson(&raw).expect("prepare_lesson should modify lesson");
+    check_generated(&prepared, &[], "").unwrap();
+
+    let fixed: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    assert!(
+        fixed["slides"][0]["html"]
+            .as_str()
+            .unwrap()
+            .contains("Browser -> Cache")
+    );
+    let steps = fixed["slides"][1]["timeline"].as_array().unwrap();
+    assert_eq!(steps.len(), 1);
+    assert_eq!(steps[0]["target"], "title");
+    assert!(prepare_lesson(&prepared).is_none());
+}
+
+#[test]
+fn prepare_lesson_drops_template_targets_and_leaves_non_array_timelines_alone() {
+    use serde_json::json;
+
+    let mut base: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot": "top", "role": "title", "description": "Stars", "start_ms": 0, "end_ms": 0}
+    ])))
+    .unwrap();
+    base["slides"][0]["html"] = json!(
+        r#"<div id="root"><h1 id="title" data-slot="top">Stars</h1><template><p id="inert">Inert</p></template></div>"#
+    );
+    base["slides"][0]["timeline"] = json!([
+        {"at": 0, "target": "inert", "effect": "reveal", "dur": 300},
+        {"at": 0, "target": "title", "effect": "highlight", "dur": 300}
+    ]);
+    let prepared = prepare_lesson(&base.to_string()).unwrap();
+    check_generated(&prepared, &[], "").unwrap();
+    let fixed: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    assert_eq!(fixed["slides"][0]["timeline"].as_array().unwrap().len(), 1);
+    assert_eq!(fixed["slides"][0]["timeline"][0]["target"], "title");
+
+    // Non-array timeline is left untouched for timeline::steps to reject.
+    base["slides"][0]["timeline"] = json!("not-an-array");
+    let raw = base.to_string();
+    assert!(prepare_lesson(&raw).is_none());
+    assert!(check_generated(&raw, &[], "").is_err());
+}

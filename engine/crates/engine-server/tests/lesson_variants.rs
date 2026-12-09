@@ -192,7 +192,7 @@ async fn generated_lesson_repairs_an_invalid_timeline_before_delivery() {
             "slide_id": "s1", "duration_ms": 3000, "narration": "Stars shine.", "topic_ids": ["stars"],
             "html": "<div id=\"root\"><p data-slot=\"body\" id=\"stars\">Stars</p></div>",
             "regions": [{"slot": "body", "role": "explanation", "description": "Stars", "start_ms": 0, "end_ms": 0}],
-            "timeline": [{"at": 0, "target": "missing", "effect": "reveal", "dur": 100}]
+            "timeline": [{"at": 0, "target": "stars", "effect": "reveal", "dur": 50}]
         }],
         "test": [{"question_id": "q1", "topic_id": "stars", "prompt": source().prompt,
             "choices": source().choices, "answer_index": 0, "explanation": "Fusion."}],
@@ -228,6 +228,48 @@ async fn generated_lesson_repairs_an_invalid_timeline_before_delivery() {
     assert_eq!(timeline[1].effect, pb::MotionEffect::Highlight as i32);
     assert_eq!(delivered.interactions.len(), 3);
     assert_eq!(p.calls.lock().unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn generated_lesson_drops_a_dangling_timeline_target_without_repair() {
+    use futures::StreamExt;
+    let lesson = serde_json::json!({
+        "slides": [{
+            "slide_id": "s1", "duration_ms": 3000, "narration": "Stars shine.", "topic_ids": ["stars"],
+            "html": "<div id=\"root\"><p data-slot=\"body\" id=\"stars\">Stars</p></div>",
+            "regions": [{"slot": "body", "role": "explanation", "description": "Stars", "start_ms": 0, "end_ms": 0}],
+            "timeline": [
+                {"at": 0, "target": "missing", "effect": "reveal", "dur": 100},
+                {"at": 0, "target": "stars", "effect": "reveal", "dur": 100}
+            ]
+        }],
+        "test": [{"question_id": "q1", "topic_id": "stars", "prompt": source().prompt,
+            "choices": source().choices, "answer_index": 0, "explanation": "Fusion."}],
+        "variant_pool": [{"topic_id": "stars", "variants": serde_json::from_str::<serde_json::Value>(&variant()).unwrap()["variants"]}]
+    });
+    let (s, p) = service(vec![lesson.to_string(), cards()]);
+    let events = s
+        .generate_lesson(Request::new(pb::GenerateLessonRequest {
+            limits: Some(limits()),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .into_inner()
+        .collect::<Vec<_>>()
+        .await;
+    let delivered = events
+        .into_iter()
+        .find_map(|event| match event.unwrap().event {
+            Some(pb::generate_lesson_event::Event::Lesson(lesson)) => Some(lesson),
+            _ => None,
+        })
+        .expect("normalized lesson was not delivered");
+    let timeline = &delivered.slides[0].timeline;
+    assert_eq!(timeline.len(), 1);
+    assert_eq!(timeline[0].target, "stars");
+    // One lesson call (no repair turn) plus the interaction cards call.
+    assert_eq!(p.calls.lock().unwrap().len(), 2);
 }
 
 #[tokio::test]
