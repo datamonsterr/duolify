@@ -13,6 +13,7 @@ import { InviteFriends } from "./InviteFriends";
 import { RepublishPanel } from "./RepublishPanel";
 import { UnpublishDialog } from "./UnpublishDialog";
 import "./sharing.css";
+import "./share-course.css";
 import { drafts } from "./drafts";
 import { CharacterExportConfirmation } from "../characters/CharacterExportConfirmation";
 import { BirthDatePrompt, publisherAgeError } from "./BirthDatePrompt";
