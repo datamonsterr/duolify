@@ -28,8 +28,7 @@ const messages = {
   creation: "Costs",
   browse: "Shop",
   empty: "No wallet activity yet.",
-  readonly:
-    "Price catalogue only. Purchases will be available after billing verification.",
+  purchasesUnavailable: "Purchases aren’t available yet.",
   checkout: "Checkout unavailable",
   paid: "Paid credits roll over and never expire, including after cancellation. Daily free credits are spent first for notes and tutor chat and expire at the end of your local day.",
   annual:
@@ -487,7 +486,6 @@ export function PricingView() {
                     cancellation.
                   </p>
                 )}
-                <p role="status">{messages.readonly}</p>
                 {checkoutError && (
                   <p role="alert">
                     Checkout unavailable. Refresh prices and review your
@@ -495,7 +493,7 @@ export function PricingView() {
                   </p>
                 )}
                 {checkoutBusy && (
-                  <p role="status">Preparing illustrative checkout…</p>
+                  <p role="status">Preparing checkout preview…</p>
                 )}
                 <Button
                   disabled={
@@ -519,9 +517,8 @@ export function PricingView() {
                 >
                   {messages.checkout}
                 </Button>
-                <p id="sale-requirements">
-                  Live sales require verified payment products and launch
-                  approval.
+                <p id="sale-requirements" role="status">
+                  {messages.purchasesUnavailable}
                 </p>
                 <Button
                   variant="quiet"
@@ -614,7 +611,7 @@ export function PricingView() {
                   ))}
                 </dl>
                 {pricingDetails()}
-                <p>{messages.readonly}</p>
+                <p>{messages.purchasesUnavailable}</p>
                 <Button onClick={() => navigate("pack_list")}>
                   Review packs and plans
                 </Button>
