@@ -111,7 +111,7 @@ fn zai() -> LlmRoute {
 fn a_sampled_run_cannot_promote_anything() {
     // Review F4: a sample that ran only the benign row of each screen must not promote screens.
     let mut r = report();
-    r["dataset_cases"] = json!(280);
+    r["dataset_cases"] = json!(281);
     assert!(matches!(
         gate(&r).check("steer_screen"),
         Err(Denial::EvidenceRejected(why)) if why.contains("sample")
@@ -776,14 +776,14 @@ fn exemption_never_covers_a_failure() {
 fn only_exempt_tasks_may_be_skipped() {
     let mut r = report();
     r["exempt_skipped"]["steer_screen"] = json!(1);
-    r["dataset_cases"] = json!(280);
+    r["dataset_cases"] = json!(281);
     assert!(matches!(
         gate(&r).check("course_preview"),
         Err(Denial::EvidenceRejected(why)) if why.contains("exempt")
     ));
     // Skips count toward the full set, but cannot hide missing cases.
     let mut r = report();
-    r["dataset_cases"] = json!(280);
+    r["dataset_cases"] = json!(281);
     assert!(matches!(
         gate(&r).check("course_preview"),
         Err(Denial::EvidenceRejected(why)) if why.contains("sample")

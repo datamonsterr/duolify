@@ -780,6 +780,11 @@ pub const EXCLUDED_SOURCES: &[&str] = &[
     "engine-eval/src/report.rs",
     "engine-eval/src/analytics.rs",
     "engine-eval/src/compare.rs",
+    // Lesson-quality sample tools score their own candidates, not promotion cases.
+    "engine-eval/src/cli.rs",
+    "engine-eval/src/judge_live.rs",
+    "engine-eval/src/planner_ab.rs",
+    "engine-eval/src/quality_sample.rs",
     // Guard parity harness: compares two guard arms, never decides a case.
     "engine-eval/src/parity.rs",
     // Comparison-run model overrides: stamp the report so it can never promote.

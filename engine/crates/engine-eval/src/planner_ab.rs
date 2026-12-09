@@ -672,7 +672,8 @@ mod tests {
             judge_blocker: None,
             tolerance: TOLERANCE,
             cases: vec!["c".into()],
-            selected: select(&[failed.clone()]).map(str::to_owned),
+            selected: select(&[failed.clone()])
+                .and_then(|r| r.candidate.as_ref().map(|c| c.id.clone())),
             results: vec![failed],
         };
         assert!(report.selected.is_none());
