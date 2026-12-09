@@ -6,8 +6,10 @@ import { exposePricing, trackQuoteShown } from "../../lib/analytics";
 import { quoteAPI, type ActionQuote } from "./quotes";
 import { guidedEnabled } from "../guided-chat/flags";
 import { FooterSlot, FooterSlotProvider } from "../design/sheet/FooterSlot";
-import { PricingDetails } from "./PricingDetails";
 
+const PricingDetails = lazy(() =>
+  import("./PricingDetails").then((m) => ({ default: m.PricingDetails })),
+);
 const GuidedQuoteConsent = lazy(() =>
   import("./GuidedQuoteConsent").then((m) => ({
     default: m.GuidedQuoteConsent,
@@ -182,11 +184,13 @@ export function QuotePanel({
               ? "Daily free credits eligible; spent first."
               : "Purchased credits required; daily free credits are ineligible."}
           </p>
-          <PricingDetails>
-            <p>
-              Original terms · {quote.pricing_version} · {quote.currency}
-            </p>
-          </PricingDetails>
+          <Suspense fallback={null}>
+            <PricingDetails>
+              <p>
+                Original terms · {quote.pricing_version} · {quote.currency}
+              </p>
+            </PricingDetails>
+          </Suspense>
           {quote.bounds && (
             <p>
               Input limit: {quote.bounds.input_tokens} tokens · Output limit:{" "}
