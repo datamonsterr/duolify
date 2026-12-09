@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { trackHotkey } from "../../lib/analytics";
+import { profileApi } from "../accounts/learner-context";
 import { Icon } from "../design/Icon";
 import {
   useUiPreferences,
@@ -94,7 +95,14 @@ export function SidebarTools({
                 role="menuitemradio"
                 aria-checked={preferences.locale === locale}
                 onClick={() => {
-                  update({ locale: locale as Preferences["locale"] });
+                  void profileApi
+                    .saveSettings({ locale })
+                    .then((settings) =>
+                      update({
+                        locale: settings.locale as Preferences["locale"],
+                      }),
+                    )
+                    .catch(() => {});
                   close(true);
                 }}
               >

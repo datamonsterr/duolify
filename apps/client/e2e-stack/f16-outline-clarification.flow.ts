@@ -166,7 +166,13 @@ test.describe("F16d Arabic course creation locale", () => {
     await signUp(page, uniqueEmail("f16d"), flow, "/courses");
     await awaitFirstCheckIn(page, flow);
     await page.getByRole("button", { name: "Language" }).click();
+    const localeSave = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/v1/me/settings" &&
+        response.request().method() === "POST",
+    );
     await page.getByRole("menuitemradio", { name: "العربية" }).click();
+    expect((await localeSave).ok()).toBe(true);
     const expectArabic = async () => {
       await expect
         .poll(() =>
@@ -177,6 +183,8 @@ test.describe("F16d Arabic course creation locale", () => {
         )
         .toEqual(["ar", "rtl"]);
     };
+    await expectArabic();
+    await page.reload();
     await expectArabic();
     await page
       .getByRole("toolbar", { name: "الدورات" })
@@ -411,5 +419,21 @@ test.describe("F16c skip outline clarification", () => {
       page.getByRole("button", { name: "Back to preview", exact: true }),
     ).toBeVisible();
     await flow.step("narrow outline shows clarifications and actions");
+  });
+
+  test("F16c analytics opt-out suppresses clarification events", async ({
+    page,
+    request,
+  }) => {
+    const open = await openOutline(page, "teach me cooking", {
+      analytics: false,
+    });
+    await expectQuestions(open, "teach me cooking");
+    await page.waitForTimeout(1_000);
+    expect(
+      (await capturedEvents(request, open.learnerId)).some(
+        ({ event }) => event === "outline_clarify_shown",
+      ),
+    ).toBe(false);
   });
 });

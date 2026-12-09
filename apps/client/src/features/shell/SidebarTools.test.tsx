@@ -1,5 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+const { saveSettings } = vi.hoisted(() => ({
+  saveSettings: vi.fn(async ({ locale }: { locale: string }) => ({ locale })),
+}));
+vi.mock("../accounts/learner-context", () => ({
+  profileApi: { saveSettings },
+}));
 import { UiPreferencesProvider } from "../design/localization/Preferences";
 import { SidebarTools } from "./SidebarTools";
 
@@ -32,7 +38,7 @@ it("toggles the theme", () => {
   expect(theme).toHaveAttribute("aria-pressed", "false");
 });
 
-it("switches language from the menu, Escape closes it and focus returns", () => {
+it("switches language from the menu, Escape closes it and focus returns", async () => {
   setup();
   const trigger = screen.getByRole("button", { name: "Language" });
   fireEvent.click(trigger);
@@ -44,7 +50,8 @@ it("switches language from the menu, Escape closes it and focus returns", () => 
   expect(trigger).toHaveFocus();
   fireEvent.click(trigger);
   fireEvent.click(screen.getByRole("menuitemradio", { name: "العربية" }));
-  expect(document.documentElement.lang).toBe("ar");
+  await waitFor(() => expect(document.documentElement.lang).toBe("ar"));
+  expect(saveSettings).toHaveBeenCalledWith({ locale: "ar" });
   expect(screen.queryByRole("menu")).toBeNull();
 });
 

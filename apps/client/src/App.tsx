@@ -4,6 +4,7 @@ import {
   UiPreferencesProvider,
   useUiPreferences,
 } from "./features/design/localization/Preferences";
+import { accountPreferences } from "./features/design/localization/preference-storage";
 import { resolveLocale } from "./features/design/localization/messages";
 import { AuthError, session } from "./features/accounts/session";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -170,32 +171,6 @@ function AccountShell() {
       <AppShell />
     </UiPreferencesProvider>
   );
-}
-function accountPreferences(learnerId: string) {
-  const key = `duolify.preferences:${learnerId}`;
-  return {
-    load: () => {
-      try {
-        return JSON.parse(localStorage.getItem(key) ?? "null");
-      } catch {
-        return null;
-      }
-    },
-    save: (value: unknown) => {
-      try {
-        localStorage.setItem(key, JSON.stringify(value));
-      } catch {
-        // The choice still applies for this visit.
-      }
-    },
-    clear: () => {
-      try {
-        localStorage.removeItem(key);
-      } catch {
-        // Nothing stored.
-      }
-    },
-  };
 }
 // Signed-out web visitors see the landing at `/`. Native builds and signed-in Learners do not.
 function LandingGate({ children }: { children: ReactNode }) {
