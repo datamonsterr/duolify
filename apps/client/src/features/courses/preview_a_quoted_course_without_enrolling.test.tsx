@@ -31,7 +31,11 @@ it("requires fresh consent, preserves draft on failure and invalidates a quote o
     <CoursePreview revision={revision} service={service} onBack={back} />,
   );
   fireEvent.click(screen.getByRole("button", { name: "Review preview cost" }));
-  await screen.findByText(/v1/);
+  const version = await screen.findByText(/v1/);
+  const details = version.closest("details");
+  expect(details).toBeInTheDocument();
+  expect(details).not.toHaveAttribute("open");
+  expect(version).not.toBeVisible();
   expect(service.preview).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: /Confirm & preview/ }));
   await screen.findByRole("alert");
