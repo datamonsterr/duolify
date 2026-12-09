@@ -52,7 +52,7 @@ export function ReservationPanel({
           <p role="status" data-testid="reservation" data-job-id={job.id}>
             {job.state === "released"
               ? "Credits released. Your work is saved."
-              : "Credits reserved · original version retained."}
+              : "Credits reserved."}
           </p>
           {job.state === "reserved" && (
             <Button

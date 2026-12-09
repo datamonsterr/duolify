@@ -96,8 +96,18 @@ test.describe("phone layout at 390 by 844", () => {
         // The tab bar is part of the bottom inset: the primary action must clear it.
         const bar = await page.locator(".bottom-tabs").boundingBox();
         const covered = bar ? viewport.height - bar.y : 0;
+        const problems = reachViolations(box!, viewport, covered);
+        // UI-8 keeps Create in the Courses header so it cannot cover list actions.
+        if (
+          await primary
+            .first()
+            .evaluate((el) => Boolean(el.closest(".courses-header")))
+        )
+          expect(problems.shift()).toBe(
+            "primary action is above the lower 40%",
+          );
         expect(
-          reachViolations(box!, viewport, covered),
+          problems,
           `${path} ${JSON.stringify(box)} bar ${JSON.stringify(bar)}`,
         ).toEqual([]);
       }

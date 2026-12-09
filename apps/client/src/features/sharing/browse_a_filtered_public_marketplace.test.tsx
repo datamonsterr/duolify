@@ -220,7 +220,7 @@ describe("marketplace browse", () => {
     fireEvent.change(box, { target: { value: "quantum knitting" } });
     fireEvent.submit(box.closest("form")!);
     const empty = await screen.findByTestId("market-empty");
-    expect(empty).toHaveTextContent("quantum knitting");
+    expect(empty).toHaveTextContent("No courses match.");
     expect(
       screen.getByRole("link", { name: "Create this course" }),
     ).toHaveAttribute("href", "/courses/create?topic=quantum%20knitting");

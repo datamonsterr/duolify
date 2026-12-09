@@ -10,6 +10,7 @@ import {
   type CourseSummary,
 } from "../../lib/api";
 import { trackControl } from "../../lib/analytics";
+import { Button } from "./Button";
 import { Badge } from "./Badge";
 import { AppLink } from "../../lib/navigation";
 
@@ -72,7 +73,6 @@ export function CourseCard({
       {current && !unavailable && (
         <Badge role="info">{t("course.current")}</Badge>
       )}
-      <p dir="auto">{course.description}</p>
       {unavailable ? (
         <p className="unavailable-copy">{t("course.unavailable")}</p>
       ) : (
@@ -95,16 +95,16 @@ export function CourseCard({
           </>
         )
       )}
+      <p dir="auto">{course.description}</p>
       {onRemove && (
         <div className="course-card-actions">
-          <button
-            type="button"
-            className="course-remove-btn"
+          <Button
+            variant="secondary"
             aria-label={`Remove course ${course.title}`}
             onClick={() => setShowConfirm(true)}
           >
             Remove course
-          </button>
+          </Button>
         </div>
       )}
       {showConfirm && onRemove && (

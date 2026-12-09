@@ -155,7 +155,7 @@ export function MarketplacePage() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <button type="submit" className="duo-button">
+        <button type="submit" className="duo-button primary">
           Search
         </button>
       </form>
@@ -212,7 +212,7 @@ export function MarketplacePage() {
           <p>{marketMessages[result.failure]}</p>
           <button
             type="button"
-            className="duo-button"
+            className="duo-button secondary"
             onClick={() => setAttempt(attempt + 1)}
           >
             Retry
@@ -221,12 +221,7 @@ export function MarketplacePage() {
       )}
       {!loading && result && !result.failure && result.items.length === 0 && (
         <section className="market-empty" data-testid="market-empty">
-          <h2 dir="auto">
-            {applied.q
-              ? `No courses match “${applied.q}”`
-              : "No courses here yet"}
-          </h2>
-          <p>Try fewer words or another category, or make it yourself.</p>
+          <h2>No courses match.</h2>
           <AppLink
             className="duo-button secondary"
             href={`/courses/create${applied.q ? `?topic=${encodeURIComponent(applied.q)}` : ""}`}

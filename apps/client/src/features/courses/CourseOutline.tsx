@@ -64,9 +64,6 @@ export function CourseOutline({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState<MessageId>();
-  const [confirmed, setConfirmed] = useState(
-    working ? null : initialDraft?.confirmed,
-  );
   const [conflict, setConflict] = useState<OutlineConflict>();
   const [epoch, setEpoch] = useState(0);
   const [chatPanelVisible, setChatPanelVisible] = useState(false);
@@ -76,7 +73,6 @@ export function CourseOutline({
     setValue(next.outline);
     setHistory(next.history);
     setDirty(false);
-    setConfirmed(next.confirmed);
     setError("");
     setEpoch((current) => current + 1);
     onSaved?.(next);
@@ -119,7 +115,6 @@ export function CourseOutline({
       setStatus("outline.saved");
       if (confirm) {
         const snapshot = await service.confirm(saved, questions);
-        setConfirmed(snapshot);
         onConfirmed?.(snapshot);
         setStatus("outline.confirmed");
       }
@@ -179,7 +174,6 @@ export function CourseOutline({
       setValue(selected.outline);
       setHistory(selected.history);
       setDirty(false);
-      setConfirmed(selected.confirmed);
       setConflict(undefined);
       setError("");
       setStatus("outline.recovery_loaded");
@@ -213,12 +207,7 @@ export function CourseOutline({
           ).map(([label, action, branch]) => (
             <div key={branch.id}>
               <details>
-                <summary>
-                  {t("outline.recovery_revision", {
-                    label: t(label),
-                    revision: branch.revision,
-                  })}
-                </summary>
+                <summary>{t(label)}</summary>
                 <ol>
                   {branch.outline.map((unit) => (
                     <li key={unit.id}>
@@ -235,6 +224,7 @@ export function CourseOutline({
                 </ol>
               </details>
               <Button
+                variant="secondary"
                 disabled={busy || clarificationPending}
                 onClick={() => void recover(branch)}
               >
@@ -259,7 +249,6 @@ export function CourseOutline({
                 setValue(next);
                 setHistory(stack);
                 setDirty(true);
-                setConfirmed(null);
                 setStatus(undefined);
               }}
             />
@@ -268,6 +257,7 @@ export function CourseOutline({
             )}
             <div className="outline-actions">
               <Button
+                variant="secondary"
                 disabled={!dirty || !validOutline(value)}
                 onClick={() => void persist()}
               >
@@ -327,14 +317,6 @@ export function CourseOutline({
             : status || (dirty ? "outline.unsaved" : "outline.saved_loaded"),
         )}
       </p>
-      {confirmed && (
-        <p>
-          {t("outline.confirmed_revision", {
-            revision: confirmed.revision,
-            count: confirmed.outline.length,
-          })}
-        </p>
-      )}
     </section>
   );
 }

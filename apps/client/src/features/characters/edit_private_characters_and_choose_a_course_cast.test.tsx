@@ -117,7 +117,7 @@ it("maps raw cast load failures to a learner message and retries", async () => {
     "Couldn't load the cast. Check your connection and retry.",
   );
   expect(alert).not.toHaveTextContent("upstream 503");
-  fireEvent.click(screen.getByRole("button", { name: "Retry", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByLabelText("Main guide")).toBeVisible();
 });
 

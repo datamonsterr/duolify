@@ -7,7 +7,7 @@
 .brief-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2);
   list-style: none;
   padding: 0;
 }
@@ -17,7 +17,8 @@
   padding: var(--space-2);
 }
 .brief-steps [aria-current] {
-  color: var(--primary);
+  background: var(--success-bg);
+  color: var(--success);
   font-weight: var(--weight-strong);
 }
 .course-brief .guided-summary {
@@ -167,23 +168,84 @@
   flex-direction: column;
   min-block-size: 0;
 }
+.course-brief-header {
+  margin-block-end: var(--space-4);
+}
 .course-brief-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
 }
-.course-brief-bar h1 {
-  flex: 1;
-  font-size: var(--font-size-heading);
-}
-.course-brief-icon {
+.course-brief-cancel {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-inline-size: var(--size-touch, 44px);
-  min-block-size: var(--size-touch, 44px);
-  padding: 0;
-  color: var(--text);
+  min-block-size: var(--size-target);
+}
+.course-brief--chat .gc .guided-transcript {
+  justify-content: flex-start;
+}
+.gc-summary-compact {
+  background: var(--surface);
+  border: 1px solid var(--border-decorative);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+.gc-summary-compact summary {
+  cursor: pointer;
+  font-weight: var(--weight-strong);
+}
+.gc-summary-wide {
+  display: none;
+}
+.guided-brief dl {
+  margin: 0;
+}
+.guided-brief dt {
+  margin-block-start: var(--space-3);
+  color: var(--muted);
+}
+.guided-brief dd {
+  margin-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+@media (width >= 75rem) {
+  .course-brief--chat .gc {
+    display: grid;
+    max-inline-size: none;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .guided-brief .gc-bar,
+  .guided-brief .guided-transcript,
+  .guided-brief .gc-dock {
+    grid-column: 1;
+  }
+  .guided-brief .gc-summary-wide {
+    display: block;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: start;
+    margin: 0;
+  }
+  .guided-brief .gc-summary-compact {
+    display: none;
+  }
+}
+.course-create,
+.course-create .creation-cost {
+  max-inline-size: var(--size-reading);
+}
+.creation-cost {
+  border-color: var(--border-decorative);
+  margin-block: var(--space-4);
+}
+.creation-cost h3 {
+  margin-block-start: 0;
+}
+.course-create > .duo-button {
+  margin-inline-end: var(--space-3);
 }
 
 .course-lesson-length {

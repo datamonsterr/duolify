@@ -2,6 +2,7 @@ import { OnboardingGate } from "../onboarding/OnboardingGate";
 import { useUiPreferences } from "../design/localization/Preferences";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
+  type ReactNode,
   Fragment,
   lazy,
   Suspense,
@@ -166,7 +167,7 @@ export function MorePage() {
   );
 }
 
-export function AppShell() {
+export function AppShell({ notice }: { notice?: ReactNode }) {
   const { t } = useUiPreferences();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const status = useRouterState({ select: (state) => state.status });
@@ -259,6 +260,7 @@ export function AppShell() {
           </>
         )}
         <main className="app-main" id="main-content" tabIndex={-1} ref={main}>
+          {notice}
           <Outlet />
           <OnboardingGate path={path} />
         </main>

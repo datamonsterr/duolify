@@ -38,7 +38,7 @@ it("delivers quoted version through PostHog with UUID common fields and opt-out,
   configureAnalytics({ learnerId: id, optedOut: false, platform: "web" });
   vi.mocked(posthog.capture).mockClear();
   vi.spyOn(quoteAPI, "create").mockResolvedValue({
-    id: "original",
+    id: "8c940797-a555-421e-8dad-b4df96b02250",
     pricing_version: "quoted-original",
     action: "lesson_content",
     currency: "USD",
@@ -61,10 +61,19 @@ it("delivers quoted version through PostHog with UUID common fields and opt-out,
   });
   fireEvent.click(screen.getByRole("button", { name: "Renew quote" }));
   await screen.findByText("Content ceiling: 140 credits");
-  expect(posthog.capture).toHaveBeenCalledTimes(1);
+  expect(
+    vi
+      .mocked(posthog.capture)
+      .mock.calls.filter(([event]) => event === "pricing_version_exposed"),
+  ).toHaveLength(1);
+  expect(
+    vi
+      .mocked(posthog.capture)
+      .mock.calls.filter(([event]) => event === "action_quote_shown"),
+  ).toHaveLength(1);
   configureAnalytics({ learnerId: id, optedOut: true, platform: "web" });
   vi.spyOn(quoteAPI, "create").mockResolvedValue({
-    id: "new",
+    id: "8c940797-a555-421e-8dad-b4df96b02251",
     pricing_version: "opted-out",
     action: "lesson_content",
     currency: "USD",
@@ -76,5 +85,14 @@ it("delivers quoted version through PostHog with UUID common fields and opt-out,
   });
   fireEvent.click(screen.getByRole("button", { name: "Renew quote" }));
   await screen.findByText("Content ceiling: 141 credits");
-  expect(posthog.capture).toHaveBeenCalledTimes(1);
+  expect(
+    vi
+      .mocked(posthog.capture)
+      .mock.calls.filter(([event]) => event === "pricing_version_exposed"),
+  ).toHaveLength(1);
+  expect(
+    vi
+      .mocked(posthog.capture)
+      .mock.calls.filter(([event]) => event === "action_quote_shown"),
+  ).toHaveLength(1);
 });

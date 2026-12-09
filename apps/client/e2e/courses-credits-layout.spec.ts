@@ -199,7 +199,7 @@ for (const { name, width, height } of viewports) {
 
 test("at 390px the example Start action clears Create and the bottom tabs on Learn", async ({
   page,
-}) => {
+}, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page, []);
   await page.goto("/");
@@ -217,6 +217,10 @@ test("at 390px the example Start action clears Create and the bottom tabs on Lea
   });
   await start.scrollIntoViewIfNeeded();
   const initial = await bounds();
+  await testInfo.attach("390px action bounds", {
+    body: JSON.stringify(initial, null, 2),
+    contentType: "application/json",
+  });
   expect(initial.start.y + initial.start.height).toBeLessThanOrEqual(
     initial.tabs.y,
   );

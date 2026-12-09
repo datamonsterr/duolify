@@ -121,7 +121,7 @@ describe("Recover generation and retry in CourseCreate", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Review creation cost" }),
     );
-    await screen.findByText(/Reserve up to 55 credits/);
+    await screen.findByText(/Up to 55 credits/);
 
     fireEvent.click(screen.getByRole("button", { name: /Create outline.*55/ }));
     await waitFor(() => {

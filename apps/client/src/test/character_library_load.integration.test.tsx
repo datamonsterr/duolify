@@ -1,11 +1,20 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import { CharacterLibrary } from "../features/characters/CharacterLibrary";
 import { defaultGuideFixture } from "../features/characters/fixtures";
 import { server } from "./setup";
+import { credentialStore } from "../features/accounts/session";
+
+afterEach(() => credentialStore.write(null));
 
 it("retries a 503 from the character list in place", async () => {
+  await credentialStore.write({
+    access_token: "fixture",
+    refresh_token: "fixture",
+    expires_in: 900,
+  });
+
   let requests = 0;
   server.use(
     http.get("*/v1/characters", () =>
@@ -20,7 +29,7 @@ it("retries a 503 from the character list in place", async () => {
   expect(
     await screen.findByText("Couldn't load your characters."),
   ).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Retry", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(
     await screen.findByRole("heading", { name: defaultGuideFixture.info.name }),
   ).toBeVisible();

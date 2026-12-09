@@ -55,19 +55,18 @@ it("shows the scheduled catalogue after a flip while accepted quote terms stay i
   );
   fireEvent.click(await screen.findByRole("button", { name: "Costs" }));
   fireEvent.click(screen.getByRole("button", { name: "Get action quote" }));
-  expect(
-    await screen.findByText(/Original terms · schedule-before/),
-  ).toBeInTheDocument();
+  const version = await screen.findByText("schedule-before", {
+    selector: "bdi",
+  });
+  expect(version).not.toBeVisible();
+  fireEvent.click(screen.getByText("Pricing details"));
+  expect(version).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Accept quote terms" }));
-  expect(
-    await screen.findByText(/Terms accepted · original version retained/),
-  ).toBeVisible();
+  expect(await screen.findByText(/^Terms accepted\.$/)).toBeVisible();
 
   fireEvent.click(screen.getByRole("button", { name: "Refresh prices" }));
   expect(await screen.findByText("20 credits", { exact: true })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Refresh prices" }));
   expect(await screen.findByText("25 credits", { exact: true })).toBeVisible();
-  expect(
-    screen.getByText(/Original terms · schedule-before/),
-  ).toBeInTheDocument();
+  expect(version).toBeVisible();
 });

@@ -2,6 +2,7 @@ import { secureStore } from "../accounts/secure-store";
 export type ActionQuote = {
   id: string;
   pricing_version: string;
+  effective_from?: string;
   action: string;
   currency: string;
   content_ceiling: number;

@@ -100,7 +100,7 @@ it("uses learner-safe terms, records quote availability once, and accepts check-
     "56d4e614-7665-4f14-b83e-8b5e9bed3855",
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    /edits are kept/,
+    /edits stay saved/,
   );
 });
 
