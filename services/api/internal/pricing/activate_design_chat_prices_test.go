@@ -70,7 +70,7 @@ func sampleValidConfig() map[string]any {
 			"generation_usd_per_request":            0.5,
 			"platform_usd_per_day":                  50.0,
 			"preview":                               map[string]any{"input_tokens": 2000, "output_tokens": 2500, "slides": 2},
-			"outline":                               map[string]any{"input_tokens": 2000, "output_tokens": 6000},
+			"outline":                               map[string]any{"input_tokens": 4000, "output_tokens": 6000},
 			"lesson_content":                        map[string]any{"input_tokens": 8000, "output_tokens": 14000, "slides": 8, "test_questions": 5, "retry_variants_per_question": 2, "narration_characters": 1440},
 			"tutor":                                 map[string]any{"cached_context_tokens": 12000, "prompt_tokens": 48000, "short_input_tokens": 500, "short_output_tokens": 250, "long_input_tokens": 1000, "long_output_tokens": 650, "concurrent_free_streams": 1},
 			"quick_note":                            map[string]any{"input_tokens": 1200, "output_tokens": 300},
