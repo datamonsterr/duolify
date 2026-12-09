@@ -47,9 +47,12 @@ pub struct CandidateResult {
     /// Mean over cases of the share of plan criteria that passed (0 for an undelivered plan).
     pub score: f64,
     pub per_criterion: BTreeMap<String, f64>,
-    /// Cost of attempts with measured usage; timeouts are counted in `unknown_usage_attempts`.
+    /// Cost of attempts with measured usage; unmeasured attempts are counted separately below.
     pub total_cost_usd: f64,
+    /// Attempts whose provider usage was unavailable.
     pub unknown_usage_attempts: usize,
+    #[serde(default)]
+    pub unmeasured_by_kind: BTreeMap<String, usize>,
     pub mean_cost_usd: f64,
     pub judge_cost_usd: f64,
     pub outcomes: Vec<CaseOutcome>,
@@ -80,7 +83,7 @@ pub fn select(results: &[CandidateResult]) -> Option<&CandidateResult> {
     let scored = || {
         results
             .iter()
-            .filter(|r| r.untested.is_none() && r.cases > 0)
+            .filter(|r| r.untested.is_none() && r.cases > 0 && r.delivered > 0)
     };
     let best = scored().map(|r| r.score).fold(f64::NEG_INFINITY, f64::max);
     scored()
@@ -90,6 +93,22 @@ pub fn select(results: &[CandidateResult]) -> Option<&CandidateResult> {
                 .total_cmp(&b.mean_cost_usd)
                 .then(b.score.total_cmp(&a.score))
         })
+}
+
+fn unmeasured_by_kind(attempts: &[engine_core::credits::Attempt]) -> BTreeMap<String, usize> {
+    let mut kinds = BTreeMap::new();
+    for attempt in attempts.iter().filter(|attempt| attempt.usage_unavailable) {
+        *kinds
+            .entry(
+                attempt
+                    .error_code
+                    .as_deref()
+                    .unwrap_or("unknown")
+                    .to_owned(),
+            )
+            .or_insert(0) += 1;
+    }
+    kinds
 }
 
 /// The D2 candidates. Z.ai GLM runs on the owner's bundle (ADR 0030); the OpenRouter ones need
@@ -271,8 +290,13 @@ pub fn markdown(report: &Report) -> String {
         };
         let status = if r.unknown_usage_attempts > 0 {
             format!(
-                "{status} {} attempts without measured usage (timeouts), not priced",
-                r.unknown_usage_attempts
+                "{status} {} attempts without measured usage ({})",
+                r.unknown_usage_attempts,
+                r.unmeasured_by_kind
+                    .iter()
+                    .map(|(kind, count)| format!("{kind} {count}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             )
         } else {
             status
@@ -298,8 +322,31 @@ fn arg(args: &[String], name: &str) -> Option<String> {
     args.windows(2).find(|a| a[0] == name).map(|a| a[1].clone())
 }
 
+const USAGE: &str = "usage: duolify-eval planner-ab --data <golden.jsonl> --revision <sha> --out <dir> [--dataset <name>] [--efforts low,high]";
+
+fn check_flags(args: &[String]) -> Result<bool> {
+    let mut i = 2;
+    while let Some(flag) = args.get(i).map(String::as_str) {
+        if flag == "--help" || flag == "-h" {
+            return Ok(true);
+        }
+        if !["--data", "--out", "--revision", "--dataset", "--efforts"].contains(&flag) {
+            bail!("unknown flag: {flag}\n{USAGE}");
+        }
+        if args.get(i + 1).is_none_or(|value| value.starts_with('-')) {
+            bail!("missing value for {flag}\n{USAGE}");
+        }
+        i += 2;
+    }
+    Ok(false)
+}
+
 /// `duolify-eval planner-ab --data <golden.jsonl> --revision <sha> --out <dir> [--efforts low,high]`
 pub async fn run(args: &[String]) -> Result<()> {
+    if check_flags(args)? {
+        println!("{USAGE}");
+        return Ok(());
+    }
     let data = PathBuf::from(arg(args, "--data").context("--data <golden.jsonl> required")?);
     let out = PathBuf::from(arg(args, "--out").context("--out <dir> required")?);
     let revision = arg(args, "--revision").unwrap_or_default();
@@ -427,16 +474,18 @@ async fn run_candidate(
                 continue;
             }
         };
-        // Measured usage only: an attempt whose usage is unknown (a timeout) would be priced at its
-        // envelope's worst case, which says nothing about what the candidate costs.
+        // Unknown-usage attempts retain their actual classified failure kind for reporting.
         result.total_cost_usd += live
             .attempts
             .iter()
             .filter(|a| !a.usage_unavailable)
             .map(|a| prices.attempt_cost_usd(a))
             .sum::<f64>();
-        result.unknown_usage_attempts +=
-            live.attempts.iter().filter(|a| a.usage_unavailable).count();
+        let kinds = unmeasured_by_kind(&live.attempts);
+        result.unknown_usage_attempts += kinds.values().sum::<usize>();
+        for (kind, count) in kinds {
+            *result.unmeasured_by_kind.entry(kind).or_default() += count;
+        }
         let output: Value = serde_json::from_str(&live.text)?;
         let delivered = output["delivered"] == true && output["adhered"] == true;
         result.outcomes.push(CaseOutcome {
@@ -505,6 +554,7 @@ mod tests {
                 reasoning_effort: "low".into(),
             }),
             cases: 10,
+            delivered: 10,
             score,
             mean_cost_usd: cost,
             ..Default::default()
@@ -550,6 +600,42 @@ mod tests {
         );
         assert!(select(&[off]).is_none());
         assert!(select(&[]).is_none());
+    }
+
+    #[test]
+    fn candidates_with_zero_delivered_plans_never_win() {
+        let mut failed = result("provider-failure", 0.0, 0.0);
+        failed.delivered = 0;
+        failed.outcomes.push(CaseOutcome {
+            case_id: "credit-failure".into(),
+            error_codes: vec!["provider_failure".into()],
+            ..Default::default()
+        });
+        assert!(select(&[failed]).is_none());
+    }
+
+    #[test]
+    fn unknown_usage_attempts_keep_their_classified_kind() {
+        let attempts = [
+            engine_core::credits::Attempt {
+                usage_unavailable: true,
+                error_code: Some("provider_failure".into()),
+                ..Default::default()
+            },
+            engine_core::credits::Attempt {
+                usage_unavailable: true,
+                error_code: Some("timeout".into()),
+                ..Default::default()
+            },
+            engine_core::credits::Attempt {
+                error_code: Some("invalid_schema".into()),
+                ..Default::default()
+            },
+        ];
+        let kinds = unmeasured_by_kind(&attempts);
+        assert_eq!(kinds.get("provider_failure"), Some(&1));
+        assert_eq!(kinds.get("timeout"), Some(&1));
+        assert!(!kinds.contains_key("invalid_schema"));
     }
 
     #[test]

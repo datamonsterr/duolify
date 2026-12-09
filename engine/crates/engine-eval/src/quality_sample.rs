@@ -4,7 +4,7 @@
 //! A sampling report, not promotion evidence.
 use crate::judge_live::Judge;
 use crate::runner::PriceTable;
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -88,7 +88,30 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 }
 
 /// `duolify-eval quality-sample --data <golden.jsonl> --revision <sha> --out <dir> [--limit N]`
+const USAGE: &str = "usage: duolify-eval quality-sample --data <golden.jsonl> --revision <sha> --out <dir> [--limit N]";
+
+fn check_flags(args: &[String]) -> Result<bool> {
+    let mut i = 2;
+    while let Some(flag) = args.get(i).map(String::as_str) {
+        if flag == "--help" || flag == "-h" {
+            return Ok(true);
+        }
+        if !["--data", "--out", "--revision", "--limit"].contains(&flag) {
+            bail!("unknown flag: {flag}\n{USAGE}");
+        }
+        if args.get(i + 1).is_none_or(|value| value.starts_with('-')) {
+            bail!("missing value for {flag}\n{USAGE}");
+        }
+        i += 2;
+    }
+    Ok(false)
+}
+
 pub async fn run(args: &[String]) -> Result<()> {
+    if check_flags(args)? {
+        println!("{USAGE}");
+        return Ok(());
+    }
     let data = PathBuf::from(arg(args, "--data").context("--data <golden.jsonl> required")?);
     let out = PathBuf::from(arg(args, "--out").context("--out <dir> required")?);
     let limit: usize = arg(args, "--limit").map_or(Ok(usize::MAX), |l| l.parse())?;
