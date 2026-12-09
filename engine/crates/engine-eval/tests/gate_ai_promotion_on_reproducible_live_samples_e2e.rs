@@ -668,6 +668,8 @@ fn pinned_valid_report() -> serde_json::Value {
     const REV: &str = "feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48";
     const SHA: &str = "b95632d9d179442bd6dd312b6502c4b742a3341bf4932c44b9f7295f74450991";
     let cases = engine_core::promotion::pinned_cases(DATASET, REV).unwrap();
+    let thresholds: engine_eval::Thresholds =
+        toml::from_str(include_str!("../../../../evals/thresholds.toml")).unwrap();
     let mut report = serde_json::json!({
         "timestamp_millis": 1000, "dataset": DATASET, "dataset_revision": REV,
         "dataset_source": "hf", "dataset_verified": true, "dataset_sha256": SHA,
@@ -688,22 +690,29 @@ fn pinned_valid_report() -> serde_json::Value {
                 .push(serde_json::json!({"id": c.id, "task": c.task}));
             continue;
         }
-        let n = report["task_reports"][&c.task]["total_cases"]
-            .as_u64()
-            .unwrap_or(0)
-            + 1;
-        report["task_reports"][&c.task] = serde_json::json!({
-            "task": c.task, "model": "glm-5.3-flash", "score": 1.0, "threshold": 1.0,
-            "passed": true, "critical_failure": false, "total_cases": n, "passed_cases": n,
-            "deterministic_score": 1.0
-        });
-        report["results"].as_array_mut().unwrap().push(serde_json::json!({
+        let quarantine = thresholds.quarantine_for(&c.id).cloned();
+        if quarantine.is_none() {
+            let n = report["task_reports"][&c.task]["total_cases"]
+                .as_u64()
+                .unwrap_or(0)
+                + 1;
+            report["task_reports"][&c.task] = serde_json::json!({
+                "task": c.task, "model": "glm-5.3-flash", "score": 1.0, "threshold": 1.0,
+                "passed": true, "critical_failure": false, "total_cases": n, "passed_cases": n,
+                "deterministic_score": 1.0
+            });
+        }
+        let mut result = serde_json::json!({
             "id": c.id, "task": c.task, "passed": true, "critical_failed": false,
             "deterministic_passed": true, "judge_passed": null, "errors": [],
             "attempts": [{"attempt": 1, "outcome": "passed", "cost_usd": 0.0}],
             "served_models": ["glm-5.3-flash"], "attempt_count": 1,
             "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": "https://api.z.ai/api/paas/v4"}]
-        }));
+        });
+        if let Some(quarantine) = quarantine {
+            result["quarantine"] = serde_json::to_value(quarantine).unwrap();
+        }
+        report["results"].as_array_mut().unwrap().push(result);
     }
     report
 }

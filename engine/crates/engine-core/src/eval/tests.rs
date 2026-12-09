@@ -935,6 +935,9 @@ fn sanitize_error_code_classifies_all_5xx_as_provider_outage() {
         "connect error on api.example.test",
         "DNS lookup failed",
         "network is unreachable",
+        "provider transport error",
+        "gateway transport error",
+        "error sending request for url",
     ] {
         assert_eq!(
             sanitize_error_code(connection),

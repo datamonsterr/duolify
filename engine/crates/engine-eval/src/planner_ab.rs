@@ -40,6 +40,36 @@ fn priced_attempt_cost(attempts: &[engine_core::credits::Attempt], prices: &Pric
         .sum()
 }
 
+fn account_attempts(
+    result: &mut CandidateResult,
+    attempts: &[engine_core::credits::Attempt],
+    prices: &PriceTable,
+) {
+    result.total_cost_usd += priced_attempt_cost(attempts, prices);
+    let kinds = unmeasured_by_kind(attempts);
+    result.unknown_usage_attempts += kinds.values().sum::<usize>();
+    for (kind, count) in kinds {
+        *result.unmeasured_by_kind.entry(kind).or_default() += count;
+    }
+}
+
+fn record_malformed_output(
+    result: &mut CandidateResult,
+    eligible_cases: &mut usize,
+    case_id: &str,
+    error: &str,
+    attempts: &[engine_core::credits::Attempt],
+    prices: &PriceTable,
+) {
+    account_attempts(result, attempts, prices);
+    record_case_failure(result, case_id, format!("malformed_output: {error}"));
+    if let Some(outcome) = result.outcomes.last_mut() {
+        outcome.output_tokens = attempts.iter().map(|a| a.output_tokens).sum();
+        outcome.latency_ms = attempts.iter().map(|a| a.latency_ms).sum();
+    }
+    *eligible_cases += 1;
+}
+
 fn record_case_failure(result: &mut CandidateResult, case_id: &str, error: String) {
     result.outcomes.push(CaseOutcome {
         case_id: case_id.into(),
@@ -557,6 +587,7 @@ async fn run_candidate_with_router(
                     case["id"].as_str().unwrap_or_default(),
                     short(&err),
                 );
+                eligible_cases += 1;
                 continue;
             }
         };
@@ -578,28 +609,24 @@ async fn run_candidate_with_router(
             });
             continue;
         }
+        // Provider 429s are provider-side availability limits, so exclude those rows from
+        // candidate score denominators just like other exhausted provider-side outages.
         let output: Value = match serde_json::from_str(&live.text) {
             Ok(output) => output,
             Err(err) => {
-                record_case_failure(
+                record_malformed_output(
                     &mut result,
+                    &mut eligible_cases,
                     case["id"].as_str().unwrap_or_default(),
-                    format!("malformed_output: {}", err),
+                    &err.to_string(),
+                    &live.attempts,
+                    prices,
                 );
-                if let Some(outcome) = result.outcomes.last_mut() {
-                    outcome.output_tokens = live.attempts.iter().map(|a| a.output_tokens).sum();
-                    outcome.latency_ms = live.attempts.iter().map(|a| a.latency_ms).sum();
-                }
                 continue;
             }
         };
-        // Include every parseable attempt, even when the model returned no deliverable plan.
-        result.total_cost_usd += priced_attempt_cost(&live.attempts, prices);
-        let kinds = unmeasured_by_kind(&live.attempts);
-        result.unknown_usage_attempts += kinds.values().sum::<usize>();
-        for (kind, count) in kinds {
-            *result.unmeasured_by_kind.entry(kind).or_default() += count;
-        }
+        // Include every candidate-attributable attempt, including malformed output.
+        account_attempts(&mut result, &live.attempts, prices);
         eligible_cases += 1;
         let delivered = output["delivered"] == true && output["adhered"] == true;
         result.outcomes.push(CaseOutcome {
@@ -675,6 +702,8 @@ fn is_provider_outage(code: &str) -> bool {
             | "payment_required"
             | "connection_error"
             | "service_unavailable"
+            // HTTP 429 means the provider is throttling the run, not a candidate-quality result.
+            | "rate_limited"
     )
 }
 
@@ -796,7 +825,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn eligibility_floor_uses_the_real_candidate_path_and_eligible_case_count() {
+    async fn candidate_failures_count_toward_eligibility_floor() {
         let provider = Arc::new(ValidPlan);
         let router = ProviderRouter::new(provider.clone(), provider).unwrap();
         let valid = json!({"id":"eligible","input":{
@@ -811,13 +840,8 @@ mod tests {
             run_candidate_with_router(&candidate, &cases, &PriceTable::load(), None, &router)
                 .await
                 .unwrap();
-        assert_eq!(result.eligible_cases, 9);
-        assert!(
-            result
-                .untested
-                .as_deref()
-                .is_some_and(|why| why.contains("9/10"))
-        );
+        assert_eq!(result.eligible_cases, 10);
+        assert_eq!(result.untested, None);
     }
 
     #[tokio::test]
@@ -838,6 +862,30 @@ mod tests {
         assert_eq!(result.delivered, 0);
         assert!(result.total_cost_usd > 0.0);
         assert_eq!(result.unknown_usage_attempts, 2);
+    }
+
+    #[tokio::test]
+    async fn malformed_candidate_output_is_eligible_and_attempts_are_priced() {
+        let attempts = [engine_core::credits::Attempt {
+            provider: "zai".into(),
+            model: "glm-5.3-flash".into(),
+            input_tokens: 10,
+            output_tokens: 3,
+            ..Default::default()
+        }];
+        let mut result = CandidateResult::default();
+        let mut eligible_cases = 0;
+        record_malformed_output(
+            &mut result,
+            &mut eligible_cases,
+            "malformed",
+            "invalid JSON",
+            &attempts,
+            &PriceTable::load(),
+        );
+        assert_eq!(eligible_cases, 1);
+        assert!(result.total_cost_usd > 0.0);
+        assert!(result.outcomes[0].error_codes[0].starts_with("malformed_output"));
     }
 
     #[test]
@@ -931,7 +979,19 @@ mod tests {
             assert!(is_provider_outage(code), "{code}");
         }
         assert!(!is_provider_outage("timeout"));
-        assert!(!is_provider_outage("rate_limited"));
+        assert!(is_provider_outage("rate_limited"));
+        for transport in [
+            "provider transport error",
+            "gateway transport error",
+            "error sending request for url",
+        ] {
+            let code = engine_core::eval::sanitize_error_code(transport);
+            assert_eq!(code, "connection_error", "{transport}");
+            assert!(is_provider_outage(code));
+        }
+        assert!(is_provider_outage(engine_core::eval::sanitize_error_code(
+            "HTTP status client error (429 Too Many Requests)"
+        )));
         assert!(!is_provider_outage("unauthorized"));
         assert!(!is_provider_outage("provider_failure"));
         assert!(!is_provider_outage("invalid_schema"));

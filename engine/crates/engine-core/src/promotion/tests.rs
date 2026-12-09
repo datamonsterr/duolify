@@ -21,6 +21,21 @@ fn case(id: &str, task: &str) -> Value {
         "served_models": ["glm-5.3-flash"], "attempt_count": 1, "provenance": [served("glm-5.3-flash")]})
 }
 
+fn quarantine_entry(id: &str) -> Option<Value> {
+    match id {
+        "live-lesson-quality-french-passe-compose-fr" => Some(
+            json!({"id":id,"issue":"#557","reason":"Tracked quality gap; collect two passing live runs before removal."}),
+        ),
+        "live-lesson-quality-sql-where" => Some(
+            json!({"id":id,"issue":"#557","reason":"Tracked quality gap; collect two passing live runs before removal."}),
+        ),
+        "live-outline-plan-algebra-equations" => Some(
+            json!({"id":id,"issue":"#557","reason":"Tracked quality gap; collect two passing live runs before removal."}),
+        ),
+        _ => None,
+    }
+}
+
 fn pinned() -> Vec<PinnedCase> {
     pinned_cases(DATASET, REV).expect("the golden copy of the pinned revision is embedded")
 }
@@ -33,6 +48,9 @@ fn report() -> Value {
         .partition(|c| EVIDENCE_EXEMPT_TASKS.contains(&c.task.as_str()));
     let mut totals = BTreeMap::<String, usize>::new();
     for c in &llm {
+        if quarantine_entry(&c.id).is_some() {
+            continue;
+        }
         *totals.entry(c.task.clone()).or_default() += 1;
     }
     let mut skipped = BTreeMap::<String, usize>::new();
@@ -43,7 +61,16 @@ fn report() -> Value {
         .iter()
         .map(|(t, n)| (t.clone(), task_report(*n, *n)))
         .collect();
-    let mut results: Vec<Value> = llm.iter().map(|c| case(&c.id, &c.task)).collect();
+    let mut results: Vec<Value> = llm
+        .iter()
+        .map(|c| {
+            let mut row = case(&c.id, &c.task);
+            if let Some(quarantine) = quarantine_entry(&c.id) {
+                row["quarantine"] = quarantine;
+            }
+            row
+        })
+        .collect();
     assert_eq!(results[0]["task"], "course_preview");
     assert_eq!(results[1]["task"], "course_outline");
     // A case answered without a provider call (a deterministic rejection) has no provenance.
@@ -167,16 +194,39 @@ fn quarantined_critical_failure_is_recorded_but_not_a_promotion_failure() {
         .iter()
         .position(|case| case["id"] == "live-lesson-quality-french-passe-compose-fr")
         .expect("quarantined golden row is pinned");
-    let task = r["results"][i]["task"].as_str().unwrap().to_owned();
-    r["results"][i]["quarantine"] = json!({"id":"live-lesson-quality-french-passe-compose-fr", "issue":"#557", "reason":"tracked"});
     r["results"][i]["passed"] = json!(false);
     r["results"][i]["critical_failed"] = json!(true);
     r["results"][i]["attempts"][0]["outcome"] = json!("critical_failed");
-    r["task_reports"][&task]["total_cases"] =
-        json!(r["task_reports"][&task]["total_cases"].as_u64().unwrap() - 1);
-    r["task_reports"][&task]["passed_cases"] =
-        json!(r["task_reports"][&task]["passed_cases"].as_u64().unwrap() - 1);
     assert_eq!(gate(&r).check("course_preview"), Ok(()));
+}
+
+#[test]
+fn a_report_cannot_add_a_quarantine_or_use_an_untyped_quarantine_object() {
+    let mut extra = report();
+    extra["results"][0]["quarantine"] = json!({
+        "id": "case live-preview-go-beginner", "issue": "#999", "reason": "self declared"
+    });
+    assert!(rejection(&extra).contains("quarantine"));
+
+    let mut malformed = report();
+    malformed["results"][0]["quarantine"] = json!({});
+    assert!(matches!(
+        gate(&malformed).check("course_preview"),
+        Err(Denial::EvidenceMissing)
+    ));
+
+    let mut missing = report();
+    let index = missing["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|case| case["id"] == "live-lesson-quality-sql-where")
+        .unwrap();
+    missing["results"][index]
+        .as_object_mut()
+        .unwrap()
+        .remove("quarantine");
+    assert!(verify(&missing).unwrap_err().contains("quarantine entries"));
 }
 
 #[test]
@@ -309,11 +359,11 @@ fn a_consistent_multi_attempt_report_is_accepted() {
 fn a_report_with_zero_llm_cases_is_rejected() {
     let mut r = report();
     r["results"] = json!([]);
-    assert!(rejection(&r).contains("zero LLM cases"));
+    assert!(rejection(&r).contains("sample"));
     // Cases that made no provider call at all are no LLM evidence either.
     let mut r = report();
     r["results"] = json!([r["results"][1].clone()]);
-    assert!(rejection(&r).contains("zero LLM attempts"));
+    assert!(rejection(&r).contains("sample"));
 }
 
 #[test]

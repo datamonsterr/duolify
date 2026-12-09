@@ -43,12 +43,7 @@ pub struct Thresholds {
     pub quarantine: Vec<QuarantineEntry>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct QuarantineEntry {
-    pub id: String,
-    pub issue: String,
-    pub reason: String,
-}
+pub type QuarantineEntry = engine_core::promotion::QuarantineEntry;
 
 impl Default for Thresholds {
     fn default() -> Self {
@@ -407,6 +402,13 @@ pub fn check_promotion_gate_on(
             report.dataset_cases
         );
     }
+    engine_core::promotion::verify_quarantine_entries(
+        report
+            .results
+            .iter()
+            .filter_map(|case| case.quarantine.as_ref()),
+    )
+    .map_err(|why| anyhow::anyhow!("promotion gate failed: {why}"))?;
 
     for task in crate::tasks::CANONICAL_TASKS {
         let tr = report.task_reports.get(task).ok_or_else(|| {
@@ -482,7 +484,7 @@ pub fn verify_consistency(
                 provenance: r.provenance.as_deref(),
                 served_models: &r.served_models,
                 attempt_count: r.attempt_count,
-                quarantined: r.quarantine.is_some(),
+                quarantine: r.quarantine.as_ref(),
             })
             .collect(),
     };
@@ -1074,6 +1076,21 @@ mod tests {
         case
     }
 
+    fn compiled_quarantine(id: &str) -> Option<QuarantineEntry> {
+        let reason = "Tracked quality gap; collect two passing live runs before removal.";
+        matches!(
+            id,
+            "live-lesson-quality-french-passe-compose-fr"
+                | "live-lesson-quality-sql-where"
+                | "live-outline-plan-algebra-equations"
+        )
+        .then(|| QuarantineEntry {
+            id: id.into(),
+            issue: "#557".into(),
+            reason: reason.into(),
+        })
+    }
+
     const GOLDEN: &str = "datamonsterr/duolify-golden";
     const REV: &str = "feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48";
     /// results[0] of `pinned_report()`, a `course_preview` case.
@@ -1122,14 +1139,19 @@ mod tests {
                     });
                 continue;
             }
+            let quarantine = compiled_quarantine(&c.id);
             let t = report
                 .task_reports
                 .entry(c.task.clone())
                 .or_insert_with(|| task_report(&c.task, 0, 0));
-            t.total_cases += 1;
-            t.passed_cases += 1;
-            t.passed = true;
-            report.results.push(passing_case(&c.id, &c.task));
+            if quarantine.is_none() {
+                t.total_cases += 1;
+                t.passed_cases += 1;
+                t.passed = true;
+            }
+            let mut result = passing_case(&c.id, &c.task);
+            result.quarantine = quarantine;
+            report.results.push(result);
         }
         assert_eq!(report.results[0].task, "course_preview");
         report
@@ -1147,6 +1169,24 @@ mod tests {
     #[test]
     fn promotion_accepts_matching_per_attempt_provenance() {
         assert!(check_promotion_gate_on(&pinned_report(), &zai()).is_ok());
+    }
+
+    #[test]
+    fn promotion_rejects_extra_and_malformed_quarantine_entries() {
+        let mut report = pinned_report();
+        report.results[0].quarantine = Some(QuarantineEntry {
+            id: report.results[0].id.clone(),
+            issue: "#999".into(),
+            reason: "self-declared".into(),
+        });
+        assert!(gate_error(&report).contains("quarantine"));
+
+        let report = pinned_report();
+        let value = serde_json::to_value(&report).unwrap();
+        let index = idx(&report, "course_preview");
+        let mut value = value;
+        value["results"][index]["quarantine"] = serde_json::json!({});
+        assert!(serde_json::from_value::<EvalReport>(value).is_err());
     }
 
     #[test]
@@ -1221,7 +1261,7 @@ mod tests {
         let mut r = pinned_report();
         r.results.clear();
         let err = check_promotion_gate_on(&r, &zai()).unwrap_err().to_string();
-        assert!(err.contains("zero LLM cases"), "{err}");
+        assert!(err.contains("sample"), "{err}");
     }
 
     #[test]

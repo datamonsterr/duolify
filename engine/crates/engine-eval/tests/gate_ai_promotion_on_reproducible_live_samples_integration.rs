@@ -703,6 +703,8 @@ fn cover_pinned_set(report: &mut EvalReport) {
     report.task_reports.clear();
     report.exempt_skipped.clear();
     report.exempt_cases.clear();
+    let thresholds: Thresholds =
+        toml::from_str(include_str!("../../../../evals/thresholds.toml")).unwrap();
     let cases = engine_core::promotion::pinned_cases(&report.dataset, REV).unwrap();
     report.dataset_cases = cases.len();
     for c in cases {
@@ -732,8 +734,13 @@ fn cover_pinned_set(report: &mut EvalReport) {
                 judge_score: None,
                 quality: Default::default(),
             });
-        t.total_cases += 1;
-        t.passed_cases += 1;
-        report.results.push(zai_case(&c.id, &c.task));
+        let quarantine = thresholds.quarantine_for(&c.id).cloned();
+        if quarantine.is_none() {
+            t.total_cases += 1;
+            t.passed_cases += 1;
+        }
+        let mut result = zai_case(&c.id, &c.task);
+        result.quarantine = quarantine;
+        report.results.push(result);
     }
 }

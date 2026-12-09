@@ -35,6 +35,22 @@ fn golden(task: &str) -> Vec<Value> {
         .collect()
 }
 
+fn quarantine_entry(id: &str) -> Option<Value> {
+    matches!(
+        id,
+        "live-lesson-quality-french-passe-compose-fr"
+            | "live-lesson-quality-sql-where"
+            | "live-outline-plan-algebra-equations"
+    )
+    .then(|| {
+        json!({
+            "id": id,
+            "issue": "#557",
+            "reason": "Tracked quality gap; collect two passing live runs before removal."
+        })
+    })
+}
+
 /// A live report in the shape engine-eval writes, for the given build fingerprint, covering
 /// every case of the pinned golden revision once: each LLM case served once on Z.ai (the last
 /// case of each `failing` task critically failed), each evidence-exempt case a recorded skip.
@@ -55,19 +71,26 @@ fn report(fingerprint: &str, failing: &[&str]) -> String {
         let t = c.task.as_str();
         let last = !llm[k + 1..].iter().any(|o| o.task == t);
         let ok = !(failing.contains(&t) && last);
-        let n = llm.iter().filter(|o| o.task == t).count();
+        let n = llm
+            .iter()
+            .filter(|o| o.task == t && quarantine_entry(&o.id).is_none())
+            .count();
         let passed = !failing.contains(&t);
         tasks.insert(
             t.into(),
             json!({"task": t, "passed": passed, "critical_failure": !passed, "total_cases": n,
                    "passed_cases": if passed {n} else {n - 1}, "score": if passed {1.0} else {0.5}, "threshold": 1.0}),
         );
-        results.push(json!({
+        let mut result = json!({
             "id": c.id, "task": t, "passed": ok, "critical_failed": !ok,
             "attempts": [{"attempt": 1, "outcome": if ok {"passed"} else {"critical_failed"}}],
             "served_models": ["glm-5.3-flash"], "attempt_count": 1,
             "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": url}]
-        }));
+        });
+        if let Some(quarantine) = quarantine_entry(&c.id) {
+            result["quarantine"] = quarantine;
+        }
+        results.push(result);
     }
     let exempt_cases: Vec<Value> = exempt
         .iter()

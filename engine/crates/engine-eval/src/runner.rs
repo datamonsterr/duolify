@@ -2083,6 +2083,10 @@ impl Runner {
         // A live run on the real providers is a promotable run: it is pinned to the configured
         // LLM route (`LlmConfig`), with no fallback to another model and no redirect.
         let real_live = self.provider_name != "mock" && self.custom_router.is_none();
+        if real_live {
+            engine_core::promotion::verify_quarantine_entries(thresholds.quarantine.iter())
+                .map_err(|why| anyhow::anyhow!("invalid live quarantine list: {why}"))?;
+        }
         let mut router = match &self.custom_router {
             Some(r) => r.clone(),
             None if real_live => {
@@ -2188,14 +2192,17 @@ impl Runner {
             }
         }
 
+        for result in &mut results {
+            result.quarantine = thresholds.quarantine_for(&result.id).cloned();
+        }
         let mut steering = crate::scoring::SteeringTally::default();
         let mut grader = crate::scoring::GraderTally::default();
         for (i, text) in texts.iter().enumerate() {
+            if results[i].quarantine.is_some() {
+                continue;
+            }
             steering.record(&cases[i].task, text);
             grader.record(&cases[i].task, text);
-        }
-        for result in &mut results {
-            result.quarantine = thresholds.quarantine_for(&result.id).cloned();
         }
         let any_critical_failed = results
             .iter()
@@ -3102,6 +3109,22 @@ mod tests {
         assert!(result.quality["R2"]);
         assert!(result.quality["R1"]);
         assert!(production.passed);
+    }
+
+    #[tokio::test]
+    async fn runner_rejects_a_quarantine_list_that_differs_from_compiled_thresholds() {
+        let mut thresholds = Thresholds::default();
+        thresholds.quarantine.push(crate::scoring::QuarantineEntry {
+            id: "course-outline-structure-valid".into(),
+            issue: "#999".into(),
+            reason: "self-declared".into(),
+        });
+        let error = Runner::new("live", true)
+            .run_cases(vec![valid_outline_case()], &thresholds)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("compiled list"), "{error}");
     }
 
     #[tokio::test]

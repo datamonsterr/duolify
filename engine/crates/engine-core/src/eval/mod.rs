@@ -189,6 +189,9 @@ pub fn sanitize_error_code(err_str: &str) -> &'static str {
         || lower.contains("failed to connect")
         || lower.contains("dns lookup")
         || lower.contains("network is unreachable")
+        || lower.contains("provider transport error")
+        || lower.contains("gateway transport error")
+        || lower.contains("error sending request")
     {
         "connection_error"
     } else if lower.contains("invalid_schema")
