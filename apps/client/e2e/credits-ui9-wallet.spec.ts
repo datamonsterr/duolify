@@ -144,8 +144,9 @@ for (const width of [1280, 390]) {
         );
       expect(new Set(lefts).size).toBe(3);
       const get = main.getByRole("button", { name: "Get credits" });
-      const box = (await get.boundingBox())!;
-      expect(box.x + box.width).toBeGreaterThan(width - 120);
+      const button = (await get.boundingBox())!;
+      const columns = (await main.locator(".wallet-columns").boundingBox())!;
+      expect(button.x + button.width).toBeCloseTo(columns.x + columns.width);
     }
 
     // The disclosure is closed, opens from the keyboard and shows the version.
@@ -162,7 +163,7 @@ for (const width of [1280, 390]) {
   });
 }
 
-test("E22 UI-9 shop: plain panel, exposure event, disclosure under the offers, dashed checkout", async ({
+test("E22 UI-9 shop: plain panel and expanded pricing details, exposure event, dashed checkout", async ({
   page,
   request,
 }) => {
@@ -184,13 +185,11 @@ test("E22 UI-9 shop: plain panel, exposure event, disclosure under the offers, d
   expect(exposed.length).toBeGreaterThan(0);
 
   const panel = page.locator(".pricing-credit");
-  await expect(panel).toContainText("Current balance: 226");
-  await expect(panel).toContainText(walletReset);
-  await expect(panel).toContainText(
+  await expect(panel.locator("p")).toHaveText([
+    "Current balance: 226",
+    walletReset,
     "Daily credits pay for notes and tutor chat",
-  );
-  for (const ops of [/eligible for/i, /Permitted channel/i, /illustrative/i])
-    await expect(panel).not.toContainText(ops);
+  ]);
 
   const offers = page.locator("fieldset.pricing-offers");
   await expect(offers.locator("details")).toHaveCount(0);
@@ -199,10 +198,46 @@ test("E22 UI-9 shop: plain panel, exposure event, disclosure under the offers, d
   await expect(details).not.toHaveAttribute("open", "");
   await expectNoLeaks(page, request);
   await details.locator("summary").click();
-  await expect(details).toContainText("Permitted channel");
+  await expect(details).toHaveAttribute("open", "");
+  const { version, effective_from } = await (
+    await request.get(apiBase + "/v1/pricing")
+  ).json();
+  const effective = new Date(effective_from).toLocaleDateString("en", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  });
+  await expect(
+    details.getByText(
+      `Approved pricing · ${version} · Effective ${effective} (UTC)`,
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText(
+    /Permitted channel|illustrative preview|live payment channels|verified store billing is configured|no external checkout is offered/i,
+  );
 
   const live = page.getByRole("button", { name: "Checkout unavailable" });
   await expect(live).toBeDisabled();
   await expect(live).toHaveAttribute("data-unavailable");
   await expect(page.locator("#sale-requirements")).toBeVisible();
+});
+
+test("E22 UI-9 each Shop offer group starts with closed pricing details", async ({
+  page,
+}) => {
+  await page.goto("/credits");
+  await page.getByRole("button", { name: "Shop" }).click();
+  const details = page.locator("fieldset.pricing-offers + details");
+  const summary = details.getByText("Pricing details", { exact: true });
+  await expect(details).not.toHaveAttribute("open", "");
+  await summary.click();
+  await expect(details).toHaveAttribute("open", "");
+
+  await page.getByRole("button", { name: "Plans", exact: true }).click();
+  await expect(details).not.toHaveAttribute("open", "");
+  await expect(details).toContainText("Effective");
+  await summary.click();
+  await expect(details).toHaveAttribute("open", "");
+
+  await page.getByRole("button", { name: "Credit packs" }).click();
+  await expect(details).not.toHaveAttribute("open", "");
 });

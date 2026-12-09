@@ -255,33 +255,36 @@ describe("wallet in plain money language", () => {
     ).not.toBeNull();
   });
 
-  it("keeps the shop info panel to balance, one reset line and one plain line", async () => {
-    const { container } = view();
-    await screen.findByText("Check-in credits");
-    const walletReset = screen.getAllByText(/^Resets \d\d:\d\d /)[0]
-      .textContent as string;
-    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
-    await screen.findByRole("radio", { name: /Try/ });
-    const panel = container.querySelector(".pricing-credit") as HTMLElement;
-    expect(panel.querySelectorAll("p")).toHaveLength(3);
-    expect(panel).toHaveTextContent("Current balance: 226");
-    expect(panel).toHaveTextContent(walletReset);
-    expect(panel).toHaveTextContent(
-      "Daily credits pay for notes and tutor chat",
-    );
-    for (const ops of [
-      /eligible for/i,
-      /Permitted channel/i,
-      /illustrative/i,
-      /tutor short/i,
-    ])
-      expect(panel.textContent).not.toMatch(ops);
-    // Channel and preview status moved behind Pricing details.
-    const offers = container.querySelector(
-      "fieldset.pricing-offers",
-    ) as HTMLElement;
-    expect(offers.nextElementSibling?.textContent).toMatch(/Permitted channel/);
-  });
+  it.each(["Web", "Duolify Android"])(
+    "keeps Shop copy plain in the info panel and disclosure on %s",
+    async (userAgent) => {
+      vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+      const { container } = view();
+      await screen.findByText("Check-in credits");
+      const walletReset = screen.getAllByText(/^Resets \d\d:\d\d /)[0]
+        .textContent as string;
+      fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+      await screen.findByRole("radio", { name: /Try/ });
+      const panel = container.querySelector(".pricing-credit") as HTMLElement;
+      expect(
+        Array.from(panel.querySelectorAll("p"), (p) => p.textContent),
+      ).toEqual([
+        "Current balance: 226",
+        walletReset,
+        "Daily credits pay for notes and tutor chat",
+      ]);
+
+      const details = container.querySelector(
+        "fieldset.pricing-offers + details",
+      );
+      expect(details).toHaveTextContent(
+        `Approved pricing · ${approved.version} · Effective`,
+      );
+      expect(details).not.toHaveTextContent(
+        /Permitted channel|illustrative preview|live payment channels|verified store billing is configured|no external checkout is offered/i,
+      );
+    },
+  );
 
   it("lists each offer's version in one closed disclosure directly under its offer cards", async () => {
     const { container } = view();
