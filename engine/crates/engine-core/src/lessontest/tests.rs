@@ -756,3 +756,12 @@ fn prepare_lesson_drops_template_targets_and_leaves_non_array_timelines_alone() 
     assert!(prepare_lesson(&raw).is_none());
     assert!(check_generated(&raw, &[], "").is_err());
 }
+
+#[test]
+fn lesson_prompt_bans_the_word_fetch_before_the_first_attempt() {
+    // A topic like HTTP caching invites "the browser fetches"; the slide scan rejects the word, so
+    // the model must hear the ban up front, not only in the repair hint. (WebSocket, sendBeacon and
+    // the other banned names are API names, not prose, and stay in the repair hint only.)
+    assert!(lesson_rules().contains("never the word fetch"));
+    assert!(crate::slide::dangerous_match("<p>the browser fetch step</p>").is_some());
+}
