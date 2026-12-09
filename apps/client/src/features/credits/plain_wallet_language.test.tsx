@@ -394,8 +394,9 @@ describe("wallet in plain money language", () => {
     const { container } = render(<QuotePanel />);
     fireEvent.click(screen.getByRole("button", { name: "Get action quote" }));
     await screen.findByText("Content ceiling: 140 credits");
+    const summary = await screen.findByText("Pricing details");
     expectNoDeny(container);
-    expect(container.querySelector("details")).toHaveTextContent(
+    expect(summary.closest("details")).toHaveTextContent(
       "Original terms · quote-usd-2026-11-08",
     );
     expect(posthog.capture).toHaveBeenCalledWith(
