@@ -159,6 +159,18 @@ for (const mobile of [false, true]) {
       "datetime",
       "2026-11-20T00:00:00Z",
     );
+    const credits = page.getByRole("link", {
+      name: "Get credits — your edits are kept",
+    });
+    const back = page.getByRole("button", { name: "Back to outline" });
+    await expect(credits).toBeVisible();
+    await expect(back).toBeVisible();
+    const creditBox = (await credits.boundingBox())!;
+    const backBox = (await back.boundingBox())!;
+    const gap = mobile
+      ? backBox.y - (creditBox.y + creditBox.height)
+      : backBox.x - (creditBox.x + creditBox.width);
+    expect(gap).toBeGreaterThanOrEqual(8);
     await summary.click();
     expect(creates).toBe(0);
     await page.getByRole("button", { name: /Create outline.*55/ }).focus();
