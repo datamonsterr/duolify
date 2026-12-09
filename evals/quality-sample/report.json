@@ -1,30 +1,32 @@
 {
-  "dataset_revision": "local copy 4d606a39 (inputs identical to dde6abc7)",
-  "dataset_sha256": "4d606a397761e1fc2bc70118c1c4a0470e32c6fa97b14fd1bf802f0a65ac1774",
+  "dataset_revision": "feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48",
+  "dataset_sha256": "b95632d9d179442bd6dd312b6502c4b742a3341bf4932c44b9f7295f74450991",
   "generator": "glm-5.3-flash",
   "judge": "",
   "judge_blocker": "Anthropic API refused the judge model claude-haiku-5-5: HTTP 400 Bad Request: Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.",
-  "lessons": 31,
-  "delivered": 27,
-  "outlines": 11,
-  "cost_usd": 0.05360594999999999,
+  "lessons": 37,
+  "delivered": 29,
+  "outlines": 0,
+  "cost_usd": 0.18328095,
   "judge_cost_usd": 0.0,
+  "partial": false,
+  "error": null,
   "criteria": {
     "R1": {
-      "passed": 25,
-      "total": 30
+      "passed": 19,
+      "total": 23
     },
     "R10": {
-      "passed": 18,
-      "total": 27
+      "passed": 17,
+      "total": 29
     },
     "R3": {
-      "passed": 17,
-      "total": 27
+      "passed": 27,
+      "total": 29
     },
     "R9": {
-      "passed": 25,
-      "total": 27
+      "passed": 5,
+      "total": 29
     }
   }
 }
