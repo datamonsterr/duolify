@@ -195,6 +195,23 @@ export function track(
     /* Analytics must not interrupt a lesson. */
   }
 }
+/** outline_clarify_shown (LQ-4): the preview's questions are on screen. A count only, never text. */
+export function trackOutlineClarifyShown(count: number) {
+  if (!identity || identity.optedOut || !uuid.test(identity.learnerId)) return;
+  if (!Number.isSafeInteger(count) || count < 1 || count > 3) return;
+  try {
+    if (posthog.has_opted_out_capturing()) return;
+    posthog.capture("outline_clarify_shown", {
+      distinct_id: identity.learnerId,
+      platform: identity.platform,
+      app_version: identity.appVersion ?? appVersion,
+      source: "client",
+      question_count: count,
+    });
+  } catch {
+    /* Questions never depend on analytics. */
+  }
+}
 // Compatibility with the theme foundation; auth has one shared analytics boundary.
 export type UiAnalyticsContext = {
   learnerId: string;

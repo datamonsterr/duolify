@@ -312,7 +312,6 @@ pub fn check_preview(text: &str) -> std::result::Result<(), String> {
             return Err("every unit and lesson needs a non-empty title, and lessons a goal".into());
         }
     }
-    check_clarifying_questions(&v["clarifying_questions"])?;
     let slides = v["slides"]
         .as_array()
         .cloned()
@@ -337,7 +336,14 @@ pub fn check_preview(text: &str) -> std::result::Result<(), String> {
 }
 
 /// Clarifying questions (LQ-4): absent or empty when the brief settles the outline, otherwise at
-/// most 3, each with a unique id, text and 2 to 4 options.
+/// most 3, each with a unique id, text and 2 to 4 options. The field is optional, so it never
+/// fails a preview: `valid_clarifying_questions` drops an invalid set whole.
+pub fn valid_clarifying_questions(v: &serde_json::Value) -> Vec<serde_json::Value> {
+    match check_clarifying_questions(v) {
+        Ok(()) => v.as_array().cloned().unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
+}
 pub const MAX_CLARIFYING_QUESTIONS: usize = 3;
 pub const MAX_CLARIFY_OPTIONS: usize = 4;
 fn check_clarifying_questions(v: &serde_json::Value) -> std::result::Result<(), String> {

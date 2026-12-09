@@ -272,6 +272,29 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 		t.Fatal("planner clarifications", sent)
 	}
 
+	// Rollout flag: with OUTLINE_CLARIFY_ENABLED=false the endpoint is a 404 and nothing is stored.
+	off := httptest.NewServer(httpapi.New(httpapi.Dependencies{Accounts: auth, Quotes: pricing.NewQuotes(db.Pool), CourseBrief: courses.New(courses.Options{Pool: db.Pool, OutlineEngine: fixture, Financial: financial, Events: events, OutlineClarifyDisabled: true})}, logger))
+	defer off.Close()
+	offReq, _ := http.NewRequestWithContext(ctx, "POST", off.URL+path, strings.NewReader(`{"question_id":"prior","question":"Q?","answer":"A"}`))
+	offReq.Header.Set("Content-Type", "application/json")
+	offReq.Header.Set("Authorization", "Bearer "+token)
+	if resp, err := off.Client().Do(offReq); err != nil || resp.StatusCode != 404 {
+		t.Fatal("disabled clarifications endpoint", err, resp)
+	} else {
+		_ = resp.Body.Close()
+	}
+	// Analytics context comes from the request headers, like the other API emitters.
+	ctxReq, _ := http.NewRequestWithContext(ctx, "POST", server.URL+path, strings.NewReader(`{"question_id":"context-check","skipped":true}`))
+	ctxReq.Header.Set("Content-Type", "application/json")
+	ctxReq.Header.Set("Authorization", "Bearer "+token)
+	ctxReq.Header.Set("X-Platform", "desktop")
+	ctxReq.Header.Set("X-App-Version", "2.3.4")
+	if resp, err := server.Client().Do(ctxReq); err != nil || resp.StatusCode != 200 {
+		t.Fatal("context answer", err, resp)
+	} else {
+		_ = resp.Body.Close()
+	}
+
 	// Skip-all: the Course is still created and the planner receives no clarifications.
 	skipID, _ := newDraft("Rust")
 	for _, id := range []string{"prior", "result"} {
@@ -363,6 +386,14 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 		}
 		if event["distinct_id"] != owner {
 			continue
+		}
+		if props["question_id"] == "context-check" {
+			if props["platform"] != "desktop" || props["app_version"] != "2.3.4" {
+				t.Fatal("analytics context", props)
+			}
+			skippedEvents--
+		} else if props["platform"] != "web" || props["app_version"] != "0.1.0" {
+			t.Fatal("analytics default context", props)
 		}
 		if props["skipped"] == true {
 			skippedEvents++

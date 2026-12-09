@@ -163,6 +163,10 @@ test("a vague brief gets questions; an answer becomes a quoted proposal the lear
   await chat.getByRole("button", { name: "I already know variables" }).click();
   // The answer goes through the existing cost review and quoted proposal path.
   await expect(page.getByText(/up to 7 credits/i)).toBeVisible();
+  // Focus lands on the quote summary, not on the page body.
+  await expect(
+    page.getByRole("status").filter({ hasText: /up to 7 credits/i }),
+  ).toBeFocused();
   expect(state.proposals).toBe(0);
   await page.getByRole("button", { name: /Confirm.*suggest change/ }).click();
   await expect(page.getByText("Removed", { exact: true })).toBeVisible();
@@ -213,7 +217,7 @@ test("skipping every question still lets the learner confirm the outline", async
   const state = await open(page, request, true);
   const chat = page.getByLabel("Outline chat");
   await expect(chat.getByText(questions[0].text)).toBeVisible();
-  await chat.getByRole("button", { name: "Skip questions" }).click();
+  await chat.getByRole("button", { name: "Skip all questions" }).click();
   await expect(chat.getByText(questions[0].text)).toHaveCount(0);
   await page
     .getByRole("button", { name: "Confirm outline", exact: true })
@@ -230,6 +234,6 @@ test("a brief that settles the outline shows no questions", async ({
 }) => {
   await open(page, request, false);
   await expect(
-    page.getByLabel("Outline chat").getByText("Skip questions"),
+    page.getByLabel("Outline chat").getByText("Skip all questions"),
   ).toHaveCount(0);
 });

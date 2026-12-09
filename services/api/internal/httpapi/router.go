@@ -488,6 +488,11 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			request.Limits.TimeoutMs = min(request.Limits.TimeoutMs, uint32(remaining))
 		}
 		response, err := deps.Engine.PreviewCourse(providerCtx, request)
+		if filter, ok := deps.CourseBrief.(interface {
+			FilterClarifying(*enginev1.PreviewCourseResponse)
+		}); ok {
+			filter.FilterClarifying(response)
+		}
 		valid := err == nil && providerCtx.Err() == nil && courses.ValidatePreview(response) == nil && len(response.Attempts) > 0 && response.Attempts[len(response.Attempts)-1].GetDelivered()
 		if !valid && response != nil {
 			for _, attempt := range response.Attempts {
@@ -554,11 +559,6 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			return
 		}
 		preparer.PreviewEvent(finishCtx, owner, "course_preview_viewed", request, job.ID, time.Since(started).Milliseconds())
-		if shown, ok := deps.CourseBrief.(interface {
-			ClarifyShown(context.Context, string, int)
-		}); ok {
-			shown.ClarifyShown(finishCtx, owner, len(response.GetClarifyingQuestions()))
-		}
 		body, err := (protojson.MarshalOptions{UseProtoNames: true}).Marshal(response)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "invalid engine response"})

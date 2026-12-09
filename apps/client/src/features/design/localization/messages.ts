@@ -612,8 +612,11 @@ export const en = {
   "outline.clarify.title": "A few quick questions",
   "outline.clarify.help":
     "Tap an answer. Your outline changes only when you apply.",
-  "outline.clarify.skip": "Skip questions",
-  "outline.clarify.save_first": "Save your outline to answer.",
+  "outline.clarify.skip": "Skip all questions",
+  "outline.clarify.badge": {
+    one: "{count} question",
+    other: "{count} questions",
+  },
   "outline.clarify.error":
     "Couldn't save your answer. Your outline is kept; try again.",
 } satisfies Record<string, Message>;

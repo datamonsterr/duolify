@@ -3,7 +3,11 @@ import { session } from "../accounts/session";
 import { Button } from "../design/Button";
 import { ProposalDiff, type OutlineChange } from "../design/chat/ProposalDiff";
 import { quoteAPI, type ActionQuote } from "../pricing/quotes";
-import { trackGuidedUi, trackQuoteShown } from "../../lib/analytics";
+import {
+  trackGuidedUi,
+  trackOutlineClarifyShown,
+  trackQuoteShown,
+} from "../../lib/analytics";
 import { useUiPreferences } from "../design/localization/Preferences";
 import type {
   Clarification,
@@ -127,6 +131,7 @@ export function OutlineChat({
   service = api,
   questions = [],
   clarify = clarifyApi,
+  onOpenQuestions,
 }: {
   draft: OutlineDraft;
   dirty: boolean;
@@ -135,9 +140,28 @@ export function OutlineChat({
   service?: ProposalService;
   questions?: ClarifyingQuestion[];
   clarify?: ClarifyService;
+  // Reports how many questions are still unanswered (the closed mobile sheet shows a hint).
+  onOpenQuestions?: (count: number) => void;
 }) {
   const { t } = useUiPreferences();
   const [open, setOpen] = useState(questions);
+  // A new preview brings new questions; the same questions (even as a new array) keep their state.
+  const questionsKey = JSON.stringify(questions);
+  const shownKey = useRef("");
+  useEffect(() => {
+    if (shownKey.current === questionsKey) return;
+    const first = shownKey.current === "";
+    shownKey.current = questionsKey;
+    if (!first) setOpen(questions);
+    if (questions.length > 0) trackOutlineClarifyShown(questions.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questionsKey]);
+  useEffect(() => {
+    onOpenQuestions?.(open.length);
+  }, [open.length, onOpenQuestions]);
+  const quoteRegion = useRef<HTMLDivElement>(null);
+  const requestBox = useRef<HTMLTextAreaElement>(null);
+  const focusAfter = useRef<"quote" | "request" | undefined>(undefined);
   const key = recoveryKey(draft.id);
   const [saved] = useState(() => restore(key));
   const [request, setRequest] = useState(saved.request ?? "");
@@ -159,6 +183,16 @@ export function OutlineChat({
         pricing_version: quote.pricing_version,
       });
   }, [quote]);
+  useEffect(() => {
+    // The answered question's button is gone: put focus where the Learner continues.
+    if (focusAfter.current === "quote" && quote) {
+      focusAfter.current = undefined;
+      quoteRegion.current?.focus();
+    } else if (focusAfter.current === "request" && open.length === 0) {
+      focusAfter.current = undefined;
+      requestBox.current?.focus();
+    }
+  }, [quote, open.length]);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -239,6 +273,7 @@ export function OutlineChat({
       setProposal(undefined);
       setQuote(undefined);
       remember(key, { request: text });
+      focusAfter.current = "quote";
       setQuote(await service.quote(draft, text));
       setQuoteRevision(draft.revision);
     });
@@ -247,6 +282,7 @@ export function OutlineChat({
     await run(async () => {
       for (const question of open)
         await clarify.skip(draft, question.question_id);
+      focusAfter.current = "request";
       setOpen([]);
     });
   }
@@ -276,11 +312,12 @@ export function OutlineChat({
               role="group"
               aria-label={question.text}
             >
-              <p>{question.text}</p>
+              <p dir="auto">{question.text}</p>
               {question.options.map((option) => (
                 <Button
                   key={option}
-                  variant="quiet"
+                  variant="secondary"
+                  dir="auto"
                   disabled={busy || dirty}
                   onClick={() => void answer(question, option)}
                 >
@@ -291,6 +328,7 @@ export function OutlineChat({
           ))}
           <Button
             variant="quiet"
+            className="outline-clarify-skip"
             disabled={busy || dirty}
             onClick={() => void skipAll()}
           >
@@ -301,6 +339,7 @@ export function OutlineChat({
       <label>
         Ask for an outline change
         <textarea
+          ref={requestBox}
           maxLength={1000}
           value={request}
           disabled={busy}
@@ -335,7 +374,7 @@ export function OutlineChat({
         </Button>
       )}
       {quote && (
-        <div aria-live="polite">
+        <div role="status" tabIndex={-1} ref={quoteRegion}>
           <p>
             Up to {quote.content_ceiling} credits · Pricing version{" "}
             {quote.pricing_version}

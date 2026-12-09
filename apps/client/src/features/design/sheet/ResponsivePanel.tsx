@@ -15,6 +15,7 @@ function snapshot() {
 export function ResponsivePanel({
   title,
   triggerLabel,
+  hint,
   sheetId,
   children,
   onPausePlayer,
@@ -23,6 +24,8 @@ export function ResponsivePanel({
 }: {
   title: string;
   triggerLabel: string;
+  // Short status shown on the trigger, e.g. how many questions wait (mobile discoverability).
+  hint?: string;
   sheetId: GuidedSheetId;
   children: ReactNode;
   onPausePlayer?: () => void;
@@ -55,6 +58,12 @@ export function ResponsivePanel({
         }}
       >
         {triggerLabel}
+        {hint && (
+          <>
+            {" "}
+            <span className="guided-panel-badge">{hint}</span>
+          </>
+        )}
       </button>
       <Sheet
         open={!mobile || open}

@@ -3,6 +3,7 @@ package courses_test
 import (
 	enginev1 "github.com/datamonsterr/duolify/services/api/gen/duolify/engine/v1"
 	"github.com/datamonsterr/duolify/services/api/internal/courses"
+	"strings"
 	"testing"
 )
 
@@ -43,6 +44,7 @@ func TestValidatePreviewClarifyingQuestions(t *testing.T) {
 			t.Fatal(name, "valid rejected", err)
 		}
 	}
+	// Questions are optional: invalid ones never fail the preview, they are dropped whole.
 	for name, bad := range map[string]*enginev1.PreviewCourseResponse{
 		"four questions": good(q("a", "x", "y"), q("b", "x", "y"), q("c", "x", "y"), q("d", "x", "y")),
 		"five options":   good(q("a", "1", "2", "3", "4", "5")),
@@ -51,9 +53,31 @@ func TestValidatePreviewClarifyingQuestions(t *testing.T) {
 		"blank id":       good(q(" ", "x", "y")),
 		"blank text":     good(&enginev1.ClarifyingQuestion{QuestionId: "a", Text: " ", Options: []string{"x", "y"}}),
 		"blank option":   good(q("a", "x", " ")),
+		"long option":    good(q("a", "x", strings.Repeat("y", courses.MaxClarifyOption+1))),
 	} {
-		if courses.ValidatePreview(bad) == nil {
-			t.Fatal(name, "invalid accepted")
+		if err := courses.ValidatePreview(bad); err != nil {
+			t.Fatal(name, "preview must stay valid", err)
 		}
+		courses.DropInvalidClarifyingQuestions(bad)
+		if len(bad.ClarifyingQuestions) != 0 || bad.SampleOutline == nil || len(bad.ExampleSlides) == 0 {
+			t.Fatal(name, "invalid questions kept or preview damaged")
+		}
+	}
+	kept := good(q("a", "x", "y"), q("b", "x", "y"))
+	courses.DropInvalidClarifyingQuestions(kept)
+	if len(kept.ClarifyingQuestions) != 2 {
+		t.Fatal("valid questions dropped")
+	}
+}
+
+func TestOutlineClarifyKillSwitchDropsPreviewQuestions(t *testing.T) {
+	preview := func() *enginev1.PreviewCourseResponse {
+		return &enginev1.PreviewCourseResponse{ClarifyingQuestions: []*enginev1.ClarifyingQuestion{{QuestionId: "a", Text: "How much?", Options: []string{"x", "y"}}}}
+	}
+	on, off := preview(), preview()
+	courses.New(courses.Options{}).FilterClarifying(on)
+	courses.New(courses.Options{OutlineClarifyDisabled: true}).FilterClarifying(off)
+	if len(on.ClarifyingQuestions) != 1 || len(off.ClarifyingQuestions) != 0 {
+		t.Fatal("kill switch", len(on.ClarifyingQuestions), len(off.ClarifyingQuestions))
 	}
 }

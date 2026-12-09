@@ -100,7 +100,7 @@ async fn preview_delivers_slides_that_carry_no_topic_ids() {
 }
 
 #[tokio::test]
-async fn preview_delivers_clarifying_questions_and_refuses_too_many() {
+async fn preview_delivers_clarifying_questions_and_drops_invalid_ones() {
     let q = |id: &str| serde_json::json!({"question_id": id, "text": "How much do you know?", "options": ["None", "Some", "A lot"]});
     let response = preview(Some(serde_json::json!([q("prior"), q("result")]))).await;
     assert!(!response.unavailable);
@@ -120,8 +120,12 @@ async fn preview_delivers_clarifying_questions_and_refuses_too_many() {
             .clarifying_questions
             .is_empty()
     );
-    // More than 3 questions fail the validator: nothing is delivered.
+    // More than 3 questions are invalid: the preview is still delivered, without questions.
     let four = serde_json::json!([q("a"), q("b"), q("c"), q("d")]);
-    let refused = preview(Some(four)).await;
-    assert!(refused.unavailable && refused.clarifying_questions.is_empty());
+    let dropped = preview(Some(four)).await;
+    assert!(!dropped.unavailable && dropped.sample_outline.is_some());
+    assert!(dropped.clarifying_questions.is_empty());
+    let long = serde_json::json!([{"question_id":"a","text":"Q?","options":["x","y".repeat(121)]}]);
+    let dropped = preview(Some(long)).await;
+    assert!(!dropped.unavailable && dropped.clarifying_questions.is_empty());
 }

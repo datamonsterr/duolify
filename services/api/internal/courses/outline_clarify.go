@@ -26,6 +26,7 @@ const (
 	MaxClarifyAnswer       = 300
 )
 
+var clarifyVersion = regexp.MustCompile(`^[A-Za-z0-9_.+-]{1,100}$`)
 var clarifyID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 
 // Clarification is one stored answer. The question text is kept with it because the questions
@@ -41,6 +42,43 @@ type clarifyInput struct {
 	Question   string `json:"question"`
 	Answer     string `json:"answer"`
 	Skipped    bool   `json:"skipped"`
+}
+
+// validClarifyingQuestions reports whether the preview's questions meet the contract.
+func validClarifyingQuestions(questions []*enginev1.ClarifyingQuestion) bool {
+	if len(questions) > MaxClarifyingQuestions {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, q := range questions {
+		id := strings.TrimSpace(q.GetQuestionId())
+		if !clarifyID.MatchString(q.GetQuestionId()) || seen[id] || !clarifyText(q.GetText(), MaxClarifyText) || len(q.GetOptions()) < 2 || len(q.GetOptions()) > MaxClarifyOptions {
+			return false
+		}
+		seen[id] = true
+		for _, option := range q.GetOptions() {
+			if !clarifyText(option, MaxClarifyOption) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// DropInvalidClarifyingQuestions clears the preview's questions when any breaks the contract.
+// They are an optional extra, so they never make a paid preview invalid.
+func DropInvalidClarifyingQuestions(r *enginev1.PreviewCourseResponse) {
+	if r != nil && !validClarifyingQuestions(r.ClarifyingQuestions) {
+		r.ClarifyingQuestions = nil
+	}
+}
+
+// FilterClarifying applies the OUTLINE_CLARIFY_ENABLED kill switch and the contract to a preview.
+func (s *Service) FilterClarifying(r *enginev1.PreviewCourseResponse) {
+	if s.opts.OutlineClarifyDisabled && r != nil {
+		r.ClarifyingQuestions = nil
+	}
+	DropInvalidClarifyingQuestions(r)
 }
 
 func clarifyText(v string, limit int) bool {
@@ -68,6 +106,10 @@ func clarificationsProto(stored []Clarification) []*enginev1.Clarification {
 // answerClarification stores or replaces one answer on the draft without touching its outline,
 // revision or confirmation; a skip stores nothing. Clarifying questions are never required.
 func (s *Service) answerClarification(w http.ResponseWriter, r *http.Request, owner, id string) {
+	if s.opts.OutlineClarifyDisabled {
+		outlineError(w, 404)
+		return
+	}
 	var in clarifyInput
 	if !decodeOutline(w, r, &in) || !in.validate() {
 		outlineError(w, 400)
@@ -121,18 +163,11 @@ func (s *Service) answerClarification(w http.ResponseWriter, r *http.Request, ow
 		outlineError(w, 503)
 		return
 	}
-	s.clarifyEvent(ctx, owner, "outline_clarify_answered", map[string]any{"question_id": in.QuestionID, "skipped": in.Skipped})
+	s.clarifyEvent(ctx, r, owner, "outline_clarify_answered", map[string]any{"question_id": in.QuestionID, "skipped": in.Skipped})
 	respond(w, 200, d)
 }
 
-// ClarifyShown records that a preview asked `count` questions (ids and counts only).
-func (s *Service) ClarifyShown(ctx context.Context, owner string, count int) {
-	if count > 0 {
-		s.clarifyEvent(ctx, owner, "outline_clarify_shown", map[string]any{"question_count": count})
-	}
-}
-
-func (s *Service) clarifyEvent(ctx context.Context, owner, event string, props map[string]any) {
+func (s *Service) clarifyEvent(ctx context.Context, r *http.Request, owner, event string, props map[string]any) {
 	if s.opts.Pool == nil || s.opts.Events == nil {
 		return
 	}
@@ -140,6 +175,16 @@ func (s *Service) clarifyEvent(ctx context.Context, owner, event string, props m
 	if s.opts.Pool.QueryRow(ctx, "SELECT analytics_opt_out FROM learner_profiles WHERE learner_id=$1::uuid", owner).Scan(&optedOut) != nil || optedOut {
 		return
 	}
-	props["source"], props["platform"], props["app_version"] = "api", "web", "0.1.0"
+	platform := r.Header.Get("X-Platform")
+	switch platform {
+	case "web", "desktop", "ios", "android":
+	default:
+		platform = "web"
+	}
+	version := r.Header.Get("X-App-Version")
+	if !clarifyVersion.MatchString(version) {
+		version = "0.1.0"
+	}
+	props["source"], props["platform"], props["app_version"] = "api", platform, version
 	_ = s.opts.Events.Capture(owner, event, props)
 }

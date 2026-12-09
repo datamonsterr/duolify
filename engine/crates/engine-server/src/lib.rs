@@ -445,11 +445,12 @@ fn outline(c: &Completion) -> Result<pb::CourseOutline, Status> {
             .collect(),
     })
 }
-/// The preview's clarifying questions (LQ-4), already bounded by `courses::check_preview`.
+/// The preview's clarifying questions (LQ-4). Invalid questions are dropped whole: they are an
+/// optional extra and never make a paid preview unavailable.
 fn clarifying_questions(c: &Completion) -> Vec<pb::ClarifyingQuestion> {
     content(c)
         .ok()
-        .and_then(|v| v["clarifying_questions"].as_array().cloned())
+        .map(|v| engine_core::courses::valid_clarifying_questions(&v["clarifying_questions"]))
         .into_iter()
         .flatten()
         .map(|q| pb::ClarifyingQuestion {
@@ -1593,13 +1594,15 @@ impl EngineService for Service {
         let attempts = tagged_usage(&outcome.attempts, plan.mode, plan.skills);
         let (sample_outline, example_slides) =
             parsed.map(|(o, s)| (Some(o), s)).unwrap_or_default();
+        let unavailable = sample_outline.is_none();
         Ok(Response::new(pb::PreviewCourseResponse {
-            unavailable: sample_outline.is_none(),
+            unavailable,
             sample_outline,
             example_slides,
             clarifying_questions: outcome
                 .completion
                 .as_ref()
+                .filter(|_| !unavailable)
                 .map(clarifying_questions)
                 .unwrap_or_default(),
             usage: outcome.completion.as_ref().and_then(usage),

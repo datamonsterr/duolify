@@ -232,24 +232,27 @@ fn preview_clarifying_questions_are_optional_and_bounded() {
     };
     let three = serde_json::json!([q("a", 2), q("b", 4), q("c", 3)]);
     assert_eq!(super::check_preview(&preview_with(three)), Ok(()));
+    // Optional field: invalid questions never fail the preview, they are dropped whole.
     let four = serde_json::json!([q("a", 2), q("b", 2), q("c", 2), q("d", 2)]);
-    assert!(
-        super::check_preview(&preview_with(four))
-            .unwrap_err()
-            .contains("clarifying_questions")
-    );
-    let five_options = serde_json::json!([q("a", 5)]);
-    assert!(super::check_preview(&preview_with(five_options)).is_err());
-    let one_option = serde_json::json!([q("a", 1)]);
-    assert!(super::check_preview(&preview_with(one_option)).is_err());
-    let dup = serde_json::json!([q("a", 2), q("a", 2)]);
-    assert!(super::check_preview(&preview_with(dup)).is_err());
-    let blank = serde_json::json!([{"question_id":"a","text":" ","options":["x","y"]}]);
-    assert!(super::check_preview(&preview_with(blank)).is_err());
-    let blank_option = serde_json::json!([{"question_id":"a","text":"Q?","options":["x",""]}]);
-    assert!(super::check_preview(&preview_with(blank_option)).is_err());
-    let not_array = serde_json::json!("ask me");
-    assert!(super::check_preview(&preview_with(not_array)).is_err());
+    let long_option =
+        serde_json::json!([{"question_id":"a","text":"Q?","options":["x","y".repeat(121)]}]);
+    let invalid = [
+        four,
+        serde_json::json!([q("a", 5)]),
+        serde_json::json!([q("a", 1)]),
+        serde_json::json!([q("a", 2), q("a", 2)]),
+        serde_json::json!([{"question_id":"a","text":" ","options":["x","y"]}]),
+        serde_json::json!([{"question_id":"a","text":"Q?","options":["x",""]}]),
+        long_option,
+        serde_json::json!("ask me"),
+    ];
+    for bad in invalid {
+        assert_eq!(super::check_preview(&preview_with(bad.clone())), Ok(()));
+        assert!(super::valid_clarifying_questions(&bad).is_empty(), "{bad}");
+    }
+    let good = serde_json::json!([q("a", 2), q("b", 4)]);
+    assert_eq!(super::valid_clarifying_questions(&good).len(), 2);
+    assert!(super::valid_clarifying_questions(&serde_json::Value::Null).is_empty());
 }
 
 struct PreviewFixture(bool);

@@ -3,6 +3,7 @@ import type { LessonLength } from "./lessonLength";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../design/Button";
 import { OutlineChat } from "./OutlineChat";
+import { useUiPreferences } from "../design/localization/Preferences";
 import { ResponsivePanel } from "../design/sheet/ResponsivePanel";
 import {
   OutlineEditor,
@@ -45,6 +46,7 @@ export function CourseOutline({
   // The preview's clarifying questions (LQ-4), shown in the outline chat.
   questions?: ClarifyingQuestion[];
 }) {
+  const { t } = useUiPreferences();
   const [working] = useState(() => readWorkingOutline(briefRevision));
   const [draft, setDraft] = useState(working ? working.draft : initialDraft);
   const [value, setValue] = useState(
@@ -129,12 +131,15 @@ export function CourseOutline({
   }
   // The questions are answered in the outline chat, which needs a saved draft. Saving the
   // untouched sample is free, so it happens once when there is something to ask.
-  const asked = useRef(false);
+  // A new preview (new questions) asks again; the same questions never save twice.
+  const asked = useRef<string>(undefined);
+  const questionsKey = JSON.stringify(questions);
   useEffect(() => {
-    if (asked.current) return;
-    asked.current = true;
+    if (asked.current === questionsKey) return;
+    asked.current = questionsKey;
     if (questions.length > 0 && !draft) setTimeout(() => void persist(), 0);
   });
+  const [unanswered, setUnanswered] = useState(0);
   async function recover(next: OutlineDraft) {
     if (busy) return;
     setBusy(true);
@@ -257,12 +262,18 @@ export function CourseOutline({
             title="Outline chat"
             triggerLabel="Open outline chat"
             sheetId="outline_chat"
+            hint={
+              unanswered > 0
+                ? t("outline.clarify.badge", { count: unanswered })
+                : undefined
+            }
           >
             <OutlineChat
               key={draft.id}
               draft={draft}
               dirty={dirty || busy || !!conflict}
               questions={questions}
+              onOpenQuestions={setUnanswered}
               onDraft={loadDraft}
               onReload={async () => {
                 const latest = await service.latest(briefRevision);

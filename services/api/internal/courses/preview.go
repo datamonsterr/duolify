@@ -69,22 +69,6 @@ func ValidatePreview(r *enginev1.PreviewCourseResponse) error {
 			}
 		}
 	}
-	if len(r.ClarifyingQuestions) > MaxClarifyingQuestions {
-		return invalid
-	}
-	seen := map[string]bool{}
-	for _, q := range r.ClarifyingQuestions {
-		id := strings.TrimSpace(q.GetQuestionId())
-		if !clarifyID.MatchString(q.GetQuestionId()) || seen[id] || !text(q.GetText()) || utf8.RuneCountInString(q.GetText()) > MaxClarifyText || len(q.GetOptions()) < 2 || len(q.GetOptions()) > MaxClarifyOptions {
-			return invalid
-		}
-		seen[id] = true
-		for _, option := range q.GetOptions() {
-			if !text(option) || utf8.RuneCountInString(option) > MaxClarifyOption {
-				return invalid
-			}
-		}
-	}
 	for _, slide := range r.ExampleSlides {
 		if len(slide.GetHtml()) > 256*1024 || !slideRoot.MatchString(slide.GetHtml()) || unsafeSlide.MatchString(slide.GetHtml()) || !text(slide.GetNarration()) || slide.DurationMs == 0 || slide.DurationMs > 60000 {
 			return invalid

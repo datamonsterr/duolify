@@ -317,8 +317,8 @@ func TestQuotedPreviewIntegration(t *testing.T) {
 			t.Fatalf("wrong learner %v", event)
 		}
 	}
-	// Questions were asked twice; the opted-out learner's preview emits nothing.
-	if counts["outline_clarify_shown"] != 2 {
+	// The client emits outline_clarify_shown when it displays the questions; the API never does.
+	if counts["outline_clarify_shown"] != 0 {
 		t.Fatalf("outline_clarify_shown %v", counts)
 	}
 	if counts["course_preview_requested"] != 5 || counts["course_preview_viewed"] != 2 || counts["course_generation_failed"] != 3 || counts["$ai_generation"] != 5 {

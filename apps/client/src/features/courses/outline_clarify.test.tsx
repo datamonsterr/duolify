@@ -1,5 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import posthog from "posthog-js/dist/module.no-external";
+import { configureAnalytics } from "../../lib/analytics";
+import { ResponsivePanel } from "../design/sheet/ResponsivePanel";
 import {
   OutlineChat,
   type ClarifyService,
@@ -7,6 +10,21 @@ import {
 } from "./OutlineChat";
 import type { OutlineDraft } from "./outline";
 import { createFormatter, loadArabic } from "../design/localization/messages";
+
+vi.mock("posthog-js/dist/module.no-external", () => ({
+  default: {
+    capture: vi.fn(),
+    has_opted_out_capturing: () => false,
+    opt_in_capturing: vi.fn(),
+    opt_out_capturing: vi.fn(),
+    identify: vi.fn(),
+  },
+}));
+const learnerId = "11111111-1111-4111-8111-111111111111";
+beforeEach(() => {
+  vi.clearAllMocks();
+  configureAnalytics({ learnerId, optedOut: false, platform: "web" });
+});
 
 const draft: OutlineDraft = {
   id: "draft",
@@ -76,7 +94,9 @@ it("shows nothing when the brief settled the outline", () => {
       questions={[]}
     />,
   );
-  expect(screen.queryByRole("button", { name: "Skip questions" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Skip all questions" }),
+  ).toBeNull();
 });
 
 it("turns an answer into a quoted proposal and leaves the outline alone until Apply", async () => {
@@ -110,6 +130,12 @@ it("turns an answer into a quoted proposal and leaves the outline alone until Ap
   );
   expect(service.generate).not.toHaveBeenCalled();
   expect(onDraft).not.toHaveBeenCalled();
+  // Focus moves to the quote summary (a status region) instead of falling to the page body.
+  const quoteRegion = screen
+    .getByText(/up to 9 credits/i)
+    .closest("[role=status]");
+  expect(quoteRegion).not.toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(quoteRegion));
   // The answered question is gone; the other one stays.
   expect(screen.queryByText(questions[0].text)).toBeNull();
   expect(screen.getByText(questions[1].text)).toBeTruthy();
@@ -133,7 +159,7 @@ it("skips every question without a paid call or a proposal", async () => {
       questions={questions}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Skip questions" }));
+  fireEvent.click(screen.getByRole("button", { name: "Skip all questions" }));
   await waitFor(() => expect(clarify.skip).toHaveBeenCalledTimes(2));
   expect(clarify.skip).toHaveBeenCalledWith(draft, "prior");
   expect(clarify.skip).toHaveBeenCalledWith(draft, "result");
@@ -141,8 +167,11 @@ it("skips every question without a paid call or a proposal", async () => {
   expect(screen.queryByText(questions[1].text)).toBeNull();
   expect(service.quote).not.toHaveBeenCalled();
   expect(clarify.answer).not.toHaveBeenCalled();
-  // The request box still works.
+  // The request box still works, and it takes focus now the skipped questions are gone.
   expect(screen.getByLabelText("Ask for an outline change")).toBeTruthy();
+  expect(document.activeElement).toBe(
+    screen.getByLabelText("Ask for an outline change"),
+  );
 });
 
 it("keeps the questions when an answer cannot be saved", async () => {
@@ -193,10 +222,148 @@ it("has English and Arabic copy for every clarify string", async () => {
     "outline.clarify.skip",
     "outline.clarify.error",
   ] as const;
+  expect(createFormatter("en").t("outline.clarify.skip")).toBe(
+    "Skip all questions",
+  );
+  for (const [count, word] of [
+    [1, "1 question"],
+    [2, "2 questions"],
+  ] as const)
+    expect(createFormatter("en").t("outline.clarify.badge", { count })).toBe(
+      word,
+    );
+  expect(
+    createFormatter("ar").t("outline.clarify.badge", { count: 2 }),
+  ).not.toBe(createFormatter("en").t("outline.clarify.badge", { count: 2 }));
+  expect("outline.clarify.save_first" in createFormatter("en")).toBe(false);
   const en = createFormatter("en");
   const ar = createFormatter("ar");
   for (const id of ids) {
     expect(en.t(id).length).toBeGreaterThan(3);
     expect(ar.t(id)).not.toBe(en.t(id));
   }
+});
+
+it("marks model-provided text and options as auto direction", () => {
+  const { service, clarify } = services();
+  render(
+    <OutlineChat
+      draft={draft}
+      dirty={false}
+      onDraft={vi.fn()}
+      service={service}
+      clarify={clarify}
+      questions={questions}
+    />,
+  );
+  expect(screen.getByText(questions[0].text).getAttribute("dir")).toBe("auto");
+  expect(
+    screen.getByRole("button", { name: "Start from zero" }).getAttribute("dir"),
+  ).toBe("auto");
+});
+
+it("shows questions from a new preview instead of keeping the old ones", () => {
+  const { service, clarify } = services();
+  const props = {
+    draft,
+    dirty: false,
+    onDraft: vi.fn(),
+    service,
+    clarify,
+  };
+  const { rerender } = render(<OutlineChat {...props} questions={questions} />);
+  const fresh = [
+    {
+      question_id: "pace",
+      text: "How fast do you want to go?",
+      options: ["Slowly", "Quickly"],
+    },
+  ];
+  rerender(<OutlineChat {...props} questions={fresh} />);
+  expect(screen.getByText(fresh[0].text)).toBeTruthy();
+  expect(screen.queryByText(questions[0].text)).toBeNull();
+  // An unchanged question list (a new array each render) does not reset answered questions.
+  rerender(<OutlineChat {...props} questions={fresh.map((q) => ({ ...q }))} />);
+  expect(screen.getByText(fresh[0].text)).toBeTruthy();
+});
+
+it("reports the unanswered count so a closed mobile sheet can hint at it", async () => {
+  const { service, clarify } = services();
+  const onOpenQuestions = vi.fn();
+  render(
+    <OutlineChat
+      draft={draft}
+      dirty={false}
+      onDraft={vi.fn()}
+      service={service}
+      clarify={clarify}
+      questions={questions}
+      onOpenQuestions={onOpenQuestions}
+    />,
+  );
+  expect(onOpenQuestions).toHaveBeenLastCalledWith(2);
+  fireEvent.click(screen.getByRole("button", { name: "Start from zero" }));
+  await waitFor(() => expect(onOpenQuestions).toHaveBeenLastCalledWith(1));
+});
+
+it("shows a hint on the outline chat trigger", () => {
+  render(
+    <ResponsivePanel
+      title="Outline chat"
+      triggerLabel="Open outline chat"
+      hint="2 questions"
+      sheetId="outline_chat"
+    >
+      <p>body</p>
+    </ResponsivePanel>,
+  );
+  expect(
+    screen.getByRole("button", {
+      name: "Open outline chat 2 questions",
+      hidden: true,
+    }),
+  ).toBeTruthy();
+});
+
+it("emits outline_clarify_shown with the count only when questions display", () => {
+  const { service, clarify } = services();
+  render(
+    <OutlineChat
+      draft={draft}
+      dirty={false}
+      onDraft={vi.fn()}
+      service={service}
+      clarify={clarify}
+      questions={questions}
+    />,
+  );
+  const shown = vi
+    .mocked(posthog.capture)
+    .mock.calls.filter(([event]) => event === "outline_clarify_shown");
+  expect(shown).toHaveLength(1);
+  expect(shown[0][1]).toMatchObject({
+    question_count: 2,
+    source: "client",
+    distinct_id: learnerId,
+  });
+  expect(JSON.stringify(shown)).not.toContain("variables");
+});
+
+it("emits nothing when there are no questions", () => {
+  const { service, clarify } = services();
+  render(
+    <OutlineChat
+      draft={draft}
+      dirty={false}
+      onDraft={vi.fn()}
+      service={service}
+      clarify={clarify}
+      questions={[]}
+    />,
+  );
+  expect(
+    vi
+      .mocked(posthog.capture)
+      .mock.calls.filter(([event]) => event === "outline_clarify_shown"),
+  ).toHaveLength(0);
 });
