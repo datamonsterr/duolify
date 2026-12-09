@@ -2,7 +2,17 @@ use crate::scoring::EvalReport;
 use anyhow::Result;
 
 pub fn generate_json_report(report: &EvalReport) -> Result<Vec<u8>> {
-    Ok(serde_json::to_vec_pretty(report)?)
+    let mut value = serde_json::to_value(report)?;
+    value["quarantined_results"] = serde_json::Value::Array(report.results.iter()
+        .filter_map(|result| result.quarantine.as_ref().map(|q| serde_json::json!({
+            "id": result.id,
+            "passed": result.passed,
+            "status": if result.passed { "passing-while-quarantined" } else { "failing-while-quarantined" },
+            "issue": q.issue,
+            "reason": q.reason,
+        })))
+        .collect());
+    Ok(serde_json::to_vec_pretty(&value)?)
 }
 
 pub fn generate_markdown_report(report: &EvalReport) -> String {
@@ -73,6 +83,27 @@ pub fn generate_markdown_report(report: &EvalReport) -> String {
             tr.passed_cases,
             tr.total_cases,
         ));
+    }
+
+    let quarantined: Vec<_> = report
+        .results
+        .iter()
+        .filter(|r| r.quarantine.is_some())
+        .collect();
+    if !quarantined.is_empty() {
+        md.push_str(
+            "\n## Quarantined results\n\n| Case | Result | Issue | Reason |\n|---|---|---|---|\n",
+        );
+        for result in quarantined {
+            let entry = result.quarantine.as_ref().expect("filtered");
+            md.push_str(&format!(
+                "| {} | {}-while-quarantined | {} | {} |\n",
+                result.id,
+                if result.passed { "passing" } else { "failing" },
+                entry.issue,
+                entry.reason
+            ));
+        }
     }
 
     if report
@@ -205,11 +236,22 @@ mod tests {
             }],
         };
 
+        let mut report = report;
+        report.results[0].quarantine = Some(crate::scoring::QuarantineEntry {
+            id: "case-1".into(),
+            issue: "#557".into(),
+            reason: "tracked".into(),
+        });
         let json_bytes = generate_json_report(&report).unwrap();
         assert!(!json_bytes.is_empty());
         assert_eq!(
             serde_json::from_slice::<serde_json::Value>(&json_bytes).unwrap()["dataset_verified"],
             true
+        );
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&json_bytes).unwrap()["quarantined_results"]
+                [0]["status"],
+            "passing-while-quarantined"
         );
 
         let md = generate_markdown_report(&report);
@@ -220,6 +262,7 @@ mod tests {
         assert!(md.contains("git-abc"));
         assert!(md.contains("course_preview"));
         assert!(md.contains("**Dataset Verified**: YES"));
+        assert!(md.contains("passing-while-quarantined"));
         assert!(md.contains("| case-1 | course_preview | PASS | tencent/hy4-flash | NO | 1200 |"));
         let unverified = EvalReport::default();
         assert!(generate_markdown_report(&unverified).contains("**Dataset Verified**: NO"));

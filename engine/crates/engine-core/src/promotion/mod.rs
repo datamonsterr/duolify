@@ -199,6 +199,7 @@ pub struct CaseRecord<'a> {
     pub served_models: &'a [String],
     /// Provider attempts the case reports (`attempt_count`); provenance must record each one.
     pub attempt_count: usize,
+    pub quarantined: bool,
 }
 
 /// Aggregate counts a report records for one task.
@@ -289,10 +290,12 @@ pub fn verify_report(
             ));
         }
         attempts += list.len();
-        let t = derived.entry(case.task).or_default();
-        t.0 += 1;
-        t.1 += usize::from(case.passed);
-        t.2 |= case.critical_failed;
+        if !case.quarantined {
+            let t = derived.entry(case.task).or_default();
+            t.0 += 1;
+            t.1 += usize::from(case.passed);
+            t.2 |= case.critical_failed;
+        }
     }
     if report.cases.is_empty() {
         return Err("report evaluated zero LLM cases".into());
@@ -342,7 +345,10 @@ pub fn verify_report(
     if let Some(task) = derived.keys().find(|t| !report.tasks.contains_key(*t)) {
         return Err(format!("case records of task {task} have no task report"));
     }
-    let any_critical = report.cases.iter().any(|c| c.critical_failed);
+    let any_critical = report
+        .cases
+        .iter()
+        .any(|c| !c.quarantined && c.critical_failed);
     if report.critical_failure != any_critical {
         return Err(format!(
             "report critical_failure={} but its case records say {any_critical}",
@@ -911,6 +917,8 @@ struct CaseRow {
     attempt_count: usize,
     #[serde(default)]
     provenance: Option<Vec<Provenance>>,
+    #[serde(default)]
+    quarantine: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1096,6 +1104,11 @@ fn evaluate(
         .values()
         .map(|t| t.total_cases)
         .sum::<usize>()
+        + report
+            .results
+            .iter()
+            .filter(|case| case.quarantine.is_some())
+            .count()
         + report.exempt_skipped.values().sum::<usize>();
     if report.dataset_cases == 0 || evaluated < report.dataset_cases {
         return reject("report is a sample, not every case of the pinned revision");
@@ -1187,6 +1200,7 @@ fn records(report: &Report) -> ReportRecords<'_> {
                 provenance: c.provenance.as_deref(),
                 served_models: &c.served_models,
                 attempt_count: c.attempt_count,
+                quarantined: c.quarantine.is_some(),
             })
             .collect(),
     }

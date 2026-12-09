@@ -394,6 +394,22 @@ async fn main() -> Result<()> {
         }
     }
 
+    let thresholds: Thresholds = if let Some(path) = custom_thresholds {
+        let content = std::fs::read_to_string(&path)
+            .with_context(|| format!("failed to read custom thresholds file at {path}"))?;
+        toml::from_str(&content)?
+    } else {
+        let content = std::fs::read_to_string(root.join("thresholds.toml"))?;
+        toml::from_str(&content)?
+    };
+    let canonical_golden =
+        std::fs::read_to_string(root.join("datasets/duolify-golden/golden.jsonl"))?;
+    let canonical_cases: Vec<Case> = canonical_golden
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(serde_json::from_str)
+        .collect::<std::result::Result<_, _>>()?;
+    thresholds.validate_cases(&canonical_cases)?;
     let (cases, total) = select_cases(cases, limit);
     println!("selected {} of {total} cases", cases.len());
 
@@ -407,15 +423,6 @@ async fn main() -> Result<()> {
             );
         }
     }
-
-    let thresholds: Thresholds = if let Some(path) = custom_thresholds {
-        let content = std::fs::read_to_string(&path)
-            .with_context(|| format!("failed to read custom thresholds file at {path}"))?;
-        toml::from_str(&content)?
-    } else {
-        let content = std::fs::read_to_string(root.join("thresholds.toml"))?;
-        toml::from_str(&content)?
-    };
 
     let prompt_rev = std::env::var("PROMPT_REVISION").unwrap_or_else(|_| "git-head".to_string());
 
@@ -493,6 +500,15 @@ async fn main() -> Result<()> {
             tr.score,
             tr.threshold,
             if tr.passed { "PASS" } else { "FAIL" }
+        );
+    }
+    for result in report.results.iter().filter(|r| r.quarantine.is_some()) {
+        let entry = result.quarantine.as_ref().expect("filtered");
+        println!(
+            "quarantined {}: {}-while-quarantined ({})",
+            result.id,
+            if result.passed { "passing" } else { "failing" },
+            entry.issue
         );
     }
 

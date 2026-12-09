@@ -159,6 +159,27 @@ fn matching_per_attempt_provenance_is_accepted() {
 }
 
 #[test]
+fn quarantined_critical_failure_is_recorded_but_not_a_promotion_failure() {
+    let mut r = report();
+    let i = r["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|case| case["id"] == "live-lesson-quality-french-passe-compose-fr")
+        .expect("quarantined golden row is pinned");
+    let task = r["results"][i]["task"].as_str().unwrap().to_owned();
+    r["results"][i]["quarantine"] = json!({"id":"live-lesson-quality-french-passe-compose-fr", "issue":"#557", "reason":"tracked"});
+    r["results"][i]["passed"] = json!(false);
+    r["results"][i]["critical_failed"] = json!(true);
+    r["results"][i]["attempts"][0]["outcome"] = json!("critical_failed");
+    r["task_reports"][&task]["total_cases"] =
+        json!(r["task_reports"][&task]["total_cases"].as_u64().unwrap() - 1);
+    r["task_reports"][&task]["passed_cases"] =
+        json!(r["task_reports"][&task]["passed_cases"].as_u64().unwrap() - 1);
+    assert_eq!(gate(&r).check("course_preview"), Ok(()));
+}
+
+#[test]
 fn an_attempt_served_by_another_model_or_provider_is_rejected() {
     let mut r = report();
     r["results"][0]["attempt_count"] = json!(2);

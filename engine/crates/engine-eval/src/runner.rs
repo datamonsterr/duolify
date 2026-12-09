@@ -2194,7 +2194,12 @@ impl Runner {
             steering.record(&cases[i].task, text);
             grader.record(&cases[i].task, text);
         }
-        let any_critical_failed = results.iter().any(|r| r.critical_failed);
+        for result in &mut results {
+            result.quarantine = thresholds.quarantine_for(&result.id).cloned();
+        }
+        let any_critical_failed = results
+            .iter()
+            .any(|r| r.quarantine.is_none() && r.critical_failed);
 
         // E16-03 starting gates: a metric below its bound fails the run with a visible case.
         let gate_errors = steering.gate_errors();
@@ -2909,6 +2914,7 @@ impl Runner {
                 task: canonical,
                 passed,
                 critical_failed,
+                quarantine: None,
                 deterministic_passed,
                 judge_passed,
                 quality,

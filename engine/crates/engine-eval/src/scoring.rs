@@ -39,6 +39,15 @@ pub struct Thresholds {
     /// change makes committed evidence stale.
     #[serde(default)]
     pub preview_output_limit: Option<u32>,
+    #[serde(default)]
+    pub quarantine: Vec<QuarantineEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QuarantineEntry {
+    pub id: String,
+    pub issue: String,
+    pub reason: String,
 }
 
 impl Default for Thresholds {
@@ -48,11 +57,48 @@ impl Default for Thresholds {
             tasks: HashMap::new(),
             quality: HashMap::new(),
             preview_output_limit: None,
+            quarantine: Vec::new(),
         }
     }
 }
 
 impl Thresholds {
+    pub fn validate_cases(&self, cases: &[Case]) -> anyhow::Result<()> {
+        let known: std::collections::BTreeSet<_> =
+            cases.iter().map(|case| case.id.as_str()).collect();
+        let mut seen = std::collections::BTreeSet::new();
+        for entry in &self.quarantine {
+            anyhow::ensure!(
+                !entry.id.trim().is_empty(),
+                "quarantine entry has an empty id"
+            );
+            anyhow::ensure!(
+                !entry.issue.trim().is_empty(),
+                "quarantine entry {} has no tracking issue",
+                entry.id
+            );
+            anyhow::ensure!(
+                !entry.reason.trim().is_empty(),
+                "quarantine entry {} has no reason",
+                entry.id
+            );
+            anyhow::ensure!(
+                seen.insert(entry.id.as_str()),
+                "duplicate quarantine id {}",
+                entry.id
+            );
+            anyhow::ensure!(
+                known.contains(entry.id.as_str()),
+                "quarantine references unknown case id {}",
+                entry.id
+            );
+        }
+        Ok(())
+    }
+
+    pub fn quarantine_for(&self, id: &str) -> Option<&QuarantineEntry> {
+        self.quarantine.iter().find(|entry| entry.id == id)
+    }
     pub fn threshold_for(&self, task: &str) -> f64 {
         let canonical = canonical_task_name(task);
         if let Some(&score) = self.tasks.get(task) {
@@ -71,6 +117,8 @@ pub struct CaseResult {
     pub task: String,
     pub passed: bool,
     pub critical_failed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quarantine: Option<QuarantineEntry>,
     pub deterministic_passed: bool,
     pub judge_passed: Option<bool>,
     #[serde(default)]
@@ -347,6 +395,11 @@ pub fn check_promotion_gate_on(
         .values()
         .map(|t| t.total_cases)
         .sum::<usize>()
+        + report
+            .results
+            .iter()
+            .filter(|case| case.quarantine.is_some())
+            .count()
         + report.exempt_skipped.values().sum::<usize>();
     if report.dataset_cases == 0 || evaluated < report.dataset_cases {
         anyhow::bail!(
@@ -429,6 +482,7 @@ pub fn verify_consistency(
                 provenance: r.provenance.as_deref(),
                 served_models: &r.served_models,
                 attempt_count: r.attempt_count,
+                quarantined: r.quarantine.is_some(),
             })
             .collect(),
     };
@@ -691,13 +745,19 @@ pub fn aggregate_task_reports(
     let mut global_critical_failure = false;
 
     for (task, cases) in by_task {
-        let total = cases.len();
-        let passed_count = cases.iter().filter(|c| c.passed).count();
-        let deterministic_pass_count = cases.iter().filter(|c| c.deterministic_passed).count();
-        let task_critical_fail = cases.iter().any(|c| c.critical_failed);
+        let eligible: Vec<_> = cases
+            .iter()
+            .copied()
+            .filter(|c| c.quarantine.is_none())
+            .collect();
+        let total = eligible.len();
+        let passed_count = eligible.iter().filter(|c| c.passed).count();
+        let deterministic_pass_count = eligible.iter().filter(|c| c.deterministic_passed).count();
+        let task_critical_fail = eligible.iter().any(|c| c.critical_failed);
 
         let judge_evaluated_cases: Vec<&CaseResult> = cases
             .iter()
+            .filter(|c| c.quarantine.is_none())
             .filter(|c| c.judge_passed.is_some())
             .copied()
             .collect();
@@ -727,12 +787,14 @@ pub fn aggregate_task_reports(
         let mut quality = BTreeMap::new();
         let criteria: std::collections::BTreeSet<String> = cases
             .iter()
+            .filter(|c| c.quarantine.is_none())
             .flat_map(|c| c.quality.keys().cloned())
             .chain(thresholds.quality.keys().cloned())
             .collect();
         for criterion in &criteria {
             let values: Vec<bool> = cases
                 .iter()
+                .filter(|c| c.quarantine.is_none())
                 .filter_map(|c| c.quality.get(criterion).copied())
                 .collect();
             if !values.is_empty() {
@@ -1412,12 +1474,94 @@ mod tests {
     }
 
     #[test]
+    fn quarantine_validation_requires_known_unique_rows_with_issue_and_reason() {
+        let cases = vec![Case {
+            id: "known".into(),
+            task: "lesson_slides".into(),
+            input: serde_json::json!({}),
+            rubric: String::new(),
+            checks: vec![],
+        }];
+        let entry = QuarantineEntry {
+            id: "known".into(),
+            issue: "#557".into(),
+            reason: "tracked".into(),
+        };
+        let valid = Thresholds {
+            quarantine: vec![entry.clone()],
+            ..Default::default()
+        };
+        assert!(valid.validate_cases(&cases).is_ok());
+        assert!(
+            Thresholds {
+                quarantine: vec![QuarantineEntry {
+                    issue: String::new(),
+                    ..entry.clone()
+                }],
+                ..Default::default()
+            }
+            .validate_cases(&cases)
+            .is_err()
+        );
+        assert!(
+            Thresholds {
+                quarantine: vec![QuarantineEntry {
+                    id: "missing".into(),
+                    ..entry
+                }],
+                ..Default::default()
+            }
+            .validate_cases(&cases)
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn quarantined_failures_do_not_affect_task_score_or_gate() {
+        let thresholds = Thresholds::default();
+        let quarantined = CaseResult {
+            id: "q".into(),
+            task: "lesson_slides".into(),
+            passed: false,
+            critical_failed: true,
+            quarantine: Some(QuarantineEntry {
+                id: "q".into(),
+                issue: "#557".into(),
+                reason: "tracked".into(),
+            }),
+            ..Default::default()
+        };
+        let passing = CaseResult {
+            id: "pass".into(),
+            task: "lesson_slides".into(),
+            passed: true,
+            deterministic_passed: true,
+            ..Default::default()
+        };
+        let (tasks, passed, critical) = aggregate_task_reports(
+            &[quarantined, passing.clone()],
+            &thresholds,
+            &HashMap::new(),
+        );
+        assert!(passed && !critical);
+        assert_eq!(tasks["lesson_slides"].score, 1.0);
+        let failed = CaseResult {
+            id: "fail".into(),
+            passed: false,
+            ..passing
+        };
+        let (tasks, passed, _) = aggregate_task_reports(&[failed], &thresholds, &HashMap::new());
+        assert!(!passed && !tasks["lesson_slides"].passed);
+    }
+
+    #[test]
     fn critical_failure_immediately_fails_task_and_run_even_with_high_score() {
         let thresholds = Thresholds {
             minimum_score: 0.5,
             tasks: HashMap::new(),
             quality: HashMap::new(),
             preview_output_limit: None,
+            quarantine: Vec::new(),
         };
 
         // 3 cases: 2 pass, 1 fails a critical check
