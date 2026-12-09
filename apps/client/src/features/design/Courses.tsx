@@ -193,6 +193,11 @@ export function Courses({
             </div>
           </div>
         )}
+        {tab === "discover" && data && (
+          <AppLink href="/marketplace" className="duo-button secondary">
+            {t("courses.browse")}
+          </AppLink>
+        )}
         {data && (empty || (tab === "discover" && enrolled > 0)) && (
           <ExampleCourses
             surface={surface}
@@ -201,11 +206,6 @@ export function Courses({
               c.example_slug ? [c.example_slug] : [],
             )}
           />
-        )}
-        {tab === "discover" && data?.length === 0 && (
-          <AppLink href="/marketplace" className="duo-button secondary">
-            {t("courses.browse")}
-          </AppLink>
         )}
         {tab === "mine" && enrolled > 0 && (
           <>

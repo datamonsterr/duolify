@@ -93,6 +93,9 @@ for (const mobile of [false, true]) {
     ).toHaveCount(1);
     await expect(page.locator(".example-courses article")).toHaveCount(0);
     await page.getByRole("tab", { name: "Discover" }).click();
+    await expect(
+      page.getByRole("link", { name: "Browse Marketplace" }),
+    ).toHaveAttribute("href", "/marketplace");
     await expect(page.locator(".example-courses article")).toHaveCount(1);
     await expect(
       page.getByRole("link", { name: "JavaScript Essentials", exact: true }),
