@@ -72,6 +72,17 @@ const clarifyApi: ClarifyService = {
       skipped: true,
     }),
 };
+function unansweredQuestions(
+  questions: ClarifyingQuestion[],
+  draft: OutlineDraft,
+) {
+  const answered = new Set(
+    (draft.clarifications ?? []).map(
+      (clarification) => clarification.question_id,
+    ),
+  );
+  return questions.filter((question) => !answered.has(question.question_id));
+}
 const input = (draft: OutlineDraft, request: string) => ({
   draft_id: draft.id,
   expected_revision: draft.revision,
@@ -130,6 +141,7 @@ export function OutlineChat({
   onReload,
   service = api,
   questions = [],
+  visible = true,
   clarify = clarifyApi,
   onOpenQuestions,
 }: {
@@ -139,23 +151,41 @@ export function OutlineChat({
   onReload?: () => Promise<void>;
   service?: ProposalService;
   questions?: ClarifyingQuestion[];
+  visible?: boolean;
   clarify?: ClarifyService;
   // Reports how many questions are still unanswered (the closed mobile sheet shows a hint).
   onOpenQuestions?: (count: number) => void;
 }) {
   const { t } = useUiPreferences();
-  const [open, setOpen] = useState(questions);
-  // A new preview brings new questions; the same questions (even as a new array) keep their state.
   const questionsKey = JSON.stringify(questions);
-  const shownKey = useRef("");
+  const answeredKey = JSON.stringify(
+    (draft.clarifications ?? []).map((answer) => answer.question_id).sort(),
+  );
+  const questionStateKey = `${draft.id}:${questionsKey}:${answeredKey}`;
+  const [questionState, setQuestionState] = useState(() => ({
+    key: questionStateKey,
+    open: unansweredQuestions(questions, draft),
+  }));
+  const open =
+    questionState.key === questionStateKey
+      ? questionState.open
+      : unansweredQuestions(questions, draft);
+  function setOpen(
+    update:
+      | ClarifyingQuestion[]
+      | ((current: ClarifyingQuestion[]) => ClarifyingQuestion[]),
+  ) {
+    setQuestionState({
+      key: questionStateKey,
+      open: typeof update === "function" ? update(open) : update,
+    });
+  }
+  const pendingQuestionCount = unansweredQuestions(questions, draft).length;
+  const previewKey = `${draft.id}:${questionsKey}`;
   useEffect(() => {
-    if (shownKey.current === questionsKey) return;
-    const first = shownKey.current === "";
-    shownKey.current = questionsKey;
-    if (!first) setOpen(questions);
-    if (questions.length > 0) trackOutlineClarifyShown(questions.length);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [questionsKey]);
+    if (visible && pendingQuestionCount > 0)
+      trackOutlineClarifyShown(previewKey, pendingQuestionCount);
+  }, [visible, pendingQuestionCount, previewKey]);
   useEffect(() => {
     onOpenQuestions?.(open.length);
   }, [open.length, onOpenQuestions]);
@@ -254,8 +284,9 @@ export function OutlineChat({
   async function answer(question: ClarifyingQuestion, option: string) {
     if (dirty) return;
     await run(async () => {
+      let saved: OutlineDraft;
       try {
-        await clarify.answer(draft, {
+        saved = await clarify.answer(draft, {
           question_id: question.question_id,
           question: question.text,
           answer: option,
@@ -264,8 +295,9 @@ export function OutlineChat({
         setError(t("outline.clarify.error"));
         return;
       }
+      onDraft(saved);
       setOpen((current) =>
-        current.filter((q) => q.question_id !== question.question_id),
+        current.filter((item) => item.question_id !== question.question_id),
       );
       // The answer becomes an ordinary outline-chat request: quote, consent, proposal, Apply.
       const text = `${question.text} ${option}`.slice(0, 1000);
@@ -274,8 +306,8 @@ export function OutlineChat({
       setQuote(undefined);
       remember(key, { request: text });
       focusAfter.current = "quote";
-      setQuote(await service.quote(draft, text));
-      setQuoteRevision(draft.revision);
+      setQuote(await service.quote(saved, text));
+      setQuoteRevision(saved.revision);
     });
   }
   async function skipAll() {

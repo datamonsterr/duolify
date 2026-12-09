@@ -1,4 +1,10 @@
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { trackGuidedUi, type GuidedSheetId } from "../../../lib/analytics";
 import { Sheet } from "./Sheet";
 
@@ -19,6 +25,7 @@ export function ResponsivePanel({
   sheetId,
   children,
   onPausePlayer,
+  onVisibilityChange,
   open: controlledOpen,
   onOpenChange,
 }: {
@@ -29,12 +36,15 @@ export function ResponsivePanel({
   sheetId: GuidedSheetId;
   children: ReactNode;
   onPausePlayer?: () => void;
+  onVisibilityChange?: (visible: boolean) => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
   const mobile = useSyncExternalStore(subscribe, snapshot, () => false);
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? localOpen;
+  const visible = !mobile || open;
+  useEffect(() => onVisibilityChange?.(visible), [visible, onVisibilityChange]);
   function setOpen(value: boolean) {
     setLocalOpen(value);
     onOpenChange?.(value);

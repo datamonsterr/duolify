@@ -250,7 +250,8 @@ vague-depth briefs (Python, personal finance, Spanish; no level or topics) must 
 one clarifying question (`clarifying_question_count`, `path_at_least`), two briefs that state
 level, goal and topics must return none (`path_equals` 0); every row also needs `delivered`.
 Offline, `fixtures/golden.sample.jsonl` has three recorded `course-preview-clarify-*` rows (asks,
-none, more than 3 questions: one bounded fallback).
+none, and a malformed four-question set dropped on the first attempt while the valid preview is
+still delivered without questions).
 
 The 199-case v2 Character revision `922d07b12ee2d7f377df3ed6ae791adb8aa7e16c`
 extends PR #416's 93 unchanged cases with 66 `character_spec` attribute-mapping

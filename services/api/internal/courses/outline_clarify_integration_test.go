@@ -137,8 +137,16 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 	}
 	token := login("clarify@example.test")
 	other := login("clarify-other@example.test")
+	optedOutToken := login("clarify-opted-out@example.test")
 	var owner string
 	if err = db.Pool.QueryRow(ctx, "SELECT learner_id::text FROM auth_identities WHERE email='clarify@example.test'").Scan(&owner); err != nil {
+		t.Fatal(err)
+	}
+	var optedOutOwner string
+	if err = db.Pool.QueryRow(ctx, "SELECT learner_id::text FROM auth_identities WHERE email='clarify-opted-out@example.test'").Scan(&optedOutOwner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Pool.Exec(ctx, "UPDATE learner_profiles SET analytics_opt_out=true WHERE learner_id=$1::uuid", optedOutOwner); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = db.Pool.Exec(ctx, `INSERT INTO credit_entries(learner_id,kind,amount,reference,pricing_version,provenance) VALUES($1,'purchase',1000,'clarify-fixture',$2,'{}')`, owner, cat.Config().Version); err != nil {
@@ -234,6 +242,7 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 		"blank answer":  {"question_id": "prior", "question": "Q?", "answer": " "},
 		"blank id":      {"question_id": "", "question": "Q?", "answer": "A"},
 		"bad id":        {"question_id": "has space", "question": "Q?", "answer": "A"},
+		"non-ASCII id":  {"question_id": "période", "question": "Q?", "answer": "A"},
 		"long answer":   {"question_id": "prior", "question": "Q?", "answer": strings.Repeat("a", 301)},
 		"long question": {"question_id": "prior", "question": strings.Repeat("q", 301), "answer": "A"},
 		"unknown field": {"question_id": "prior", "question": "Q?", "answer": "A", "extra": 1},
@@ -293,6 +302,20 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 		t.Fatal("context answer", err, resp)
 	} else {
 		_ = resp.Body.Close()
+	}
+	// Server-side opt-out must suppress clarification events while preserving storage.
+	optOutCode, optOutBrief := call("POST", "/v1/course-brief/confirm", map[string]any{"confirmed": true, "brief": map[string]string{"topic": "Space"}}, optedOutToken)
+	if optOutCode != 201 {
+		t.Fatal("opted-out brief", optOutCode, optOutBrief)
+	}
+	optOutOutline := []any{map[string]any{"id": "u1", "title": "Basics", "lessons": []any{map[string]string{"id": "l1", "title": "Stars", "goal": "Name a star"}}}}
+	optOutCode, optOutDraft := call("POST", "/v1/outline-drafts", map[string]any{"brief_revision": optOutBrief["id"], "outline": optOutOutline}, optedOutToken)
+	if optOutCode != 201 {
+		t.Fatal("opted-out outline draft", optOutCode, optOutDraft)
+	}
+	optOutDraftID := optOutDraft["id"].(string)
+	if c, saved := call("POST", "/v1/outline-drafts/"+optOutDraftID+"/clarifications", map[string]any{"question_id": "space-goal", "question": "Which stars?", "answer": "Nearby stars"}, optedOutToken); c != 200 || len(saved["clarifications"].([]any)) != 1 {
+		t.Fatal("opted-out clarification was not stored", c, saved)
 	}
 
 	// Skip-all: the Course is still created and the planner receives no clarifications.
@@ -362,7 +385,7 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 		t.Fatal("account erasure keeps drafts", stored, err)
 	}
 
-	// Analytics: ids, counts and flags only; no question or answer text.
+	// Analytics: counts and flags only; no model-generated id, question or answer text.
 	if err = events.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -381,13 +404,16 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 			}
 		}
 		props := event["properties"].(map[string]any)
-		if props["question_id"] == nil || props["skipped"] == nil || props["source"] != "api" {
+		if props["question_id"] != nil || props["skipped"] == nil || props["source"] != "api" {
 			t.Fatal("answered properties", event)
+		}
+		if event["distinct_id"] == optedOutOwner {
+			t.Fatal("opted-out learner emitted clarification analytics", event)
 		}
 		if event["distinct_id"] != owner {
 			continue
 		}
-		if props["question_id"] == "context-check" {
+		if props["platform"] == "desktop" && props["app_version"] == "2.3.4" {
 			if props["platform"] != "desktop" || props["app_version"] != "2.3.4" {
 				t.Fatal("analytics context", props)
 			}

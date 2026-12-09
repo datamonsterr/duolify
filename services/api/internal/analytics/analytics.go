@@ -607,11 +607,10 @@ func safeProperties(event string, input map[string]any) map[string]any {
 	case "ui_test_retry_presented":
 		ids("course_id", "lesson_id", "topic_id", "question_id")
 		numeric("queue_size")
-	// LQ-4: counts, ids and flags only; question text, answers and clarifications never leave the API.
+	// LQ-4: counts and flags only; model-generated question ids may contain learner data.
 	case "outline_clarify_shown":
 		numeric("question_count")
 	case "outline_clarify_answered":
-		ids("question_id")
 		boolean("skipped")
 	case "outline_proposal_requested", "outline_proposal_delivered", "outline_proposal_failed", "outline_proposal_applied", "outline_proposal_discarded", "outline_proposal_undone":
 		ids("proposal_id")

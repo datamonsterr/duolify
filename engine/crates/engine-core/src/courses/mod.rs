@@ -361,10 +361,18 @@ fn check_clarifying_questions(v: &serde_json::Value) -> std::result::Result<(), 
     };
     let mut seen = std::collections::HashSet::new();
     for q in questions {
-        if !text(&q["question_id"], 40)
-            || !seen.insert(q["question_id"].as_str().unwrap_or_default())
-        {
-            return Err(bad("need a unique non-empty question_id"));
+        let Some(id) = q["question_id"].as_str().filter(|id| {
+            (1..=40).contains(&id.len())
+                && id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+        }) else {
+            return Err(bad(
+                "need an ASCII question_id of 1 to 40 alphanumeric, underscore, or dash characters",
+            ));
+        };
+        if !seen.insert(id.to_owned()) {
+            return Err(bad("question_id values must be unique"));
         }
         if !text(&q["text"], 300) {
             return Err(bad("need non-empty question text"));

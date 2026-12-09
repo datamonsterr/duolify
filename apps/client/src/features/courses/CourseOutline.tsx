@@ -26,6 +26,7 @@ import {
 export function CourseOutline({
   briefRevision,
   lessonLength,
+  visible = true,
   initialValue,
   initialDraft,
   onBack,
@@ -37,6 +38,8 @@ export function CourseOutline({
   briefRevision: string;
   /** The brief's lesson length, for the Credit estimate shown before confirming. */
   lessonLength?: LessonLength;
+  /** Whether the preview currently exposes this outline to the learner. */
+  visible?: boolean;
   initialValue: Outline;
   initialDraft?: OutlineDraft;
   onBack: () => void;
@@ -64,6 +67,7 @@ export function CourseOutline({
   );
   const [conflict, setConflict] = useState<OutlineConflict>();
   const [epoch, setEpoch] = useState(0);
+  const [chatPanelVisible, setChatPanelVisible] = useState(false);
   function loadDraft(next: OutlineDraft) {
     setDraft(next);
     setValue(next.outline);
@@ -262,6 +266,7 @@ export function CourseOutline({
             title="Outline chat"
             triggerLabel="Open outline chat"
             sheetId="outline_chat"
+            onVisibilityChange={setChatPanelVisible}
             hint={
               unanswered > 0
                 ? t("outline.clarify.badge", { count: unanswered })
@@ -273,6 +278,7 @@ export function CourseOutline({
               draft={draft}
               dirty={dirty || busy || !!conflict}
               questions={questions}
+              visible={visible && chatPanelVisible}
               onOpenQuestions={setUnanswered}
               onDraft={loadDraft}
               onReload={async () => {

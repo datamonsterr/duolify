@@ -288,6 +288,7 @@ export function CoursePreview({
         <div hidden={!outline} className="outline-surface">
           <CourseOutline
             briefRevision={revision.id}
+            visible={outline}
             lessonLength={lengthFromBrief(revision.brief.lesson_length)}
             questions={preview?.clarifying_questions ?? []}
             initialValue={editor.value}

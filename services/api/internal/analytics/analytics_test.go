@@ -1421,7 +1421,7 @@ func TestReviewQuestionAnsweredCarriesIdsAndFlagOnly(t *testing.T) {
 	}
 }
 
-func TestOutlineClarifyEventsReachPostHogWithoutPrivateText(t *testing.T) {
+func TestOutlineClarifyEventsReachPostHogWithoutModelQuestionIDs(t *testing.T) {
 	var mu sync.Mutex
 	var received []map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1442,7 +1442,7 @@ func TestOutlineClarifyEventsReachPostHogWithoutPrivateText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	private := map[string]any{"question": "private question text", "answer": "private answer", "text": "private clarification", "clarifications": []any{"private"}}
+	private := map[string]any{"question": "private question text", "answer": "private answer", "text": "private clarification", "clarifications": []any{"private"}, "question_id": "private-model-id"}
 	shown := map[string]any{"question_count": 2}
 	answered := map[string]any{"question_id": "prior", "skipped": false}
 	skipped := map[string]any{"question_id": "result", "skipped": true}
@@ -1484,7 +1484,7 @@ func TestOutlineClarifyEventsReachPostHogWithoutPrivateText(t *testing.T) {
 				t.Fatal("shown properties", p)
 			}
 		case "outline_clarify_answered":
-			if p["question_id"] == nil || p["skipped"] == nil || p["question_count"] != nil {
+			if p["question_id"] != nil || p["skipped"] == nil || p["question_count"] != nil {
 				t.Fatal("answered properties", p)
 			}
 		}

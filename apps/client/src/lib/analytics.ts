@@ -17,6 +17,7 @@ type Identity = {
 let identity: Identity | undefined;
 const exposed = new Set<string>();
 const shownQuotes = new Set<string>();
+const shownClarificationPreviews = new Set<string>();
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -25,6 +26,7 @@ export function configureAnalytics(value: Identity | null) {
   if (identity?.learnerId !== value?.learnerId) {
     exposed.clear();
     shownQuotes.clear();
+    shownClarificationPreviews.clear();
   }
   identity = value ?? undefined;
   try {
@@ -195,9 +197,10 @@ export function track(
     /* Analytics must not interrupt a lesson. */
   }
 }
-/** outline_clarify_shown (LQ-4): the preview's questions are on screen. A count only, never text. */
-export function trackOutlineClarifyShown(count: number) {
+/** outline_clarify_shown (LQ-4): visible questions only; previewKey stays local. */
+export function trackOutlineClarifyShown(previewKey: string, count: number) {
   if (!identity || identity.optedOut || !uuid.test(identity.learnerId)) return;
+  if (!previewKey || shownClarificationPreviews.has(previewKey)) return;
   if (!Number.isSafeInteger(count) || count < 1 || count > 3) return;
   try {
     if (posthog.has_opted_out_capturing()) return;
@@ -208,6 +211,7 @@ export function trackOutlineClarifyShown(count: number) {
       source: "client",
       question_count: count,
     });
+    shownClarificationPreviews.add(previewKey);
   } catch {
     /* Questions never depend on analytics. */
   }

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import posthog from "posthog-js/dist/module.no-external";
 import { configureAnalytics } from "../../lib/analytics";
 import { ResponsivePanel } from "../design/sheet/ResponsivePanel";
@@ -8,7 +9,7 @@ import {
   type ClarifyService,
   type ProposalService,
 } from "./OutlineChat";
-import type { OutlineDraft } from "./outline";
+import type { Clarification, OutlineDraft } from "./outline";
 import { createFormatter, loadArabic } from "../design/localization/messages";
 
 vi.mock("posthog-js/dist/module.no-external", () => ({
@@ -21,10 +22,13 @@ vi.mock("posthog-js/dist/module.no-external", () => ({
   },
 }));
 const learnerId = "11111111-1111-4111-8111-111111111111";
+let previewId = 0;
 beforeEach(() => {
   vi.clearAllMocks();
+  draft.id = `draft-${++previewId}`;
   configureAnalytics({ learnerId, optedOut: false, platform: "web" });
 });
+afterEach(() => vi.unstubAllGlobals());
 
 const draft: OutlineDraft = {
   id: "draft",
@@ -76,7 +80,12 @@ function services() {
     decide: vi.fn(),
   };
   const clarify: ClarifyService = {
-    answer: vi.fn().mockResolvedValue(draft),
+    answer: vi.fn((source: OutlineDraft, clarification: Clarification) =>
+      Promise.resolve({
+        ...source,
+        clarifications: [...(source.clarifications ?? []), clarification],
+      }),
+    ),
     skip: vi.fn().mockResolvedValue(draft),
   };
   return { service, clarify };
@@ -101,6 +110,17 @@ it("shows nothing when the brief settled the outline", () => {
 
 it("turns an answer into a quoted proposal and leaves the outline alone until Apply", async () => {
   const { service, clarify } = services();
+  const answeredDraft: OutlineDraft = {
+    ...draft,
+    clarifications: [
+      {
+        question_id: questions[0].question_id,
+        question: questions[0].text,
+        answer: "I already know variables",
+      },
+    ],
+  };
+  clarify.answer = vi.fn().mockResolvedValue(answeredDraft);
   const onDraft = vi.fn();
   render(
     <OutlineChat
@@ -125,11 +145,11 @@ it("turns an answer into a quoted proposal and leaves the outline alone until Ap
   });
   // The existing proposal path: the request is quoted, never generated without consent.
   expect(service.quote).toHaveBeenCalledWith(
-    draft,
+    answeredDraft,
     `${questions[0].text} I already know variables`,
   );
   expect(service.generate).not.toHaveBeenCalled();
-  expect(onDraft).not.toHaveBeenCalled();
+  await waitFor(() => expect(onDraft).toHaveBeenCalledWith(answeredDraft));
   // Focus moves to the quote summary (a status region) instead of falling to the page body.
   const quoteRegion = screen
     .getByText(/up to 9 credits/i)
@@ -144,7 +164,54 @@ it("turns an answer into a quoted proposal and leaves the outline alone until Ap
   );
   await screen.findByText("Removed", { exact: true });
   expect(service.accept).toHaveBeenCalledWith("q");
-  expect(onDraft).not.toHaveBeenCalled();
+  expect(onDraft).toHaveBeenCalledTimes(1);
+});
+
+it("uses stored answers after OutlineChat remounts and does not quote them again", async () => {
+  const { service, clarify } = services();
+  const answeredDraft: OutlineDraft = {
+    ...draft,
+    clarifications: [
+      {
+        question_id: questions[0].question_id,
+        question: questions[0].text,
+        answer: "I already know variables",
+      },
+    ],
+  };
+  clarify.answer = vi.fn().mockResolvedValue(answeredDraft);
+  const onDraft = vi.fn();
+  const first = render(
+    <OutlineChat
+      draft={draft}
+      dirty={false}
+      onDraft={onDraft}
+      service={service}
+      clarify={clarify}
+      questions={questions}
+    />,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "I already know variables" }),
+  );
+  await screen.findByText(/up to 9 credits/i);
+  await waitFor(() => expect(onDraft).toHaveBeenCalledWith(answeredDraft));
+  expect(service.quote).toHaveBeenCalledTimes(1);
+
+  first.unmount();
+  render(
+    <OutlineChat
+      draft={answeredDraft}
+      dirty={false}
+      onDraft={onDraft}
+      service={service}
+      clarify={clarify}
+      questions={questions}
+    />,
+  );
+  expect(screen.queryByText(questions[0].text)).toBeNull();
+  expect(screen.getByText(questions[1].text)).toBeTruthy();
+  expect(service.quote).toHaveBeenCalledTimes(1);
 });
 
 it("skips every question without a paid call or a proposal", async () => {
@@ -347,6 +414,66 @@ it("emits outline_clarify_shown with the count only when questions display", () 
     distinct_id: learnerId,
   });
   expect(JSON.stringify(shown)).not.toContain("variables");
+});
+
+it("waits for the mobile sheet to open and deduplicates the visible count on remount", async () => {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn().mockReturnValue({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }),
+  );
+  const { service, clarify } = services();
+  const previewDraft = { ...draft, id: `mobile-preview-${previewId}` };
+  const shownCalls = () =>
+    vi
+      .mocked(posthog.capture)
+      .mock.calls.filter(([event]) => event === "outline_clarify_shown");
+  function ChatPanel() {
+    const [visible, setVisible] = useState(false);
+    const [unanswered, setUnanswered] = useState(0);
+    return (
+      <ResponsivePanel
+        title="Outline chat"
+        triggerLabel="Open outline chat"
+        sheetId="outline_chat"
+        hint={unanswered ? `${unanswered} questions` : undefined}
+        onVisibilityChange={setVisible}
+      >
+        <OutlineChat
+          draft={previewDraft}
+          dirty={false}
+          onDraft={vi.fn()}
+          service={service}
+          clarify={clarify}
+          questions={questions}
+          onOpenQuestions={setUnanswered}
+          visible={visible}
+        />
+      </ResponsivePanel>
+    );
+  }
+
+  const first = render(<ChatPanel />);
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Open outline chat 2 questions" }),
+    ).toBeTruthy(),
+  );
+  expect(shownCalls()).toHaveLength(0);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open outline chat 2 questions" }),
+  );
+  await waitFor(() => expect(shownCalls()).toHaveLength(1));
+
+  first.unmount();
+  render(<ChatPanel />);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open outline chat 2 questions" }),
+  );
+  await waitFor(() => expect(shownCalls()).toHaveLength(1));
 });
 
 it("emits nothing when there are no questions", () => {

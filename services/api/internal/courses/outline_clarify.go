@@ -16,8 +16,8 @@ import (
 
 // Outline clarifying questions (LQ-4). The preview asks 0 to 3 questions; each answer is stored on
 // the outline draft, so it shares the draft's retention (the brief's 30-day expiry), erasure
-// cascade and export, and goes to the Course planner as untrusted data. No question or answer text
-// is ever sent to analytics.
+// cascade and export, and goes to the Course planner as untrusted data. No model-generated question
+// id, question, or answer is ever sent to analytics.
 const (
 	MaxClarifyingQuestions = 3
 	MaxClarifyOptions      = 4
@@ -163,7 +163,7 @@ func (s *Service) answerClarification(w http.ResponseWriter, r *http.Request, ow
 		outlineError(w, 503)
 		return
 	}
-	s.clarifyEvent(ctx, r, owner, "outline_clarify_answered", map[string]any{"question_id": in.QuestionID, "skipped": in.Skipped})
+	s.clarifyEvent(ctx, r, owner, "outline_clarify_answered", map[string]any{"skipped": in.Skipped})
 	respond(w, 200, d)
 }
 

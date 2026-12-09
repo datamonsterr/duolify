@@ -236,11 +236,15 @@ fn preview_clarifying_questions_are_optional_and_bounded() {
     let four = serde_json::json!([q("a", 2), q("b", 2), q("c", 2), q("d", 2)]);
     let long_option =
         serde_json::json!([{"question_id":"a","text":"Q?","options":["x","y".repeat(121)]}]);
+    let long_id = "a".repeat(41);
     let invalid = [
         four,
         serde_json::json!([q("a", 5)]),
         serde_json::json!([q("a", 1)]),
         serde_json::json!([q("a", 2), q("a", 2)]),
+        serde_json::json!([q("topic/level", 2)]),
+        serde_json::json!([q("période", 2)]),
+        serde_json::json!([q(&long_id, 2)]),
         serde_json::json!([{"question_id":"a","text":" ","options":["x","y"]}]),
         serde_json::json!([{"question_id":"a","text":"Q?","options":["x",""]}]),
         long_option,
@@ -252,6 +256,8 @@ fn preview_clarifying_questions_are_optional_and_bounded() {
     }
     let good = serde_json::json!([q("a", 2), q("b", 4)]);
     assert_eq!(super::valid_clarifying_questions(&good).len(), 2);
+    let maximum_id = serde_json::json!([q(&format!("{}_-", "a".repeat(38)), 2)]);
+    assert_eq!(super::valid_clarifying_questions(&maximum_id).len(), 1);
     assert!(super::valid_clarifying_questions(&serde_json::Value::Null).is_empty());
 }
 
