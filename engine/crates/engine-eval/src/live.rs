@@ -310,6 +310,7 @@ pub async fn evaluate(
                     "title": preview["title"],
                     "unit_count": preview["units"].as_array().map_or(0, Vec::len),
                     "slide_count": preview["slides"].as_array().map_or(0, Vec::len),
+                    "clarifying_question_count": engine_core::courses::valid_clarifying_questions(&preview["clarifying_questions"]).len(),
                     "has_math_symbols": math,
                     "has_code_block": html.contains("<pre") && html.contains("<code"),
                     "skipped_topic_absent": skipped.is_empty() || !outline_text.contains(&skipped),

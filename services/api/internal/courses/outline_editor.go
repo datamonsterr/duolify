@@ -86,6 +86,13 @@ type ConfirmedOutline struct {
 	Revision    int64   `json:"revision"`
 	ContentHash string  `json:"content_hash"`
 	Outline     Outline `json:"outline"`
+
+	clarifications []Clarification
+}
+
+type storedOutlineConfirmation struct {
+	ConfirmedOutline
+	ClarificationsChecked bool `json:"clarifications_checked"`
 }
 
 // OutlineDraft is an owned mutable head with bounded persistent undo and confirmation.
@@ -96,6 +103,8 @@ type OutlineDraft struct {
 	Outline       Outline           `json:"outline"`
 	History       []OutlineSnapshot `json:"history"`
 	Confirmed     *ConfirmedOutline `json:"confirmed"`
+	// Clarifications are the Learner's answers to the preview's clarifying questions (LQ-4).
+	Clarifications []Clarification `json:"clarifications"`
 }
 
 type outlineInput struct {
@@ -135,6 +144,10 @@ func decodeOutline(w http.ResponseWriter, r *http.Request, out any) bool {
 
 func outlineError(w http.ResponseWriter, code int) {
 	respond(w, code, map[string]string{"error": "Outline unavailable. Your edits are kept; check titles and goals, then retry."})
+}
+
+func outlineConflict(w http.ResponseWriter, code string) {
+	respond(w, http.StatusConflict, map[string]string{"code": code, "error": "Outline is no longer accepting clarifications."})
 }
 
 // ServeOutlineHTTP runs behind authentication and has no Engine or Credits dependency.
@@ -195,6 +208,8 @@ func (s *Service) ServeOutlineHTTP(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case parts[1] == "confirm" && r.Method == "POST":
 			s.confirmOutline(w, r, owner, id)
+		case parts[1] == "clarifications" && r.Method == "POST":
+			s.answerClarification(w, r, owner, id)
 		case parts[1] == "confirmed" && r.Method == "GET":
 			rev, err := strconv.ParseInt(r.URL.Query().Get("expected_revision"), 10, 64)
 			if err != nil {
@@ -238,12 +253,12 @@ func (s *Service) ServeOutlineHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-const outlineColumns = `d.id::text,d.brief_revision::text,d.revision,d.outline,d.history,d.confirmed`
+const outlineColumns = `d.id::text,d.brief_revision::text,d.revision,d.outline,d.history,d.confirmed,d.clarifications`
 
 func scanOutline(row pgx.Row) (OutlineDraft, error) {
 	var d OutlineDraft
-	var raw, history, confirmed []byte
-	err := row.Scan(&d.ID, &d.BriefRevision, &d.Revision, &raw, &history, &confirmed)
+	var raw, history, confirmed, clarifications []byte
+	err := row.Scan(&d.ID, &d.BriefRevision, &d.Revision, &raw, &history, &confirmed, &clarifications)
 	if err != nil {
 		return d, err
 	}
@@ -253,8 +268,21 @@ func scanOutline(row pgx.Row) (OutlineDraft, error) {
 	if err = json.Unmarshal(history, &d.History); err != nil {
 		return d, err
 	}
+	if err = json.Unmarshal(clarifications, &d.Clarifications); err != nil {
+		return d, err
+	}
+	if d.Clarifications == nil {
+		d.Clarifications = []Clarification{}
+	}
 	if len(confirmed) > 0 {
-		err = json.Unmarshal(confirmed, &d.Confirmed)
+		var snapshot storedOutlineConfirmation
+		if err = json.Unmarshal(confirmed, &snapshot); err != nil {
+			return d, err
+		}
+		if snapshot.ClarificationsChecked {
+			snapshot.clarifications = d.Clarifications
+		}
+		d.Confirmed = &snapshot.ConfirmedOutline
 	}
 	return d, err
 }
@@ -325,7 +353,8 @@ func (s *Service) saveOutline(w http.ResponseWriter, r *http.Request, owner, id 
 	}
 	history, _ := json.Marshal(in.History)
 	if current.Revision != in.ExpectedRevision {
-		recovery, err := scanOutline(tx.QueryRow(ctx, `INSERT INTO outline_drafts AS d(learner_id,brief_revision,outline,history,is_recovery) VALUES($1::uuid,$2::uuid,$3,$4,true) RETURNING `+outlineColumns, owner, current.BriefRevision, raw, history))
+		kept, _ := json.Marshal(current.Clarifications)
+		recovery, err := scanOutline(tx.QueryRow(ctx, `INSERT INTO outline_drafts AS d(learner_id,brief_revision,outline,history,is_recovery,clarifications) VALUES($1::uuid,$2::uuid,$3,$4,true,$5) RETURNING `+outlineColumns, owner, current.BriefRevision, raw, history, kept))
 		if err != nil {
 			outlineError(w, 503)
 			return
@@ -351,9 +380,15 @@ func (s *Service) saveOutline(w http.ResponseWriter, r *http.Request, owner, id 
 
 func (s *Service) confirmOutline(w http.ResponseWriter, r *http.Request, owner, id string) {
 	var in struct {
-		ExpectedRevision int64 `json:"expected_revision"`
+		ExpectedRevision int64                   `json:"expected_revision"`
+		Questions        []clarificationQuestion `json:"questions"`
 	}
 	if !decodeOutline(w, r, &in) || in.ExpectedRevision < 1 {
+		outlineError(w, 400)
+		return
+	}
+	questions, valid := currentClarificationQuestions(in.Questions)
+	if !valid {
 		outlineError(w, 400)
 		return
 	}
@@ -378,8 +413,23 @@ func (s *Service) confirmOutline(w http.ResponseWriter, r *http.Request, owner, 
 		return
 	}
 	c := ConfirmedOutline{DraftID: d.ID, Revision: d.Revision, ContentHash: d.Outline.Hash(), Outline: d.Outline}
-	raw, _ := json.Marshal(c)
-	if _, err = tx.Exec(ctx, `UPDATE outline_drafts SET confirmed=$2 WHERE id=$1::uuid`, id, raw); err != nil {
+	// Freeze answers under the same lock as answer writes and enqueue. An omitted
+	// question set means the client resumed without its preview; preserve stored
+	// answers. A known empty set is encoded as [] and deliberately prunes them.
+	checked := d.Clarifications
+	if s.opts.OutlineClarifyDisabled {
+		checked = nil
+	} else if in.Questions != nil {
+		checked = make([]Clarification, 0, len(d.Clarifications))
+		for _, answer := range d.Clarifications {
+			if question, ok := questions[answer.QuestionID]; ok && question == answer.Question {
+				checked = append(checked, answer)
+			}
+		}
+	}
+	raw, _ := json.Marshal(storedOutlineConfirmation{ConfirmedOutline: c, ClarificationsChecked: true})
+	answers, _ := json.Marshal(checked)
+	if _, err = tx.Exec(ctx, `UPDATE outline_drafts SET confirmed=$2,clarifications=$3 WHERE id=$1::uuid`, id, raw, answers); err != nil {
 		outlineError(w, 503)
 		return
 	}

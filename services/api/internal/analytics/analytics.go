@@ -96,7 +96,7 @@ func allowlisted(event string) bool {
 		return true
 	case "turnstile_verification":
 		return true
-	case "action_quote_accepted", "learner_signed_up", "lesson_started", "lesson_player_error", "course_outline_generated", "course_enrolled", "outline_proposal_requested", "outline_proposal_delivered", "outline_proposal_failed", "outline_proposal_applied", "outline_proposal_discarded", "outline_proposal_undone", "course_preview_requested", "course_preview_viewed", "course_generation_failed", "ui_recovery_selected", "learner_profile_updated", "onboarding_completed", "analytics_opt_out_changed",
+	case "action_quote_accepted", "learner_signed_up", "lesson_started", "lesson_player_error", "course_outline_generated", "course_enrolled", "outline_clarify_shown", "outline_clarify_answered", "outline_proposal_requested", "outline_proposal_delivered", "outline_proposal_failed", "outline_proposal_applied", "outline_proposal_discarded", "outline_proposal_undone", "course_preview_requested", "course_preview_viewed", "course_generation_failed", "ui_recovery_selected", "learner_profile_updated", "onboarding_completed", "analytics_opt_out_changed",
 		"lesson_generation_requested", "lesson_generated", "lesson_test_started", "lesson_test_submitted", "lesson_test_passed",
 		"lesson_test_answer_wrong", "retry_variant_queued", "retry_variant_served", "retry_variant_answered", "retry_variant_generation_failed", "retry_variant_pool_exhausted", "lesson_test_recap_shown", "ui_test_retry_presented", "review_question_answered",
 		"confidence_tapped", "review_started", "review_completed",
@@ -607,6 +607,11 @@ func safeProperties(event string, input map[string]any) map[string]any {
 	case "ui_test_retry_presented":
 		ids("course_id", "lesson_id", "topic_id", "question_id")
 		numeric("queue_size")
+	// LQ-4: counts and flags only; model-generated question ids may contain learner data.
+	case "outline_clarify_shown":
+		numeric("question_count")
+	case "outline_clarify_answered":
+		boolean("skipped")
 	case "outline_proposal_requested", "outline_proposal_delivered", "outline_proposal_failed", "outline_proposal_applied", "outline_proposal_discarded", "outline_proposal_undone":
 		ids("proposal_id")
 		numeric("base_revision")

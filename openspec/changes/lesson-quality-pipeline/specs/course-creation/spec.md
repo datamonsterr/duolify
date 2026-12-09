@@ -61,6 +61,11 @@ The Course preview SHALL return 0 to 3 clarifying questions, each with an id, te
 - **WHEN** the brief states level, goal and included topics clearly
 - **THEN** the preview returns no clarifying questions
 
+#### Scenario: Invalid questions never fail the preview
+- **WHEN** the model returns more than 3 questions, a duplicate id, fewer than 2 or more than 4 options, or an over-long text or option
+- **THEN** the engine and the API drop the questions and deliver the preview with `clarifying_questions` empty, without a repair call
+- **AND** with `OUTLINE_CLARIFY_ENABLED=false` the API drops the questions from every preview and the clarifications endpoint returns 404
+
 #### Scenario: Learner answers
 - **WHEN** a Learner answers "I already know variables" to a prior-knowledge question
 - **THEN** an outline proposal removing or shortening the basics Lesson is quoted and shown as a diff

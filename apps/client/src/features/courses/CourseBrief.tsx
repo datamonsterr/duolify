@@ -392,26 +392,29 @@ export function CourseBrief({
           >
             {icon("M15 6l-6 6 6 6")}
           </AppLink>
-          <h1 id="create-course-title">Create a course</h1>
+          <h1 id="create-course-title">{t("courses.create")}</h1>
           {demoButton}
         </header>
       ) : (
         <>
           <header className="guided-demo-top">
-            <AppLink href="/courses">Cancel and keep draft</AppLink>
-            <h1 id="create-course-title">Create a course</h1>
-            <ol className="brief-steps" aria-label="Creation steps">
+            <AppLink href="/courses">{t("courses.cancel_draft")}</AppLink>
+            <h1 id="create-course-title">{t("courses.create")}</h1>
+            <ol
+              className="brief-steps"
+              aria-label={t("courses.creation_steps")}
+            >
               <li aria-current={previewStep === 1 ? "step" : undefined}>
-                1 Brief
+                1 {t("courses.step_brief")}
               </li>
               <li aria-current={previewStep === 2 ? "step" : undefined}>
-                2 Preview
+                2 {t("courses.step_preview")}
               </li>
               <li aria-current={previewStep === 3 ? "step" : undefined}>
-                3 Outline
+                3 {t("courses.step_outline")}
               </li>
               <li aria-current={previewStep === 4 ? "step" : undefined}>
-                4 Create
+                4 {t("courses.step_create")}
               </li>
             </ol>
           </header>

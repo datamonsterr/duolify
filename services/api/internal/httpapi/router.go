@@ -488,6 +488,11 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			request.Limits.TimeoutMs = min(request.Limits.TimeoutMs, uint32(remaining))
 		}
 		response, err := deps.Engine.PreviewCourse(providerCtx, request)
+		if filter, ok := deps.CourseBrief.(interface {
+			FilterClarifying(*enginev1.PreviewCourseResponse)
+		}); ok {
+			filter.FilterClarifying(response)
+		}
 		valid := err == nil && providerCtx.Err() == nil && courses.ValidatePreview(response) == nil && len(response.Attempts) > 0 && response.Attempts[len(response.Attempts)-1].GetDelivered()
 		if !valid && response != nil {
 			for _, attempt := range response.Attempts {

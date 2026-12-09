@@ -114,7 +114,9 @@ for (const colorScheme of ["light", "dark"] as const)
         .getByLabel("Ask for an outline change", { exact: true })
         .fill("Put planets first");
       await page.getByRole("button", { name: "Review change cost" }).click();
-      await expect(page.getByText(/up to 7 credits/i)).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: /up to 7 credits/i }),
+      ).toBeVisible();
       expect(generations).toBe(0);
       await page
         .getByRole("button", { name: /Confirm.*suggest change/ })

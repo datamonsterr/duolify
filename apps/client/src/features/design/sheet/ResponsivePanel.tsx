@@ -1,4 +1,10 @@
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { trackGuidedUi, type GuidedSheetId } from "../../../lib/analytics";
 import { Sheet } from "./Sheet";
 
@@ -15,23 +21,33 @@ function snapshot() {
 export function ResponsivePanel({
   title,
   triggerLabel,
+  hint,
   sheetId,
   children,
   onPausePlayer,
+  onVisibilityChange,
+  alwaysVisible = false,
   open: controlledOpen,
   onOpenChange,
 }: {
   title: string;
   triggerLabel: string;
+  // Short status shown on the trigger, e.g. how many questions wait (mobile discoverability).
+  hint?: string;
   sheetId: GuidedSheetId;
   children: ReactNode;
   onPausePlayer?: () => void;
+  onVisibilityChange?: (visible: boolean) => void;
+  /** Keep important inline content visible on narrow screens without covering page actions. */
+  alwaysVisible?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
   const mobile = useSyncExternalStore(subscribe, snapshot, () => false);
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? localOpen;
+  const visible = alwaysVisible || !mobile || open;
+  useEffect(() => onVisibilityChange?.(visible), [visible, onVisibilityChange]);
   function setOpen(value: boolean) {
     setLocalOpen(value);
     onOpenChange?.(value);
@@ -43,6 +59,7 @@ export function ResponsivePanel({
         type="button"
         ref={trigger}
         className="duo-button secondary guided-panel-trigger"
+        hidden={alwaysVisible}
         aria-haspopup="dialog"
         aria-expanded={mobile && open}
         onClick={() => {
@@ -55,10 +72,16 @@ export function ResponsivePanel({
         }}
       >
         {triggerLabel}
+        {hint && (
+          <>
+            {" "}
+            <span className="guided-panel-badge">{hint}</span>
+          </>
+        )}
       </button>
       <Sheet
-        open={!mobile || open}
-        modal={mobile}
+        open={visible}
+        modal={mobile && !alwaysVisible}
         title={title}
         sheetId={sheetId}
         onClose={() => setOpen(false)}

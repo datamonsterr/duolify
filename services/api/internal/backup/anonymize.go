@@ -107,6 +107,7 @@ var piiRules = []piiRule{
 	{"marketplace_listings", "search", `''::tsvector`},
 	{"marketplace_listings", "tags", `'{}'`},
 	{"marketplace_listings", "title", redacted},
+	{"outline_drafts", "clarifications", emptyArr},
 	{"outline_drafts", "confirmed", `NULL`},
 	{"outline_drafts", "history", emptyArr},
 	{"outline_drafts", "outline", emptyArr},

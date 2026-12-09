@@ -5,6 +5,8 @@ import { emptyBrief } from "./brief";
 import { http, HttpResponse } from "msw";
 import { server } from "../../test/setup";
 import { session, credentialStore } from "../accounts/session";
+import { UiPreferencesProvider } from "../design/localization/Preferences";
+import { loadArabic } from "../design/localization/messages";
 
 it("requires fresh consent, preserves draft on failure and invalidates a quote on revision change", async () => {
   const service = {
@@ -89,6 +91,160 @@ for (const mode of ["expired", "insufficient"]) {
     expect(service.accept).not.toHaveBeenCalled();
   });
 }
+
+it("localizes the Arabic sample controls and preserves generated slide content", async () => {
+  await loadArabic();
+  const service = {
+    quote: vi.fn().mockResolvedValue({
+      id: "q",
+      content_ceiling: 25,
+      pricing_version: "v1",
+      expires_at: new Date(Date.now() + 300000).toISOString(),
+    }),
+    accept: vi.fn().mockResolvedValue({}),
+    preview: vi.fn().mockResolvedValue({
+      sample_outline: {
+        title: "Sky",
+        units: [
+          {
+            title: "Earth",
+            lessons: [{ title: "Orbits", goal: "Draw an orbit" }],
+          },
+        ],
+      },
+      example_slides: [
+        {
+          slide_id: "s1",
+          html: "<h1>Orbit</h1>",
+          narration: "Earth rotates.",
+          duration_ms: 3000,
+        },
+        {
+          slide_id: "s2",
+          html: "<h1>Daylight</h1>",
+          narration: "Day turns into night.",
+          duration_ms: 3000,
+        },
+      ],
+    }),
+  };
+  render(
+    <UiPreferencesProvider initialPreferences={{ locale: "ar" }}>
+      <CoursePreview
+        revision={{ id: "preview-ar", content_hash: "h", brief: emptyBrief() }}
+        service={service}
+        onBack={vi.fn()}
+      />
+    </UiPreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "راجع تكلفة المعاينة" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /أكّد وأنشئ المعاينة/ }),
+  );
+  expect(await screen.findByText("نموذج · لم تُنشأ أي دورة")).toBeVisible();
+  const number = new Intl.NumberFormat("ar");
+  const frame = screen.getByTitle(
+    `نموذج المعاينة ${number.format(1)}`,
+  ) as HTMLIFrameElement;
+  const target = frame.contentWindow;
+  if (!target) throw new Error("Expected a sample frame");
+  const postMessage = vi.spyOn(target, "postMessage");
+  window.dispatchEvent(
+    new MessageEvent("message", {
+      source: target,
+      data: { type: "frame_ready" },
+    }),
+  );
+  expect(postMessage).toHaveBeenCalledWith(
+    { type: "load_document", html: expect.stringContaining("<h1>Orbit</h1>") },
+    "*",
+  );
+  postMessage.mockRestore();
+  expect(
+    screen.getByText(
+      new RegExp(`النموذج ${number.format(1)} من ${number.format(2)}`),
+    ),
+  ).toBeVisible();
+  expect(screen.getByText("Earth rotates.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "تشغيل النموذج" }));
+  expect(
+    screen.getByRole("button", { name: "إيقاف النموذج مؤقتًا" }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "النموذج التالي" }));
+  expect(screen.getByText("Day turns into night.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "النموذج السابق" }));
+  expect(screen.getByText("Earth rotates.")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "مراجعة المخطط النموذجي" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", {
+      name: "إعادة إنشاء المعاينة · راجع التكلفة الجديدة",
+    }),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "تجاهل المعاينة" })).toBeVisible();
+});
+
+it("hides outline clarifications when the issued quote has no allowance", async () => {
+  const service = {
+    quote: vi.fn().mockResolvedValue({
+      id: "q-no-clarify",
+      content_ceiling: 25,
+      pricing_version: "v1",
+      expires_at: new Date(Date.now() + 300000).toISOString(),
+      bounds: { input_tokens: 4000, outline_clarification_tokens: 0 },
+    }),
+    accept: vi.fn().mockResolvedValue({}),
+    preview: vi.fn().mockResolvedValue({
+      sample_outline: {
+        title: "Cooking",
+        units: [
+          {
+            title: "Basics",
+            lessons: [{ title: "Heat", goal: "Cook safely" }],
+          },
+        ],
+      },
+      example_slides: [
+        {
+          slide_id: "s",
+          html: "<p>Heat</p>",
+          narration: "Heat",
+          duration_ms: 1000,
+        },
+      ],
+      clarifying_questions: [
+        {
+          question_id: "level",
+          text: "What have you cooked?",
+          options: ["Nothing", "A little"],
+        },
+      ],
+    }),
+  };
+  render(
+    <CoursePreview
+      revision={{
+        id: "no-clarify",
+        content_hash: "h",
+        brief: { ...emptyBrief(), topic: "Cooking" },
+      }}
+      service={service}
+      onBack={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Review preview cost" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Confirm & preview/ }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Review sample outline" }),
+  );
+  expect(screen.queryByText("What have you cooked?")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Skip all questions" }),
+  ).not.toBeInTheDocument();
+});
 
 it("preserves the accepted quote header through access token refresh", async () => {
   await credentialStore.write({

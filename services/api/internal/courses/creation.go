@@ -205,6 +205,9 @@ func (s *Service) ServeCreationHTTP(w http.ResponseWriter, r *http.Request) {
 		outline.Units = append(outline.Units, unit)
 	}
 	request := &enginev1.GenerateCourseOutlineRequest{Topic: brief.Topic, Learner: profile, Brief: brief.proto(), EditedOutline: outline, OutlineRevision: snapshot.Revision, DraftId: snapshot.DraftID}
+	if !s.opts.OutlineClarifyDisabled && q.AllowsOutlineClarifications() {
+		request.Clarifications = clarificationsProto(snapshot.clarifications)
+	}
 	raw, err := protojson.Marshal(request)
 	if err != nil {
 		outlineError(w, 400)
@@ -394,6 +397,13 @@ func (s *Service) RunCreation(ctx context.Context, id string) error {
 		if s.opts.OutlineEngine == nil {
 			return errors.New("outline engine unavailable")
 		}
+		// Older queued requests may already contain answers without a budgeted confirmation.
+		if len(request.Clarifications) > 0 {
+			quote, quoteErr := pricing.ReadQuote(ctx, s.opts.Pool, owner, quoteID)
+			if s.opts.OutlineClarifyDisabled || quoteErr != nil || !quote.AllowsOutlineClarifications() {
+				request.Clarifications = nil
+			}
+		}
 		if ctx.Err() != nil {
 			return s.failCreation(context.WithoutCancel(ctx), owner, id, quoteID, "queued", "", nil)
 		}
@@ -483,7 +493,7 @@ func (s *Service) RunCreation(ctx context.Context, id string) error {
 		if _, err = tx.Exec(ctx, `INSERT INTO course_enrollments(learner_id,course_id) VALUES($1::uuid,$2::uuid)`, owner, courseID); err != nil {
 			return err
 		}
-		if err = tx.QueryRow(ctx, `UPDATE course_creations SET state='enrolled',course_id=$2::uuid WHERE id=$1::uuid AND state='validated' AND reservation_id=$3::uuid RETURNING id::text`, id, courseID, reservation).Scan(&locked); err != nil {
+		if err = tx.QueryRow(ctx, `UPDATE course_creations SET state='enrolled',course_id=$2::uuid,request=request-'clarifications' WHERE id=$1::uuid AND state='validated' AND reservation_id=$3::uuid RETURNING id::text`, id, courseID, reservation).Scan(&locked); err != nil {
 			return err
 		}
 		return nil
@@ -548,7 +558,7 @@ func (s *Service) failCreation(ctx context.Context, owner, id, quoteID, expected
 	}
 	changed := false
 	transition := func(tx pgx.Tx, _ credits.Reservation) error {
-		tag, err := tx.Exec(ctx, `UPDATE course_creations SET state='failed' WHERE id=$1::uuid AND state=$2 AND ($3::text='' OR reservation_id IS NULL OR reservation_id=NULLIF($3::text,'')::uuid) AND quote_id=$4::uuid`, id, expected, reservation, quoteID)
+		tag, err := tx.Exec(ctx, `UPDATE course_creations SET state='failed',request=request-'clarifications' WHERE id=$1::uuid AND state=$2 AND ($3::text='' OR reservation_id IS NULL OR reservation_id=NULLIF($3::text,'')::uuid) AND quote_id=$4::uuid`, id, expected, reservation, quoteID)
 		if err != nil {
 			return err
 		}

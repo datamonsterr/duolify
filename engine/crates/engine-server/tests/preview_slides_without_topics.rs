@@ -10,7 +10,8 @@ use std::sync::Arc;
 use tokio_stream::wrappers::TcpListenerStream;
 use tonic::transport::Server;
 
-struct SchemaShapedPreview;
+/// The strict-schema preview body; `questions` is the model's `clarifying_questions` (LQ-4).
+struct SchemaShapedPreview(Option<serde_json::Value>);
 #[tonic::async_trait]
 impl LlmProvider for SchemaShapedPreview {
     fn name(&self) -> &'static str {
@@ -18,7 +19,7 @@ impl LlmProvider for SchemaShapedPreview {
     }
     async fn complete(&self, model: &str, input: &str) -> anyhow::Result<Completion> {
         let mut c = engine_core::MockProvider.complete(model, input).await?;
-        c.text = serde_json::json!({
+        let mut body = serde_json::json!({
             "title": "Learn Rust",
             "description": "A short course",
             "units": [{"title": "Basics", "lessons": [{"title": "Variables", "goal": "Bind values"}]}],
@@ -27,8 +28,11 @@ impl LlmProvider for SchemaShapedPreview {
                 "narration": "A variable binds a name to a value.",
                 "duration_ms": 5000
             }]
-        })
-        .to_string();
+        });
+        if let Some(q) = &self.0 {
+            body["clarifying_questions"] = q.clone();
+        }
+        c.text = body.to_string();
         Ok(c)
     }
     async fn stream(&self, _: &str, _: &str) -> anyhow::Result<CompletionStream> {
@@ -36,11 +40,10 @@ impl LlmProvider for SchemaShapedPreview {
     }
 }
 
-#[tokio::test]
-async fn preview_delivers_slides_that_carry_no_topic_ids() {
+async fn preview(questions: Option<serde_json::Value>) -> pb::PreviewCourseResponse {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    let provider = Arc::new(SchemaShapedPreview);
+    let provider = Arc::new(SchemaShapedPreview(questions));
     let service = EngineServiceServer::new(Service {
         router: Arc::new(ProviderRouter::new(provider.clone(), provider).unwrap()),
         speech: Arc::new(engine_core::narration::MockSpeechProvider),
@@ -82,8 +85,47 @@ async fn preview_delivers_slides_that_carry_no_topic_ids() {
         .await
         .unwrap()
         .into_inner();
+    task.abort();
+    response
+}
+
+#[tokio::test]
+async fn preview_delivers_slides_that_carry_no_topic_ids() {
+    let response = preview(None).await;
     assert!(!response.unavailable);
     assert_eq!(response.example_slides.len(), 1);
     assert!(response.example_slides[0].topic_ids.is_empty());
-    task.abort();
+    // A brief that settles the outline carries no questions.
+    assert!(response.clarifying_questions.is_empty());
+}
+
+#[tokio::test]
+async fn preview_delivers_clarifying_questions_and_drops_invalid_ones() {
+    let q = |id: &str| serde_json::json!({"question_id": id, "text": "How much do you know?", "options": ["None", "Some", "A lot"]});
+    let response = preview(Some(serde_json::json!([q("prior"), q("result")]))).await;
+    assert!(!response.unavailable);
+    let ids: Vec<_> = response
+        .clarifying_questions
+        .iter()
+        .map(|q| q.question_id.as_str())
+        .collect();
+    assert_eq!(ids, ["prior", "result"]);
+    assert_eq!(
+        response.clarifying_questions[0].options,
+        ["None", "Some", "A lot"]
+    );
+    assert!(
+        preview(Some(serde_json::json!([])))
+            .await
+            .clarifying_questions
+            .is_empty()
+    );
+    // More than 3 questions are invalid: the preview is still delivered, without questions.
+    let four = serde_json::json!([q("a"), q("b"), q("c"), q("d")]);
+    let dropped = preview(Some(four)).await;
+    assert!(!dropped.unavailable && dropped.sample_outline.is_some());
+    assert!(dropped.clarifying_questions.is_empty());
+    let long = serde_json::json!([{"question_id":"a","text":"Q?","options":["x","y".repeat(121)]}]);
+    let dropped = preview(Some(long)).await;
+    assert!(!dropped.unavailable && dropped.clarifying_questions.is_empty());
 }

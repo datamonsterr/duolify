@@ -135,6 +135,17 @@
 .outline-chat button {
   margin-block: var(--space-2);
 }
+/* Skip reads as a link, apart from the answer buttons. */
+.outline-chat .outline-clarify-skip {
+  display: block;
+  margin-block-start: var(--space-3);
+  padding-inline: 0;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 @media (max-width: 47.999rem) {
   .outline-workspace {
     grid-template-columns: minmax(0, 1fr);

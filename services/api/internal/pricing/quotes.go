@@ -165,6 +165,11 @@ type Quote struct {
 	Expired              bool             `json:"expired"`
 }
 
+// AllowsOutlineClarifications reports whether the issued quote budgeted optional answers.
+func (q Quote) AllowsOutlineClarifications() bool {
+	return q.Action == "outline" && q.Bounds[outlineClarificationBudget] > 0
+}
+
 // WorstRate holds, per token class, the dearest rate among the quoted model and its fallbacks.
 func (q Quote) WorstRate() ModelRate {
 	worst := q.Rate
@@ -293,6 +298,7 @@ func CalculateQuote(c Config, p QuotePolicy, in QuoteInput, now time.Time) (Quot
 	}
 	var operational struct {
 		Job           float64 `json:"generation_usd_per_request"`
+		ProtectedCost float64 `json:"protected_cost_ceiling_usd_per_credit"`
 		Free          float64 `json:"free_learner_usd_per_local_day"`
 		Paid          float64 `json:"paid_learner_usd_per_local_day"`
 		Platform      float64 `json:"platform_usd_per_day"`
@@ -303,6 +309,29 @@ func CalculateQuote(c Config, p QuotePolicy, in QuoteInput, now time.Time) (Quot
 	}
 	if json.Unmarshal(c.Limits, &operational) != nil {
 		return q, errQuote
+	}
+	switch in.Action {
+	case "outline":
+		allowance := outlineClarificationAllowance(p, maxInput, maxOutput, credits, operational.ProtectedCost, operational.Job)
+		delete(q.Bounds, outlineClarificationBudget)
+		if allowance > 0 {
+			q.Bounds["input_tokens"] += allowance
+			q.Bounds[outlineClarificationBudget] = allowance
+		}
+	case "preview":
+		// Preview generates the questions before the learner can review an outline.
+		// Carry the active outline route's allowance as quote metadata so clients can
+		// hide questions when a later outline request cannot carry their answers.
+		var outline struct {
+			InputTokens  int64 `json:"input_tokens"`
+			OutputTokens int64 `json:"output_tokens"`
+		}
+		if outlineAction, ok := c.Actions["outline"]; ok && json.Unmarshal(limits["outline"], &outline) == nil {
+			allowance := outlineClarificationAllowance(p, outline.InputTokens, outline.OutputTokens, int64(outlineAction.Credits), operational.ProtectedCost, operational.Job)
+			if allowance > 0 {
+				q.Bounds[outlineClarificationBudget] = allowance
+			}
+		}
 	}
 	q.Bounds["max_cost_nanos"] = int64(operational.Job * 1e9)
 	q.Bounds["free_day_nanos"] = int64(operational.Free * 1e9)

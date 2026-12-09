@@ -243,6 +243,16 @@ covering the configured route (`LLM_BASE_URL`).
 
 ## Live set (`datamonsterr/duolify-golden`)
 
+LQ-4 (`outline_clarify`, change `lesson-quality-pipeline`) adds five live `course_preview` rows
+(`live-preview-clarify-*`) in revision `00bf216924a8d605d7d23206cb63a7891d240ae5` (HF branch
+`lq4-clarify-5c5a1630`, 246 cases: the first 241 rows are byte-identical to `c27b6e45…`). Three
+vague-depth briefs (Python, personal finance, Spanish; no level or topics) must return at least
+one clarifying question (`clarifying_question_count`, `path_at_least`), two briefs that state
+level, goal and topics must return none (`path_equals` 0); every row also needs `delivered`.
+Offline, `fixtures/golden.sample.jsonl` has three recorded `course-preview-clarify-*` rows (asks,
+none, and a malformed four-question set dropped on the first attempt while the valid preview is
+still delivered without questions).
+
 The 199-case v2 Character revision `922d07b12ee2d7f377df3ed6ae791adb8aa7e16c`
 extends PR #416's 93 unchanged cases with 66 `character_spec` attribute-mapping
 cases and 40 `character_screen` refusal cases. Attribute cases check the

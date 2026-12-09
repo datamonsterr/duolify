@@ -26,6 +26,181 @@ export const ar: Record<MessageId, Message> = {
   "outline.goal_error": "أدخل هدف الدرس.",
   "outline.expand": "توسيع {name}",
   "outline.collapse": "طي {name}",
+  "outline.save": "حفظ المخطط",
+  "outline.confirm": "تأكيد المخطط",
+  "outline.back_preview": "العودة إلى المعاينة",
+  "outline.sample_editor": "محرر المخطط النموذجي",
+  "outline.sample_title": "مخطط نموذجي",
+  "outline.sample_badge": "نموذج · التعديلات اليدوية والتراجع عنها مجانًا",
+  "outline.sample_description":
+    "أعد التحميل لرؤية مخططك المحفوظ وآخر {count} تعديلًا. أكّد لحفظ اختيارك. لا تنشئ هذه الخطوة دورة.",
+  "outline.sample_edit": "تعديل وحدات النموذج ودروسه",
+  "outline.sample_review": "مراجعة المخطط النموذجي",
+  "outline.resume_unsaved": "متابعة المخطط غير المحفوظ",
+  "outline.resume_saved": "متابعة المخطط المحفوظ",
+  "outline.saving": "جارٍ حفظ المخطط…",
+  "outline.saved": "تم حفظ المخطط.",
+  "outline.unsaved": "تغييرات غير محفوظة. احفظ مخططك قبل المغادرة.",
+  "outline.saved_loaded": "تم تحميل المخطط المحفوظ.",
+  "outline.confirmed":
+    "تم تأكيد المخطط. لم تُنشأ أي دورة. يتطلب إنشاء الدورة مراجعة وتأكيدًا منفصلين.",
+  "outline.confirmed_revision":
+    "الإصدار المؤكّد {revision} · عدد الوحدات {count}",
+  "outline.save_validation":
+    "أدخل عنوانًا وهدفًا لكل درس وعنوانًا لكل وحدة قبل الحفظ.",
+  "outline.save_error":
+    "تعذّر الحفظ. تعديلاتك محفوظة. اتصل بالإنترنت وحاول مجددًا.",
+  "outline.edits_kept": "تعديلاتك محفوظة.",
+  "outline.conflict":
+    "حُفظ مخطط أحدث. كلا المخططين محفوظان. اختر أيهما تريد متابعته.",
+  "outline.recover": "استعادة مسودات المخطط",
+  "outline.newer_saved": "المخطط المحفوظ الأحدث",
+  "outline.recovery_copy": "نسخة الاستعادة الخاصة بي",
+  "outline.recovery_revision": "{label} · الإصدار {revision}",
+  "outline.use_newer": "استخدام المخطط المحفوظ الأحدث",
+  "outline.use_recovery": "متابعة نسخة الاستعادة",
+  "outline.recovery_loaded": "تم تحميل المخطط المحدد. المسودة الأخرى محفوظة.",
+  "outline.recovery_error":
+    "تعذّر اختيار هذه المسودة. النسختان محفوظتان. حاول مجددًا.",
+  "outline.chat_title": "محادثة المخطط",
+  "outline.chat_intro":
+    "اطلب اقتراحًا، ثم راجع التغييرات. التطبيق والتجاهل والتراجع مجانيّة.",
+  "outline.chat_request": "اطلب تعديلًا على المخطط",
+  "outline.chat_save_edits": "احفظ تعديلاتك اليدوية قبل طلب تغيير أو تطبيقه.",
+  "outline.chat_stale":
+    "الاقتراح قديم. تعديلاتك اليدوية محفوظة. أعد تحميل المخطط وراجع سعرًا جديدًا.",
+  "outline.chat_reload": "إعادة تحميل المخطط المحفوظ",
+  "outline.chat_quote": {
+    zero: "حتى {count} رصيد · إصدار السعر {version}",
+    one: "حتى {count} رصيد · إصدار السعر {version}",
+    two: "حتى {count} رصيدين · إصدار السعر {version}",
+    few: "حتى {count} أرصدة · إصدار السعر {version}",
+    many: "حتى {count} رصيدًا · إصدار السعر {version}",
+    other: "حتى {count} رصيد · إصدار السعر {version}",
+  },
+  "outline.chat_daily_credits":
+    "يمكن استخدام الأرصدة اليومية المجانية، ثم الأرصدة المشتراة.",
+  "outline.chat_purchased_credits": "تتطلب أرصدة مشتراة.",
+  "outline.chat_free_manual":
+    "يستهلك الاقتراح الذي تم تسليمه أرصدة حتى عند تجاهله. التعديلات اليدوية مجانية.",
+  "outline.chat_expires": "ينتهي {date}",
+  "outline.chat_expired": "انتهى السعر أو تغيّر المخطط. راجع سعرًا جديدًا.",
+  "outline.chat_confirm": {
+    zero: "أكّد واقترح تغييرًا · حتى {count} رصيد",
+    one: "أكّد واقترح تغييرًا · حتى {count} رصيد",
+    two: "أكّد واقترح تغييرًا · حتى {count} رصيدين",
+    few: "أكّد واقترح تغييرًا · حتى {count} أرصدة",
+    many: "أكّد واقترح تغييرًا · حتى {count} رصيدًا",
+    other: "أكّد واقترح تغييرًا · حتى {count} رصيد",
+  },
+  "outline.chat_review_fresh": "راجع تكلفة تغيير جديدة",
+  "outline.chat_review": "راجع تكلفة التغيير",
+  "outline.chat_resume": "استئناف الاقتراح",
+  "outline.chat_preparing": "جارٍ إعداد التغيير… مخططك محفوظ.",
+  "outline.chat_delivery_pending":
+    "التسليم معلّق. استأنف هذا الاقتراح دون إعادة إرساله.",
+  "outline.chat_delivered_note":
+    "استنادًا إلى الإصدار المحفوظ {revision}. لا يتغير المخطط إلا عند التطبيق.",
+  "outline.chat_connection_error": "الاتصال غير متاح. مخططك وطلبك محفوظان.",
+  "outline.chat_error": "{message} مخططك وطلبك محفوظان.",
+  "outline.chat_proposal_failed":
+    "تعذّر اقتراح تغيير. أُعيدت الأرصدة المحجوزة. راجع سعرًا جديدًا وحاول مجددًا.",
+  "outline.chat_open": "فتح محادثة المخطط",
+  "outline.reload_error":
+    "تعذّر تحميل مخططك. تعديلاتك محفوظة؛ حاول التحميل مجددًا.",
+  "outline.create_title": "أنشئ مخطط الدورة",
+  "outline.create_confirmed":
+    "تم تأكيد المخطط. لم تُنشأ أي دورة. يتطلب الإنشاء مراجعة وتأكيدًا منفصلين.",
+  "outline.create_revision_confirmed": {
+    zero: "الإصدار المؤكد {revision}: لا وحدات",
+    one: "الإصدار المؤكد {revision}: وحدة واحدة",
+    two: "الإصدار المؤكد {revision}: وحدتان",
+    few: "الإصدار المؤكد {revision}: {count} وحدات",
+    many: "الإصدار المؤكد {revision}: {count} وحدة",
+    other: "الإصدار المؤكد {revision}: {count} وحدة",
+  },
+  "outline.create_lesson_note":
+    "يسجّلك هذا في الدورة. تُعدّ الدروس عند الوصول إليها.",
+  "outline.create_preparing": "جارٍ إعداد مخططك… تعديلاتك محفوظة.",
+  "outline.create_ready": "الدورة جاهزة. جارٍ فتح مسارك…",
+  "outline.create_saving": "جارٍ حفظ مخططك…",
+  "outline.create_failed": "تعذّر إنشاء الدورة",
+  "outline.create_released":
+    "أُعيد {count} من الأرصدة المحجوزة. تعديلاتك محفوظة.",
+  "outline.create_retry": "حاول مجددًا",
+  "outline.create_reserve": "احجز حتى {count} رصيدًا",
+  "outline.create_content":
+    "محتوى حتى {count}؛ صوت {audio}. تشمل الدروس اللاحقة السرد الصوتي.",
+  "outline.create_terms":
+    "أرصدة تسجيل الحضور ← المشتراة/الاشتراك {count}؛ لا تُحجز إلا بعد الإنشاء. الشروط الأصلية {version}.",
+  "outline.create_balance": "الرصيد المؤهل {balance}",
+  "outline.create_balance_unavailable": "غير متاح",
+  "outline.create_expires": "ينتهي {date}",
+  "outline.create_expired": "انتهت صلاحية السعر. راجع تكلفة إنشاء جديدة.",
+  "outline.create_insufficient": "لا توجد أرصدة مؤهلة كافية. تعديلاتك محفوظة.",
+  "outline.create_confirm_button": {
+    zero: "أنشئ المخطط · حتى {count} رصيد",
+    one: "أنشئ المخطط · حتى {count} رصيد",
+    two: "أنشئ المخطط · حتى {count} رصيدين",
+    few: "أنشئ المخطط · حتى {count} أرصدة",
+    many: "أنشئ المخطط · حتى {count} رصيدًا",
+    other: "أنشئ المخطط · حتى {count} رصيد",
+  },
+  "courses.cancel_draft": "ألغِ واحتفظ بالمسودة",
+  "courses.creation_steps": "خطوات الإنشاء",
+  "courses.step_brief": "الموجز",
+  "courses.step_preview": "المعاينة",
+  "courses.step_outline": "المخطط",
+  "courses.step_create": "الإنشاء",
+  "outline.create_review": "راجع تكلفة الإنشاء",
+  "outline.create_resume": "استئناف الحالة",
+  "outline.create_credits": "احصل على أرصدة — تعديلاتك محفوظة",
+  "outline.create_unavailable":
+    "تعذّر الإنشاء الآن. تعديلاتك محفوظة. استأنف الحالة وحاول مجددًا.",
+  "outline.create_status_unavailable":
+    "تعذّر جلب الحالة. تعديلاتك محفوظة. اتصل بالإنترنت ثم استأنف.",
+  "outline.create_connection_lost":
+    "انقطع الاتصال. تعديلاتك محفوظة. استأنف الحالة للاتصال بهذه المهمة مجددًا.",
+  "outline.create_cost_unavailable":
+    "التكلفة غير متاحة. تعديلاتك محفوظة؛ اتصل بالإنترنت وحاول مجددًا.",
+  "outline.create_back": "العودة إلى المخطط",
+  "outline.create_balance_after":
+    " → {balance}. تُعاد الأرصدة المتبقية بعد المهمة.",
+  "outline.create_default_failure": "تعديلاتك محفوظة.",
+  "preview.quote_unavailable":
+    "السعر غير متاح. موجزك محفوظ؛ اتصل بالإنترنت وحاول مجددًا.",
+  "preview.preparing": "جارٍ إعداد المعاينة… موجزك محفوظ.",
+  "preview.invalid": "المعاينة غير صالحة. موجزك محفوظ.",
+  "preview.unavailable":
+    "المعاينة غير متاحة. موجزك محفوظ؛ راجع سعرًا جديدًا وحاول مجددًا.",
+  "preview.ready": "هل أنت مستعد لمعاينة الدورة؟",
+  "preview.quote_terms": "حتى {count} رصيدًا · الشروط الأصلية {version}",
+  "preview.purchased_required":
+    "تتطلب المعاينة أرصدة مشتراة. لا يمكن استخدام الأرصدة اليومية المجانية للمعاينة.",
+  "preview.brief_saved":
+    "يبقى موجزك محفوظًا. لا تنشئ المعاينة دورة ولا تسجّلك فيها.",
+  "preview.expires": "ينتهي {date}",
+  "preview.expired": "انتهت صلاحية السعر. راجع سعرًا جديدًا قبل المتابعة.",
+  "preview.confirm": "أكّد وأنشئ المعاينة · {count}",
+  "preview.renew": "جدّد سعر المعاينة",
+  "preview.review_cost": "راجع تكلفة المعاينة",
+  "preview.credits": "احصل على أرصدة — موجزك محفوظ",
+  "preview.back_brief": "العودة إلى الموجز",
+  "preview.personalized": "معاينة مخصصة",
+  "preview.sample_badge": "نموذج · لم تُنشأ أي دورة",
+  "preview.course_title": "معاينة الدورة",
+  "preview.sample_description":
+    "توضح هذه النماذج طريقة التعلّم. يُعدّ محتوى الدروس درسًا تلو الآخر.",
+  "preview.sample_frame": "نموذج المعاينة {index}",
+  "preview.sample_progress": "النموذج {index} من {count} ·",
+  "preview.sample_playback":
+    "يبدأ النموذج متوقفًا. إذا تعذّر تشغيله، يمكنك قراءة النص أعلاه.",
+  "preview.sample_play": "تشغيل النموذج",
+  "preview.sample_pause": "إيقاف النموذج مؤقتًا",
+  "preview.sample_previous": "النموذج السابق",
+  "preview.sample_next": "النموذج التالي",
+  "preview.regenerate_cost": "إعادة إنشاء المعاينة · راجع التكلفة الجديدة",
+  "preview.discard": "تجاهل المعاينة",
   "player.more_controls": "المزيد من عناصر التحكم",
   "settings.sec_look": "المظهر واللغة",
   "settings.sec_audio": "الدروس والصوت",
@@ -576,4 +751,16 @@ export const ar: Record<MessageId, Message> = {
   "lt.review_label": "مراجعة",
   "lt.review_note": "من درس سابق. لا تُحتسب ضمن النجاح.",
   "lt.review_no_effect": "لا تأثير على النجاح.",
+  "outline.clarify.title": "بضعة أسئلة سريعة",
+  "outline.clarify.help": "اضغط على إجابة. لا يتغير مخططك إلا عند تطبيقه.",
+  "outline.clarify.skip": "تخطَّ كل الأسئلة",
+  "outline.clarify.badge": {
+    zero: "{count} أسئلة",
+    one: "سؤال واحد",
+    two: "سؤالان",
+    few: "{count} أسئلة",
+    many: "{count} سؤالًا",
+    other: "{count} سؤال",
+  },
+  "outline.clarify.error": "تعذّر حفظ إجابتك. مخططك محفوظ؛ حاول مرة أخرى.",
 };

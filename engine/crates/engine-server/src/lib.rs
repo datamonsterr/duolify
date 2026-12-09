@@ -445,6 +445,26 @@ fn outline(c: &Completion) -> Result<pb::CourseOutline, Status> {
             .collect(),
     })
 }
+/// The preview's clarifying questions (LQ-4). Invalid questions are dropped whole: they are an
+/// optional extra and never make a paid preview unavailable.
+fn clarifying_questions(c: &Completion) -> Vec<pb::ClarifyingQuestion> {
+    content(c)
+        .ok()
+        .map(|v| engine_core::courses::valid_clarifying_questions(&v["clarifying_questions"]))
+        .into_iter()
+        .flatten()
+        .map(|q| pb::ClarifyingQuestion {
+            question_id: q["question_id"].as_str().unwrap_or_default().into(),
+            text: q["text"].as_str().unwrap_or_default().into(),
+            options: q["options"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|o| o.as_str().map(str::to_owned))
+                .collect(),
+        })
+        .collect()
+}
 /// `require_topics`: lesson Slides must teach a Topic; Course preview samples are standalone
 /// examples (the `course_preview` schema has no `topic_ids`).
 fn slides(c: &Completion, require_topics: bool) -> Result<Vec<pb::Slide>, Status> {
@@ -1574,10 +1594,17 @@ impl EngineService for Service {
         let attempts = tagged_usage(&outcome.attempts, plan.mode, plan.skills);
         let (sample_outline, example_slides) =
             parsed.map(|(o, s)| (Some(o), s)).unwrap_or_default();
+        let unavailable = sample_outline.is_none();
         Ok(Response::new(pb::PreviewCourseResponse {
-            unavailable: sample_outline.is_none(),
+            unavailable,
             sample_outline,
             example_slides,
+            clarifying_questions: outcome
+                .completion
+                .as_ref()
+                .filter(|_| !unavailable)
+                .map(clarifying_questions)
+                .unwrap_or_default(),
             usage: outcome.completion.as_ref().and_then(usage),
             attempts,
         }))

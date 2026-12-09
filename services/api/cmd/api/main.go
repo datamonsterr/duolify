@@ -408,7 +408,7 @@ func run(ctx context.Context, args []string) (result error) {
 	quotesService.SetEnvironment(os.Getenv("DUOLIFY_ENV"))
 	quotesService.SetOwnerID(os.Getenv("PRICING_OWNER_ID"))
 
-	courseService := courses.New(courses.Options{Pool: db.Pool, Objects: player.NewS3(os.Getenv), Engine: backend, ProposalEngine: backend, OutlineEngine: backend, Financial: creditService, Pricing: runtimePricing, Events: events, Environment: os.Getenv("DUOLIFY_ENV"), LiveApproved: os.Getenv("COURSE_BRIEF_CHAT_LIVE_APPROVED") == "true", LessonLengthDisabled: !cfg.LessonLengthEnabled})
+	courseService := courses.New(courses.Options{Pool: db.Pool, Objects: player.NewS3(os.Getenv), Engine: backend, ProposalEngine: backend, OutlineEngine: backend, Financial: creditService, Pricing: runtimePricing, Events: events, Environment: os.Getenv("DUOLIFY_ENV"), LiveApproved: os.Getenv("COURSE_BRIEF_CHAT_LIVE_APPROVED") == "true", LessonLengthDisabled: !cfg.LessonLengthEnabled, OutlineClarifyDisabled: !cfg.OutlineClarifyEnabled})
 	// Publishing needs an 18+ account (ADR 0012); no age data exists yet, so it fails closed.
 	lessonObjects := player.NewS3(os.Getenv)
 	sharingService := sharing.NewService(db.Pool, events, sharing.ConfigFromEnv(os.Getenv)).WithObjects(lessonObjects, os.Getenv("LESSON_ASSET_ORIGIN")).

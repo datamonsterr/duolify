@@ -1,4 +1,35 @@
 use super::*;
+
+#[tokio::test]
+async fn mock_preview_returns_questions_for_vague_briefs_only() {
+    let mut brief = Brief {
+        topic: "Python programming".into(),
+        ..Brief::default()
+    };
+    for (goal, include_topics, expected) in [
+        ("", "", 1),
+        ("Write a command-line tool", "", 0),
+        ("", "Loops, CSV files", 0),
+    ] {
+        brief.goal = goal.into();
+        brief.include_topics = include_topics.into();
+        let data = preview_prompt(&brief, serde_json::json!({}));
+        let result = <crate::MockProvider as crate::LlmProvider>::complete(
+            &crate::MockProvider,
+            "preview",
+            &data,
+        )
+        .await
+        .unwrap();
+        assert!(validate_preview(&result.text));
+        let result: serde_json::Value = serde_json::from_str(&result.text).unwrap();
+        assert_eq!(
+            result["clarifying_questions"].as_array().unwrap().len(),
+            expected
+        );
+    }
+}
+
 #[test]
 fn mapping_fidelity_and_follow_up_bound() {
     let b = Brief {
@@ -182,6 +213,83 @@ fn preview_slides_follow_the_structured_output_schema_without_topic_ids() {
     let sample = serde_json::json!({"title":"Sample","description":"d","units":[{"title":"Unit","lessons":[{"title":"Lesson","goal":"Learn"}]}],
         "slides":[{"html":"<div id=\"root\">Example</div>","narration":"Example","duration_ms":5000}]});
     assert_eq!(super::check_preview(&sample.to_string()), Ok(()));
+}
+
+fn preview_with(questions: serde_json::Value) -> String {
+    serde_json::json!({"title":"Sample","description":"d","units":[{"title":"Unit","lessons":[{"title":"Lesson","goal":"Learn"}]}],
+        "slides":[{"html":"<div id=\"root\">Example</div>","narration":"Example","duration_ms":5000}],
+        "clarifying_questions": questions})
+    .to_string()
+}
+
+#[test]
+fn preview_schema_requires_clarifying_questions_capped_at_three_with_four_options() {
+    let schema = &crate::structured::response_format("preview").unwrap()["json_schema"]["schema"];
+    assert_eq!(schema["additionalProperties"], false);
+    assert!(
+        schema["required"]
+            .as_array()
+            .unwrap()
+            .contains(&serde_json::json!("clarifying_questions"))
+    );
+    let q = &schema["properties"]["clarifying_questions"];
+    assert_eq!(q["type"], "array");
+    let item = &q["items"];
+    assert_eq!(item["additionalProperties"], false);
+    for field in ["question_id", "text", "options"] {
+        assert!(
+            item["required"]
+                .as_array()
+                .unwrap()
+                .contains(&serde_json::json!(field))
+        );
+    }
+    assert_eq!(item["properties"]["options"]["type"], "array");
+}
+
+#[test]
+fn preview_clarifying_questions_are_optional_and_bounded() {
+    // Omitted or empty when the brief settles the outline.
+    let none = serde_json::json!({"title":"Sample","description":"d","units":[{"title":"Unit","lessons":[{"title":"Lesson","goal":"Learn"}]}],
+        "slides":[{"html":"<div id=\"root\">Example</div>","narration":"Example","duration_ms":5000}]});
+    assert_eq!(super::check_preview(&none.to_string()), Ok(()));
+    assert_eq!(
+        super::check_preview(&preview_with(serde_json::json!([]))),
+        Ok(())
+    );
+    let q = |id: &str, n: usize| {
+        serde_json::json!({"question_id": id, "text": "How much do you know?",
+            "options": (0..n).map(|i| format!("option {i}")).collect::<Vec<_>>()})
+    };
+    let three = serde_json::json!([q("a", 2), q("b", 4), q("c", 3)]);
+    assert_eq!(super::check_preview(&preview_with(three)), Ok(()));
+    // Optional field: invalid questions never fail the preview, they are dropped whole.
+    let four = serde_json::json!([q("a", 2), q("b", 2), q("c", 2), q("d", 2)]);
+    let long_option =
+        serde_json::json!([{"question_id":"a","text":"Q?","options":["x","y".repeat(121)]}]);
+    let long_id = "a".repeat(41);
+    let invalid = [
+        four,
+        serde_json::json!([q("a", 5)]),
+        serde_json::json!([q("a", 1)]),
+        serde_json::json!([q("a", 2), q("a", 2)]),
+        serde_json::json!([q("topic/level", 2)]),
+        serde_json::json!([q("période", 2)]),
+        serde_json::json!([q(&long_id, 2)]),
+        serde_json::json!([{"question_id":"a","text":" ","options":["x","y"]}]),
+        serde_json::json!([{"question_id":"a","text":"Q?","options":["x",""]}]),
+        long_option,
+        serde_json::json!("ask me"),
+    ];
+    for bad in invalid {
+        assert_eq!(super::check_preview(&preview_with(bad.clone())), Ok(()));
+        assert!(super::valid_clarifying_questions(&bad).is_empty(), "{bad}");
+    }
+    let good = serde_json::json!([q("a", 2), q("b", 4)]);
+    assert_eq!(super::valid_clarifying_questions(&good).len(), 2);
+    let maximum_id = serde_json::json!([q(&format!("{}_-", "a".repeat(38)), 2)]);
+    assert_eq!(super::valid_clarifying_questions(&maximum_id).len(), 1);
+    assert!(super::valid_clarifying_questions(&serde_json::Value::Null).is_empty());
 }
 
 struct PreviewFixture(bool);
@@ -605,4 +713,16 @@ async fn course_plan_rejection_uses_bounded_fallback() {
     assert_eq!(outcome_terminal.attempts.len(), 2);
     assert!(!outcome_terminal.attempts[0].delivered);
     assert!(!outcome_terminal.attempts[1].delivered);
+}
+#[test]
+fn mock_preview_respects_settled_free_text() {
+    for topic in [
+        "beginner home cooks, knife skills, safe meal prep, weeknight dinners, four-week plan, 10-minute practical lessons, simple ingredients",
+        "novice adult learners, API design and testing, six-week course, 20-minute weekly lessons",
+    ] {
+        let brief = serde_json::json!({"topic": topic});
+        let preview: serde_json::Value =
+            serde_json::from_str(&super::mock_preview(&brief)).unwrap();
+        assert_eq!(preview["clarifying_questions"], serde_json::json!([]));
+    }
 }

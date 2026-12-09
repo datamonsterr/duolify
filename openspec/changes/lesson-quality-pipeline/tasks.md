@@ -30,11 +30,11 @@ Each group is one ticket and one PR. TDD order inside each: e2e, integration, un
 
 ## 4. Outline clarifying questions (engine, proto, api, client; ticket LQ-4, after PR #427)
 
-- [ ] 4.1 E2E: a vague-depth brief gives a preview with questions; answering one shows a quoted outline proposal; accept changes the outline; skip-all still creates the Course.
-- [ ] 4.2 Skill `outline_clarify` in `engine/config/skills/course_preview.toml` (at most 150 tokens, one example, rule-routed default-on). The preview core and schema add `clarifying_questions` (0 to 3, 4 options max).
-- [ ] 4.3 Proto `clarifying_questions` on the preview response; API stores answers on the outline draft (30 days idle, erasure cascade) and sends them as `clarifications` (2.3).
-- [ ] 4.4 Client: questions in the outline review chat with quick replies and Skip; an answer calls the existing outline-chat proposal path.
-- [ ] 4.5 Analytics `outline_clarify_shown`, `outline_clarify_answered`.
+- [x] 4.1 E2E: a vague-depth brief gives a preview with questions; answering one shows a quoted outline proposal; accept changes the outline; skip-all still creates the Course.
+- [x] 4.2 Skill `outline_clarify` in `engine/config/skills/course_preview.toml` (at most 150 tokens, one example, rule-routed default-on). The preview core and schema add `clarifying_questions` (0 to 3, 4 options max).
+- [x] 4.3 Proto `clarifying_questions` on the preview response; API stores answers on the outline draft until the brief expires 30 days after creation, cascades erasure, and sends answers matching confirmed questions as `clarifications` (2.3).
+- [x] 4.4 Client: questions in the outline review chat with quick replies and Skip; an answer calls the existing outline-chat proposal path.
+- [x] 4.5 Analytics `outline_clarify_shown`, `outline_clarify_answered`.
 
 ## 5. Review questions (api, client; ticket LQ-5)
 

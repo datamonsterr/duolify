@@ -1,12 +1,13 @@
 # Prompt skills for course_preview (ADR 0025, group 3b). All rule-routed from the brief (no model
 # call, no router cost). `prompt_mode` was flipped to "routed" on 2026-11-25 after the live A/B
-# (docs/prompt-routing-rollout.md); set it back to "monolithic" to roll back.
+# (docs/prompt-routing-rollout.md); set it back to "monolithic" to roll back. `outline_clarify` is on
+# for every preview (LQ-4): it only decides when the model asks clarifying questions.
 task = "course_preview"
 prompt_mode = "routed"
 
 [routing]
-max_skills = 3
-budget_tokens = 360
+max_skills = 4
+budget_tokens = 500
 
 [[skill]]
 id = "depth_and_scope"
@@ -47,3 +48,13 @@ order = 13
 tokens = 84
 default = false
 body = """Skill language_course: teach through short phrases the learner can say. Units move from greetings and survival phrases to everyday situations; each lesson goal is a situation (order food, ask the way). A slide shows the phrase, its meaning in the learner's language and a pronunciation hint. Example: <p>Bonjour = Hello (bon-ZHOOR)</p>"""
+
+[[skill]]
+id = "outline_clarify"
+description = "Every preview: ask 0 to 3 clarifying questions only when the brief leaves the outline open."
+tasks = ["course_preview"]
+version = 1
+order = 14
+tokens = 137
+default = true
+body = """Skill outline_clarify: ask 1 to 3 clarifying_questions when the brief states no level and no included topics, or leaves open the end result, prior knowledge of a prerequisite or depth on an ambiguous topic. Each has a question_id, a short text and 2 to 4 short options a learner can tap. Return [] when the brief gives level, goal and topics, and never ask what the brief or profile answers. Example: topic Python, no level -> [{"question_id":"prior","text":"How much programming do you know?","options":["None","Some basics","I already code"]}]"""

@@ -86,6 +86,13 @@ func TestAnonymizerRemovesSeededPIIAndRegistryClassifiesEveryTextColumn(t *testi
 		return p.QueryRow(ctx, "SELECT count(*) FROM learners WHERE display_name LIKE 'Synthetic Learner%'").Scan(&before)
 	}
 	options.Inspect = func(ctx context.Context, p *pgxpool.Pool) error {
+		var privateClarifications int
+		if err := p.QueryRow(ctx, `SELECT count(*) FROM outline_drafts WHERE clarifications <> '[]'::jsonb`).Scan(&privateClarifications); err != nil {
+			return err
+		}
+		if privateClarifications != 0 {
+			return errors.New("anonymized restore retained outline clarifications")
+		}
 		var privateTeachBack int
 		if err := p.QueryRow(ctx, `SELECT count(*) FROM lesson_teach_backs
 WHERE messages <> '[]'::jsonb OR response ? 'followUp'`).Scan(&privateTeachBack); err != nil {

@@ -461,10 +461,11 @@ SELECT gen_random_uuid(),'a1111111-1111-4111-8111-111111111111',encode(sha256(co
 		"INSERT INTO credit_timezones (learner_id,time_zone,effective_at) VALUES ('a1111111-1111-4111-8111-111111111111','Asia/Ho_Chi_Minh',now())",
 		`INSERT INTO course_brief_revisions(learner_id,brief,content_hash) VALUES ('a1111111-1111-4111-8111-111111111111','{"topic":"Synthetic sky","include_topics":"Moon","skip_topics":"History","maths":"Light maths"}',repeat('b',64))`,
 		`INSERT INTO course_brief_revisions(learner_id,brief,content_hash,expires_at) VALUES ('a1111111-1111-4111-8111-111111111111','{"topic":"Expired synthetic sky"}',repeat('e',64),now()-interval '1 second')`,
-		fmt.Sprintf(`INSERT INTO outline_drafts(id,learner_id,brief_revision,revision,outline,history,confirmed)
+		fmt.Sprintf(`INSERT INTO outline_drafts(id,learner_id,brief_revision,revision,outline,history,confirmed,clarifications)
  SELECT 'c7222222-2222-4222-8222-222222222222',learner_id,id,3,'[{"id":"fixture-unit","title":"Moon","lessons":[{"id":"fixture-lesson","title":"Phases","goal":"Recognize phases"}]}]',
  '[{"value":[{"id":"fixture-unit","title":"Before edit","lessons":[{"id":"fixture-lesson","title":"Phases","goal":"Recognize phases"}]}],"focusId":"fixture-unit"}]',
- '{"draft_id":"c7222222-2222-4222-8222-222222222222","revision":3,"content_hash":"%s","outline":[{"id":"fixture-unit","title":"Moon","lessons":[{"id":"fixture-lesson","title":"Phases","goal":"Recognize phases"}]}]}'
+ '{"draft_id":"c7222222-2222-4222-8222-222222222222","revision":3,"content_hash":"%s","outline":[{"id":"fixture-unit","title":"Moon","lessons":[{"id":"fixture-lesson","title":"Phases","goal":"Recognize phases"}]}]}',
+ '[{"question_id":"backup-clarify","question":"Private synthetic question","answer":"Private synthetic answer"}]'::jsonb
  FROM course_brief_revisions WHERE expires_at>now()`, outline.Hash()),
 		"INSERT INTO learner_profiles (learner_id,locale,time_zone,analytics_opt_out) VALUES ('a1111111-1111-4111-8111-111111111111','vi-VN','Asia/Ho_Chi_Minh',true)",
 		"UPDATE learner_profiles SET goal='Explain the sky',topic='Astronomy',background='School physics',level='beginner',daily_minutes=10,daily_xp=20,reminder_enabled=false,reminder_time='09:30',setup_completed=true,appearance='dark',motion='reduce',narration=false,narration_voice='fixture-warm',narration_speed=1.25,captions=false,text_size=1.2,ui_sounds=true,haptics='off', fullscreen_on_rotate=false, autoplay=false, auto_send_after_dictation=false, single_key_shortcuts=false, mascot='{\"mode\":\"default\",\"palette\":{\"body\":\"#2F8FE8\",\"bodyEdge\":\"#2271BD\",\"trim\":\"#1A5490\",\"visor\":\"#0E2606\",\"eye\":\"#DDF1FF\",\"accent\":\"#FFC233\"},\"accessories\":[\"bowtie\"],\"companion_visible\":false}' WHERE learner_id='a1111111-1111-4111-8111-111111111111'",
@@ -1338,6 +1339,10 @@ func (f *Fixture) AssertRestored(t *testing.T, restored *store.Store) {
 	confirmed, err := courses.New(courses.Options{Pool: restored.Pool}).ResolveConfirmed(t.Context(), "a1111111-1111-4111-8111-111111111111", "c7222222-2222-4222-8222-222222222222", 3)
 	if err != nil || confirmed.Outline.Hash() != confirmed.ContentHash || confirmed.Outline[0].Lessons[0].ID != "fixture-lesson" {
 		t.Fatalf("restored confirmed outline unavailable: %+v %v", confirmed, err)
+	}
+	var clarificationRoundTrip bool
+	if err := restored.Pool.QueryRow(t.Context(), `SELECT clarifications @> '[{"question_id":"backup-clarify","question":"Private synthetic question","answer":"Private synthetic answer"}]'::jsonb FROM outline_drafts WHERE id='c7222222-2222-4222-8222-222222222222'`).Scan(&clarificationRoundTrip); err != nil || !clarificationRoundTrip {
+		t.Fatalf("restored outline clarification changed: %v %v", clarificationRoundTrip, err)
 	}
 	if err := paidService.ConfigurePayments(credits.PaymentOptions{Mode: "test", Provider: f.paymentFixture, WebhookSecret: creditstest.WebhookSecret}); err != nil {
 		t.Fatal(err)

@@ -497,12 +497,22 @@ message PreviewCourseRequest {
   string brief_hash = 6;
 }
 
+// ClarifyingQuestion asks the Learner one thing the confirmed brief leaves open (LQ-4).
+message ClarifyingQuestion {
+  string question_id = 1;
+  string text = 2;
+  // Quick replies, 2 to 4.
+  repeated string options = 3;
+}
+
 message PreviewCourseResponse {
   CourseOutline sample_outline = 1;
   repeated Slide example_slides = 2;
   Usage usage = 3;
   repeated Usage attempts = 4;
   bool unavailable = 5;
+  // 0 to 3 questions; empty when the brief settles the outline.
+  repeated ClarifyingQuestion clarifying_questions = 6;
 }
 
 // Clarification is untrusted learner data for planning an already confirmed outline.

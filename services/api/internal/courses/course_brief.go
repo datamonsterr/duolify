@@ -86,6 +86,8 @@ type Options struct {
 	LiveApproved bool
 	// LessonLengthDisabled makes newly created Courses use the legacy medium length.
 	LessonLengthDisabled bool
+	// OutlineClarifyDisabled is the OUTLINE_CLARIFY_ENABLED=false kill switch; the zero value keeps it on.
+	OutlineClarifyDisabled bool
 }
 
 // Service owns request-local clarification and immutable revisions.

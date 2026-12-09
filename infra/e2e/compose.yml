@@ -7,9 +7,20 @@
 # Sign-in codes are read from the API's DUOLIFY_ENV=development log (LogMailer), so no
 # mail sink container is needed.
 services:
+  proxy:
+    build:
+      args:
+        VITE_POSTHOG_KEY: phc_duolify_e2e
+        VITE_POSTHOG_HOST: /__e2e/analytics
+    volumes:
+      - ../e2e/analytics.caddy:/etc/caddy/site.d/analytics.caddy:ro
   api:
     environment:
       LESSON_TEST_TRACER_ENABLED: ${E2E_LESSON_TEST_TRACER_ENABLED:-true}
+      # Exercise the real SDK and learner consent with a fake key and local receiver.
+      ANALYTICS_OPT_OUT: "false"
+      POSTHOG_API_KEY: phc_duolify_e2e
+      POSTHOG_HOST: http://analytics:8080
       AUTH_CODE_REQUESTS_PER_IP_PER_HOUR: "100000"
       AUTH_CODE_REQUESTS_PER_EMAIL_PER_HOUR: "100000"
       AUTH_CODE_DELIVERIES_PER_EMAIL_PER_HOUR: "100000"
@@ -17,3 +28,9 @@ services:
   worker:
     environment:
       LESSON_TEST_TRACER_ENABLED: ${E2E_LESSON_TEST_TRACER_ENABLED:-true}
+  analytics:
+    image: node:24-bookworm-slim
+    command: [node, /analytics.mjs]
+    volumes:
+      - ../e2e/analytics.mjs:/analytics.mjs:ro
+    networks: [default, edge]

@@ -58,12 +58,12 @@ The source list came from a research pass that did not open the primary papers, 
 
 - `lesson_plans`: jsonb column on Lesson stubs, written once by the planner, immutable. Course data: backups, export and erasure as today.
 - `courses.lesson_length` enum, default `medium`.
-- Draft `clarifications`: up to 3 `{question_id, answer}` on the outline draft. Same retention as the draft (30 days idle).
+- Draft `clarifications`: up to 3 `{question_id, question, answer}` values on the outline draft. They expire with the brief 30 days after creation, are included in recovery copies and are cleared from a `course_creations.request` when creation reaches `enrolled` or `failed`.
 - Test sessions record review questions with `kind = review`.
 
 ## 4. Analytics (PostHog, ids and enums only)
 
-- `outline_clarify_shown` {question_count}, `outline_clarify_answered` {question_id, skipped}
+- `outline_clarify_shown` {question_count}, `outline_clarify_answered` {skipped}
 - `lesson_length_changed` {course_id, from, to}
 - `lesson_estimate_shown` {course_id, lesson_length, credits, surface}
 - `review_question_answered` {lesson_id, source_lesson_id, correct}
