@@ -18,6 +18,7 @@ export function LearnerContextEditor({
   setup = false,
   initialAnswers = {},
   initialStep,
+  fieldPrefix = "context",
   onCommit,
   onExport,
 }: {
@@ -25,6 +26,7 @@ export function LearnerContextEditor({
   setup?: boolean;
   initialAnswers?: Partial<ContextFields>;
   initialStep?: "intro" | "form" | "summary";
+  fieldPrefix?: string;
   onCommit: (
     action: "save" | "skip",
     fields: Partial<ContextFields>,
@@ -63,7 +65,9 @@ export function LearnerContextEditor({
     setErrors(invalid);
     if (Object.keys(invalid).length) {
       setError("Check the highlighted fields.");
-      document.getElementById(`context-${Object.keys(invalid)[0]}`)?.focus();
+      document
+        .getElementById(`${fieldPrefix}-${Object.keys(invalid)[0]}`)
+        ?.focus();
       return;
     }
     setPending(true);
@@ -176,7 +180,7 @@ export function LearnerContextEditor({
         >
           <div className="context-form-grid">
             {contextFields.map((field) => {
-              const id = `context-${field.id}`;
+              const id = `${fieldPrefix}-${field.id}`;
               const value = draft[field.id];
               const props = {
                 id,

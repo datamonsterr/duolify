@@ -69,6 +69,8 @@ it("describes each friend action with that pair's status and keeps missing data 
           person("Sam"),
         ],
       };
+    if (path.startsWith("/v1/me/guided-drafts"))
+      throw Object.assign(new Error("No saved draft"), { status: 404 });
     if (path === "/v1/social/friend-requests")
       return { incoming: [], outgoing: [] };
     return {};

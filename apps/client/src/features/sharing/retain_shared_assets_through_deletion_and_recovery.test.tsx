@@ -156,7 +156,7 @@ describe("share panel unpublish entry", () => {
   it("offers Unpublish course only while the course is shared", async () => {
     request.mockResolvedValueOnce({ visibility: "private", active: false });
     panel();
-    await screen.findByRole("radio", { name: "Private" });
+    await screen.findByRole("radio", { name: "Only me" });
     expect(
       screen.queryByRole("button", { name: "Unpublish course" }),
     ).toBeNull();
@@ -181,7 +181,7 @@ describe("share panel unpublish entry", () => {
       ).getByRole("button", { name: "Unpublish" }),
     );
     expect(await screen.findByText("Unpublished")).toBeVisible();
-    expect(screen.getByRole("radio", { name: "Private" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Only me" })).toBeChecked();
     expect(request).toHaveBeenCalledWith(
       "/v1/courses/c1/unpublish",
       "POST",

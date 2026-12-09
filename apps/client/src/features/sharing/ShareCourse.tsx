@@ -1,13 +1,5 @@
 import { closeOnEscape } from "../hotkeys/escape";
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   linkFailure,
   linkMessages,
@@ -24,16 +16,31 @@ import "./sharing.css";
 import { drafts } from "./drafts";
 import { CharacterExportConfirmation } from "../characters/CharacterExportConfirmation";
 import { BirthDatePrompt, publisherAgeError } from "./BirthDatePrompt";
-import { guidedEnabled } from "../guided-chat/flags";
 import { CloseButton } from "../design/sheet/CloseButton";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import { FooterSlot, FooterSlotProvider } from "../design/sheet/FooterSlot";
 import { Button } from "../design/Button";
 import { useUiPreferences } from "../design/localization/Preferences";
 
-const GuidedShare = lazy(() =>
-  import("./GuidedShare").then((m) => ({ default: m.GuidedShare })),
-);
+/** Owner entry point on the course view. */
+export function ShareCourse({ courseId }: { courseId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="duo-button secondary"
+        data-testid="share-course"
+        onClick={() => setOpen(true)}
+      >
+        Share course
+      </button>
+      {open && (
+        <ShareCoursePanel courseId={courseId} onClose={() => setOpen(false)} />
+      )}
+    </>
+  );
+}
 
 type Busy = "checking" | "revoking" | "rotating" | null;
 type Notice =
@@ -53,10 +60,9 @@ export function ShareCoursePanel({
   const { t } = useUiPreferences();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [state, setState] = useState<LinkState | null>(null);
+  const [selection, setSelection] = useState<"private" | "link" | null>(null);
   const [link, setLink] = useState<LinkCreated | null>(null);
-  const [version, setVersion] = useState<{ n: number; lessons: number } | null>(
-    null,
-  );
+  const [lessonCount, setLessonCount] = useState<number | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [failure, setFailure] = useState<LinkFailure | "adult" | null>(null);
@@ -89,11 +95,7 @@ export function ShareCoursePanel({
       .then((value) => {
         if (!active) return;
         setState(value);
-        if (value.active)
-          setVersion({
-            n: value.version ?? 0,
-            lessons: value.lesson_count ?? 0,
-          });
+        if (value.active) setLessonCount(value.lesson_count ?? null);
       })
       .catch((error: unknown) => active && setFailure(linkFailure(error)))
       .finally(() => active && setLoading(false));
@@ -121,27 +123,22 @@ export function ShareCoursePanel({
     };
   }, []);
 
-  /** Resolves false when the change did not go through, so a chat can keep its answers. */
-  async function run(
-    work: Busy,
-    task: () => Promise<boolean | void>,
-  ): Promise<boolean> {
+  async function run(work: Busy, task: () => Promise<void>) {
     setBusy(work);
     setFailure(null);
     setNotice(null);
     try {
-      return (await task()) !== false;
+      await task();
     } catch (error) {
       if (publisherAgeError(error) === "birth_date_required") {
         setResumeAfterAge(() => () => void run(work, task));
-        return true;
+        return;
       }
       if (publisherAgeError(error) === "adult_required") {
         setFailure("adult");
       } else {
         setFailure(linkFailure(error));
       }
-      return false;
     } finally {
       setBusy(null);
     }
@@ -160,6 +157,8 @@ export function ShareCoursePanel({
       }
       const result = await links.publish(courseId, confirmed);
       if (result.kind === "blocked") {
+        setSelection(null);
+        setCharacters(null);
         setVerdictNote(
           result.verdict === "block"
             ? "This version can't be published. Remove the flagged content and try again."
@@ -167,11 +166,12 @@ export function ShareCoursePanel({
               ? "Screening is pending. Your course stays private. Learning is not affected."
               : "Needs a quick review. It stays private until review is available.",
         );
-        return false;
+        return;
       }
       setLink(result.link);
-      setVersion({ n: result.version, lessons: result.lessons });
+      setLessonCount(result.lessons);
       setState({ visibility: "link", active: true });
+      setSelection(null);
       setCharacters(null);
     });
   const rotate = () =>
@@ -184,6 +184,7 @@ export function ShareCoursePanel({
       await links.revoke(courseId);
       setLink(null);
       setState({ visibility: "private", active: false });
+      setSelection(null);
       setNotice("Link revoked");
     });
   async function copy() {
@@ -197,7 +198,18 @@ export function ShareCoursePanel({
   }
 
   const shared = state?.visibility === "link" && state.active;
-  const guided = guidedEnabled("rest");
+  const savedVisibility = shared ? "link" : "private";
+  const selected = selection ?? savedVisibility;
+  const changed = selected !== savedVisibility;
+  const saving = busy !== null || resumeAfterAge !== null;
+
+  function selectVisibility(value: "private" | "link") {
+    setSelection(value);
+    setCharacters(null);
+    setVerdictNote(null);
+    setFailure(null);
+    setNotice(null);
+  }
   return (
     <dialog
       ref={dialog}
@@ -268,40 +280,26 @@ export function ShareCoursePanel({
               onCancel={() => setResumeAfterAge(null)}
             />
           )}
-          {state && guided && (
-            <Suspense fallback={null}>
-              <GuidedShare
-                shared={shared}
-                onChange={(next) => (next === "link" ? publish() : revoke())}
-              />
-            </Suspense>
-          )}
-          {state && !guided && (
-            <fieldset className="sharing-visibility" disabled={busy !== null}>
-              <legend>Who can see this course?</legend>
+          {state && state.visibility !== "public" && (
+            <fieldset className="sharing-visibility" disabled={saving}>
+              <legend>Who can open this course?</legend>
               <Choice
                 group={`${id}-visibility`}
-                label="Private"
-                hint="Only you"
-                checked={!shared}
-                onSelect={() => shared && void revoke()}
+                label="Only me"
+                hint="Nobody else can open it."
+                checked={selected === "private"}
+                onSelect={() => selectVisibility("private")}
               />
               <Choice
                 group={`${id}-visibility`}
                 label="Anyone with the link"
-                hint="Not listed. Visitors see a preview and can sign in to enroll."
-                checked={shared}
-                onSelect={() => !shared && void publish()}
-              />
-              <Choice
-                group={`${id}-visibility`}
-                label="Public in marketplace"
-                hint="Not available yet."
-                checked={false}
-                disabled
+                hint="Not listed in the marketplace. You can revoke the link any time."
+                checked={selected === "link"}
+                onSelect={() => selectVisibility("link")}
               />
             </fieldset>
           )}
+          {state?.visibility === "public" && <p>{t("share.public_status")}</p>}
           {busy === "checking" && (
             <p role="status">
               <span className="sharing-spinner" aria-hidden="true" />
@@ -322,27 +320,31 @@ export function ShareCoursePanel({
               privately, and existing copies keep working.
             </p>
           )}
-          {shared && (
+          {shared && selected === "link" && (
             <section className="sharing-link" aria-label="Share link">
               {link ? (
-                <>
+                <div className="sharing-link-bar">
                   <code data-testid="share-link-url">
                     {shortLink(link.preview_url)}
                   </code>
-                  <button type="button" className="duo-button" onClick={copy}>
+                  <button
+                    type="button"
+                    className="duo-button secondary"
+                    onClick={copy}
+                  >
                     Copy link
                   </button>
-                </>
+                </div>
               ) : (
                 <p className="sharing-note">
                   The full link is shown only when it is created. Use New link
                   to get a fresh one to copy.
                 </p>
               )}
-              {version && version.n > 0 && (
+              {lessonCount !== null && lessonCount > 0 && (
                 <p className="sharing-note">
-                  Version {version.n} · {version.lessons} lessons ready.
-                  Learners pay for lessons beyond what you've generated.
+                  {lessonCount} lessons ready. Learners pay for lessons beyond
+                  what you've generated.
                 </p>
               )}
               <div className="sharing-actions">
@@ -366,6 +368,7 @@ export function ShareCoursePanel({
             </section>
           )}
           {shared &&
+            !changed &&
             (newVersion ? (
               <RepublishPanel courseId={courseId} />
             ) : (
@@ -378,11 +381,14 @@ export function ShareCoursePanel({
               </button>
             ))}
           {state && (
-            <InviteFriends
-              courseId={courseId}
-              shared={shared}
-              onShareFirst={() => void publish()}
-            />
+            <details className="sharing-extra" hidden={changed}>
+              <summary>{t("share.invite_friends")}</summary>
+              <InviteFriends
+                courseId={courseId}
+                shared={shared}
+                onShareFirst={() => selectVisibility("link")}
+              />
+            </details>
           )}
           {state && state.visibility !== "private" && (
             <div className="sharing-actions">
@@ -407,7 +413,8 @@ export function ShareCoursePanel({
               onDone={() => {
                 setConfirmUnpublish(false);
                 setLink(null);
-                setVersion(null);
+                setLessonCount(null);
+                setSelection(null);
                 setState({ visibility: "private", active: false });
                 setNotice("Unpublished");
               }}
@@ -426,6 +433,14 @@ export function ShareCoursePanel({
         <Button variant="secondary" onClick={onClose}>
           {t("common.cancel")}
         </Button>
+        {state && state.visibility !== "public" && (!newVersion || changed) && (
+          <Button
+            disabled={!changed || saving || characters !== null}
+            onClick={() => void (selected === "link" ? publish() : revoke())}
+          >
+            {t("common.save")}
+          </Button>
+        )}
         <FooterSlot onSlot={setSlot} />
       </ActionFooter>
     </dialog>
@@ -437,15 +452,13 @@ function Choice({
   label,
   hint,
   checked,
-  disabled,
   onSelect,
 }: {
   group: string;
   label: string;
   hint: string;
   checked: boolean;
-  disabled?: boolean;
-  onSelect?: () => void;
+  onSelect: () => void;
 }) {
   const id = useId();
   return (
@@ -455,14 +468,14 @@ function Choice({
         type="radio"
         name={group}
         checked={checked}
-        disabled={disabled}
+        aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-hint`}
         onChange={onSelect}
       />
       <label htmlFor={id}>
-        <strong>{label}</strong>
+        <strong id={`${id}-label`}>{label}</strong>
+        <small id={`${id}-hint`}>{hint}</small>
       </label>
-      <small id={`${id}-hint`}>{hint}</small>
     </div>
   );
 }

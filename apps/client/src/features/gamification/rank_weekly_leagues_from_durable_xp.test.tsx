@@ -95,10 +95,9 @@ describe("weekly league panel", () => {
     const self = screen.getByRole("row", { name: /^2 You/ });
     expect(self).toHaveAttribute("aria-current", "true");
     expect(within(self).getByText("240 XP · tie")).toBeVisible();
-    expect(screen.getByText("Promotion zone above (rank 1)")).toBeVisible();
+    expect(screen.getByText("Promotion zone · top 1 move up")).toBeVisible();
     expect(screen.getByText("Demotion zone below (rank 3)")).toBeVisible();
-    expect(screen.getByText("Showing ranks 1–3 of 3")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Next ranks" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Next ranks" })).toBeNull();
     expect(screen.queryByText(/credit/i)).toBeNull();
   });
   it("requests the next page offset and keeps labelled rows", async () => {

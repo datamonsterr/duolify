@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { session } from "../accounts/session";
 import { useUiPreferences } from "../design/localization/Preferences";
 import "./gamification.css";
+import { Icon } from "../design/Icon";
+import { StatIcon } from "../design/StatIcon";
 import { AppLink } from "../../lib/navigation";
 
 type DayState =
@@ -116,13 +118,25 @@ export function StreakPanel() {
       {!data && !error && <p role="status">Loading streak…</p>}
       {data && (
         <>
-          <h2>Your streak</h2>
           <div className="streak-hero">
-            <strong className="streak-count">{data.current_days}</strong>
-            <span>day streak</span>
+            <span className="streak-medallion">
+              <StatIcon name="flame" />
+            </span>
+            <div>
+              <strong className="streak-count">
+                {plural(data.current_days, "day")}
+              </strong>
+              <p>
+                Longest streak: {plural(data.longest_days, "day")}
+                {data.current_days > 0 && data.today_done && (
+                  <>
+                    {" "}
+                    · <span>Today is done</span>
+                  </>
+                )}
+              </p>
+            </div>
           </div>
-          <p>Longest streak: {plural(data.longest_days, "day")}</p>
-          <p>Time zone: {data.time_zone}</p>
           {data.rollover_pending && (
             <div className="streak-note" role="status">
               <strong>Rollover in progress</strong>
@@ -153,11 +167,6 @@ export function StreakPanel() {
               <AppLink href="/">Start a lesson</AppLink>
             </div>
           )}
-          {data.current_days > 0 && data.today_done && (
-            <p className="streak-note">
-              <strong>Today is done</strong>
-            </p>
-          )}
           {data.current_days > 0 &&
             !data.today_done &&
             !data.rollover_pending && (
@@ -172,35 +181,30 @@ export function StreakPanel() {
             )}
           {data.freezes && (
             <div className="streak-freezes">
-              <p>
-                <strong>
-                  Streak freezes: {data.freezes.held} of {data.freezes.cap}
-                </strong>
-              </p>
-              <p>
-                Earned every {plural(data.freezes.milestone_days, "day")} of
-                streak
-              </p>
-              {data.freezes.held >= data.freezes.cap ? (
-                <p>Freezes are full. Extra milestones earn nothing.</p>
-              ) : (
+              <Icon name="info" />
+              <div>
                 <p>
-                  Next freeze in {plural(data.freezes.next_milestone_in, "day")}
+                  <strong>
+                    Streak freezes · {data.freezes.held} of {data.freezes.cap} ·
+                    applied automatically
+                  </strong>
                 </p>
-              )}
-              {data.freezes.held > 0 && (
-                <p>
-                  {plural(data.freezes.held, "freeze")}{" "}
-                  {data.freezes.held === 1 ? "applies" : "apply"} automatically
-                  on a missed day.
-                </p>
-              )}
-              {data.last_earned && (
-                <p>
-                  Freeze earned on {longDate(data.last_earned.reached_on)} at a{" "}
-                  {data.last_earned.streak_length}-day streak
-                </p>
-              )}
+                {data.freezes.held >= data.freezes.cap ? (
+                  <p>Freezes are full. Extra milestones earn nothing.</p>
+                ) : (
+                  <p>
+                    Used automatically if you miss a day. Next one at your{" "}
+                    {data.current_days + data.freezes.next_milestone_in}-day
+                    milestone.
+                  </p>
+                )}
+                {data.last_earned && (
+                  <p>
+                    Freeze earned on {longDate(data.last_earned.reached_on)} at
+                    a {data.last_earned.streak_length}-day streak
+                  </p>
+                )}
+              </div>
             </div>
           )}
           {data.notices?.map((n) => (
@@ -214,62 +218,87 @@ export function StreakPanel() {
               </p>
             </div>
           ))}
-          <AppLink href="/analytics">{t("la.open")}</AppLink>
-          <div className="streak-toolbar">
-            <button type="button" onClick={() => go(-1)}>
-              Previous month
-            </button>
-            <h3>{heading}</h3>
-            <button type="button" onClick={() => go(1)}>
-              Next month
+          <div className="streak-calendar-card">
+            <div className="streak-toolbar">
+              <button
+                type="button"
+                aria-label="Previous month"
+                onClick={() => go(-1)}
+              >
+                <Icon name="back" />
+              </button>
+              <h3>{heading}</h3>
+              <button
+                type="button"
+                aria-label="Next month"
+                onClick={() => go(1)}
+              >
+                <Icon name="chevron" />
+              </button>
+            </div>
+            {list ? (
+              <ul className="streak-list" aria-label={heading}>
+                {marked.map((day) => (
+                  <li key={day.date}>
+                    {longDate(day.date)}: {labels[day.state]}
+                  </li>
+                ))}
+                {marked.length === 0 && <li>No marked days this month.</li>}
+              </ul>
+            ) : (
+              <table className="streak-calendar" aria-label={heading}>
+                <thead>
+                  <tr>
+                    {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
+                      <th key={d} scope="col">
+                        {d}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, i) => (
+                    <tr key={i}>
+                      {row.map((day, j) =>
+                        day ? (
+                          <td
+                            key={day.date}
+                            data-state={day.state}
+                            aria-current={
+                              day.date === data.local_date ? "date" : undefined
+                            }
+                          >
+                            {Number(day.date.slice(8))}
+                            {labels[day.state] && (
+                              <>
+                                {" "}
+                                <span className="sr-only">
+                                  {labels[day.state]}
+                                </span>
+                              </>
+                            )}
+                          </td>
+                        ) : (
+                          <td key={j} aria-hidden="true" />
+                        ),
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <button
+              className="streak-list-toggle"
+              type="button"
+              onClick={() => setList((x) => !x)}
+            >
+              {list ? "Show as calendar" : "Show as list"}
             </button>
           </div>
-          <button type="button" onClick={() => setList((x) => !x)}>
-            {list ? "Show as calendar" : "Show as list"}
-          </button>
-          {list ? (
-            <ul className="streak-list" aria-label={heading}>
-              {marked.map((day) => (
-                <li key={day.date}>
-                  {longDate(day.date)}: {labels[day.state]}
-                </li>
-              ))}
-              {marked.length === 0 && <li>No marked days this month.</li>}
-            </ul>
-          ) : (
-            <table className="streak-calendar" aria-label={heading}>
-              <thead>
-                <tr>
-                  {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
-                    <th key={d} scope="col">
-                      {d}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, i) => (
-                  <tr key={i}>
-                    {row.map((day, j) =>
-                      day ? (
-                        <td key={day.date} data-state={day.state}>
-                          {Number(day.date.slice(8))}
-                          {labels[day.state] && (
-                            <>
-                              {" "}
-                              <span>{labels[day.state]}</span>
-                            </>
-                          )}
-                        </td>
-                      ) : (
-                        <td key={j} aria-hidden="true" />
-                      ),
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          <div className="streak-links">
+            <p>Time zone: {data.time_zone}</p>
+            <AppLink href="/analytics">{t("la.open")}</AppLink>
+          </div>
         </>
       )}
     </section>

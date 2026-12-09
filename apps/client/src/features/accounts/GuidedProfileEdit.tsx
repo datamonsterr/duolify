@@ -59,6 +59,12 @@ export function GuidedProfileEdit({
     <section className="guided-profile" aria-label={t("g.profile.title")}>
       <GuidedScriptChat
         script={profileEdit}
+        liveSummary={{
+          goal: "summary.goal",
+          topic: "summary.topic",
+          background: "profile.field_background",
+          level: "profile.field_level",
+        }}
         initialDraft={start}
         online={online}
         onEvent={(event) => trackGuidedChat(profileEdit, "profile", event)}

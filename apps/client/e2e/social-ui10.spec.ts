@@ -10,7 +10,7 @@ const variants = [
   { width: 390, height: 844, scheme: "dark", id: "mobile-dark" },
 ] as const;
 const captureDir = process.env.UI10_CAPTURE_DIR;
-const before = process.env.UI10_CAPTURE_BEFORE === "1";
+const before = Boolean(captureDir) && process.env.UI10_CAPTURE_BEFORE === "1";
 const date = "2026-12-08";
 const calendar = Array.from({ length: 31 }, (_, i) => ({
   date: `2026-12-${String(i + 1).padStart(2, "0")}`,
@@ -85,6 +85,21 @@ async function seedViews(page: Page) {
       json: responses[key as keyof typeof responses] ?? {},
     });
   });
+  await page.route("**/v1/courses", (route) =>
+    route.fulfill({
+      json: {
+        courses: [
+          {
+            id: "fixture-astronomy",
+            title: "Astronomy basics",
+            level_override: "beginner",
+            units: [],
+          },
+          { id: "fixture-gardening", title: "Home gardening", units: [] },
+        ],
+      },
+    }),
+  );
   await page.route("**/v1/me/profile", (route) =>
     route.fulfill({
       json: {
@@ -200,19 +215,50 @@ for (const variant of captureDir
       await page.goto("/profile");
       const trigger = page.getByRole("button", { name: "Update by chat" });
       await expect(trigger).toBeVisible();
-      await capture(page, "profile");
-      if (before) return;
+      if (before) {
+        await expect(
+          page.locator('[data-script="profile.edit"]'),
+        ).toBeVisible();
+        await capture(page, "profile");
+        await trigger.click();
+        const edit = page.getByRole("dialog", {
+          name: "Update profile by chat",
+        });
+        await expect(
+          edit.locator('[data-script="onboarding.setup"]'),
+        ).toBeVisible();
+        await capture(page, "profile-edit");
+        return;
+      }
+      const summary = page.getByRole("region", {
+        name: "What helps your lessons",
+      });
       await expect(
-        page.getByText("Explain the night sky to my kids"),
+        summary
+          .getByRole("definition")
+          .filter({ hasText: "Explain the night sky to my kids" }),
       ).toBeVisible();
-      await expect(page.getByText("Beginner", { exact: true })).toBeVisible();
-      await expect(page.getByText(/10 min.*20 XP/)).toBeVisible();
+      await expect(
+        summary.getByRole("definition").filter({ hasText: "Beginner" }),
+      ).toBeVisible();
+      await expect(
+        summary.getByRole("definition").filter({ hasText: /10 min.*20 XP/ }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Astronomy basics" }),
+      ).toBeVisible();
+      await capture(page, "profile");
       await trigger.click();
       const sheet = page.getByRole("dialog", {
         name: "Update profile by chat",
       });
       await expect(sheet).toHaveAttribute("aria-modal", "true");
-      await expect(sheet.getByText("Live summary")).toBeVisible();
+      await expect(
+        sheet.getByRole("region", { name: "Live summary" }),
+      ).toBeInViewport({ ratio: 1 });
+      await expect(
+        sheet.getByText("Save these?", { exact: true }),
+      ).toBeInViewport({ ratio: 1 });
       await capture(page, "profile-edit");
       await page.keyboard.press("Escape");
       await expect(trigger).toBeFocused();

@@ -202,7 +202,9 @@ for (const mobile of [false, true]) {
     expect(lenaFriends.friends).toEqual([]);
 
     // Add by username: search, send, pending shows under Sent, then sender is accepted.
-    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Add a friend", exact: true })
+      .click();
     const dialog = page.getByRole("dialog", { name: "Add a friend" });
     await dialog.getByRole("textbox", { name: "Username" }).fill(`${p}.ana`);
     await dialog

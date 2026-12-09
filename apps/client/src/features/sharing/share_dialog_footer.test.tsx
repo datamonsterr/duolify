@@ -30,11 +30,9 @@ describe("share course dialog footer", () => {
     const onClose = vi.fn();
     render(<ShareCoursePanel courseId="c1" onClose={onClose} />);
     const dialog = screen.getByTestId("share-course-panel");
-    // Editing an answer used to render the chat's own Cancel in the middle of the dialog.
     fireEvent.click(
-      await screen.findByRole("button", { name: "Change answer: Only me" }),
+      await screen.findByRole("radio", { name: "Anyone with the link" }),
     );
-    await screen.findAllByRole("radio");
 
     const footer = footerOf(dialog);
     expect(dialog.lastElementChild).toBe(footer);
@@ -47,22 +45,34 @@ describe("share course dialog footer", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("puts the chat's Apply in the footer, right of Cancel, and it still submits", async () => {
-    vi.mocked(session.request).mockResolvedValue({
-      visibility: "private",
-      active: false,
-    });
+  it("puts Save right of Cancel and publishes only on Save", async () => {
+    const request = vi.mocked(session.request);
+    request
+      .mockResolvedValueOnce({ visibility: "private", active: false })
+      .mockResolvedValueOnce({ verdict: "pass", lesson_count: 1 })
+      .mockResolvedValueOnce({
+        preview_url: "https://share.example.test/c/abcdefghabcdefghabcdefgh",
+      });
     render(<ShareCoursePanel courseId="c1" onClose={() => {}} />);
     const dialog = screen.getByTestId("share-course-panel");
     const footer = footerOf(dialog);
-    const apply = await within(footer).findByRole("button", { name: "Apply" });
+    const save = await within(footer).findByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("radio", { name: "Anyone with the link" }),
+    );
+    expect(
+      request.mock.calls.filter(([, method]) => method === "POST"),
+    ).toHaveLength(0);
     expect(
       within(footer)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["Cancel", "Apply"]);
+    ).toEqual(["Cancel", "Save"]);
     expect(actionFooterViolations(dialog)).toEqual([]);
-    fireEvent.click(apply);
-    expect(await screen.findByText(/Sharing updated/)).toBeTruthy();
+    fireEvent.click(save);
+    expect(
+      await screen.findByRole("button", { name: "Copy link" }),
+    ).toBeVisible();
   });
 });

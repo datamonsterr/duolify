@@ -66,6 +66,7 @@ describe("share panel", () => {
     fireEvent.click(
       await screen.findByRole("radio", { name: /Anyone with the link/ }),
     );
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
     expect(
       await screen.findByRole("heading", {
         name: "Characters travel with this Course",
@@ -91,11 +92,10 @@ describe("share panel", () => {
   it("defaults to private with no link when none is active", async () => {
     request.mockResolvedValueOnce({ visibility: "private", active: false });
     open();
-    expect(await screen.findByRole("radio", { name: "Private" })).toBeChecked();
+    expect(await screen.findByRole("radio", { name: "Only me" })).toBeChecked();
     expect(screen.queryByTestId("share-link-url")).toBeNull();
-    expect(
-      screen.getByRole("radio", { name: /Public in marketplace/ }),
-    ).toBeDisabled();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /^Save$/ })).toBeDisabled();
   });
 
   it("screens a fresh draft, publishes, and shows the shortened link once", async () => {
@@ -107,6 +107,7 @@ describe("share panel", () => {
     fireEvent.click(
       await screen.findByRole("radio", { name: /Anyone with the link/ }),
     );
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
     expect(await screen.findByTestId("share-link-url")).toHaveTextContent(
       "/c/",
     );
@@ -121,7 +122,7 @@ describe("share panel", () => {
       "POST",
       {},
     );
-    expect(screen.getByText(/Version 2 · 6 lessons ready/)).toBeInTheDocument();
+    expect(screen.getByText(/6 lessons ready/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
     await waitFor(() =>
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
@@ -139,11 +140,12 @@ describe("share panel", () => {
     fireEvent.click(
       await screen.findByRole("radio", { name: /Anyone with the link/ }),
     );
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /Needs a quick review/,
     );
     expect(screen.queryByTestId("share-link-url")).toBeNull();
-    expect(screen.getByRole("radio", { name: "Private" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Only me" })).toBeChecked();
     expect(request).not.toHaveBeenCalledWith(
       "/v1/courses/c1/share-link",
       "POST",
@@ -174,7 +176,7 @@ describe("share panel", () => {
     request.mockResolvedValueOnce(undefined);
     fireEvent.click(screen.getByRole("button", { name: "Revoke link" }));
     expect(await screen.findByText("Link revoked")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Private" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Only me" })).toBeChecked();
     expect(request).toHaveBeenLastCalledWith(
       "/v1/courses/c1/share-link",
       "DELETE",
@@ -189,7 +191,7 @@ describe("share panel", () => {
     );
     request.mockResolvedValueOnce({ visibility: "private", active: false });
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("radio", { name: "Private" })).toBeChecked();
+    expect(await screen.findByRole("radio", { name: "Only me" })).toBeChecked();
   });
 });
 

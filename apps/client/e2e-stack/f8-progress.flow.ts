@@ -26,7 +26,7 @@ test(
 
     await page.goto("/streak");
     await expect(
-      page.getByRole("heading", { name: "Your learning progress", level: 1 }),
+      page.getByRole("heading", { name: "Streak", level: 1 }),
     ).toBeVisible();
     const goal = page
       .getByRole("region", { name: "Daily goal progress" })
@@ -45,7 +45,7 @@ test(
     await page.goto("/streak");
     await expect(goal.getByText(xpToday)).not.toHaveText(/^0 \//);
     const streak = page.getByRole("region", { name: "Your streak" });
-    await expect(streak.getByText("day streak")).toBeVisible();
+    await expect(streak.getByText("1 day", { exact: true })).toBeVisible();
     await expect(streak.getByText("Today is done")).toBeVisible();
     // The sidebar block shows the same streak, not an example.
     const stats = page.getByRole("group", { name: "Your progress" });

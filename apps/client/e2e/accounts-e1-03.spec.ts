@@ -104,6 +104,7 @@ for (const width of [1280, 390, 320]) {
       await page.getByRole("button", { name: "Retry save" }).tap();
       await expect(page.getByText("Setup complete")).toBeVisible();
       await page.getByRole("link", { name: "Edit profile" }).tap();
+      await page.getByRole("button", { name: "Edit goal", exact: true }).tap();
       await expect(page.getByLabel("Topic", { exact: true })).toHaveValue(
         "Astronomy",
       );
@@ -114,6 +115,9 @@ for (const width of [1280, 390, 320]) {
       await page.getByRole("button", { name: "Save", exact: true }).tap();
       await expect(page.getByText("Profile saved")).toBeVisible();
       await page.reload();
+      await page
+        .getByRole("button", { name: "Edit background", exact: true })
+        .tap();
       await expect(page.getByLabel("Background", { exact: true })).toHaveValue(
         "",
       );
@@ -126,6 +130,7 @@ for (const width of [1280, 390, 320]) {
       await page.getByRole("button", { name: "Skip setup" }).tap();
       await expect(page.getByText("Setup complete")).toBeVisible();
       await page.getByRole("link", { name: "Edit profile" }).tap();
+      await page.getByRole("button", { name: "Edit goal", exact: true }).tap();
       await expect(page.getByLabel("Goal", { exact: true })).toHaveValue("");
       await page.getByLabel("Goal", { exact: true }).focus();
       await page.keyboard.press("Tab");

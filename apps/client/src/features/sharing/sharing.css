@@ -522,3 +522,58 @@
 .sharing-sheet .gc-dock {
   position: static;
 }
+
+.sharing-visibility legend {
+  margin-block-end: var(--space-2);
+  font-weight: 800;
+}
+.sharing-choice {
+  position: relative;
+  display: block;
+  border-color: var(--line);
+  padding: 0;
+}
+.sharing-choice:has(:checked) {
+  border-color: var(--focus);
+  color: var(--info);
+  background: var(--info-bg);
+}
+.sharing-choice input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sharing-choice:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.sharing-choice label {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  cursor: pointer;
+}
+.sharing-choice small {
+  grid-column: auto;
+}
+.sharing-visibility:disabled :is(input, label) {
+  cursor: default;
+}
+.sharing-link-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sharing-link-bar code {
+  flex: 1 1 10rem;
+}
+.sharing-extra summary {
+  width: fit-content;
+  color: var(--info);
+  cursor: pointer;
+}

@@ -78,6 +78,17 @@ export function GuidedSetup({
     <div className="guided-setup">
       <GuidedScriptChat
         script={onboardingSetup}
+        liveSummary={
+          entryPoint === "profile"
+            ? {
+                goal: "summary.goal",
+                level: "profile.field_level",
+                daily_minutes: "profile.field_time",
+                reminder_on: "profile.field_reminder",
+                reminder_time: "settings.reminder_time",
+              }
+            : undefined
+        }
         initialDraft={start}
         online={online}
         onDraft={onDraft}
