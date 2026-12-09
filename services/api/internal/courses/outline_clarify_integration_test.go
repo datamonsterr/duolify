@@ -542,9 +542,19 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	answered, skippedEvents := 0, 0
+	answered, skippedEvents, shownEvents := 0, 0, 0
 	for _, event := range captured {
 		name, _ := event["event"].(string)
+		if name == "outline_clarify_shown" {
+			if event["distinct_id"] == owner {
+				shownEvents++
+				props := event["properties"].(map[string]any)
+				if props["source"] != "api" || props["question_count"] == nil {
+					t.Fatal("shown properties", event)
+				}
+			}
+			continue
+		}
 		if name != "outline_clarify_answered" {
 			continue
 		}
@@ -577,6 +587,9 @@ func TestOutlineClarificationsAreStoredOnTheDraftAndPassedToThePlannerIntegratio
 		} else {
 			answered++
 		}
+	}
+	if shownEvents != 4 {
+		t.Fatalf("outline_clarify_shown count %d, want one per newly answered draft", shownEvents)
 	}
 	// 11 answers (including replacements, the new preview set and reload recovery); 3 skips.
 	if answered != 11 || skippedEvents != 3 {

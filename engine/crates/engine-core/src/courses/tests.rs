@@ -714,3 +714,15 @@ async fn course_plan_rejection_uses_bounded_fallback() {
     assert!(!outcome_terminal.attempts[0].delivered);
     assert!(!outcome_terminal.attempts[1].delivered);
 }
+#[test]
+fn mock_preview_respects_settled_free_text() {
+    for topic in [
+        "beginner home cooks, knife skills, safe meal prep, weeknight dinners, four-week plan, 10-minute practical lessons, simple ingredients",
+        "novice adult learners, API design and testing, six-week course, 20-minute weekly lessons",
+    ] {
+        let brief = serde_json::json!({"topic": topic});
+        let preview: serde_json::Value =
+            serde_json::from_str(&super::mock_preview(&brief)).unwrap();
+        assert_eq!(preview["clarifying_questions"], serde_json::json!([]));
+    }
+}

@@ -676,10 +676,16 @@ impl LlmProvider for MockProvider {
             .is_some_and(|v| v["task"] == "outline_chat_change")
         {
             let data: serde_json::Value = serde_json::from_str(input)?;
-            let operation = if let Some(id) = data["outline"][0]["id"].as_str() {
-                serde_json::json!({"kind":"retitled","id":id,"title":"Suggested outline"})
+            let request = data["request"].as_str().unwrap_or_default();
+            let focus = if request.to_lowercase().contains("everyday examples") {
+                "Everyday examples"
             } else {
-                serde_json::json!({"kind":"added","id":"mock-unit","title":"Suggested outline","position":0})
+                "Suggested outline"
+            };
+            let operation = if let Some(id) = data["outline"][0]["id"].as_str() {
+                serde_json::json!({"kind":"retitled","id":id,"title":focus})
+            } else {
+                serde_json::json!({"kind":"added","id":"mock-unit","title":focus,"position":0})
             };
             serde_json::json!({"operations":[operation]}).to_string()
         } else if input.contains("course_brief_chat") {

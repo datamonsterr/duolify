@@ -107,13 +107,46 @@ export const en = {
   "outline.recovery_error":
     "Could not select this draft. Both copies are kept; retry.",
   "outline.chat_title": "Outline chat",
+  "outline.chat_intro":
+    "Ask for a suggestion, then review its diff. Apply, Discard and Undo are free.",
+  "outline.chat_request": "Ask for an outline change",
+  "outline.chat_save_edits": "Save edits first to ask or apply.",
+  "outline.chat_stale":
+    "Proposal out of date. Your manual edits are kept. Reload the outline and review a fresh quote.",
+  "outline.chat_reload": "Reload saved outline",
+  "outline.chat_quote": "Up to {count} credits · Pricing version {version}",
+  "outline.chat_daily_credits":
+    "Daily free credits first, then purchased credits.",
+  "outline.chat_purchased_credits": "Purchased credits required.",
+  "outline.chat_free_manual":
+    "Delivered proposals cost credits if you discard them. Edits are free.",
+  "outline.chat_expires": "Expires {date}",
+  "outline.chat_expired":
+    "Quote expired or outline changed. Review a fresh quote.",
+  "outline.chat_confirm": "Confirm & suggest change",
+  "outline.chat_review_fresh": "Review fresh change cost",
+  "outline.chat_review": "Review change cost",
+  "outline.chat_resume": "Resume proposal",
+  "outline.chat_preparing": "Preparing change… Your outline is kept.",
+  "outline.chat_delivery_pending": "Waiting to deliver. Resume to keep going.",
+  "outline.chat_delivered_note":
+    "Saved revision {revision}. Changes only when you Apply.",
+  "outline.chat_connection_error": "Your outline and request are kept.",
+  "outline.chat_error": "{message}. Your outline and request are kept.",
+  "outline.chat_proposal_failed":
+    "Suggestion failed. Credits were returned. Review a fresh quote.",
   "outline.chat_open": "Open outline chat",
   "outline.reload_error":
     "Could not load your outline. Your edits are kept; try loading again.",
-  "outline.create_title": "Create course outline",
+  "outline.create_title": "Create your course",
+  "outline.create_title_suffix": "outline",
   "outline.create_confirmed":
     "Outline confirmed. No course has been created. Creation needs a separate review and confirmation.",
-  "outline.create_revision": "Revision {revision}: {count} units",
+  "outline.create_revision_confirmed": "Confirmed",
+  "outline.create_revision": {
+    one: "revision {revision}: {count} unit",
+    other: "revision {revision}: {count} units",
+  },
   "outline.create_lesson_note":
     "This enrolls you. Lessons are made as you reach them.",
   "outline.create_preparing": "Preparing your outline… Your edits are kept.",
@@ -129,11 +162,13 @@ export const en = {
   "outline.create_terms":
     "Check-in Credits → purchased/subscription {count}; held only after Create. Original terms {version}.",
   "outline.create_balance": "Eligible balance {balance}",
+  "outline.create_balance_unavailable": "unavailable",
   "outline.create_expires": "Expires {date}",
   "outline.create_expired": "Quote expired. Review a fresh creation cost.",
   "outline.create_insufficient":
     "Not enough eligible credits. Your edits are kept.",
   "outline.create_button": "Create outline",
+  "outline.create_button_accessible": "Create outline · up to {count} credits",
   "outline.create_review": "Review creation cost",
   "outline.create_resume": "Resume status",
   "outline.create_credits": "Get credits — your edits are kept",
@@ -149,9 +184,6 @@ export const en = {
   "outline.create_balance_after":
     " → {balance}. Unused credits return after the job.",
   "outline.create_default_failure": "Your edits are saved.",
-  "outline.create_failure_prefix": "Your",
-  "outline.create_failure_suffix":
-    "reserved credits were released. Your edits are saved.",
   "preview.quote_unavailable":
     "Quote unavailable. Your brief is kept; connect and retry.",
   "preview.preparing": "Preparing preview… Your brief is kept.",

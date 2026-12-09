@@ -8,7 +8,8 @@ async function openOutline(
   {
     settled = false,
     analytics,
-  }: { settled?: boolean; analytics?: boolean } = {},
+    fullTextSettled = false,
+  }: { settled?: boolean; analytics?: boolean; fullTextSettled?: boolean } = {},
 ) {
   const learnerId = await signUp(
     page,
@@ -41,11 +42,14 @@ async function openOutline(
   const send = page
     .locator(".gc-widget")
     .getByRole("button", { name: "Send", exact: true });
+  const topicText = fullTextSettled
+    ? "beginner home cooks, knife skills, safe meal prep, weeknight dinners, four-week plan, 10-minute practical lessons, simple ingredients"
+    : topic;
   await page
     .getByRole("textbox", { name: "What do you want to learn?" })
-    .fill(topic);
+    .fill(topicText);
   await send.click();
-  if (settled) {
+  if (settled && !fullTextSettled) {
     await page
       .getByRole("textbox", { name: "What do you want from it?" })
       .fill("Order a meal and ask for directions on my first trip to Rome");
@@ -93,7 +97,7 @@ async function openOutline(
     ).toBeGreaterThanOrEqual(1);
     expect(questions.length).toBeLessThanOrEqual(3);
   }
-  expect(preview.sample_outline.title).toBe(topic);
+  expect(preview.sample_outline.title).toBe(topicText);
   await page.getByRole("button", { name: "Review sample outline" }).click();
   if (settled) {
     await page
@@ -174,7 +178,7 @@ test.describe("F16a outline clarification answer", () => {
     const title = page.getByLabel(`Title for ${oldTitle}`, { exact: true });
     await expect(title).toBeVisible();
     await open.chat
-      .getByRole("button", { name: question.options[0], exact: true })
+      .getByRole("button", { name: "Everyday examples", exact: true })
       .click();
     await expect(
       open.chat.getByRole("status").filter({ hasText: /up to \d+ credits/i }),
@@ -197,11 +201,14 @@ test.describe("F16a outline clarification answer", () => {
       `quoted proposal returned HTTP ${proposal.status()}`,
     ).toBe(true);
     expect(proposal.request().postDataJSON().request).toContain(
-      question.options[0],
+      "Everyday examples",
     );
     await expect(
       open.chat.getByText("Retitled", { exact: true }),
     ).toBeVisible();
+    await expect(
+      open.chat.getByRole("textbox", { name: "Ask for an outline change" }),
+    ).toHaveValue(/Everyday examples/);
     await expect(title).toBeVisible();
     await open.chat.getByRole("button", { name: "Apply", exact: true }).click();
     await expect(
@@ -209,9 +216,20 @@ test.describe("F16a outline clarification answer", () => {
     ).toBeVisible();
     await expect(title).toHaveCount(0);
     await expect(
-      page.getByLabel("Title for Suggested outline", { exact: true }),
+      page.getByLabel("Title for Everyday examples", { exact: true }),
     ).toBeVisible();
     await flow.step("applied outline change");
+
+    await page.reload();
+    await page.getByRole("button", { name: "Resume saved outline" }).click();
+    await expect(
+      page.getByLabel("Title for Everyday examples", { exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Confirm outline", exact: true })
+      .click();
+    await expect(page.getByText(/Outline confirmed/)).toBeVisible();
+    await flow.step("reload, resume and confirm the answer-shaped outline");
 
     const read = () => capturedEvents(request, open.learnerId);
     await expect
@@ -223,7 +241,7 @@ test.describe("F16a outline clarification answer", () => {
     expect(
       events.find(({ event }) => event === "outline_clarify_shown")?.properties,
     ).toMatchObject({
-      source: "client",
+      source: "api",
       question_count: open.questions.length,
     });
     expect(
@@ -255,6 +273,20 @@ test.describe("F16b settled outline brief", () => {
       chat.getByRole("button", { name: "Skip all questions" }),
     ).toHaveCount(0);
     await flow.step("settled outline ready to confirm");
+  });
+
+  test("F16b complete free-text brief needs no outline clarification", async ({
+    page,
+    flow,
+  }) => {
+    const { chat } = await openOutline(page, "Cooking", {
+      settled: true,
+      fullTextSettled: true,
+    });
+    await expect(
+      chat.getByRole("region", { name: "A few quick questions" }),
+    ).toHaveCount(0);
+    await flow.step("free-text brief settles outline");
   });
 });
 

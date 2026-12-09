@@ -228,7 +228,7 @@ for (const mobile of [false, true]) {
       page.getByRole("heading", { name: "Create your course outline" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Review creation cost" }).click();
-    await page.getByRole("button", { name: "Create outline" }).click();
+    await page.getByRole("button", { name: /Create outline.*55/ }).click();
 
     // 5. Creation fails: Terminal failure releases reservation and shows Canvas S04 banner
     await expect(page.getByText("Couldn't create it")).toBeVisible();
@@ -252,7 +252,7 @@ for (const mobile of [false, true]) {
 
     // Learner must explicitly review fresh creation cost and consent again
     await page.getByRole("button", { name: "Review creation cost" }).click();
-    await page.getByRole("button", { name: "Create outline" }).click();
+    await page.getByRole("button", { name: /Create outline.*55/ }).click();
 
     // 7. Successful creation navigates to course learn path
     await expect(page).toHaveURL(new RegExp(`/course/${courseId}`));

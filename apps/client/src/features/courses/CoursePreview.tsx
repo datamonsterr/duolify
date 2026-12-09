@@ -233,6 +233,7 @@ export function CoursePreview({
     setError("");
     try {
       let result: Preview;
+      let acceptedQuote = quote;
       try {
         await service.accept(quote.id);
         if (current !== operation.current) return;
@@ -244,6 +245,7 @@ export function CoursePreview({
         const fresh = await service.quote(revision.id);
         if (fresh.content_ceiling > quote.content_ceiling) throw first;
         await service.accept(fresh.id);
+        acceptedQuote = fresh;
         if (current !== operation.current) return;
         result = await service.preview(revision.id, fresh.id);
       }
@@ -253,7 +255,10 @@ export function CoursePreview({
         !result.example_slides?.length
       )
         throw new Error(t("preview.invalid"));
-      if (quote.bounds && !(quote.bounds.outline_clarification_tokens > 0))
+      if (
+        acceptedQuote.bounds &&
+        !(acceptedQuote.bounds.outline_clarification_tokens > 0)
+      )
         result = { ...result, clarifying_questions: [] };
       setPreview(result);
       setIndex(0);

@@ -57,6 +57,11 @@ func TestOutlineQuoteIncludesClarificationAllowanceInSettlementBound(t *testing.
 	if got, want := q.Bounds["input_tokens"], base+routedPrefixTokens["outline"]; got != want {
 		t.Fatalf("outline settlement input bound %d, want base plus clarification allowance %d", got, want)
 	}
+	wrongAction := q
+	wrongAction.Action = "preview"
+	if wrongAction.AllowsOutlineClarifications() {
+		t.Fatal("non-outline quote allowed outline clarifications")
+	}
 	if got := q.Bounds["input_tokens"] - base; got < int64(3*2*300*len("界")+200) {
 		t.Fatalf("outline settlement has %d additional input tokens, too few for three maximum CJK pairs plus JSON framing", got)
 	}

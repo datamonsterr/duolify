@@ -200,7 +200,7 @@ export function OutlineChat({
   onOpenQuestions?: (count: number) => void;
   onClarificationPending?: (pending: boolean) => void;
 }) {
-  const { t } = useUiPreferences();
+  const { t, preferences } = useUiPreferences();
   const questionsKey = JSON.stringify(questions);
   const answeredKey = JSON.stringify(draft.clarifications ?? []);
   const previewKey = `${draft.id}:${questionsKey}`;
@@ -328,9 +328,11 @@ export function OutlineChat({
     setError("");
     try {
       await work();
-    } catch (e) {
+    } catch (error) {
       setError(
-        `${e instanceof Error ? e.message : "Connection unavailable."} Your outline and request are kept.`,
+        error instanceof Error
+          ? t("outline.chat_error", { message: error.message })
+          : t("outline.chat_connection_error"),
       );
     } finally {
       lock.current = false;
@@ -344,9 +346,7 @@ export function OutlineChat({
     if (!request && p.request) setRequest(p.request);
     if (p.state === "failed") {
       setResumeQuote("");
-      setError(
-        "Couldn't suggest a change. Any reserved credits were released. Review a fresh quote to retry.",
-      );
+      setError(t("outline.chat_proposal_failed"));
     }
     remember(key, {
       request: request || p.request,
@@ -368,6 +368,7 @@ export function OutlineChat({
   }
   async function answer(question: ClarifyingQuestion, option: string) {
     if (dirty) return;
+    trackOutlineClarifyShown(previewKey, pendingQuestionCount);
     await run(async () => {
       const clarification = {
         question_id: question.question_id,
@@ -403,6 +404,7 @@ export function OutlineChat({
   }
   async function skipAll() {
     if (dirty) return;
+    trackOutlineClarifyShown(previewKey, pendingQuestionCount);
     await run(async () => {
       const questionIds = questions.map((question) => question.question_id);
       const next = [...skipped];
@@ -434,12 +436,9 @@ export function OutlineChat({
     ),
   );
   return (
-    <aside className="outline-chat" aria-label="Outline chat">
-      <h3>Shape your outline</h3>
-      <p>
-        Ask for a suggestion, then review its diff. Apply, Discard and Undo are
-        free.
-      </p>
+    <aside className="outline-chat" aria-label={t("outline.chat_title")}>
+      <h3>{t("outline.title")}</h3>
+      <p>{t("outline.chat_intro")}</p>
       {open.length > 0 && (
         <section aria-label={t("outline.clarify.title")}>
           <h4>{t("outline.clarify.title")}</h4>
@@ -475,7 +474,7 @@ export function OutlineChat({
         </section>
       )}
       <label>
-        Ask for an outline change
+        {t("outline.chat_request")}
         <textarea
           ref={requestBox}
           maxLength={1000}
@@ -493,45 +492,41 @@ export function OutlineChat({
           }}
         />
       </label>
-      {dirty && (
-        <p>Save your manual edits before requesting or applying a change.</p>
-      )}
+      {dirty && <p>{t("outline.chat_save_edits")}</p>}
       {error && <p role="alert">{error}</p>}
-      {stale && (
-        <p role="alert">
-          Proposal out of date. Your manual edits are kept. Reload the outline
-          and review a fresh quote.
-        </p>
-      )}
+      {stale && <p role="alert">{t("outline.chat_stale")}</p>}
       {(stale || error) && onReload && (
         <Button
           variant="quiet"
           disabled={busy || dirty}
           onClick={() => void run(onReload)}
         >
-          Reload saved outline
+          {t("outline.chat_reload")}
         </Button>
       )}
       {quote && (
         <div role="status" tabIndex={-1} ref={quoteRegion}>
           <p>
-            Up to {quote.content_ceiling} credits · Pricing version{" "}
-            {quote.pricing_version}
+            {t("outline.chat_quote", {
+              count: quote.content_ceiling,
+              version: quote.pricing_version,
+            })}
           </p>
           <p>
             {quote.daily_free_eligible
-              ? "Daily free credits eligible, then purchased credits."
-              : "Purchased credits required."}
+              ? t("outline.chat_daily_credits")
+              : t("outline.chat_purchased_credits")}
           </p>
+          <p>{t("outline.chat_free_manual")}</p>
           <p>
-            A valid delivered proposal uses credits even if discarded. Manual
-            edits remain free.
+            {t("outline.chat_expires", {
+              date: new Date(quote.expires_at).toLocaleString(
+                preferences.locale,
+              ),
+            })}
           </p>
-          <p>Expires {new Date(quote.expires_at).toLocaleString()}</p>
           {expired ? (
-            <p role="alert">
-              Quote expired or outline changed. Review a fresh quote.
-            </p>
+            <p role="alert">{t("outline.chat_expired")}</p>
           ) : (
             <Button
               disabled={busy || dirty}
@@ -554,7 +549,7 @@ export function OutlineChat({
                 })
               }
             >
-              Confirm &amp; suggest change
+              {t("outline.chat_confirm")}
             </Button>
           )}
         </div>
@@ -572,8 +567,8 @@ export function OutlineChat({
         }
       >
         {quote || stale || proposal?.state === "failed"
-          ? "Review fresh change cost"
-          : "Review change cost"}
+          ? t("outline.chat_review_fresh")
+          : t("outline.chat_review")}
       </Button>
       {(resumeId || resumeQuote) && (
         <Button
@@ -587,20 +582,19 @@ export function OutlineChat({
             )
           }
         >
-          Resume proposal
+          {t("outline.chat_resume")}
         </Button>
       )}
-      {busy && <p role="status">Preparing change… Your outline is kept.</p>}
+      {busy && <p role="status">{t("outline.chat_preparing")}</p>}
       {proposal &&
         (proposal.state === "pending" || proposal.state === "validated") && (
-          <p role="status">
-            Delivery pending. Resume this proposal without resending.
-          </p>
+          <p role="status">{t("outline.chat_delivery_pending")}</p>
         )}
       {proposal?.state === "delivered" && !proposal.decision && (
         <p>
-          Based on saved revision {proposal.base_revision}. Your outline changes
-          only when you Apply.
+          {t("outline.chat_delivered_note", {
+            revision: proposal.base_revision,
+          })}
         </p>
       )}
       {proposal?.state === "delivered" && !proposal.decision && (

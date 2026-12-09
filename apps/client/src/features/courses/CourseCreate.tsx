@@ -219,10 +219,16 @@ export function CourseCreate({
     setError("");
   }
   return (
-    <section className="course-create" aria-label={t("outline.create_title")}>
-      <h2>{t("outline.create_title")}</h2>
+    <section
+      className="course-create"
+      aria-label={`${t("outline.create_title")} ${t("outline.create_title_suffix")}`}
+    >
+      <h2>
+        {t("outline.create_title")} {t("outline.create_title_suffix")}
+      </h2>
       <p role="status">{t("outline.create_confirmed")}</p>
       <p>
+        {t("outline.create_revision_confirmed")}{" "}
         {t("outline.create_revision", {
           revision: snapshot.revision,
           count: snapshot.outline.length,
@@ -272,7 +278,10 @@ export function CourseCreate({
           </p>
           <p>
             {t("outline.create_balance", {
-              balance: balance === undefined ? "unavailable" : number(balance),
+              balance:
+                balance === undefined
+                  ? t("outline.create_balance_unavailable")
+                  : number(balance),
             })}
             {balance !== undefined &&
               t("outline.create_balance_after", {
@@ -291,6 +300,9 @@ export function CourseCreate({
             <p role="alert">{t("outline.create_insufficient")}</p>
           )}
           <Button
+            aria-label={t("outline.create_button_accessible", {
+              count: number(terms.content_ceiling),
+            })}
             disabled={
               busy ||
               expired ||

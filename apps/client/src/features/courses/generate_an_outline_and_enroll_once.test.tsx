@@ -40,7 +40,7 @@ it("accepts check-in funding with final quote consent and keeps edits after fail
   fireEvent.click(screen.getByRole("button", { name: "Review creation cost" }));
   await screen.findByText(/Reserve up to 55 credits/);
   expect(service.create).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Create outline" }));
+  fireEvent.click(screen.getByRole("button", { name: /Create outline.*55/ }));
   await waitFor(() =>
     expect(service.create).toHaveBeenCalledWith(snapshot, "quote"),
   );

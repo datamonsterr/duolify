@@ -392,14 +392,14 @@ export function CourseBrief({
           >
             {icon("M15 6l-6 6 6 6")}
           </AppLink>
-          <h1 id="create-course-title">Create a course</h1>
+          <h1 id="create-course-title">{t("courses.create")}</h1>
           {demoButton}
         </header>
       ) : (
         <>
           <header className="guided-demo-top">
             <AppLink href="/courses">Cancel and keep draft</AppLink>
-            <h1 id="create-course-title">Create a course</h1>
+            <h1 id="create-course-title">{t("courses.create")}</h1>
             <ol className="brief-steps" aria-label="Creation steps">
               <li aria-current={previewStep === 1 ? "step" : undefined}>
                 1 Brief

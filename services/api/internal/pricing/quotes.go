@@ -167,7 +167,7 @@ type Quote struct {
 
 // AllowsOutlineClarifications reports whether the issued quote budgeted optional answers.
 func (q Quote) AllowsOutlineClarifications() bool {
-	return q.Bounds[outlineClarificationBudget] > 0
+	return q.Action == "outline" && q.Bounds[outlineClarificationBudget] > 0
 }
 
 // WorstRate holds, per token class, the dearest rate among the quoted model and its fallbacks.
