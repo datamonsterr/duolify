@@ -12,18 +12,22 @@
   "testRunner": "vitest",
   "testFiles": [
     "src/features/courses/lesson_length_estimate.test.tsx",
-    "src/features/credits/*.test.tsx",
-    "src/features/pricing/*.test.tsx",
+    "src/features/credits/*.test.{ts,tsx}",
+    "src/features/pricing/*.test.{ts,tsx}",
     "src/features/notes/useVoiceQuickNote.test.tsx",
-    "src/test/learn-path-prepare-quote.test.tsx"
+    "src/test/learn-path-prepare-quote.test.tsx",
+    "src/test/support_localized_copy_and_reduced_motion.integration.test.tsx"
   ],
   "vitest": {
     "configFile": "vite.config.ts",
     "related": true
   },
   "reporters": ["html", "json", "clear-text", "progress"],
-  "thresholds": { "high": 80, "low": 60, "break": null },
-  "ignoreStatic": true,
+  "thresholds": {
+    "high": 80,
+    "low": 60,
+    "break": null
+  },
   "coverageAnalysis": "perTest",
   "cleanTempDir": "always"
 }
