@@ -85,7 +85,14 @@ export const ar: Record<MessageId, Message> = {
     "يستهلك الاقتراح الذي تم تسليمه أرصدة حتى عند تجاهله. التعديلات اليدوية مجانية.",
   "outline.chat_expires": "ينتهي {date}",
   "outline.chat_expired": "انتهى السعر أو تغيّر المخطط. راجع سعرًا جديدًا.",
-  "outline.chat_confirm": "أكّد واقترح تغييرًا",
+  "outline.chat_confirm": {
+    zero: "أكّد واقترح تغييرًا · حتى {count} رصيد",
+    one: "أكّد واقترح تغييرًا · حتى {count} رصيد",
+    two: "أكّد واقترح تغييرًا · حتى {count} رصيدين",
+    few: "أكّد واقترح تغييرًا · حتى {count} أرصدة",
+    many: "أكّد واقترح تغييرًا · حتى {count} رصيدًا",
+    other: "أكّد واقترح تغييرًا · حتى {count} رصيد",
+  },
   "outline.chat_review_fresh": "راجع تكلفة تغيير جديدة",
   "outline.chat_review": "راجع تكلفة التغيير",
   "outline.chat_resume": "استئناف الاقتراح",
@@ -157,7 +164,6 @@ export const ar: Record<MessageId, Message> = {
   "outline.create_cost_unavailable":
     "التكلفة غير متاحة. تعديلاتك محفوظة؛ اتصل بالإنترنت وحاول مجددًا.",
   "outline.create_back": "العودة إلى المخطط",
-  "outline.back_to_outline": "العودة إلى المخطط",
   "outline.create_balance_after":
     " → {balance}. تُعاد الأرصدة المتبقية بعد المهمة.",
   "outline.create_default_failure": "تعديلاتك محفوظة.",

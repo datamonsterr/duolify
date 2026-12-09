@@ -330,7 +330,7 @@ export function OutlineChat({
       await work();
     } catch (error) {
       setError(
-        error instanceof Error
+        error instanceof Error && !(error instanceof TypeError)
           ? t("outline.chat_error", { message: error.message })
           : t("outline.chat_connection_error"),
       );
@@ -549,7 +549,7 @@ export function OutlineChat({
                 })
               }
             >
-              {t("outline.chat_confirm")}
+              {t("outline.chat_confirm", { count: quote.content_ceiling })}
             </Button>
           )}
         </div>

@@ -367,7 +367,7 @@ it("renders Arabic sample outline copy and save status while preserving outline 
   expect(screen.getByRole("button", { name: "حفظ المخطط" })).toBeVisible();
   expect(screen.getByRole("button", { name: "تأكيد المخطط" })).toBeVisible();
   expect(
-    screen.getByRole("button", { name: "العودة إلى المخطط" }),
+    screen.getByRole("button", { name: "العودة إلى المعاينة" }),
   ).toBeVisible();
   expect(
     screen.getByText("نموذج · التعديلات اليدوية والتراجع عنها مجانًا"),

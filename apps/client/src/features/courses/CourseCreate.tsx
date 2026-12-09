@@ -304,7 +304,7 @@ export function CourseCreate({
             onClick={() => void create()}
           >
             {t("outline.create_confirm_button", {
-              count: number(terms.content_ceiling),
+              count: terms.content_ceiling,
             })}
           </Button>
         </div>

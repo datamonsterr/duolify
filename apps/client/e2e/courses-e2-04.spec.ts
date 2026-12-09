@@ -225,7 +225,7 @@ for (const mobile of [false, true]) {
 
     // 4. In Step 4 (Create): review cost and submit
     await expect(
-      page.getByRole("heading", { name: "Create your course outline" }),
+      page.getByRole("heading", { name: "Create course outline" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Review creation cost" }).click();
     await page.getByRole("button", { name: /Create outline.*55/ }).click();
@@ -240,7 +240,7 @@ for (const mobile of [false, true]) {
     // Disconnect simulation: Reloading page restores the current step and preserves manual edits
     await page.reload();
     await expect(
-      page.getByRole("heading", { name: "Create your course outline" }),
+      page.getByRole("heading", { name: "Create course outline" }),
     ).toBeVisible();
     await expect(page.getByText(/Confirmed revision 2/i)).toBeVisible();
 

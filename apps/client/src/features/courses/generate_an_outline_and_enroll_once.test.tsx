@@ -83,3 +83,40 @@ it("localizes the Arabic outline creation review and controls", async () => {
     screen.getByRole("button", { name: "العودة إلى المخطط" }),
   ).toBeVisible();
 });
+
+it("selects the Arabic many plural for a 1,011 credit ceiling", async () => {
+  await loadArabic();
+  render(
+    <UiPreferencesProvider initialPreferences={{ locale: "ar" }}>
+      <CourseCreate
+        snapshot={{
+          draft_id: "draft",
+          revision: 1,
+          content_hash: "hash",
+          outline: [],
+        }}
+        onBack={() => {}}
+        service={{
+          quote: vi.fn().mockResolvedValue({
+            id: "q",
+            content_ceiling: 1011,
+            audio_ceiling: 0,
+            pricing_version: "fixture",
+            expires_at: new Date(Date.now() + 60000).toISOString(),
+          }),
+          wallet: vi
+            .fn()
+            .mockResolvedValue({ purchased: 2000, subscription: 0 }),
+          accept: vi.fn(),
+          create: vi.fn(),
+          get: vi.fn(),
+          watch: vi.fn(),
+        }}
+      />
+    </UiPreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "راجع تكلفة الإنشاء" }));
+  expect(
+    await screen.findByRole("button", { name: /أنشئ المخطط · حتى .*رصيدًا/ }),
+  ).toHaveTextContent("1,011");
+});

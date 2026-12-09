@@ -200,7 +200,9 @@ test("a vague brief gets questions; an answer becomes a quoted proposal the lear
   ).toBeVisible();
   await chat.getByRole("button", { name: "I already know variables" }).click();
   // The answer goes through the existing cost review and quoted proposal path.
-  await expect(page.getByText(/up to 7 credits/i)).toBeVisible();
+  await expect(
+    chat.getByRole("button", { name: /up to 7 credits/i }),
+  ).toBeVisible();
   // Focus lands on the quote summary, not on the page body.
   await expect(
     page.getByRole("status").filter({ hasText: /up to 7 credits/i }),

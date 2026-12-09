@@ -351,7 +351,7 @@ test.describe("F16c skip outline clarification", () => {
       page.getByRole("button", { name: "Confirm outline", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Back to Outline", exact: true }),
+      page.getByRole("button", { name: "Back to preview", exact: true }),
     ).toBeVisible();
     await flow.step("narrow outline shows clarifications and actions");
   });

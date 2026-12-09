@@ -284,7 +284,7 @@ export function CourseOutline({
                 surface="outline_confirm"
               />
               <Button variant="quiet" onClick={onBack}>
-                {t("outline.back_to_outline")}
+                {t("outline.back_preview")}
               </Button>
             </div>
           </fieldset>

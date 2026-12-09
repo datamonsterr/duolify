@@ -126,7 +126,10 @@ export const en = {
   "outline.chat_expires": "Expires {date}",
   "outline.chat_expired":
     "Quote expired or outline changed. Review a fresh quote.",
-  "outline.chat_confirm": "Confirm & suggest change",
+  "outline.chat_confirm": {
+    one: "Confirm & suggest change · up to {count} credit",
+    other: "Confirm & suggest change · up to {count} credits",
+  },
   "outline.chat_review_fresh": "Review fresh change cost",
   "outline.chat_review": "Review change cost",
   "outline.chat_resume": "Resume proposal",
@@ -135,7 +138,8 @@ export const en = {
     "Waiting to deliver. Resume; it won't resend.",
   "outline.chat_delivered_note":
     "Saved revision {revision}. Changes only when you Apply.",
-  "outline.chat_connection_error": "Connection unavailable.",
+  "outline.chat_connection_error":
+    "Connection lost. Your outline and request are kept.",
   "outline.chat_error": "{message} Your outline and request are kept.",
   "outline.chat_proposal_failed":
     "Suggestion failed. Credits were returned. Review a fresh quote.",
@@ -191,7 +195,6 @@ export const en = {
   "outline.create_cost_unavailable":
     "Cost unavailable. Your edits are kept; connect and retry.",
   "outline.create_back": "Back to outline",
-  "outline.back_to_outline": "Back to Outline",
   "outline.create_balance_after":
     " → {balance}. Unused credits return after the job.",
   "outline.create_default_failure": "Your edits are saved.",

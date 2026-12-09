@@ -138,7 +138,7 @@ it("turns an answer into a quoted proposal and leaves the outline alone until Ap
   fireEvent.click(
     screen.getByRole("button", { name: "I already know variables" }),
   );
-  await screen.findByText(/up to 9 credits/i);
+  await screen.findByRole("button", { name: /up to 9 credits/i });
   expect(clarify.answer).toHaveBeenCalledWith(
     draft,
     {
@@ -156,9 +156,7 @@ it("turns an answer into a quoted proposal and leaves the outline alone until Ap
   expect(service.generate).not.toHaveBeenCalled();
   await waitFor(() => expect(onDraft).toHaveBeenCalledWith(answeredDraft));
   // Focus moves to the quote summary (a status region) instead of falling to the page body.
-  const quoteRegion = screen
-    .getByText(/up to 9 credits/i)
-    .closest("[role=status]");
+  const quoteRegion = screen.getByRole("status");
   expect(quoteRegion).not.toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(quoteRegion));
   // The answered question is gone; the other one stays.
@@ -199,7 +197,7 @@ it("uses stored answers after OutlineChat remounts and does not quote them again
   fireEvent.click(
     screen.getByRole("button", { name: "I already know variables" }),
   );
-  await screen.findByText(/up to 9 credits/i);
+  await screen.findByRole("button", { name: /up to 9 credits/i });
   await waitFor(() => expect(onDraft).toHaveBeenCalledWith(answeredDraft));
   expect(service.quote).toHaveBeenCalledTimes(1);
 
