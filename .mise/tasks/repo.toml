@@ -1,0 +1,58 @@
+# Repository gates: rules from AGENTS.md / CLAUDE.md that are checked instead of trusted.
+# Logic lives in scripts/repo/; allowlists there need a reason per entry.
+
+["repo:lint"]
+description = "Run every repository gate"
+depends = [
+  "repo:workflows",
+  "repo:env-example",
+  "repo:proto-pairing",
+  "repo:area-contract",
+  "repo:pr-title",
+  "repo:md-links",
+  "repo:secrets",
+  "repo:scripts-referenced",
+]
+
+["repo:test"]
+description = "Test the repository gates against passing and failing fixtures"
+run = "node --test scripts/repo/*.test.mjs && for t in scripts/repo/*.test.sh; do bash \"$t\" || exit 1; done"
+
+["repo:workflows"]
+description = "Workflow hygiene: concurrency, timeouts, path filters, no macOS/Windows on pull requests"
+run = "node scripts/repo/workflows.mjs"
+
+["repo:env-example"]
+description = "Every env var read by api, engine and edge is documented in .env.example"
+run = "node scripts/repo/env-example.mjs"
+
+["repo:proto-pairing"]
+description = "A proto/ change also touches services/api/ and engine/ (base: BASE_REF, default origin/main)"
+run = "bash scripts/repo/proto-pairing.sh"
+
+["repo:area-contract"]
+description = "Areas expose <area>:lint/test/build and the root task lists include them"
+run = "node scripts/repo/area-contract.mjs"
+
+["repo:pr-title"]
+description = "PR_TITLE follows Conventional Commits (skipped when unset)"
+run = "bash scripts/repo/pr-title.sh"
+
+["repo:md-links"]
+description = "Relative links in Markdown files resolve"
+run = "node scripts/repo/md-links.mjs"
+
+["repo:secrets"]
+description = "gitleaks scan of the working tree and no tracked .env files (-- --staged for the staged diff)"
+usage = 'flag "--staged" help="Scan only the staged diff"'
+run = '''
+if [ "${usage_staged:-false}" = true ]; then
+  bash scripts/repo/secrets.sh --staged
+else
+  bash scripts/repo/secrets.sh
+fi
+'''
+
+["repo:scripts-referenced"]
+description = "Every file under scripts/ is referenced by a task, workflow, hook or script"
+run = "node scripts/repo/scripts-referenced.mjs"

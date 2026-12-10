@@ -17,6 +17,14 @@ pre-commit:
       root: apps/client/
       glob: "*.{js,cjs,mjs,jsx,ts,tsx,json,css,html,md,yml,yaml}"
       run: mise exec pnpm -- pnpm exec prettier --check {staged_files}
+    repo-workflows:
+      glob: ".github/workflows/*"
+      run: mise run repo:workflows
+    repo-secrets:
+      run: mise run repo:secrets -- --staged
+    repo-md-links:
+      glob: "*.md"
+      run: mise run repo:md-links
 
 commit-msg:
   commands:

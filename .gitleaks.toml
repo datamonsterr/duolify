@@ -1,0 +1,40 @@
+# Default gitleaks rules plus narrow allowlists for known fake values (mise run repo:secrets).
+# Each entry needs the path AND the value to match, so a real secret in the same file still fails.
+title = "duolify"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Third-party skill bank: documentation examples of what not to do"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^\.otherskill/bank/backend/go/golang-security--[0-9a-f]+/references/secrets\.md$''']
+regexes = ['''// DON'T''']
+
+[[allowlists]]
+description = "Fake PostHog key of the disposable e2e analytics sink"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^infra/e2e/compose\.yml$''', '''^apps/client/src/lib/posthog\.ts$''']
+regexes = ['''phc_duolify_e2e''']
+
+[[allowlists]]
+description = "Fake share token in client sharing tests"
+condition = "AND"
+paths = [
+  '''^apps/client/src/features/sharing/enroll_a_pinned_copy_and_reuse_lessons_for_free\.test\.tsx$''',
+  '''^apps/client/src/features/sharing/publish_revocable_links_with_public_previews\.test\.tsx$''',
+]
+regexTarget = "line"
+regexes = ['''const TOKEN = "Hq7a''']
+
+[[allowlists]]
+description = "Idempotency keys (not credentials) in API integration tests"
+condition = "AND"
+paths = [
+  '''^services/api/internal/notes/enrich_notes_with_grounded_summaries_and_tags_integration_test\.go$''',
+  '''^services/api/internal/lessontest/resume_and_replay_lesson_test_sessions_integration_test\.go$''',
+]
+regexTarget = "line"
+regexes = ['''"test-e902-key-''', '''"op-test-final-''']
