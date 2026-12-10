@@ -67,3 +67,43 @@ it("bounds telemetry strings and validates slide identifiers", () => {
     }),
   ).toBe(false);
 });
+
+it("accepts only bounded, outcome-only Studio widget messages from the active frame", () => {
+  const source = {} as Window;
+  const hold = {
+    type: "hold",
+    widget: "quick-check",
+    slide_index: 1,
+    at_ms: 450,
+  };
+  const interacted = {
+    type: "widget_interacted",
+    widget: "quick-check",
+    slide_index: 1,
+    outcome: "answered",
+  };
+  const accepts = (data: unknown, origin = "null", sender = source) =>
+    isSlideMessage(
+      { origin, source: sender, data } as MessageEvent,
+      source,
+      [],
+      1,
+    );
+  expect(accepts(hold)).toBe(true);
+  expect(accepts(interacted)).toBe(true);
+  for (const bad of [
+    { ...hold, at_ms: -1 },
+    { ...hold, at_ms: 0.5 },
+    { ...hold, at_ms: Infinity },
+    { ...interacted, slide_index: 2 },
+    { ...interacted, slide_index: -1 },
+    { ...interacted, widget: "dialogue" },
+    { ...interacted, outcome: "wrong" },
+    { ...interacted, widget: "flip-cards" },
+    { ...interacted, choice: "The second year pays more" },
+    { ...interacted, text: "learner choice" },
+  ])
+    expect(accepts(bad)).toBe(false);
+  expect(accepts(hold, "https://example.test")).toBe(false);
+  expect(accepts(hold, "null", {} as Window)).toBe(false);
+});

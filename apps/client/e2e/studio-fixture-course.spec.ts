@@ -3,11 +3,11 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./accounts-fixture";
 import type { Manifest } from "../src/features/player/manifest";
 
-const bundle = new URL(
-  "../../../engine/studio/fixtures/course/compiled/",
-  import.meta.url,
-);
 async function openFixture(page: Page, lesson: string, withAlignment = true) {
+  const bundle = new URL(
+    `../../../engine/studio/fixtures/${lesson === "fun" ? "fun" : "course"}/compiled/`,
+    import.meta.url,
+  );
   const manifest = JSON.parse(
     readFileSync(new URL(`lessons/${lesson}/manifest.json`, bundle), "utf8"),
   ) as Manifest;
@@ -160,6 +160,125 @@ for (const [reducedMotion, withAlignment] of [
     }
   });
 }
+
+test("plays every Studio practice widget with reduced motion and keyboard controls", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (
+      request.url().includes("/v1/lessons/fun/") &&
+      request.method() !== "GET"
+    )
+      writes.push(`${request.url()} ${request.postData()}`);
+  });
+  await page.addInitScript(() => {
+    addEventListener("message", (event) => {
+      if (
+        event.data?.type === "widget_interacted" &&
+        event.source ===
+          document.querySelector('iframe[title^="Slide "]')?.contentWindow
+      ) {
+        const attr = document.documentElement.dataset;
+        attr.widgetEvents = JSON.stringify([
+          ...JSON.parse(attr.widgetEvents ?? "[]"),
+          event.data,
+        ]);
+      }
+    });
+  });
+  const { time, play } = await openFixture(page, "fun");
+  const next = page.getByRole("button", { name: "Next", exact: true });
+  const expected = [];
+  const widgets = [
+    "tap-reveal",
+    "flip-cards",
+    "drag-match",
+    "quick-check",
+    "predict",
+  ] as const;
+  for (const [index, widget] of widgets.entries()) {
+    const frame = page.frameLocator(`iframe[title="Slide ${index + 1}"]`);
+    const continueButton = frame.getByRole("button", {
+      name: "Continue",
+      exact: true,
+    });
+    await expect(continueButton).toBeVisible();
+    await expect(play).toBeVisible();
+    const held = await time.inputValue();
+    await page.waitForTimeout(300);
+    expect(await time.inputValue()).toBe(held);
+    let outcome = "skipped";
+    if (widget === "tap-reveal") {
+      await frame
+        .getByRole("button", { name: "The budget raccoon" })
+        .press("Enter");
+      await expect(frame.getByText("It audits every acorn.")).toBeVisible();
+      outcome = "revealed";
+    } else if (widget === "flip-cards") {
+      const card = frame.getByRole("button", {
+        name: "Principal",
+        exact: true,
+      });
+      await card.press("Space");
+      await expect(frame.getByText("The starting amount.")).toBeVisible();
+      await expect(card).toHaveCSS("transform", "none");
+      outcome = "revealed";
+    } else if (widget === "drag-match") {
+      await frame
+        .getByRole("button", { name: "Principal", exact: true })
+        .press("Enter");
+      await frame
+        .getByRole("button", { name: "Starting amount", exact: true })
+        .press("Enter");
+      await expect(frame.getByRole("status")).toHaveText("Pair matched.");
+      outcome = "matched";
+    } else if (widget === "quick-check") {
+      await frame
+        .getByRole("button", { name: "Both years pay the same" })
+        .press("Enter");
+      await expect(
+        frame.getByText(
+          "The second year earns interest on the first year's interest.",
+        ),
+      ).toBeVisible();
+      outcome = "answered";
+    }
+    if (widget !== "tap-reveal" && widget !== "quick-check")
+      await continueButton.press("Enter");
+    if (widget === "predict")
+      await expect(
+        frame.getByText("The raccoon reinvests every acorn."),
+      ).toBeVisible();
+    expected.push({
+      type: "widget_interacted",
+      slide_index: index,
+      widget,
+      outcome,
+    });
+    await expect
+      .poll(async () => Number(await time.inputValue()))
+      .toBeGreaterThan(Number(held));
+    if (index < widgets.length - 1) await next.click();
+  }
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-widget-events",
+    JSON.stringify(expected),
+  );
+  expect(
+    writes.every(
+      (write) => write.includes("/position") || write.includes("/progress"),
+    ),
+  ).toBe(true);
+  expect(JSON.stringify(writes)).not.toMatch(
+    /Both years pay the same|audits every acorn|Starting amount/,
+  );
+  const persisted = await page.evaluate(() =>
+    JSON.stringify([localStorage, sessionStorage]),
+  );
+  expect(persisted).not.toMatch(/Both years pay the same|widget_interacted/);
+});
 
 test("loads compiled KaTeX font assets inside the player sandbox", async ({
   page,
