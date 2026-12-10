@@ -1,0 +1,15 @@
+{
+  "id": "anim:pulse@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Draw attention to a visible element",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "pulse",
+    "dur": 400,
+    "speed": "normal",
+    "family": "emphasis"
+  }
+}

@@ -92,6 +92,11 @@
       "en": "en",
       "ar": "ar",
       "arFile": "src/features/design/localization/messages.ar.ts"
+    },
+    {
+      "file": "src/features/lessontest/messages.ts",
+      "en": "lessonTestEn",
+      "ar": "lessonTestAr"
     }
   ],
   "sourceIgnore": [
@@ -99,7 +104,8 @@
     "src/mocks/",
     "src/features/design/localization/messages.ts",
     "src/features/onboarding/messages.ts",
-    "src/features/design/localization/messages.ar.ts"
+    "src/features/design/localization/messages.ar.ts",
+    "src/features/lessontest/messages.ts"
   ],
   "screens": [
     {

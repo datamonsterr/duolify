@@ -381,3 +381,16 @@ env -u ANTHROPIC_API_KEY mise run engine:quality-sample -- \
 ## Voice quick note formatting (`note_enrich`)
 
 `note_enrich` also formats a note: `title` (at most 80 characters) and `formatted_body` (at most 4000), using the optional `course_title`, `lesson_title`, `slide_title` and `dictated` inputs. Offline rows `voice-note-format-*` in `fixtures/golden.sample.jsonl` cover dictation repair with course terms, the note's own language, an injection inside the note, and an invalid title (the note is not delivered, so the API keeps the raw note). Live rows `live-voice-note-format-*` are in the pinned dataset revision above. The steering and transcription rows noted as gaps above stay as they are: the transcription rows already live in revision `d902ce8c…` and the steering rows are recorded mocks with no live form yet.
+
+## Course Studio generation briefs (M2)
+
+`fixtures/studio-generation.jsonl` holds 20 local `studio_build` briefs for #500,
+including repair and provider-timeout scenarios for the mocked agent. M2 will
+wire the Studio agent, run each brief and record schema validity for the first
+complete document and again after the bounded self-correct pass.
+`fixtures/studio-generation.thresholds.toml` requires at least 20 cases, at least
+95% schema-valid on first pass and at least 99% after self-correct. Compute rates
+over all briefs, counting a missing or invalid document as a failure. On these
+20 briefs that means at least 19 of 20 and 20 of 20, respectively.
+The briefs and thresholds are offline inputs for M2. The existing mock eval
+and pinned live dataset use their current files.

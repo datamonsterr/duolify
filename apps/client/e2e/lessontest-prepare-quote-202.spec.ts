@@ -96,6 +96,12 @@ test("private course: quote is shown, accepted on confirm, then prepare succeeds
 
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Content ceiling: 137 credits")).toBeVisible();
+  const pricingDetails = dialog.locator("details.pricing-details");
+  const summary = pricingDetails.locator("summary");
+  await expect(summary).toHaveCSS("display", "inline-flex");
+  await expect(pricingDetails.getByText(/usd-quotes-2026-11-09/)).toBeHidden();
+  await summary.click();
+  await expect(pricingDetails.getByText(/usd-quotes-2026-11-09/)).toBeVisible();
   expect(calls.accept).toBe(0);
   expect(calls.prepare).toEqual([]);
 

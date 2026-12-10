@@ -175,9 +175,9 @@ for (const mobile of [false, true]) {
     }
 
     // Canvas S12-Finish assertion:
-    // "Lesson complete", stat cards, Back to learn path
+    // "One idea clearer.", stat tiles, Back to learn path
     await expect(
-      page.getByRole("heading", { name: /Lesson complete/i }),
+      page.getByRole("heading", { name: /One idea clearer/i }),
     ).toBeVisible();
     await expect(page.getByText(/15 XP/i)).toBeVisible();
 
@@ -304,9 +304,9 @@ for (const mobile of [false, true]) {
       page.getByRole("link", { name: /See credit options/i }),
     ).toBeVisible();
 
-    // Verify "Lesson complete" heading stands — completion is NOT undone
+    // Verify the finish heading stands — completion is NOT undone
     await expect(
-      page.getByRole("heading", { name: /Lesson complete/i }),
+      page.getByRole("heading", { name: /One idea clearer/i }),
     ).toBeVisible();
   });
 }

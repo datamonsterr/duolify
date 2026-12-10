@@ -1,0 +1,27 @@
+{
+  "id": "widget:table-compare@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Compare two methods across a short list of criteria",
+  "slots": {
+    "a": {
+      "type": "text",
+      "required": true
+    },
+    "b": {
+      "type": "text",
+      "required": true
+    },
+    "criteria": {
+      "type": "list",
+      "required": true
+    }
+  },
+  "limits": {
+    "rows": 8,
+    "columns": 3,
+    "cell": 40
+  },
+  "variants": [],
+  "renderer": "table.compare"
+}

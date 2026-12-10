@@ -99,27 +99,19 @@ test.describe("E7-01 Read an auditable credit wallet", () => {
       await expect(meter).toHaveAttribute("aria-valuemax", "46");
 
       // Verify Purchased & subscription totals
-      if (width >= 768) {
-        await expect(
-          page.getByText("Purchased · Subscription credits"),
-        ).toBeVisible();
-        await expect(page.getByText("124 · 60")).toBeVisible();
-        await expect(
-          page.getByText("Never expire", { exact: true }),
-        ).toBeVisible();
-        await expect(page.getByText("Reserved", { exact: true })).toBeVisible();
-        await expect(page.getByText("55", { exact: true })).toBeVisible();
-      } else {
-        const cardsGrid = page.locator(".wallet-cards-grid");
-        await expect(
-          cardsGrid.getByText("Purchased", { exact: true }),
-        ).toBeVisible();
-        await expect(cardsGrid.getByText("124", { exact: true })).toBeVisible();
-        await expect(
-          cardsGrid.getByText("Subscription credits", { exact: true }),
-        ).toBeVisible();
-        await expect(cardsGrid.getByText("60", { exact: true })).toBeVisible();
-      }
+      const rowsList = page.locator(".wallet-rows");
+      await expect(
+        rowsList.getByText("Purchased", { exact: true }),
+      ).toBeVisible();
+      await expect(rowsList.getByText("124", { exact: true })).toBeVisible();
+      await expect(
+        rowsList.getByText("Subscription", { exact: true }),
+      ).toBeVisible();
+      await expect(rowsList.getByText("60", { exact: true })).toBeVisible();
+      await expect(
+        rowsList.getByText("Held for lessons", { exact: true }),
+      ).toBeVisible();
+      await expect(rowsList.getByText("55", { exact: true })).toBeVisible();
 
       // Verify recent activity entries with textual sign display
       await expect(page.getByText("−190 held")).toBeVisible();
@@ -127,9 +119,13 @@ test.describe("E7-01 Read an auditable credit wallet", () => {
       await expect(page.getByText("−8")).toBeVisible();
       await expect(page.getByText("+400")).toBeVisible();
 
-      // Verify View credit options action
+      // The Shop tab is the way to the packs (no extra "View credit options" button).
+      await expect(
+        page.getByRole("button", { name: "View credit options" }),
+      ).toHaveCount(0);
       const viewOptionsBtn = page.getByRole("button", {
-        name: "View credit options",
+        name: "Shop",
+        exact: true,
       });
       await expect(viewOptionsBtn).toBeVisible();
 

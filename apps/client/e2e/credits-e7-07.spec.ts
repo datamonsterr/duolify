@@ -27,7 +27,7 @@ for (const [width, invoiceFirst] of [
       });
     });
     await page.goto("/credits");
-    await page.getByRole("button", { name: "Browse prices" }).click();
+    await page.getByRole("button", { name: "Shop" }).click();
     await page.getByRole("button", { name: "Plans", exact: true }).click();
     const catalogue = await (await request.get(`${apiBase}/v1/pricing`)).json();
     const plan = catalogue.plans[0];
@@ -114,7 +114,7 @@ for (const [width, invoiceFirst] of [
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await page.getByRole("button", { name: "Browse prices" }).click();
+    await page.getByRole("button", { name: "Shop" }).click();
     await page.getByRole("button", { name: "Plans", exact: true }).click();
     await page.getByRole("radio", { name: `${plan.name} · monthly` }).check();
     await expect(

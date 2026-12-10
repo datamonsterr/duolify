@@ -1,3 +1,4 @@
+import type { lessonTestAr } from "../../lessontest/messages";
 import { guidedAr } from "../../guided-chat/messages";
 import { onboardingAr } from "../../onboarding/messages";
 import { mascotAr } from "../../../components/mascot/messages";
@@ -21,6 +22,32 @@ export const ar: Record<MessageId, Message> = {
   "checkin.balance": "الرصيد الحالي: {balance}.",
   "checkin.capped": "تم بلوغ الحد ({cap}). الرصيد الحالي: {balance}.",
   "checkin.source": "رصيد تسجيل الحضور",
+  "pricing.details": "تفاصيل الأسعار",
+  "wallet.check_in": "رصيد تسجيل الحضور",
+  "wallet.held": {
+    zero: "{count} محجوز",
+    one: "{count} محجوز",
+    two: "{count} محجوزان",
+    few: "{count} محجوزة",
+    many: "{count} محجوزًا",
+    other: "{count} محجوز",
+  },
+  "wallet.daily_label": {
+    zero: "{count} رصيد مجاني يومي",
+    one: "{count} رصيد مجاني يومي",
+    two: "{count} رصيدان مجانيان يوميًا",
+    few: "{count} أرصدة مجانية يومية",
+    many: "{count} رصيدًا مجانيًا يوميًا",
+    other: "{count} رصيد مجاني يومي",
+  },
+  "wallet.reserved_note": {
+    zero: "{count} رصيد محجوز لدرس قيد التحضير",
+    one: "{count} رصيد محجوز لدرس قيد التحضير",
+    two: "{count} رصيدان محجوزان لدرس قيد التحضير",
+    few: "{count} أرصدة محجوزة لدرس قيد التحضير",
+    many: "{count} رصيدًا محجوزًا لدرس قيد التحضير",
+    other: "{count} رصيد محجوز لدرس قيد التحضير",
+  },
   "outline.default_goal": "صِف ما تعلمته.",
   "outline.goal_for": "هدف {name}",
   "outline.goal_error": "أدخل هدف الدرس.",
@@ -763,4 +790,5 @@ export const ar: Record<MessageId, Message> = {
     other: "{count} سؤال",
   },
   "outline.clarify.error": "تعذّر حفظ إجابتك. مخططك محفوظ؛ حاول مرة أخرى.",
+  ...({} as typeof lessonTestAr),
 };

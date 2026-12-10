@@ -67,7 +67,7 @@ describe("grant_and_expire_eligible_daily_credits unit tests", () => {
     ).toBeGreaterThanOrEqual(1);
 
     // Grant activity row
-    expect(screen.getByText("Daily free credits granted")).toBeInTheDocument();
+    expect(screen.getByText("Daily free credits")).toBeInTheDocument();
     expect(screen.getByText("+46")).toBeInTheDocument();
   });
 
@@ -117,11 +117,11 @@ describe("grant_and_expire_eligible_daily_credits unit tests", () => {
     render(<WalletView wallet={expiredWallet} />);
 
     // Expired activity item
-    expect(screen.getByText("Expired · daily free")).toBeInTheDocument();
+    expect(screen.getByText("Daily credits ended")).toBeInTheDocument();
     expect(screen.getByText("−38")).toBeInTheDocument();
 
     // Spend item
-    expect(screen.getByText("Settled · tutor chat")).toBeInTheDocument();
+    expect(screen.getByText("Tutor chat")).toBeInTheDocument();
     expect(screen.getByText("−8")).toBeInTheDocument();
 
     // New day grant
@@ -152,7 +152,7 @@ describe("grant_and_expire_eligible_daily_credits unit tests", () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it("supports keyboard navigation on view options button", () => {
+  it("supports keyboard navigation on the empty-state shop button", () => {
     const onViewOptions = vi.fn();
     const wallet: WalletResponse = {
       available: 46,
@@ -170,7 +170,7 @@ describe("grant_and_expire_eligible_daily_credits unit tests", () => {
 
     render(<WalletView wallet={wallet} onViewOptions={onViewOptions} />);
 
-    const button = screen.getByRole("button", { name: "View credit options" });
+    const button = screen.getByRole("button", { name: "See packs and plans" });
     fireEvent.click(button);
     expect(onViewOptions).toHaveBeenCalledTimes(1);
   });

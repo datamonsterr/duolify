@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { trackCharacterReactionShown } from "./analytics";
 import { speakerFallback } from "./playback";
 import { neutralReaction, parseReaction } from "./reactions";
@@ -14,10 +14,13 @@ export function CharacterReaction({
   reaction: raw,
   cast,
   resultKey,
+  neutralArt,
 }: {
   reaction: unknown;
   cast?: LessonCastSnapshot;
   resultKey: string;
+  /** Shown instead of the bundled placeholder when the Cast cannot be used. */
+  neutralArt?: ReactNode;
 }) {
   const parsed = parseReaction(raw);
   const speakerKey = cast?.speakers.guide
@@ -59,12 +62,21 @@ export function CharacterReaction({
         marginBottom: "8px",
       }}
     >
-      <div
-        aria-hidden="true"
-        style={{ width: 56, height: 56, flex: "0 0 56px" }}
-        // Generated only from a validated closed-schema spec or the bundled fallback.
-        dangerouslySetInnerHTML={{ __html: svg }}
-      />
+      {!usable && neutralArt ? (
+        <div
+          aria-hidden="true"
+          style={{ width: 56, height: 56, flex: "0 0 56px" }}
+        >
+          {neutralArt}
+        </div>
+      ) : (
+        <div
+          aria-hidden="true"
+          style={{ width: 56, height: 56, flex: "0 0 56px" }}
+          // Generated only from a validated closed-schema spec or the bundled fallback.
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+      )}
       {reaction.copy && (
         <p style={{ margin: 0, fontWeight: 700 }}>{reaction.copy}</p>
       )}

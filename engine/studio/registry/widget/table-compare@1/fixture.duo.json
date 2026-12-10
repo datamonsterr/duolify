@@ -1,0 +1,70 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "interest",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:dark@1",
+        "palette": {"canvas": "color.dark.canvas", "ink": "color.dark.text"},
+        "fonts": {"title": "font.family", "body": "font.family"},
+        "layouts": ["layout:table@1"],
+        "backgrounds": ["bg:desk@1"],
+        "widgets": ["widget:table@1", "widget:table-compare@1"],
+        "cast": [],
+        "motion": {"enter": [], "emphasis": ["anim:pulse@1"], "transitions": [], "speeds": ["normal", "fast"]},
+        "pacing": {"wpm": 145, "seconds_per_scene": 12},
+        "recurring_segments": ["intro", "recap"]
+      }
+    }
+  ],
+  "cast": [],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "practice",
+      "scenes": [
+        {
+          "id": "recap",
+          "layout": "layout:table@1",
+          "background": "bg:desk@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Read the results"
+            },
+            {
+              "kind": "table",
+              "id": "results",
+              "region": "main",
+              "preset": "widget:table@1",
+              "columns": ["Year", "Balance"],
+              "rows": [["1", "110 USD"], ["2", "121 USD"]],
+              "highlight": [{"row": 1, "column": 1}],
+              "reveal": "row"
+            },
+            {
+              "kind": "table_compare",
+              "id": "methods",
+              "region": "extra",
+              "preset": "widget:table-compare@1",
+              "a": "Compound",
+              "b": "Simple",
+              "criteria": [{"label": "Year two", "a": "121 USD", "b": "120 USD"}]
+            }
+          ],
+          "cast": [],
+          "script": [{"id": "d1", "speaker": "narrator", "text": "Read the results."}],
+          "timeline": [{"at": 0, "target": "results", "animation": "anim:pulse@1"}]
+        }
+      ]
+    }
+  ],
+  "exams": []
+}

@@ -1,0 +1,15 @@
+{
+  "id": "anim:underline@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Underline a named formula term",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "underline",
+    "dur": 250,
+    "speed": "fast",
+    "family": "emphasis"
+  }
+}

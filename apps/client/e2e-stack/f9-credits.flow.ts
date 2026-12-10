@@ -29,7 +29,11 @@ test(
     await expect(
       page.getByRole("meter", { name: "Daily free credits" }),
     ).toBeVisible();
-    await expect(page.getByText(/^Check-in Credits: \d[\d,]*$/)).toBeVisible();
+    await expect(
+      page
+        .locator(".wallet-row")
+        .filter({ hasText: /^Check-in credits\s*\d[\d,]*$/ }),
+    ).toBeVisible();
     await expect(page.getByText("+500")).toHaveCount(0);
     await flow.step("wallet of a new learner after the first check-in");
 

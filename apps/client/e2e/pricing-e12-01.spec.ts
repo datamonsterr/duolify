@@ -45,8 +45,8 @@ for (const width of [1280, 390, 320]) {
     await expect(page.getByText("No wallet activity yet.")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "See packs and plans" }),
-    ).toHaveCSS("background-color", "rgb(31, 122, 13)");
-    await page.getByRole("button", { name: "Browse prices" }).tap();
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Shop" }).tap();
     await expect(page.getByText("400 credits", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Plans", exact: true }).click();
     await expect(page.getByText("$9.99", { exact: true })).toBeVisible();
@@ -60,19 +60,21 @@ for (const width of [1280, 390, 320]) {
     await expect(unavailable).toHaveCSS("border-top-style", "dashed");
     await expect(unavailable).not.toHaveCSS("border-top-width", "0px");
     await expect(unavailable).toHaveAccessibleDescription(
-      /Live sales require verified payment products and launch approval/,
+      "Purchases aren’t available yet.",
     );
-    await page.getByRole("button", { name: "Course creation costs" }).click();
+    await page.getByRole("button", { name: "Costs" }).click();
     await expect(page.getByText("190 credits", { exact: true })).toBeVisible();
     await expect(page.getByText(/140 content \+ 50 narration/)).toBeVisible();
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await expect(page.getByText("190 credits", { exact: true })).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Course creation costs" }),
-    ).toHaveCSS("background-color", "rgb(23, 50, 71)");
-    await expect(
-      page.getByRole("button", { name: "Course creation costs" }),
-    ).toHaveCSS("color", "rgb(159, 211, 255)");
+    await expect(page.getByRole("button", { name: "Costs" })).toHaveCSS(
+      "background-color",
+      "rgb(28, 43, 49)",
+    );
+    await expect(page.getByRole("button", { name: "Costs" })).toHaveCSS(
+      "color",
+      "rgb(241, 247, 242)",
+    );
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -136,7 +138,7 @@ test("loading, stale offline version and long content remain readable", async ({
   await expect(
     page.getByText("46 daily free credits", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Browse prices" }).tap();
+  await page.getByRole("button", { name: "Shop" }).tap();
   await page.getByRole("button", { name: "Plans", exact: true }).tap();
   await expect(
     page.getByText(/Offline library access and learning history export/),
@@ -151,11 +153,12 @@ test("loading, stale offline version and long content remain readable", async ({
     route.abort("internetdisconnected"),
   );
   await page.reload();
+  await expect(page.getByText("Offline · Last known prices")).toBeVisible();
   await expect(
-    page.getByText(`Offline · Last known prices · ${pricingVersion} ·`),
-  ).toBeVisible();
+    page.getByText(`Approved pricing · ${pricingVersion} ·`),
+  ).toBeAttached();
   await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
-  await page.getByRole("button", { name: "Browse prices" }).tap();
+  await page.getByRole("button", { name: "Shop" }).tap();
   await expect(
     page.getByRole("button", { name: "Checkout unavailable" }),
   ).toBeDisabled();

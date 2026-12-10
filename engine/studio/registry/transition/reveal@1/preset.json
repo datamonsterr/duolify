@@ -1,0 +1,14 @@
+{
+  "id": "transition:reveal@1",
+  "version": 1,
+  "kind": "transition",
+  "purpose": "Use the reveal effect at the scene boundary",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "reveal",
+    "dur": 350,
+    "speed": "normal"
+  }
+}

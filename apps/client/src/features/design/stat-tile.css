@@ -1,0 +1,52 @@
+.stat-tile {
+  --tile-edge: var(--accent-edge);
+  --tile-band: var(--accent);
+  --tile-band-text: var(--on-accent);
+  --tile-value: var(--text);
+  min-inline-size: 0;
+  overflow: hidden;
+  border: 2px solid var(--tile-edge);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.stat-tile[data-stat-tile="streak"] {
+  --tile-edge: var(--streak);
+  --tile-band: var(--streak);
+  --tile-band-text: var(--surface);
+  --tile-value: var(--streak);
+}
+.stat-tile[data-stat-tile="info"] {
+  --tile-edge: var(--info);
+  --tile-band: var(--info);
+  --tile-band-text: var(--surface);
+  --tile-value: var(--info);
+}
+.stat-tile-band {
+  padding: var(--space-1) var(--space-2);
+  background: var(--tile-band);
+  color: var(--tile-band-text);
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-heavy);
+  letter-spacing: var(--tracking-wide);
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.stat-tile-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2);
+  color: var(--tile-value);
+  font-size: var(--font-size-title);
+  font-weight: var(--weight-heavy);
+  font-variant-numeric: tabular-nums;
+}
+@media (width < 48rem) {
+  .stat-tile-value {
+    gap: var(--space-1);
+    font-size: var(--font-size-body);
+    white-space: nowrap;
+  }
+}

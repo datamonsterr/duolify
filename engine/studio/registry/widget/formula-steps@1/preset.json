@@ -1,0 +1,26 @@
+{
+  "id": "widget:formula-steps@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Explain a derivation one formula at a time",
+  "slots": {
+    "latex": {
+      "type": "list",
+      "required": true
+    },
+    "terms": {
+      "type": "list",
+      "required": false
+    },
+    "highlight": {
+      "type": "id",
+      "required": false
+    }
+  },
+  "limits": {
+    "steps": 8,
+    "latex": 400
+  },
+  "variants": [],
+  "renderer": "formula.steps"
+}

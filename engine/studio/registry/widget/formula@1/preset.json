@@ -1,0 +1,21 @@
+{
+  "id": "widget:formula@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Show a single LaTeX formula",
+  "slots": {
+    "latex": {
+      "type": "latex",
+      "required": true
+    },
+    "terms": {
+      "type": "list",
+      "required": false
+    }
+  },
+  "limits": {
+    "latex": 400
+  },
+  "variants": [],
+  "renderer": "formula.add"
+}

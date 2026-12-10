@@ -102,7 +102,7 @@ for (const width of [1280, 390]) {
         );
         expect(expirations).toHaveLength(1);
         expect(expirations[0].amount).toBe(-initial.daily_free.granted);
-        await expect(page.getByText("Expired · daily free")).toBeVisible();
+        await expect(page.getByText("Daily credits ended")).toBeVisible();
       }
       for (const endpoint of ["profile", "settings"]) {
         const saved = await request.post(`${apiBase}/v1/me/${endpoint}`, {

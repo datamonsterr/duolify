@@ -1,0 +1,9 @@
+{
+  "id": "bg:desk@1",
+  "version": 1,
+  "kind": "background",
+  "purpose": "Use a dark stage for worked examples",
+  "slots": {},
+  "limits": {},
+  "variants": []
+}

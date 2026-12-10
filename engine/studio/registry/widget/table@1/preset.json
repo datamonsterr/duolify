@@ -1,0 +1,31 @@
+{
+  "id": "widget:table@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Show a small headed data table",
+  "slots": {
+    "columns": {
+      "type": "list",
+      "required": true
+    },
+    "rows": {
+      "type": "list",
+      "required": true
+    },
+    "highlight": {
+      "type": "list",
+      "required": true
+    },
+    "reveal": {
+      "type": "enum",
+      "required": true
+    }
+  },
+  "limits": {
+    "rows": 8,
+    "columns": 6,
+    "cell": 40
+  },
+  "variants": [],
+  "renderer": "table.add"
+}

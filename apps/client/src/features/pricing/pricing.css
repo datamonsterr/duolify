@@ -126,7 +126,7 @@
 .pricing ul {
   padding-inline-start: var(--space-5);
 }
-.pricing dl > div {
+.pricing dl:not(.wallet-rows) > div {
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
@@ -192,4 +192,37 @@
 .pricing-toolbar .pricing-refresh {
   padding: 0;
   margin-inline-start: auto;
+}
+/* Small segmented control (as on My courses): Wallet / Shop / Costs and Packs / Plans stay on one row. */
+.pricing-seg {
+  display: flex;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+}
+.pricing-toolbar .pricing-seg {
+  flex: 1 1 auto;
+}
+.pricing .pricing-seg-item {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: var(--size-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-md) - var(--space-1));
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pricing .pricing-seg-item[aria-current],
+.pricing .pricing-seg-item[aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: var(--weight-heavy);
 }

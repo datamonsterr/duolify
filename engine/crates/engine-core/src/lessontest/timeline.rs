@@ -61,29 +61,49 @@ pub fn schema() -> Value {
     }})
 }
 
-/// Checks generated markup and builds the steps before a Lesson can be accepted or projected.
-pub fn steps(slide: &Value) -> Result<Vec<Step>> {
-    let html = Html::parse_fragment(slide["html"].as_str().unwrap_or_default());
-    let elements = html.tree.root().descendants().filter_map(ElementRef::wrap);
-    let mut ids = HashSet::new();
-    for element in elements {
-        if element.value().name() == "script"
-            || element
-                .value()
-                .attrs()
-                .any(|(name, _)| name.starts_with("on"))
-        {
-            bail!("generated slide HTML must be script-free");
-        }
-        if let Some(id) = element.attr("id")
-            && !element
+/// Element `id`s a timeline step may target: every id outside `<template>`.
+fn collect_ids(html: &Html) -> HashSet<&str> {
+    html.tree
+        .root()
+        .descendants()
+        .filter_map(ElementRef::wrap)
+        .filter(|element| {
+            !element
                 .ancestors()
                 .filter_map(ElementRef::wrap)
                 .any(|ancestor| ancestor.value().name() == "template")
-        {
-            ids.insert(id);
-        }
+        })
+        .filter_map(|element| element.attr("id"))
+        .collect()
+}
+
+/// Element `id`s in a slide's HTML that a timeline step may target (see `collect_ids`).
+pub(crate) fn element_ids(html: &str) -> HashSet<String> {
+    collect_ids(&Html::parse_fragment(html))
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Checks generated markup and builds the steps before a Lesson can be accepted or projected.
+pub fn steps(slide: &Value) -> Result<Vec<Step>> {
+    let html = Html::parse_fragment(slide["html"].as_str().unwrap_or_default());
+    if html
+        .tree
+        .root()
+        .descendants()
+        .filter_map(ElementRef::wrap)
+        .any(|element| {
+            element.value().name() == "script"
+                || element
+                    .value()
+                    .attrs()
+                    .any(|(name, _)| name.starts_with("on"))
+        })
+    {
+        bail!("generated slide HTML must be script-free");
     }
+    let ids = collect_ids(&html);
     let Some(value) = slide.get("timeline") else {
         return Ok(Vec::new());
     };

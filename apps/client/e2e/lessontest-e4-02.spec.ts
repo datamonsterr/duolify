@@ -191,9 +191,11 @@ for (const mobile of [false, true]) {
       page.getByText("Why does the Sun appear to rise in the east?"),
     ).toBeVisible();
 
-    // Verify chips: Resolved 0 of 2, Retry queue 0
-    await expect(page.getByText("Resolved 0 of 2")).toBeVisible();
-    await expect(page.getByText("Retry queue 0")).toBeVisible();
+    // Verify progress: 0 resolved of 2, no queued retry
+    await expect(
+      page.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
+    await expect(page.getByText("You'll see this idea again")).toHaveCount(0);
 
     // Select wrong choice for Question 1
     const wrongChoiceQ1 = page.getByLabel(
@@ -215,7 +217,7 @@ for (const mobile of [false, true]) {
     ).toBeVisible();
 
     // Queue count increments
-    await expect(page.getByText("Retry queue 1")).toBeVisible();
+    await expect(page.getByText("You'll see this idea again")).toBeVisible();
 
     // Click Continue
     const continueBtn = page.getByRole("button", { name: /Continue/i });
@@ -253,9 +255,11 @@ for (const mobile of [false, true]) {
       page.getByText(/Retry variant · Same idea, fresh wording/i),
     ).toBeVisible();
 
-    // Verify chips: Resolved 1 of 2, Retry queue 1
-    await expect(page.getByText("Resolved 1 of 2")).toBeVisible();
-    await expect(page.getByText("Retry queue 1")).toBeVisible();
+    // Verify progress: 1 resolved of 2, a queued retry
+    await expect(
+      page.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "1");
+    await expect(page.getByText("You'll see this idea again")).toBeVisible();
 
     // Select correct answer for the variant: "Your side of Earth is turning toward the Sun."
     const correctVariantChoice = page.getByLabel(
@@ -269,7 +273,7 @@ for (const mobile of [false, true]) {
     await page.getByRole("button", { name: /Continue/i }).click();
 
     // 4. Test passes and shows completion view
-    await expect(page.getByText(/Lesson complete!/i)).toBeVisible();
+    await expect(page.getByText(/One idea clearer/i)).toBeVisible();
     expect(answersSubmitted).toBe(3);
   });
 }

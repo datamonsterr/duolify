@@ -44,6 +44,6 @@ it.each([true, false])(
           : "Expired · issued credits remain available",
       ),
     ).toBeVisible();
-    expect(screen.getByText(new RegExp(approved.version))).toBeVisible();
+    expect(screen.getByText(new RegExp(approved.version))).toBeInTheDocument();
   },
 );

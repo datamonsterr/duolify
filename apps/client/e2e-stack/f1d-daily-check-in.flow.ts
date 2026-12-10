@@ -30,7 +30,11 @@ test(
     await expect(
       page.getByRole("heading", { name: "Credits", level: 1 }),
     ).toBeVisible();
-    await expect(page.getByText(/^Check-in Credits: \d[\d,]*$/)).toBeVisible();
+    await expect(
+      page
+        .locator(".wallet-row")
+        .filter({ hasText: /^Check-in credits\s*\d[\d,]*$/ }),
+    ).toBeVisible();
     // A second open the same day grants nothing and shows no toast.
     await page.waitForLoadState("networkidle").catch(() => {});
     await expect(notice).toHaveCount(0);

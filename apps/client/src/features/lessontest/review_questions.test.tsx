@@ -39,12 +39,14 @@ describe("Non-gating review questions", () => {
       />,
     );
     // Progress counts only the Lesson's own topics.
-    expect(screen.getByText("Resolved 0 of 1")).toBeDefined();
+    expect(
+      screen.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
     expect(screen.getByText("Review")).toBeDefined();
     const label = document.querySelector<HTMLElement>("[data-review-label]")!;
     expect(label.getAttribute("title")).toBeNull();
-    expect(label.style.backgroundColor).toBe("var(--info-bg)");
-    expect(label.style.color).toBe("var(--info)");
+    expect(label).toHaveClass("lt-review-tag");
+    expect(label.getAttribute("style")).toBeNull();
     const h2 = screen.getByRole("heading", { level: 2 });
     const noteId = h2.getAttribute("aria-describedby")!;
     expect(document.getElementById(noteId)?.textContent).toBe(
@@ -60,7 +62,9 @@ describe("Non-gating review questions", () => {
     );
     expect(screen.getByText("Stars shine bright.")).toBeDefined();
     expect(screen.getByText("No effect on passing.")).toBeDefined();
-    expect(screen.getByText("Resolved 0 of 1")).toBeDefined();
+    expect(
+      screen.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
 
     // Not a retry: the next question is the Lesson's own, with no review label.
     fireEvent.click(screen.getByRole("button", { name: /Continue/i }));
@@ -81,7 +85,9 @@ describe("Non-gating review questions", () => {
     fireEvent.click(screen.getByLabelText("Stars"));
     fireEvent.click(screen.getByRole("button", { name: /Check/i }));
     await waitFor(() => expect(screen.getByText("Correct!")).toBeDefined());
-    expect(screen.getByText("Resolved 0 of 1")).toBeDefined();
+    expect(
+      screen.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
   });
 
   it("shows the Review label in Arabic", async () => {
