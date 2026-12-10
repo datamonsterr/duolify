@@ -49,19 +49,11 @@
   font-size: var(--font-size-caption);
   font-weight: var(--weight-regular);
 }
-.quick-note-check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-block-size: var(--size-target);
+.quick-note-enrichment {
+  margin: 0;
+  color: var(--text);
   font-size: var(--font-size-caption);
   font-weight: var(--weight-strong);
-  cursor: pointer;
-}
-.quick-note-check input {
-  inline-size: var(--space-5);
-  block-size: var(--space-5);
-  accent-color: var(--primary);
 }
 .quick-note-result {
   display: flex;

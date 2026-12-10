@@ -4,7 +4,7 @@ import { QuickNotePanel } from "./QuickNotePanel";
 
 afterEach(() => localStorage.clear());
 
-it("Quick note sheet: labelled textarea, Enrich with AI estimate, one primary, no inline colours", () => {
+it("shows the automatic enrichment estimate and one save action in Quick note", () => {
   const { container } = render(
     <QuickNotePanel
       open
@@ -20,8 +20,9 @@ it("Quick note sheet: labelled textarea, Enrich with AI estimate, one primary, n
   );
   expect(screen.getByRole("textbox", { name: "Your note" })).toBeTruthy();
   expect(
-    screen.getByRole("checkbox", { name: /Enrich with AI · 2 credits/ }),
+    screen.getByText(/AI enriches typed notes automatically · 2 credits/),
   ).toBeTruthy();
+  expect(screen.queryByRole("checkbox")).toBeNull();
   const primaries = container.querySelectorAll(".duo-button.primary");
   expect(primaries).toHaveLength(1);
   expect(primaries[0].textContent).toBe("Save quick note");

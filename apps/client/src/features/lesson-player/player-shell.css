@@ -231,3 +231,21 @@
 .player .panel-host.panel-sheet:not([hidden]) {
   z-index: 70;
 }
+
+@media (width < 75rem) {
+  .player .panel-sheet .adaptive-panel:has(> .tutor-embedded) {
+    display: flex;
+    flex-direction: column;
+  }
+  .player .panel-sheet .tutor-embedded {
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+  .player .panel-sheet .tutor-composer {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    flex: none;
+    background: var(--surface);
+  }
+}

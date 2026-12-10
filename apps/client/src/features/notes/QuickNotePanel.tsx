@@ -29,7 +29,8 @@ export type QuickNotePanelProps = {
   sheetQuery?: string;
 };
 
-const ENRICH_LABEL = "Enrich with AI · 2 credits (daily free)"; // @noncommercial-number
+const ENRICH_LABEL =
+  "AI enriches typed notes automatically · 2 credits (daily free)"; // @noncommercial-number
 
 const quickNoteDrafts = new Map<string, string>();
 
@@ -89,7 +90,6 @@ export function QuickNotePanel({
       }
     }
   };
-  const [enrichWithAi, setEnrichWithAi] = useState(true);
   const [status, setStatus] = useState<"draft" | "offline_saved" | "synced">(
     () =>
       activeNote
@@ -317,14 +317,7 @@ export function QuickNotePanel({
               separate summary.
             </span>
 
-            <label className="quick-note-check">
-              <input
-                type="checkbox"
-                checked={enrichWithAi}
-                onChange={(e) => setEnrichWithAi(e.target.checked)}
-              />
-              {ENRICH_LABEL}
-            </label>
+            <p className="quick-note-enrichment">{ENRICH_LABEL}</p>
 
             <ActionFooter>
               <button

@@ -34,10 +34,9 @@ test(
     await page.getByRole("button", { name: "Quick note", exact: true }).click();
     const panel = page.getByRole("region", { name: "Quick note" });
     await panel.getByLabel("Your note").fill(note);
-    // Raw note only: enrichment is a separate, credit-using action.
-    const enrich = panel.getByRole("checkbox", { name: /Enrich with AI/ });
-    if ((await enrich.count()) && (await enrich.isChecked()))
-      await enrich.uncheck();
+    await expect(
+      panel.getByText(/AI enriches typed notes automatically · 2 credits/),
+    ).toBeVisible();
     await flow.step("quick note typed");
     await panel.getByRole("button", { name: "Save quick note" }).click();
     await expect(

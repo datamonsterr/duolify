@@ -71,7 +71,7 @@ for (const size of [
       });
       await expect(sheet.getByLabel("Your note")).toBeVisible();
       await expect(
-        sheet.getByRole("checkbox", { name: /Enrich with AI/ }),
+        sheet.getByText(/AI enriches typed notes automatically · 2 credits/),
       ).toBeVisible();
       await expect(
         sheet.getByRole("button", { name: "Save quick note" }),
@@ -79,7 +79,7 @@ for (const size of [
       for (const selector of [
         ".quick-note-chip",
         ".quick-note-field textarea",
-        ".quick-note-check",
+        ".quick-note-enrichment",
         ".quick-note-help",
       ])
         expect(await contrast(page, selector), selector).toBeGreaterThanOrEqual(
@@ -106,10 +106,12 @@ for (const size of [
       await expect(
         sheet.getByRole("group", { name: "Reply length" }),
       ).toBeVisible();
-      await expect(sheet.getByRole("button", { name: "Send" })).toBeVisible();
+      const send = sheet.getByRole("button", { name: "Send" });
+      await expect(send).toBeVisible();
+      if (size.width < 1200) await expect(send).toBeInViewport({ ratio: 1 });
       const text = await sheet.innerText();
       expect(text).not.toMatch(
-        /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|provisional/i,
+        /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|provisional|\bv\d+\b|version id|character_version/i,
       );
       await expect(
         sheet.getByRole("button", { name: "Close Ask tutor" }),
