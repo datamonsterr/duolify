@@ -1,6 +1,6 @@
 # Monetization proposal
 
-Decision date and price retrieval date: **2026-11-08**. Currency: USD, excluding transaction taxes. These are proposed launch prices and planning assumptions, not observed demand or approved commercial terms. E12 is the epic identifier in [the epic index](../epics/README.md).
+Decision date and price retrieval date: **2026-11-08**. Currency: USD, excluding transaction taxes. These are proposed launch prices and planning assumptions, not observed demand or approved commercial terms. E12 is the monetization epic in GitHub Issues.
 
 Recommend a **$0.01 list value per Credit**, with at most **$0.0015 of protected AI cost per spent Credit**, **46 expiring daily free Credits**, three packs and three subscription tiers. Generation is paid; the daily bucket funds Tutor chat and Quick notes. At the base assumptions, monthly operating break-even is **9,103 MAU**, first reached in **month 10**. Cumulative operating losses are **$23,007.35** at year end; the peak operating deficit is **$32,897.31** in **month 9**, before deferred-credit liquidity reserves. This is a contribution model before corporate taxes and financing, not a cash-flow or revenue-recognition forecast.
 
