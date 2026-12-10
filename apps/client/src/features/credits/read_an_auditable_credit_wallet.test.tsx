@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { WalletView } from "./WalletView";
 import type { WalletResponse } from "./types";
 import { configureAnalytics } from "../../lib/analytics";
@@ -103,10 +103,10 @@ describe("read_an_auditable_credit_wallet unit tests", () => {
     expect(screen.getByText("−8")).toBeInTheDocument();
     expect(screen.getByText("+400")).toBeInTheDocument();
 
-    // View credit options click
-    const btn = screen.getByRole("button", { name: "View credit options" });
-    fireEvent.click(btn);
-    expect(onViewOptions).toHaveBeenCalled();
+    // The extra "View credit options" button is gone; the Shop tab is the way in.
+    expect(
+      screen.queryByRole("button", { name: "View credit options" }),
+    ).toBeNull();
 
     // Analytics: ui_screen_viewed for credits must be emitted, never reward_credits_granted
     expect(posthog.capture).toHaveBeenCalledWith(

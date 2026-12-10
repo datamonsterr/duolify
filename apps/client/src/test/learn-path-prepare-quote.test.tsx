@@ -1,5 +1,11 @@
 import { beforeEach as keepOldForms } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -98,7 +104,9 @@ const openPanel = async () => {
       { timeout: 5000 },
     ),
   );
-  return screen.findByRole("dialog");
+  const dialog = await screen.findByRole("dialog");
+  await within(dialog).findByText("Content ceiling: 137 credits");
+  return dialog;
 };
 function prepareReplies(status: number, body: object) {
   server.use(

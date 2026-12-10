@@ -45,7 +45,7 @@ async function setup(
 
   // Buys the 400-credit pack through the real UI and fulfils it; returns a notifier.
   const buyPack = async () => {
-    await page.getByRole("button", { name: "Browse prices" }).click();
+    await page.getByRole("button", { name: "Shop" }).click();
     await page.getByRole("radio", { name: /Try/ }).check();
     const buyButton = page.getByRole("button", { name: "Preview checkout" });
     if (width >= 768) {
@@ -187,7 +187,7 @@ for (const width of widths) {
     await expectNoPrivateDetails(page);
 
     // Keyboard: Tab reaches the credit-options control with a visible focus ring, Enter opens the shop.
-    const options = page.getByRole("button", { name: "View credit options" });
+    const options = page.getByRole("button", { name: "Shop", exact: true });
     for (let i = 0; i < 30; i++) {
       await page.keyboard.press("Tab");
       if (await options.evaluate((el) => el === document.activeElement)) break;
@@ -200,10 +200,8 @@ for (const width of widths) {
       }),
     ).toBe(true);
     await page.keyboard.press("Enter");
-    await expect(
-      page.getByRole("button", { name: "Browse prices" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Browse prices" }).click();
+    await expect(page.getByRole("button", { name: "Shop" })).toBeVisible();
+    await page.getByRole("button", { name: "Shop" }).click();
     await expect(
       page.getByText(/paid ai features are paused pending resolution/i),
     ).toBeVisible();

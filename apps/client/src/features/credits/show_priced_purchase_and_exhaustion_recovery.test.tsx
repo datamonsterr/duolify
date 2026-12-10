@@ -63,7 +63,7 @@ it("requires selection, binds configured terms, and never treats pending as succ
   const create = vi.spyOn(checkoutAPI, "create").mockResolvedValue(pending);
   const status = vi.spyOn(checkoutAPI, "get").mockResolvedValue(pending);
   view();
-  fireEvent.click(await screen.findByRole("button", { name: "Browse prices" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Shop" }));
   expect(
     await screen.findByRole("button", { name: "Preview checkout" }),
   ).toBeDisabled();
@@ -97,7 +97,7 @@ it("requires selection, binds configured terms, and never treats pending as succ
 });
 it("discloses full annual amount and monthly issuance with no selected plan", async () => {
   view();
-  fireEvent.click(await screen.findByRole("button", { name: "Browse prices" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Shop" }));
   fireEvent.click(screen.getByRole("button", { name: "Plans" }));
   fireEvent.click(screen.getByRole("radio", { name: "Yearly" }));
   expect(
@@ -115,7 +115,7 @@ it("keeps cached offers visible but disables checkout offline and respects opt o
     platform: "web",
   });
   view();
-  fireEvent.click(await screen.findByRole("button", { name: "Browse prices" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Shop" }));
   fireEvent.click(screen.getByRole("radio", { name: /Try/ }));
   vi.spyOn(api, "pricing").mockRejectedValue(new Error("offline"));
   fireEvent.click(screen.getByRole("button", { name: "Refresh prices" }));
@@ -155,9 +155,7 @@ it("retains the original action through checkout and Resume never reserves or se
     quote_id: quote.id,
   });
   view();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Course creation costs" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Costs" }));
   fireEvent.change(screen.getByRole("combobox", { name: "Action" }), {
     target: { value: "quick_note" },
   });
@@ -204,12 +202,14 @@ it("retains the original action through checkout and Resume never reserves or se
 it("disables external purchase controls for native platforms", async () => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Duolify Android");
   view();
-  fireEvent.click(await screen.findByRole("button", { name: "Browse prices" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Shop" }));
   fireEvent.click(screen.getByRole("radio", { name: /Try/ }));
   expect(
     screen.getByRole("button", { name: "Preview checkout" }),
   ).toBeDisabled();
-  expect(screen.getByText(/Native store purchases unavailable/)).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Checkout unavailable" }),
+  ).toHaveAccessibleDescription("Purchases aren’t available yet.");
   expect(
     screen.queryByRole("link", { name: /checkout/i }),
   ).not.toBeInTheDocument();
@@ -217,7 +217,7 @@ it("disables external purchase controls for native platforms", async () => {
 
 it("does not reuse selection after a pricing version changes", async () => {
   view();
-  fireEvent.click(await screen.findByRole("button", { name: "Browse prices" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Shop" }));
   fireEvent.click(screen.getByRole("radio", { name: /Try/ }));
   expect(
     screen.getByRole("button", { name: "Preview checkout" }),

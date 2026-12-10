@@ -676,8 +676,17 @@ impl<'a> Lint<'a> {
             }
             steps += self.element(element, &path, lock, &scene.cast);
             for (i, term) in visual::terms(element).iter().enumerate() {
-                if !targets.insert(term.id.as_str()) {
+                if !targets.insert(term.id.clone()) {
                     duplicate(self.issues, format!("{path}/terms/{i}/id"), &term.id);
+                }
+            }
+            for term in visual::embedded_terms(element) {
+                if !visual::terms(element)
+                    .iter()
+                    .any(|declared| declared.id == term)
+                    && !targets.insert(term.clone())
+                {
+                    duplicate(self.issues, format!("{path}/latex"), &term);
                 }
             }
         }
@@ -794,7 +803,7 @@ impl<'a> Lint<'a> {
     }
 }
 
-static CUE_WORD: LazyLock<Regex> = LazyLock::new(|| {
+pub(crate) static CUE_WORD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"[\p{L}\p{N}\p{M}_]+(?:['’-][\p{L}\p{N}\p{M}_]+)*").expect("cue word pattern")
 });
 

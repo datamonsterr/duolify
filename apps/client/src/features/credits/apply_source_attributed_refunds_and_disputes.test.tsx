@@ -173,13 +173,14 @@ it("wraps long refund content and keeps the banner reachable by keyboard order",
         ],
       }}
       trackView={false}
+      hasMore
     />,
   );
   expect(screen.getByRole("alert")).toHaveTextContent("123,456,789");
   const row = screen.getByText("−200").closest(".wallet-activity-row");
   expect(row).not.toBeNull();
   // Banner is not a tab stop; the first focusable control follows it in DOM order.
-  const button = screen.getByRole("button", { name: "View credit options" });
+  const button = screen.getByRole("button", { name: "Load more activity" });
   expect(
     screen.getByRole("alert").compareDocumentPosition(button) &
       Node.DOCUMENT_POSITION_FOLLOWING,

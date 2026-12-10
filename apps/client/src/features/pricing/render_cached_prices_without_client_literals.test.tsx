@@ -56,9 +56,7 @@ it("revalidates with ETag, refreshes a flipped version, and shows it as last kno
     </QueryClientProvider>,
   );
 
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Course creation costs" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Costs" }));
   expect(await screen.findByText("25 credits", { exact: true })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Refresh prices" }));
   await screen.findByText("25 credits", { exact: true });
@@ -74,8 +72,7 @@ it("revalidates with ETag, refreshes a flipped version, and shows it as last kno
   expect(await screen.findByText("31 credits", { exact: true })).toBeVisible();
   offline = true;
   fireEvent.click(screen.getByRole("button", { name: "Refresh prices" }));
-  expect(
-    await screen.findByText(/Offline · Last known prices · flip-b/),
-  ).toBeVisible();
+  expect(await screen.findByText("Offline · Last known prices")).toBeVisible();
+  expect(screen.getByText(/Approved pricing · flip-b/)).toBeInTheDocument();
   expect(screen.getByText("31 credits", { exact: true })).toBeVisible();
 });

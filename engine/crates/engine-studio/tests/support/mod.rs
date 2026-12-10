@@ -3,8 +3,16 @@ use std::{path::PathBuf, sync::OnceLock};
 use engine_studio::Registry;
 use serde_json::Value;
 
+/// Resolved at run time so nextest archives remapped with `--workspace-remap` work;
+/// the compile-time `env!` value is only a fallback for plain `cargo test`.
+pub fn manifest_dir() -> PathBuf {
+    std::env::var_os("CARGO_MANIFEST_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")))
+}
+
 pub fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    manifest_dir().join("../../..")
 }
 
 pub fn course() -> Value {
