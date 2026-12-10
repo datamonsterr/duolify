@@ -137,6 +137,7 @@ export function Sheet({
           <CloseButton
             onClick={close}
             label={t("common.close_named", { name: title })}
+            disabled={!dismissible}
           />
         )}
       </header>

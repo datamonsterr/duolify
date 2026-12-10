@@ -1,10 +1,16 @@
-.steering-workspace {
-  margin-block: var(--space-4);
+.steering-instructions:not([hidden]) {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-start: var(--space-3);
+}
+.steering-instructions > .duo-button {
+  justify-self: start;
 }
 .steering-panel {
   display: grid;
   gap: var(--space-3);
-  max-width: var(--size-reading);
+  max-inline-size: var(--size-reading);
+  min-inline-size: 0;
   color: var(--text);
 }
 .steering-panel p {
@@ -26,7 +32,7 @@
 .steering-field {
   display: grid;
   gap: var(--space-2);
-  font-weight: 800;
+  font-weight: var(--weight-strong);
 }
 .steering-field textarea {
   width: 100%;
@@ -42,15 +48,23 @@
 .steering-panel fieldset {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
+  min-inline-size: 0;
+  margin: 0;
   border: 0;
   padding: 0;
 }
+.steering-panel fieldset legend {
+  padding: 0;
+  font-weight: var(--weight-strong);
+}
 .steering-panel fieldset label {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
+  min-block-size: var(--size-target);
+  overflow-wrap: normal;
+  hyphens: manual;
 }
 .steering-panel input {
   accent-color: var(--primary);
@@ -59,7 +73,7 @@
   background: var(--danger-bg);
 }
 .steering-panel [role="status"] {
-  font-weight: 800;
+  font-weight: var(--weight-strong);
   color: var(--text);
 }
 .steering-live-empty {
@@ -67,11 +81,11 @@
 }
 .steering-panel h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-body);
 }
 .steering-panel h3:focus-visible {
-  outline: 3px solid var(--primary);
-  outline-offset: 2px;
+  outline: var(--size-focus-width) solid var(--focus);
+  outline-offset: var(--size-focus-offset);
 }
 .steering-list {
   display: grid;
@@ -93,15 +107,12 @@
 }
 .steering-hint {
   color: var(--text-muted, var(--text));
-  font-size: 0.9rem;
+  font-size: var(--font-size-caption);
 }
 .steering-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-.steering-actions .duo-button {
-  min-height: 44px;
 }
 .steering-edit {
   display: grid;
@@ -133,8 +144,10 @@
 }
 .replan-panel {
   display: grid;
-  gap: var(--space-4, 16px);
-  min-width: 0;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  margin-block-start: var(--space-3);
+  overflow-wrap: anywhere;
 }
 .replan-panel h3 {
   margin: 0;
@@ -143,23 +156,23 @@
 .replan-ready {
   background: var(--color-info-bg);
   color: var(--color-info);
-  border-radius: var(--radius-card, 16px);
-  padding: var(--space-4, 16px);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
 }
 .replan-diff {
   padding: 0;
   list-style: none;
   display: grid;
-  gap: var(--space-3, 12px);
+  gap: var(--space-3);
 }
 .replan-diff li {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2, 8px);
+  gap: var(--space-2);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-card, 16px);
-  padding: var(--space-3, 12px);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
   overflow-wrap: anywhere;
 }
 .replan-diff li small {
@@ -171,9 +184,9 @@
   overflow-wrap: anywhere;
 }
 .replan-kind {
-  font-weight: 800;
-  border-radius: var(--radius-pill, 999px);
-  padding: 4px 8px;
+  font-weight: var(--weight-strong);
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-2);
 }
 .replan-added {
   color: var(--color-success);
@@ -200,24 +213,24 @@
   display: grid;
   place-items: center;
   padding: var(--space-4);
-  background: rgb(0 0 0 / 0.45);
+  background: color-mix(in srgb, var(--scrim) 45%, transparent);
 }
 .steering-fork {
   box-sizing: border-box;
   width: min(28rem, 100%);
-  max-height: calc(100dvh - 2rem);
+  max-height: calc(100dvh - var(--space-8));
   overflow: auto;
   display: grid;
   gap: var(--space-3);
   border: 2px solid var(--line);
-  border-radius: var(--radius-lg, 1rem);
-  padding: var(--space-5, 20px);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
   background: var(--surface);
   color: var(--text);
 }
 .steering-fork:focus-visible {
-  outline: 3px solid var(--focus, var(--line));
-  outline-offset: 2px;
+  outline: var(--size-focus-width) solid var(--focus);
+  outline-offset: var(--size-focus-offset);
 }
 .steering-fork h2,
 .steering-fork p {
@@ -230,7 +243,7 @@
   display: grid;
   gap: var(--space-2);
 }
-@media (max-width: 767px) {
+@media (width < 48rem) {
   .steering-fork-backdrop {
     place-items: end stretch;
     padding: 0;
@@ -239,40 +252,17 @@
     width: 100%;
     border-end-start-radius: 0;
     border-end-end-radius: 0;
-    padding-bottom: calc(
-      var(--space-5, 20px) + env(safe-area-inset-bottom, 0px)
-    );
+    padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   .steering-fork {
-    animation: steering-fork-rise 160ms ease-out;
+    animation: steering-fork-rise var(--duration-fast) var(--ease-enter);
   }
   @keyframes steering-fork-rise {
     from {
       opacity: 0;
-      transform: translateY(12px);
+      transform: translateY(var(--space-3));
     }
   }
-}
-/* Scope radios: whole words, wrap as rows rather than inside a label. */
-.steering-panel fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  border: 0;
-  padding: 0;
-}
-.steering-panel fieldset legend {
-  inline-size: 100%;
-  padding: 0;
-  font-weight: var(--weight-strong);
-}
-.steering-panel fieldset label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: var(--size-target);
-  overflow-wrap: normal;
-  hyphens: manual;
 }

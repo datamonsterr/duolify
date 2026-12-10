@@ -24,61 +24,55 @@ export function SteerCourse({
   const [replanState, setReplanState] = useState<ReplanState>({});
   const replanTrigger = useRef<HTMLButtonElement>(null);
   const [executing, setExecuting] = useState({ edit: false, replan: false });
-  function close() {
-    onClose();
-    trigger.current?.focus();
-  }
+  if (!open) return null;
   return (
-    <div className="steering-workspace">
-      {open && (
-        <Sheet
-          open
-          modal
-          dismissible={!executing.edit && !executing.replan}
-          title="Steer your course"
-          sheetId="course_steering"
-          returnFocusRef={trigger}
-          onClose={close}
+    <Sheet
+      open
+      dismissible={!executing.edit && !executing.replan}
+      title="Steer your course"
+      sheetId="course_steering"
+      returnFocusRef={trigger}
+      onClose={onClose}
+    >
+      <div className="steering-instructions" hidden={replan}>
+        <InstructionPanel
+          courseId={courseId}
+          guided={guidedEnabled("course_steer")}
+          onExecuting={(edit) =>
+            setExecuting((state) =>
+              state.edit === edit ? state : { ...state, edit },
+            )
+          }
+        />
+        <Button
+          ref={replanTrigger}
+          variant="secondary"
+          onClick={() => {
+            setStarted(true);
+            setReplan(true);
+          }}
         >
-          <div hidden={replan}>
-            <InstructionPanel
-              courseId={courseId}
-              guided={guidedEnabled("course_steer")}
-              onExecuting={(edit) =>
-                setExecuting((x) => (x.edit === edit ? x : { ...x, edit }))
-              }
-            />
-            <Button
-              ref={replanTrigger}
-              variant="secondary"
-              onClick={() => {
-                setStarted(true);
-                setReplan(true);
-              }}
-            >
-              Re-plan remaining outline
-            </Button>
-          </div>
-          {started && (
-            <div hidden={!replan}>
-              <ReplanPanel
-                courseId={courseId}
-                initial={replanState}
-                onExecuting={(replan) =>
-                  setExecuting((x) =>
-                    x.replan === replan ? x : { ...x, replan },
-                  )
-                }
-                onState={setReplanState}
-                onBack={() => {
-                  setReplan(false);
-                  requestAnimationFrame(() => replanTrigger.current?.focus());
-                }}
-              />
-            </div>
-          )}
-        </Sheet>
+          Re-plan remaining outline
+        </Button>
+      </div>
+      {started && (
+        <div hidden={!replan}>
+          <ReplanPanel
+            courseId={courseId}
+            initial={replanState}
+            onExecuting={(replan) =>
+              setExecuting((state) =>
+                state.replan === replan ? state : { ...state, replan },
+              )
+            }
+            onState={setReplanState}
+            onBack={() => {
+              setReplan(false);
+              requestAnimationFrame(() => replanTrigger.current?.focus());
+            }}
+          />
+        </div>
       )}
-    </div>
+    </Sheet>
   );
 }

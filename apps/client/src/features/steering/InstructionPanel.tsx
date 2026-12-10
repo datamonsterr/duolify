@@ -273,7 +273,7 @@ export function InstructionPanel({
     if (id) focusLater(`delete:${id}`);
   }
   function onKeyDown(e: React.KeyboardEvent) {
-    if (confirmId) {
+    if (confirmId && !deleting) {
       closeOnEscape(e, cancelConfirm);
     } else if (edit && !edit.busy) {
       closeOnEscape(e, () => closeEdit(edit.id));

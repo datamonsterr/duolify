@@ -109,6 +109,7 @@ async function overlaps(dialog: Locator) {
 for (const [name, size, phone] of [
   ["desktop 1440", { width: 1440, height: 900 }, false],
   ["phone 390", { width: 390, height: 844 }, true],
+  ["phone 360", { width: 360, height: 844 }, true],
 ] as const) {
   test(`E22 UI-4 Steer is a modal ${phone ? "sheet" : "dialog"} with no overlap at ${name}`, async ({
     page,
@@ -143,6 +144,18 @@ for (const [name, size, phone] of [
     await expect(dialog.getByText(/0 \/ 500/)).toBeVisible();
     await expect(dialog.locator(".duo-button.primary:visible")).toHaveCount(1);
     expect(await overlaps(dialog)).toEqual([]);
+    expect(
+      await dialog.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    for (const target of await dialog
+      .locator("button:visible, fieldset label:visible")
+      .all()) {
+      const bounds = await target.boundingBox();
+      expect(bounds?.width).toBeGreaterThanOrEqual(44);
+      expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    }
     // On phone the first Escape leaves the add screen (E16-02), the next closes the sheet.
     if (phone) await page.keyboard.press("Escape");
     await expect(dialog).toBeVisible();
@@ -165,6 +178,9 @@ test("E22 UI-4 Escape does not close while an instruction is being saved", async
   await expect(
     dialog.getByRole("button", { name: "Screening…" }),
   ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Close Steer your course" }),
+  ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();
   release();
