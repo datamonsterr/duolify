@@ -3,6 +3,7 @@ import { api } from "../../lib/api";
 import { session } from "../accounts/session";
 import type { Pricing } from "../pricing/types";
 import { Button } from "../design/Button";
+import { PricingDetails } from "../pricing/PricingDetails";
 import type { WalletResponse } from "./types";
 import { useUiPreferences } from "../design/localization/Preferences";
 
@@ -185,7 +186,9 @@ export function PlanSummary({ wallet }: { wallet: WalletResponse }) {
           action.
         </p>
       )}
-      <p>Pricing / entitlement version: {plan.pricing_version}</p>
+      <PricingDetails>
+        <p>{`${plan.pricing_version} · ${plan.entitlement_version}`}</p>
+      </PricingDetails>
       {plan.active && !wallet.unverified && (
         <ul>
           {plan.benefits.map((benefit) => (

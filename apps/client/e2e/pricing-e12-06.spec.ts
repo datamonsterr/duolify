@@ -49,11 +49,11 @@ for (const width of [1280, 390]) {
     });
 
     await page.goto("/credits");
-    await page.getByRole("button", { name: "Course creation costs" }).click();
+    await page.getByRole("button", { name: "Costs" }).click();
     await page.getByRole("button", { name: "Get action quote" }).click();
     await expect(
       page.getByText(/Original terms · schedule-before/),
-    ).toBeVisible();
+    ).toBeAttached();
     await page.getByRole("button", { name: "Accept quote terms" }).focus();
     await page.keyboard.press("Enter");
     await expect(
@@ -68,7 +68,7 @@ for (const width of [1280, 390]) {
     await expect(page.getByText("25 credits", { exact: true })).toBeVisible();
     await expect(
       page.getByText(/Original terms · schedule-before/),
-    ).toBeVisible();
+    ).toBeAttached();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

@@ -46,10 +46,10 @@
 - [ ] 7.5 Review follow-ups F3–F6 (Characters): `CourseCast.tsx:54`, `:135` map errors to learner copy with Retry instead of raw `err.message`; `CharacterLibrary.tsx:275-283` list-load 503 shows an error state with a working Retry; `invalid_spec` titled "Check this character" with per-field messages and no codes; edit errors render inside the form and are visible at 390
 
 ## 8. UI-9 Wallet
-- [ ] 8.1 E2E: one available figure, daily meter, activity rows with N4 labels and no UUIDs, Pricing details disclosure; `pricing_version_exposed` fires
-- [ ] 8.2 Integration: check-in grants show "Check-in", purchases "Purchased", subscription grants "Subscription"
-- [ ] 8.3 Unit: N4 label map for every ledger kind
-- [ ] 8.4 Code: wallet layout, tabs on one row at 390, label map
+- [x] 8.1 E2E: one available figure, daily meter, activity rows with N4 labels and no UUIDs, Pricing details disclosure; `pricing_version_exposed` fires
+- [x] 8.2 Integration: check-in grants show "Check-in", purchases "Purchased", subscription grants "Subscription"
+- [x] 8.3 Unit: N4 label map for every ledger kind
+- [x] 8.4 Code: wallet layout, tabs on one row at 390, label map
 
 ## 9. UI-10 Social and progress
 - [ ] 9.1 E2E: streak calendar, leagues ranked rows with promotion zone, friends tabs unbroken with one primary, profile summary rows, share dialog with radio cards and Copy link

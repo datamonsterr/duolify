@@ -48,7 +48,7 @@
     {
       "path": "/credits?screen=pricing",
       "name": "Pricing offers",
-      "waitFor": ".pricing-offers .pricing-card"
+      "waitFor": "fieldset.pricing-offers > label.pricing-card"
     },
     {
       "path": "/profile",
