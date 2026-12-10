@@ -528,6 +528,8 @@ for (const vp of VIEWPORTS) {
       await expect(narration).toHaveAttribute("aria-pressed", "false");
       // the framed player sees the same state
       await page.getByTestId("immersive-exit").click();
+      if (vp.width < 768)
+        await page.getByRole("button", { name: "More controls" }).click();
       await expect(
         page.getByRole("button", { name: "Speed 1.25x" }),
       ).toBeVisible();

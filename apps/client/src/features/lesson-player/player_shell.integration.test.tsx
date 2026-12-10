@@ -10,6 +10,7 @@ import {
 import { LessonPlayer } from "./LessonPlayer";
 import { playerManifest, playerHTML } from "../../mocks/player";
 import { configureAnalytics } from "../../lib/analytics";
+import { api } from "../../lib/api";
 import { session } from "../accounts/session";
 
 vi.mock("posthog-js/dist/module.no-external", () => ({
@@ -27,7 +28,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-async function mount() {
+async function mount({ direct = false } = {}) {
   const owner = "a1111111-1111-4111-8111-111111111111";
   vi.spyOn(session, "current").mockReturnValue({
     id: owner,
@@ -47,10 +48,13 @@ async function mount() {
   );
   const client = new QueryClient();
   // The courses list is already cached when a learner opens a lesson from the path.
-  client.setQueryData(
-    ["courses", owner],
-    [{ id: "astronomy", title: "Astronomy basics" }],
-  );
+  if (!direct) {
+    vi.spyOn(api, "course").mockRejectedValue(new TypeError("offline"));
+    client.setQueryData(
+      ["courses", owner],
+      [{ id: "astronomy", title: "Astronomy basics" }],
+    );
+  }
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: ["/"] }),
     routeTree: createRootRoute({ component: () => <LessonPlayer /> }),
@@ -93,6 +97,27 @@ it("shows a focused shell: real breadcrumb, progress, labelled tools and a stick
   const footer = container.querySelector(".player-footer") as HTMLElement;
   expect(within(footer).getByRole("button", { name: "Next" })).toBeTruthy();
   expect(within(footer).getByRole("button", { name: /Previous/ })).toBeTruthy();
+});
+
+it("loads course context for a direct lesson link without a cached course list", async () => {
+  vi.spyOn(api, "course").mockResolvedValue({
+    id: "astronomy",
+    title: "Astronomy basics",
+    description: "",
+    units: [
+      {
+        title: "Light and sky",
+        lessons: [{ id: "sky", title: "The sky", state: "current" }],
+      },
+    ],
+  });
+  await mount({ direct: true });
+  expect(
+    await screen.findByText("Astronomy basics · Light and sky"),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: playerManifest().title }),
+  ).toBeTruthy();
 });
 
 it("opening a sheet pauses playback and the footer stops navigation while it is open", async () => {

@@ -205,8 +205,13 @@ export const en = {
   "player.exit": "Exit",
   "player.audio_controls": "Audio controls",
   "player.speed_tip": "Playback speed",
+  "player.speed_value": "Speed {rate}x",
   "player.captions": "Captions",
   "player.transcript": "Transcript",
+  "player.bookmark": "Bookmark",
+  "player.bookmarked": "Saved",
+  "player.previous": "Previous",
+  "player.voice": "Voice",
   "lesson.estimate": {
     one: "About {count} credit per Lesson",
     other: "About {count} credits per Lesson",

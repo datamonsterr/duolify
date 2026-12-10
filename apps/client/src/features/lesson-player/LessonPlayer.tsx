@@ -2,6 +2,9 @@ import { Icon } from "../design/Icon";
 import { ToastHost, dismissToast, showToast } from "../../components/toast";
 import "./lesson-player.css";
 import { PlayerFooter, PlayerHeader } from "./PlayerChrome";
+import { PlayerOverflow } from "./PlayerOverflow";
+import { courseTreeQuery } from "../../LearnPath";
+import type { CourseSummary } from "../../lib/api";
 import { PlayerCompanion } from "../../components/mascot";
 import { invalidateCourseProgress } from "../../lib/courseQueries";
 import { NarrationControl } from "../narration/NarrationControl";
@@ -37,6 +40,7 @@ import {
   trackCaptionsToggled,
 } from "../../lib/analytics";
 import { availableOffline, preparedDocument } from "../player/cache";
+import { getDownloadedCourses } from "../player/library";
 import { warmOfflineRoutes } from "../../lib/offlineRoutes";
 import { preloadNarration } from "../narration/cache";
 import {
@@ -76,6 +80,7 @@ import {
   PanelLayout,
   ResponsivePanel,
   sheetBelow75rem,
+  useMobileLayout,
 } from "../shell/AdaptiveLayouts";
 import {
   exitStageFullscreen,
@@ -1204,16 +1209,19 @@ function SlidePlayback({
     networkMode: "always",
   });
   const queryClient = useQueryClient();
-  const courseTitle = useMemo(() => {
-    for (const [, list] of queryClient.getQueriesData<
-      { id: string; title: string }[]
-    >({ queryKey: ["courses"] }))
-      if (Array.isArray(list)) {
-        const found = list.find((c) => c.id === manifest.course_id);
-        if (found?.title) return found.title;
-      }
-    return "";
-  }, [queryClient, manifest.course_id]);
+  const { data: course } = useQuery(courseTreeQuery(manifest.course_id, owner));
+  const downloaded = getDownloadedCourses(owner)[manifest.course_id];
+  const courseTitle =
+    course?.title ||
+    downloaded?.title ||
+    queryClient
+      .getQueryData<CourseSummary[]>(["courses", owner])
+      ?.find((course) => course.id === manifest.course_id)?.title;
+  const unitTitle = (course ?? downloaded?.courseData)?.units?.find((unit) =>
+    unit.lessons.some((lesson) => lesson.id === lessonId),
+  )?.title;
+  const courseContext = [courseTitle, unitTitle].filter(Boolean).join(" · ");
+  const compactControls = useMobileLayout();
   useEffect(() => {
     const nextSlide = manifest.slides[index + 1];
     if (nextSlide) {
@@ -1566,6 +1574,12 @@ function SlidePlayback({
   }, [hasStage]);
   const slideFailed = !!slideDocument.error || assetError;
   const disabled = !ready || slideFailed || panel !== null;
+  const hasVoiceOptions = manifest.slides.some(
+    (slide) => slide.narration_status !== "disabled" || slide.narration_reason,
+  );
+  const bookmarkLabel = t(
+    isBookmarked ? "player.bookmarked" : "player.bookmark",
+  );
   const slideInfos = useMemo(
     () =>
       manifest.slides.map((s, i) => ({
@@ -1663,7 +1677,7 @@ function SlidePlayback({
         onExit={pause}
         exitLabel={t("player.exit")}
         exitAriaLabel="Exit lesson"
-        course={courseTitle}
+        course={courseContext}
         title={manifest.title}
         progressLabel="Lesson slides"
         value={index + 1}
@@ -1798,7 +1812,7 @@ function SlidePlayback({
             </span>
             <div className="recovery-actions">
               <button
-                className="duo-button primary"
+                className="duo-button secondary"
                 type="button"
                 onClick={() => {
                   trackPlayerRecovery("retry", "asset_unavailable");
@@ -1995,7 +2009,7 @@ function SlidePlayback({
           {!playback.ended && (
             <button
               type="button"
-              className="duo-button primary player-play"
+              className="duo-button quiet player-play"
               aria-label={playback.playing ? "Pause" : "Play"}
               title={playback.playing ? "Pause" : "Play"}
               disabled={disabled}
@@ -2027,16 +2041,18 @@ function SlidePlayback({
               {(effectiveDuration / 1000).toFixed(1)}s
             </span>
           </div>
-          <button
-            type="button"
-            className="duo-button quiet player-icon-btn player-speed"
-            aria-label={`Speed ${rate}x`}
-            title={t("player.speed_tip")}
-            disabled={disabled}
-            onClick={cycleSpeed}
-          >
-            {rate}×
-          </button>
+          {!compactControls && (
+            <button
+              type="button"
+              className="duo-button quiet player-icon-btn player-speed"
+              aria-label={t("player.speed_value", { rate })}
+              title={t("player.speed_tip")}
+              disabled={disabled}
+              onClick={cycleSpeed}
+            >
+              {rate}×
+            </button>
+          )}
           <button
             type="button"
             className="duo-button quiet player-icon-btn"
@@ -2048,11 +2064,21 @@ function SlidePlayback({
           >
             <Icon name={muted ? "mute" : "volume"} />
           </button>
+          {compactControls && (
+            <PlayerOverflow
+              rate={rate}
+              speedDisabled={disabled}
+              onChangeSpeed={cycleSpeed}
+              onVoice={hasVoiceOptions ? () => openPanel("Voice") : undefined}
+            />
+          )}
         </div>
         <div className="player-actions" aria-label="Lesson tools" role="group">
           <button
             className={`duo-button quiet player-action tool-captions ${captionsVisible ? "on" : ""}`}
             type="button"
+            aria-label={t("player.captions")}
+            title={t("player.captions")}
             aria-pressed={captionsVisible}
             onClick={toggleCaptions}
           >
@@ -2062,6 +2088,8 @@ function SlidePlayback({
           <button
             className={`duo-button quiet player-action ${panel === "Transcript" ? "on" : ""}`}
             type="button"
+            aria-label={t("player.transcript")}
+            title={t("player.transcript")}
             aria-expanded={panel === "Transcript"}
             onClick={() => openPanel("Transcript")}
           >
@@ -2071,19 +2099,19 @@ function SlidePlayback({
           <button
             className={`duo-button quiet player-action ${isBookmarked ? "on" : ""}`}
             type="button"
+            aria-label={bookmarkLabel}
+            title={bookmarkLabel}
             aria-pressed={isBookmarked}
             onClick={handleToggleBookmark}
           >
             <Icon name="bookmark" />
-            <span>{isBookmarked ? "Saved" : "Bookmark"}</span>
+            <span>{bookmarkLabel}</span>
           </button>
           {(
             [
               ["Ask tutor", "ask"],
               ["Quick note", "note"],
-              ...(manifest.slides.some(
-                (s) => s.narration_status !== "disabled" || s.narration_reason,
-              )
+              ...(!compactControls && hasVoiceOptions
                 ? ([["Voice", "microphone"]] as const)
                 : []),
             ] as const
@@ -2092,6 +2120,8 @@ function SlidePlayback({
               className={`duo-button quiet player-action ${panel === name ? "on" : ""}`}
               type="button"
               key={name}
+              aria-label={name}
+              title={name}
               aria-expanded={panel === name}
               onClick={() => openPanel(name)}
             >
@@ -2105,6 +2135,8 @@ function SlidePlayback({
         <button
           type="button"
           className="duo-button secondary player-prev"
+          aria-label={t("player.previous")}
+          title={t("player.previous")}
           onClick={() => {
             pause();
             onNavigate(index - 1);
@@ -2112,7 +2144,7 @@ function SlidePlayback({
           disabled={index === 0 || panel !== null}
         >
           <Icon name="back" />
-          <span>Previous</span>
+          <span>{t("player.previous")}</span>
         </button>
         {slideFailed ? (
           <button
@@ -2127,7 +2159,12 @@ function SlidePlayback({
             className="duo-button primary player-next"
             to="/lesson/$lessonId/test"
             params={{ lessonId }}
-            onClick={pause}
+            aria-disabled={panel !== null || undefined}
+            tabIndex={panel === null ? undefined : -1}
+            onClick={(event) => {
+              if (panel !== null) event.preventDefault();
+              else pause();
+            }}
           >
             Take lesson test
           </Link>

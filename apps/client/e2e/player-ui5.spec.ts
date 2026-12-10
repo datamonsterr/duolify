@@ -54,6 +54,8 @@ for (const size of sizes) {
       ).toBeVisible();
       const next = page.getByRole("button", { name: "Next", exact: true });
       await inViewport(page, next);
+      await expect(page.locator(".player .duo-button.primary")).toHaveCount(1);
+      const tools = page.getByRole("group", { name: "Lesson tools" });
       for (const label of [
         "Captions",
         "Transcript",
@@ -62,15 +64,48 @@ for (const size of sizes) {
         "Quick note",
       ])
         await expect(
-          page
-            .getByRole("group", { name: "Lesson tools" })
-            .getByText(label, { exact: true }),
+          tools.getByRole("button", { name: label, exact: true }),
         ).toBeVisible();
       await next.click();
+      await expect(page.getByText("Slide 2 of 3")).toBeVisible();
+      await inViewport(page, next);
       await next.click();
       const take = page.getByRole("link", { name: "Take lesson test" });
       await inViewport(page, take);
     });
+
+    if (size.name === "phone") {
+      test("keeps the icon toolbar on one row and opens secondary playback controls", async ({
+        page,
+        request,
+      }) => {
+        const lessonId = await seed(page, request);
+        await page.goto(`/lesson/${lessonId}`);
+        const tools = page.getByRole("group", { name: "Lesson tools" });
+        const buttons = tools.getByRole("button");
+        await expect(buttons).toHaveCount(5);
+        const boxes = await Promise.all(
+          (await buttons.all()).map((button) => button.boundingBox()),
+        );
+        for (const box of boxes) {
+          expect(box!.width).toBeGreaterThanOrEqual(44);
+          expect(box!.height).toBeGreaterThanOrEqual(44);
+          expect(box!.y).toBe(boxes[0]!.y);
+        }
+        const more = page.getByRole("button", { name: "More controls" });
+        const speed = page.getByRole("button", { name: "Speed 1x" });
+        await expect(speed).toBeHidden();
+        await more.click();
+        await expect(speed).toBeVisible();
+        await speed.click();
+        await expect(
+          page.getByRole("button", { name: "Speed 1.25x" }),
+        ).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(more).toBeFocused();
+        await expect(more).toHaveAttribute("aria-expanded", "false");
+      });
+    }
 
     test("bookmark toast sits above the sticky footer, never over controls", async ({
       page,
@@ -100,9 +135,22 @@ for (const size of sizes) {
           .getByRole("group", { name: "Lesson tools" })
           .getByRole("button", { name: sheet, exact: true })
           .click();
-        await expect(
-          page.getByRole("button", { name: "Play", exact: true }),
-        ).toBeVisible();
+        await expect(page.locator(".player-play")).toHaveAttribute(
+          "aria-label",
+          "Play",
+        );
+        const panel = page.getByRole(
+          size.name === "phone" ? "dialog" : "region",
+          {
+            name: sheet,
+            exact: true,
+          },
+        );
+        await expect(panel).toBeVisible();
+        if (size.name === "phone") {
+          const box = (await panel.boundingBox())!;
+          expect(box.y + box.height).toBe(size.height);
+        }
       });
     }
   });

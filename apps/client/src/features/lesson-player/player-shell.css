@@ -64,6 +64,29 @@
 .player-icon-btn {
   padding: var(--space-2);
 }
+.player-overflow {
+  position: relative;
+  flex: none;
+}
+.player-overflow-options:not([hidden]) {
+  position: absolute;
+  inset-block-end: calc(100% + var(--space-2));
+  inset-inline-end: 0;
+  z-index: 4;
+  display: grid;
+  gap: var(--space-1);
+  inline-size: max-content;
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border-decorative);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elevation-flat);
+}
+.player-overflow-options .duo-button {
+  justify-content: start;
+  text-transform: none;
+  letter-spacing: normal;
+}
 .player-speed {
   padding-inline: var(--space-3);
   text-transform: none;
@@ -118,6 +141,15 @@
 .player-next {
   margin-inline-start: auto;
 }
+.player-next[aria-disabled="true"] {
+  background: var(--surface);
+  color: var(--muted);
+  border-color: var(--line);
+  box-shadow: none;
+}
+.player .panel-sheet:not([hidden]) {
+  z-index: 20;
+}
 @media (width < 48rem) {
   .player-top {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -131,21 +163,22 @@
     grid-column: 2;
     grid-row: 1;
   }
-  .player-exit span {
+  .player-exit span,
+  .player-prev span,
+  .player-action span {
     display: none;
   }
-  .player-exit {
+  .player-exit,
+  .player-prev,
+  .player-action {
     padding: var(--space-2);
   }
-  .player-footer > * {
+  .player-footer .player-next {
     flex: 1;
   }
-  .player-actions {
-    justify-content: space-between;
-  }
   .player-action {
-    min-inline-size: 0;
-    padding-inline: var(--space-2);
+    inline-size: var(--size-target);
+    block-size: var(--size-target);
   }
 }
 /* 48rem to 75rem: the panel is a modal sheet (same look as the phone sheet in shell.css);
@@ -157,7 +190,6 @@
   .player .panel-host.panel-sheet:not([hidden]) {
     position: fixed;
     inset: 0;
-    z-index: 20;
     display: flex;
     align-items: flex-end;
     background: color-mix(

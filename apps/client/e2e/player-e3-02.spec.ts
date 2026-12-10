@@ -31,6 +31,8 @@ for (const width of [1280, 390]) {
     ).toBeVisible();
     const time = page.getByRole("slider", { name: "Slide time" });
     await time.fill("1200");
+    if (width < 768)
+      await page.getByRole("button", { name: "More controls" }).click();
     await page.getByRole("button", { name: "Speed 1x", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Speed 1.25x", exact: true }),
