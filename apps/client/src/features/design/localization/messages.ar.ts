@@ -202,6 +202,14 @@ export const ar: Record<MessageId, Message> = {
     "المعاينة غير متاحة. موجزك محفوظ؛ راجع سعرًا جديدًا وحاول مجددًا.",
   "preview.ready": "هل أنت مستعد لمعاينة الدورة؟",
   "preview.quote_terms": "حتى {count} رصيدًا · الشروط الأصلية {version}",
+  "preview.eligible_balance": {
+    zero: "الرصيد المؤهل من {before} إلى {count} رصيد",
+    one: "الرصيد المؤهل من {before} إلى {count} رصيد",
+    two: "الرصيد المؤهل من {before} إلى {count} رصيدين",
+    few: "الرصيد المؤهل من {before} إلى {count} أرصدة",
+    many: "الرصيد المؤهل من {before} إلى {count} رصيدًا",
+    other: "الرصيد المؤهل من {before} إلى {count} رصيد",
+  },
   "preview.purchased_required":
     "تتطلب المعاينة أرصدة مشتراة. لا يمكن استخدام الأرصدة اليومية المجانية للمعاينة.",
   "preview.brief_saved":

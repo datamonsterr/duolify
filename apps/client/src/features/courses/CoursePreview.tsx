@@ -431,9 +431,10 @@ export function CoursePreview({
                 <p>{t("preview.purchased_required")}</p>
                 {paidBalance !== undefined && (
                   <p>
-                    Eligible balance {number(paidBalance)} →{" "}
-                    {number(Math.max(0, paidBalance - quote.content_ceiling))}{" "}
-                    credits
+                    {t("preview.eligible_balance", {
+                      before: paidBalance,
+                      count: Math.max(0, paidBalance - quote.content_ceiling),
+                    })}
                   </p>
                 )}
                 {paidBalance !== undefined &&

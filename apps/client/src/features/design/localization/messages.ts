@@ -218,6 +218,10 @@ export const en = {
     "Preview unavailable. Your brief is kept; retry with a fresh quote.",
   "preview.ready": "Ready to preview?",
   "preview.quote_terms": "Up to {count} credits · Original terms {version}",
+  "preview.eligible_balance": {
+    one: "Balance for this preview {before} → {count} credit",
+    other: "Balance for this preview {before} → {count} credits",
+  },
   "preview.purchased_required":
     "Purchased credits required. Daily free credits cannot pay for previews.",
   "preview.brief_saved":
