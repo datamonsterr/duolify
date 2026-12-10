@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureUiAnalytics } from "../../lib/analytics";
 import { CourseLessonLength } from "./CourseLessonLength";
 import { LessonEstimateChip } from "./LessonEstimateChip";
-import { lengthFromBrief, notifyNarrationChanged } from "./lessonLength";
+import {
+  lengthFromBrief,
+  narrationChangedEvent,
+  notifyNarrationChanged,
+} from "./lessonLength";
 
 const posthog = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -80,8 +84,16 @@ describe("lengthFromBrief", () => {
     ["٥ دقائق", "short"],
     ["١٠ دقائق", "medium"],
     ["١٥ دقيقة", "long"],
+    ["١ ساعة", "long"],
+    ["٣٠ ثانية", "short"],
   ])("reads units and leading text: %s", (text, want) => {
     expect(lengthFromBrief(text)).toBe(want);
+  });
+
+  it("stays safe when no browser window exists", () => {
+    vi.stubGlobal("window", undefined);
+    expect(() => notifyNarrationChanged()).not.toThrow();
+    vi.unstubAllGlobals();
   });
 });
 
@@ -137,6 +149,21 @@ describe("LessonEstimateChip", () => {
     notifyNarrationChanged();
     expect(await screen.findByText("About 90 credits per Lesson")).toBeTruthy();
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("refetches after a narration change event is dispatched", async () => {
+    const changed = vi.fn();
+    window.addEventListener(narrationChangedEvent, changed);
+    render(<LessonEstimateChip courseId="c1" surface="course_settings" />);
+    await screen.findByText("About 140 credits per Lesson");
+
+    request.mockImplementation(async () => estimate("short", false));
+    notifyNarrationChanged();
+
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("About 90 credits per Lesson")).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(2);
+    window.removeEventListener(narrationChangedEvent, changed);
   });
 
   it("is a credit badge that does not announce every refetch", async () => {
