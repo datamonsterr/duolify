@@ -156,7 +156,7 @@
     // A scripted click has no browser user activation for the vibration API.
     localStorage.setItem("duolify.haptics", "off");
     const openPricing = new MutationObserver(() => {
-      const button = document.querySelector(".wallet-btn-options");
+      const button = document.querySelector(".wallet-get-credits");
       if (!button) return;
       openPricing.disconnect();
       button.click();
