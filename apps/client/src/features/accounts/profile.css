@@ -66,6 +66,7 @@
   overflow-wrap: anywhere;
 }
 .profile-edit {
+  min-inline-size: 44px;
   min-height: 44px;
   padding-inline: var(--space-2);
   border: 0;
@@ -90,6 +91,9 @@
   border-block-start: 1px solid var(--border-decorative);
   box-shadow: none;
   overflow-wrap: anywhere;
+}
+.course-levels-list {
+  margin-block-start: var(--space-3);
 }
 .profile-page .course-level-override > :is(form, [role="alert"]) {
   grid-column: 1 / -1;
@@ -173,7 +177,12 @@
     overflow-y: auto;
   }
   .profile-summary > div {
-    grid-template-columns: minmax(4rem, 1fr) minmax(0, 2fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .profile-summary dt {
+    grid-column: 1 / -1;
+    overflow-wrap: normal;
+    word-break: normal;
   }
   .profile-page .course-level-override {
     grid-template-columns: minmax(0, 1fr) auto;
