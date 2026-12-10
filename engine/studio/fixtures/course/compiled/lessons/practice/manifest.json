@@ -6,6 +6,8 @@
     {
       "asset_sha256": {
         "https://assets.example.test/lessons/studio/fonts/0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021.woff2": "0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021",
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573",
         "https://assets.example.test/lessons/studio/fonts/7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264.woff2": "7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264",
         "https://assets.example.test/lessons/studio/fonts/97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267.woff2": "97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267",
         "https://assets.example.test/lessons/studio/fonts/99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b.woff2": "99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b",
@@ -14,6 +16,8 @@
       },
       "assets": [
         "https://assets.example.test/lessons/studio/fonts/0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021.woff2",
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2",
         "https://assets.example.test/lessons/studio/fonts/7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264.woff2",
         "https://assets.example.test/lessons/studio/fonts/97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267.woff2",
         "https://assets.example.test/lessons/studio/fonts/99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b.woff2",
@@ -22,7 +26,7 @@
       ],
       "checkpoints": [],
       "duration_ms": 12000,
-      "html_sha256": "012e0b27789fb21831670f08615ad04595a48fa5e10b3fa4e386b19cf3b98e52",
+      "html_sha256": "e0e7af3cbd95bb4fe440ad04a74089f2a100daabb121bb52776cdac57de16b04",
       "html_url": "/v1/lessons/practice/slides/formula",
       "narration_status": "disabled",
       "narration_text": "Write the rule.",
@@ -39,6 +43,8 @@
     {
       "asset_sha256": {
         "https://assets.example.test/lessons/studio/fonts/0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021.woff2": "0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021",
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573",
         "https://assets.example.test/lessons/studio/fonts/7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264.woff2": "7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264",
         "https://assets.example.test/lessons/studio/fonts/97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267.woff2": "97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267",
         "https://assets.example.test/lessons/studio/fonts/99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b.woff2": "99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b",
@@ -47,6 +53,8 @@
       },
       "assets": [
         "https://assets.example.test/lessons/studio/fonts/0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021.woff2",
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2",
         "https://assets.example.test/lessons/studio/fonts/7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264.woff2",
         "https://assets.example.test/lessons/studio/fonts/97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267.woff2",
         "https://assets.example.test/lessons/studio/fonts/99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b.woff2",
@@ -55,7 +63,7 @@
       ],
       "checkpoints": [],
       "duration_ms": 12000,
-      "html_sha256": "ab6791a1845f00022137bc8bde13b280a4e5fc53b41eb4fd53fc8602f49bda1a",
+      "html_sha256": "d8d3be6317a0f64f90a746482a898b6cb0ca483ac0cab4a25b09650f2344688c",
       "html_url": "/v1/lessons/practice/slides/derive",
       "narration_status": "disabled",
       "narration_text": "Apply the rule.",
@@ -86,7 +94,7 @@
           "target": "__derivation-state-0"
         },
         {
-          "at": 4000,
+          "at": 3820,
           "dur": 180,
           "effect": "fade_out",
           "target": "__derivation-state-0"
@@ -98,7 +106,7 @@
           "target": "__derivation-state-1"
         },
         {
-          "at": 8000,
+          "at": 7820,
           "dur": 180,
           "effect": "fade_out",
           "target": "__derivation-state-1"
@@ -112,11 +120,17 @@
       ]
     },
     {
-      "asset_sha256": {},
-      "assets": [],
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2"
+      ],
       "checkpoints": [],
       "duration_ms": 12000,
-      "html_sha256": "cb16171b07afed53ea9047b4baead2c713dcedb69e3f355ab072bbedcd821b67",
+      "html_sha256": "4f385c91be4e19713a6fbef1dc2112276c082bfe2695fb880184dfd3e58f0ded",
       "html_url": "/v1/lessons/practice/slides/recap",
       "narration_status": "disabled",
       "narration_text": "Read the results.",

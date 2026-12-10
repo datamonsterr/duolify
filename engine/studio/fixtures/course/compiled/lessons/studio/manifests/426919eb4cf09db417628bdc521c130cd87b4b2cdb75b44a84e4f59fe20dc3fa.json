@@ -1,0 +1,162 @@
+{
+  "asset_origin": "https://assets.example.test",
+  "course_id": "interest",
+  "lesson_id": "practice",
+  "slides": [
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021.woff2": "0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021",
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573",
+        "https://assets.example.test/lessons/studio/fonts/7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264.woff2": "7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264",
+        "https://assets.example.test/lessons/studio/fonts/97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267.woff2": "97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267",
+        "https://assets.example.test/lessons/studio/fonts/99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b.woff2": "99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b",
+        "https://assets.example.test/lessons/studio/fonts/c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866.woff2": "c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866",
+        "https://assets.example.test/lessons/studio/fonts/dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1.woff2": "dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021.woff2",
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2",
+        "https://assets.example.test/lessons/studio/fonts/7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264.woff2",
+        "https://assets.example.test/lessons/studio/fonts/97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267.woff2",
+        "https://assets.example.test/lessons/studio/fonts/99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b.woff2",
+        "https://assets.example.test/lessons/studio/fonts/c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866.woff2",
+        "https://assets.example.test/lessons/studio/fonts/dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1.woff2"
+      ],
+      "checkpoints": [],
+      "duration_ms": 12000,
+      "html_sha256": "e0e7af3cbd95bb4fe440ad04a74089f2a100daabb121bb52776cdac57de16b04",
+      "html_url": "/v1/lessons/practice/slides/formula",
+      "narration_status": "disabled",
+      "narration_text": "Write the rule.",
+      "slide_id": "formula",
+      "timeline": [
+        {
+          "at": 11650,
+          "dur": 350,
+          "effect": "reveal",
+          "target": "__transition"
+        }
+      ]
+    },
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021.woff2": "0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021",
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573",
+        "https://assets.example.test/lessons/studio/fonts/7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264.woff2": "7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264",
+        "https://assets.example.test/lessons/studio/fonts/97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267.woff2": "97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267",
+        "https://assets.example.test/lessons/studio/fonts/99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b.woff2": "99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b",
+        "https://assets.example.test/lessons/studio/fonts/c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866.woff2": "c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866",
+        "https://assets.example.test/lessons/studio/fonts/dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1.woff2": "dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021.woff2",
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2",
+        "https://assets.example.test/lessons/studio/fonts/7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264.woff2",
+        "https://assets.example.test/lessons/studio/fonts/97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267.woff2",
+        "https://assets.example.test/lessons/studio/fonts/99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b.woff2",
+        "https://assets.example.test/lessons/studio/fonts/c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866.woff2",
+        "https://assets.example.test/lessons/studio/fonts/dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1.woff2"
+      ],
+      "checkpoints": [],
+      "duration_ms": 12000,
+      "html_sha256": "d8d3be6317a0f64f90a746482a898b6cb0ca483ac0cab4a25b09650f2344688c",
+      "html_url": "/v1/lessons/practice/slides/derive",
+      "narration_status": "disabled",
+      "narration_text": "Apply the rule.",
+      "slide_id": "derive",
+      "timeline": [
+        {
+          "at": 0,
+          "dur": 250,
+          "effect": "underline",
+          "target": "term-amount"
+        },
+        {
+          "at": 8500,
+          "dur": 300,
+          "effect": "highlight",
+          "target": "__term-amount--s3"
+        },
+        {
+          "at": 0,
+          "dur": 180,
+          "effect": "highlight",
+          "target": "term-amount"
+        },
+        {
+          "at": 0,
+          "dur": 180,
+          "effect": "reveal",
+          "target": "__derivation-state-0"
+        },
+        {
+          "at": 3820,
+          "dur": 180,
+          "effect": "fade_out",
+          "target": "__derivation-state-0"
+        },
+        {
+          "at": 4000,
+          "dur": 180,
+          "effect": "reveal",
+          "target": "__derivation-state-1"
+        },
+        {
+          "at": 7820,
+          "dur": 180,
+          "effect": "fade_out",
+          "target": "__derivation-state-1"
+        },
+        {
+          "at": 8000,
+          "dur": 180,
+          "effect": "reveal",
+          "target": "__derivation-state-2"
+        }
+      ]
+    },
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2"
+      ],
+      "checkpoints": [],
+      "duration_ms": 12000,
+      "html_sha256": "4f385c91be4e19713a6fbef1dc2112276c082bfe2695fb880184dfd3e58f0ded",
+      "html_url": "/v1/lessons/practice/slides/recap",
+      "narration_status": "disabled",
+      "narration_text": "Read the results.",
+      "slide_id": "recap",
+      "timeline": [
+        {
+          "at": 0,
+          "dur": 400,
+          "effect": "pulse",
+          "target": "results"
+        },
+        {
+          "at": 0,
+          "dur": 180,
+          "effect": "reveal",
+          "target": "__results-row-0"
+        },
+        {
+          "at": 4000,
+          "dur": 180,
+          "effect": "reveal",
+          "target": "__results-row-1"
+        }
+      ]
+    }
+  ],
+  "title": "Write the rule",
+  "version": 1
+}

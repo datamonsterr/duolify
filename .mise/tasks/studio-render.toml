@@ -1,0 +1,22 @@
+["studio:render-check"]
+description = "Check a compiled Course Studio bundle at desktop and phone sizes (no writes)"
+dir = "{{config_root}}"
+run = "node apps/client/scripts/studio/render-check.cli.mjs"
+
+["studio:render-test"]
+description = "Test the Studio render gate, M0 defects, and layout rules in Chromium"
+dir = "{{config_root}}"
+run = [
+  "node --test apps/client/e2e/studio-render-check.node.mjs apps/client/e2e/studio-render-rules.node.mjs",
+  "pnpm --dir apps/client exec vitest run --config vitest.studio.config.ts",
+]
+
+["studio:screenshots"]
+description = "Compare both stage screenshots for every Studio preset and fixture Course Slide"
+dir = "{{config_root}}/apps/client"
+run = "pnpm exec playwright test -c playwright.studio.config.ts --update-snapshots=none"
+
+["studio:screenshots-update"]
+description = "Regenerate Studio screenshot baselines after reviewing intended layout changes"
+dir = "{{config_root}}/apps/client"
+run = "pnpm exec playwright test -c playwright.studio.config.ts --update-snapshots=all"

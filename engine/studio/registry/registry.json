@@ -4,8 +4,8 @@
     "pack:story-cast@1"
   ],
   "enforce": {
-    "baselines": false,
+    "baselines": true,
     "v1_minimums": false
   },
-  "comment": "Enable baselines in slice 3 and v1_minimums when #499 fills out the catalogue."
+  "comment": "Enable v1_minimums when #499 fills out the catalogue."
 }

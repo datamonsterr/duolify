@@ -21,20 +21,21 @@ fn chart_labels_round_to_two_places_and_normalize_zero() {
         chart["series"][1]["values"] = json!([-0.001, 133.5, 999.999]);
     }
     let output = compile(&document, registry()).unwrap();
-    let labels = Selector::parse("svg text[font-size='13']").unwrap();
     for scene in [2, 3] {
         let html = Html::parse_document(slide_html(&output, "basics", scene));
-        let text: Vec<_> = html
-            .select(&labels)
-            .skip(3)
-            .map(|element| element.text().collect::<String>())
-            .collect();
-        assert_eq!(text, ["100", "133.12", "0", "0", "133.5", "1000"]);
+        for size in ["desktop", "phone"] {
+            let labels = Selector::parse(&format!("svg.chart-{size} text[id*='-value-']")).unwrap();
+            let text: Vec<_> = html
+                .select(&labels)
+                .map(|element| element.text().collect::<String>())
+                .collect();
+            assert_eq!(text, ["100", "133.12", "0", "0", "133.5", "1000"], "{size}");
+        }
     }
 }
 
 #[test]
-fn formula_slides_ship_only_the_font_families_they_use() {
+fn formula_slides_ship_nunito_and_only_the_katex_families_they_use() {
     let mut document = course();
     document["lessons"][1]["scenes"][0]["elements"][1]["latex"] = r"x+\mathbb{R}".into();
     document["lessons"][1]["scenes"]
@@ -58,6 +59,8 @@ fn formula_slides_ship_only_the_font_families_they_use() {
     assert_eq!(
         families,
         [
+            "Nunito",
+            "Nunito",
             "KaTeX_AMS",
             "KaTeX_Main",
             "KaTeX_Main",
@@ -77,4 +80,36 @@ fn formula_slides_ship_only_the_font_families_they_use() {
     for key in fonts {
         assert!(html.contains(&format!("https://assets.example.test/{key}")));
     }
+}
+
+#[test]
+fn render_diagnostics_identify_required_regions_and_distinct_chart_labels() {
+    let registry = registry();
+    let mut document = course();
+    let output = compile(&document, registry).unwrap();
+    let chart = Html::parse_document(slide_html(&output, "basics", 2));
+    let region = Selector::parse("[data-duo-region='main'][data-duo-required='true']").unwrap();
+    let chart = chart.select(&region).next().expect("marked main region");
+    let labels = Selector::parse("figcaption, svg text, .legend span").unwrap();
+    let mut ids = std::collections::BTreeSet::new();
+    for label in chart.select(&labels) {
+        assert!(label.attr("data-duo-text").is_some(), "{label:?}");
+        let id = label.attr("id").expect("stable ID for chart text");
+        assert!(ids.insert(id), "duplicate label ID {id}");
+    }
+    assert!(ids.len() > 10);
+
+    document["lessons"][0]["scenes"][0]["elements"]
+        .as_array_mut()
+        .unwrap()
+        .remove(0);
+    let output = compile(&document, registry).unwrap();
+    let title = Html::parse_document(slide_html(&output, "basics", 0));
+    let required = Selector::parse("[data-duo-region='title'][data-duo-required='true']").unwrap();
+    let empty = title
+        .select(&required)
+        .next()
+        .expect("marked empty title region");
+    assert!(empty.attr("id").is_some());
+    assert!(empty.text().all(|part| part.trim().is_empty()));
 }

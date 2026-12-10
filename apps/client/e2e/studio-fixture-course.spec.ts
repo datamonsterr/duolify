@@ -121,7 +121,7 @@ for (const [reducedMotion, withAlignment] of [
     await next.click();
     await next.click();
     const frame = page.frameLocator('iframe[title="Slide 3"]');
-    await expect(frame.locator("#balances svg")).toBeVisible();
+    await expect(frame.locator("#balances svg:visible")).toHaveCount(1);
     await pause.click();
     const slide = manifest.slides[2];
     const words = [...slide.narration_text.matchAll(/[^\p{White_Space}]+/gu)];

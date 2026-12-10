@@ -49,7 +49,6 @@ import { useInteractionCardsEnabled } from "../../lib/features";
 import {
   loadManifest,
   loadDocument,
-  sandboxDocument,
   type Interaction,
   type Manifest,
 } from "../player/manifest";
@@ -96,7 +95,7 @@ import {
   generateMotionSlideHtml,
   type CompileV2,
 } from "../characters/motion-slide";
-import { generatedCharacterDocument } from "../characters/playback";
+import { playerSlideDocument } from "./slide-document";
 import { SandboxFrame } from "./SandboxFrame";
 
 const speeds = [1, 1.25, 1.5, 0.75];
@@ -1824,23 +1823,13 @@ function SlidePlayback({
                 tabIndex={immersive ? -1 : undefined}
                 ref={frame}
                 title={`Slide ${index + 1}`}
-                html={sandboxDocument(
-                  (manifest.cast && slide.segments?.length
-                    ? generatedCharacterDocument(
-                        {
-                          slide_id: slide.slide_id,
-                          duration_ms: slide.duration_ms,
-                          segments: slide.segments,
-                        },
-                        manifest.cast,
-                        reducedMotion,
-                        typeof navigator !== "undefined" && !navigator.onLine,
-                      )
-                    : "") + slideDocument.data,
-                  manifest.asset_origin,
-                  reducedMotion,
+                html={playerSlideDocument(
+                  slideDocument.data,
+                  manifest,
                   slide,
+                  reducedMotion,
                   availableOffline(manifest.lesson_id),
+                  typeof navigator !== "undefined" && !navigator.onLine,
                 )}
                 referrerPolicy="no-referrer"
                 onLoad={() => {
