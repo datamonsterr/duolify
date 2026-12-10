@@ -317,6 +317,7 @@ export function LearnPath({ courseId }: { courseId: string }) {
           <h1 data-tour="path">
             <bdi>{course.title}</bdi>
           </h1>
+          <p dir="auto">{course.description}</p>
         </div>
         <div className="course-head-actions">
           <Suspense fallback={null}>
@@ -325,7 +326,6 @@ export function LearnPath({ courseId }: { courseId: string }) {
           <CourseMenu items={menuItems} />
         </div>
       </div>
-      <p dir="auto">{course.description}</p>
       <CopyOriginNotice origin={course.copy_origin} />
       <CourseModerationBanner courseId={courseId} />
       {course.example_slug ? (

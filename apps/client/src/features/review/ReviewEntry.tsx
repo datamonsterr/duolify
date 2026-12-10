@@ -36,7 +36,7 @@ export function ReviewEntry({ owner }: { owner: string }) {
         <h2>{t("daily_review.home_title")}</h2>
         <p>{t("daily_review.home_due", { count: dueCount })}</p>
       </div>
-      <AppLink className="btn" href="/review">
+      <AppLink className="btn sec" href="/review">
         {t("daily_review.home_start")}
       </AppLink>
     </section>

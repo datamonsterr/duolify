@@ -50,6 +50,7 @@ async function mountPath(page: Page, size: { width: number; height: number }) {
 for (const [name, size] of [
   ["desktop 1440", { width: 1440, height: 900 }],
   ["phone 390", { width: 390, height: 844 }],
+  ["phone 360", { width: 360, height: 844 }],
 ] as const) {
   test(`E22 UI-3 the current node is the only primary above the fold at ${name}`, async ({
     page,
@@ -76,6 +77,18 @@ for (const [name, size] of [
       page.getByRole("button", { name: "Steer course" }),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Outline" })).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    for (const target of await page
+      .locator(".course-head button, .unit-chips button, main a.node")
+      .all()) {
+      const bounds = await target.boundingBox();
+      expect(bounds?.width).toBeGreaterThanOrEqual(44);
+      expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    }
     // The locked node is not focusable and states its state in text.
     await expect(page.getByText("Locked", { exact: true })).toBeVisible();
     await expect(
