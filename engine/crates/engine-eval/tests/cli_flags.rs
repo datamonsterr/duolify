@@ -1,11 +1,33 @@
 use std::process::Command;
 
+fn eval_binary() -> std::path::PathBuf {
+    // The compile-time CARGO_BIN_EXE path points into the archive-creation
+    // checkout and is stale when nextest runs the archived test on another
+    // worker. Find the binary relative to the runtime test executable/workspace.
+    let test_exe = std::env::current_exe().expect("resolve test executable path");
+    let current_dir = std::env::current_dir().expect("resolve test working directory");
+    for base in test_exe.ancestors().chain(current_dir.ancestors()) {
+        for relative in [
+            std::path::Path::new("duolify-eval"),
+            std::path::Path::new("target/debug/duolify-eval"),
+            std::path::Path::new("target/debug/deps/duolify-eval"),
+        ] {
+            let candidate = base.join(relative);
+            if candidate.is_file() {
+                return candidate;
+            }
+        }
+    }
+
+    panic!("could not locate duolify-eval from {}", test_exe.display());
+}
+
 fn run(command: &str, flag: &str) -> std::process::Output {
     run_args(command, &[flag])
 }
 
 fn run_args(command: &str, flags: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_duolify-eval"))
+    Command::new(eval_binary())
         .arg(command)
         .args(flags)
         .output()
