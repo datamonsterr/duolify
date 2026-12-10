@@ -493,6 +493,7 @@ export function sandboxDocument(
   slide?: ManifestSlide,
   cached = false,
   timelineEnabled = motionTimelineEnabled(),
+  slideIndex?: number,
 ) {
   if (origin !== "" && !validAssetOrigin(origin))
     throw new Error("invalid_manifest");
@@ -500,8 +501,13 @@ export function sandboxDocument(
   const csp = `default-src 'none'; script-src 'unsafe-inline' ${resource}; style-src 'unsafe-inline' ${resource}; img-src ${resource}; media-src ${resource}; font-src ${resource}; connect-src ${cached || origin === "" ? "'none'" : origin}; frame-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none';`;
   const bridge = slide
     ? bridgeScript(
-        { duration: slide.duration_ms, checkpoints: slide.checkpoints },
-        timelineEnabled ? fallbackTimeline(slide) : undefined,
+        {
+          duration: slide.duration_ms,
+          checkpoints: slide.checkpoints,
+          slideIndex,
+        },
+        fallbackTimeline(slide),
+        timelineEnabled,
       )
     : "";
   return `<!doctype html><html data-motion="${reduced ? "reduce" : "full"}" data-motion-timeline="${timelineEnabled ? "on" : "off"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><style>:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important} body {overflow-wrap:anywhere}</style>${bridge}</head><body>${html}</body></html>`;

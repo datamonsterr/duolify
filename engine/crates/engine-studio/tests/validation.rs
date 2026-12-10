@@ -226,7 +226,12 @@ fn chart_document(title: &str, names: &[&str]) -> Value {
 
 fn assert_valid(doc: &Value) {
     let issues = validate(doc, registry());
-    assert!(issues.is_empty(), "{issues:?}");
+    assert!(
+        issues
+            .iter()
+            .all(|issue| issue.severity == Severity::Warning),
+        "{issues:?}"
+    );
 }
 
 #[test]

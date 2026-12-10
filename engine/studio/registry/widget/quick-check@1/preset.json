@@ -1,0 +1,27 @@
+{
+  "id": "widget:quick-check@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Choose an option to see a short explanation",
+  "slots": {
+    "hold": {
+      "type": "cue",
+      "required": true
+    },
+    "prompt": {
+      "type": "text",
+      "required": true
+    },
+    "choices": {
+      "type": "list",
+      "required": true
+    }
+  },
+  "limits": {
+    "choices_max": 4,
+    "label_chars": 60,
+    "line_chars": 120
+  },
+  "variants": [],
+  "renderer": "quick-check"
+}

@@ -13,6 +13,7 @@ export function playerSlideDocument(
   cached: boolean,
   offline: boolean,
   timelineEnabled?: boolean,
+  slideIndex = 0,
 ) {
   const cast =
     manifest.cast && slide.segments?.length
@@ -30,5 +31,6 @@ export function playerSlideDocument(
     slide,
     cached,
     timelineEnabled,
+    slideIndex,
   );
 }

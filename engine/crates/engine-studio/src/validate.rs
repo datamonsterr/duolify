@@ -3,6 +3,7 @@ use std::{
     sync::LazyLock,
 };
 
+use engine_core::guard::{Surface, pre_filter};
 use jsonschema::error::ValidationErrorKind;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -106,7 +107,7 @@ pub(crate) fn escape(key: &str) -> String {
 /// Validate raw JSON first so unknown fields and structural errors retain their JSON Pointers.
 pub fn validate(document: &Value, registry: &Registry) -> Vec<Issue> {
     let mut issues = Vec::new();
-    exam_fields(document, "", &mut issues);
+    exam_fields(document, "", None, &mut issues);
     for error in course_schema_validator().iter_errors(document) {
         schema_issue(&error, &mut issues);
     }
@@ -243,9 +244,40 @@ fn schema_issue(error: &jsonschema::ValidationError<'_>, issues: &mut Vec<Issue>
     issues.push(Issue::error(code, path, message, detail));
 }
 
-fn exam_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
+fn practice_text_slot(kind: &str, path: &str) -> bool {
+    let fields: Vec<_> = path.trim_start_matches('/').split('/').collect();
+    let indexed = |index: &str| index.bytes().all(|byte| byte.is_ascii_digit());
+    match (kind, fields.as_slice()) {
+        ("tap_reveal", ["cards", index, "front" | "back"])
+        | ("flip_cards", ["pairs", index, "term" | "meaning"])
+        | ("drag_match", ["pairs", index, "left" | "right"])
+        | ("quick_check", ["choices", index, "text" | "reason"])
+        | ("predict", ["options", index]) => indexed(index),
+        ("quick_check" | "predict", ["prompt"]) | ("predict", ["reveal"]) => true,
+        _ => false,
+    }
+}
+
+fn exam_fields<'a>(
+    value: &'a Value,
+    path: &str,
+    practice: Option<(&'a str, usize)>,
+    issues: &mut Vec<Issue>,
+) {
     match value {
         Value::Object(fields) => {
+            let practice = if practice.is_none()
+                && matches!(
+                    path.split('/').collect::<Vec<_>>().as_slice(),
+                    ["", "lessons", _, "scenes", _, "elements", _]
+                ) {
+                fields
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .map(|kind| (kind, path.len()))
+            } else {
+                practice
+            };
             for (key, value) in fields {
                 let path = format!("{path}/{}", escape(key));
                 let spelling: String = key
@@ -278,7 +310,12 @@ fn exam_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
                         | "correct"
                         | "exam"
                         | "quiz"
-                ) {
+                ) && !practice.is_some_and(|(kind, start)| {
+                    matches!(
+                        (kind, &path[start..]),
+                        ("quick_check", "/choices") | ("predict", "/options")
+                    ) && value.is_array()
+                }) {
                     issues.push(Issue::error(
                         "exam.content_in_scene",
                         path,
@@ -286,16 +323,19 @@ fn exam_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
                         Value::Null,
                     ));
                 } else {
-                    exam_fields(value, &path, issues);
+                    exam_fields(value, &path, practice, issues);
                 }
             }
         }
         Value::Array(items) => {
             for (i, item) in items.iter().enumerate() {
-                exam_fields(item, &format!("{path}/{i}"), issues);
+                exam_fields(item, &format!("{path}/{i}"), practice, issues);
             }
         }
-        Value::String(text) if ANSWER_MARKER.is_match(text) || has_option_list(text) => {
+        Value::String(text)
+            if !practice.is_some_and(|(kind, start)| practice_text_slot(kind, &path[start..]))
+                && (ANSWER_MARKER.is_match(text) || has_option_list(text)) =>
+        {
             issues.push(Issue::error(
                 "exam.content_in_scene",
                 path,
@@ -369,24 +409,35 @@ fn has_option_list(text: &str) -> bool {
     })
 }
 
+pub(crate) fn plain_text(s: &str) -> bool {
+    !s.contains(['<', '>', '&', '\\', '{', '}'])
+        && !s
+            .chars()
+            .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+        && !UNSAFE_TEXT.is_match(s)
+}
+
 fn text_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
-    fn inspect(value: &Value, path: &str, issues: &mut Vec<Issue>) {
+    fn inspect(value: &Value, path: &str, screen: bool, issues: &mut Vec<Issue>) {
         if let Some(s) = value.as_str() {
-            if s.contains(['<', '>', '&', '\\', '{', '}'])
-                || s.chars()
-                    .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
-                || UNSAFE_TEXT.is_match(s)
-            {
+            if !plain_text(s) {
                 issues.push(Issue::error(
                     "text.markup",
                     path,
                     "Use plain text without markup, URLs or CSS",
                     Value::Null,
                 ));
+            } else if screen && let Some(reason) = pre_filter(Surface::CoursePublish, s) {
+                issues.push(Issue::error(
+                    "text.input_guard",
+                    path,
+                    "Revise the practice or dialogue text",
+                    json!(reason),
+                ));
             }
         } else if let Some(items) = value.as_array() {
             for (i, item) in items.iter().enumerate() {
-                inspect(item, &format!("{path}/{i}"), issues);
+                inspect(item, &format!("{path}/{i}"), screen, issues);
             }
         }
     }
@@ -407,8 +458,35 @@ fn text_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
                     | "columns"
                     | "a"
                     | "b"
+                    | "front"
+                    | "back"
+                    | "term"
+                    | "meaning"
+                    | "left"
+                    | "right"
+                    | "prompt"
+                    | "reason"
+                    | "options"
+                    | "reveal"
+                    | "line"
+                    | "running_joke"
             ) {
-                inspect(item, &path, issues);
+                let screen = matches!(
+                    key.as_str(),
+                    "front"
+                        | "back"
+                        | "term"
+                        | "meaning"
+                        | "left"
+                        | "right"
+                        | "prompt"
+                        | "reason"
+                        | "options"
+                        | "reveal"
+                        | "line"
+                        | "running_joke"
+                ) || key == "text" && path.contains("/choices/");
+                inspect(item, &path, screen, issues);
             } else if key != "fonts" {
                 text_fields(item, &path, issues);
             }
@@ -503,7 +581,7 @@ impl<'a> Lint<'a> {
                 &member.character,
                 Kind::Character,
             );
-            if member.id == "narrator" || !roster.insert(member.id.as_str()) {
+            if !roster.insert(member.id.as_str()) {
                 duplicate(self.issues, format!("/cast/{i}/id"), &member.id);
             }
         }
@@ -518,7 +596,7 @@ impl<'a> Lint<'a> {
                 ));
             }
             previous = entry.from_lesson;
-            self.lock(&entry.lock, &format!("/style_locks/{i}/lock"), &roster);
+            self.lock(&entry.lock, &format!("/style_locks/{i}/lock"));
         }
         let mut lessons = BTreeSet::new();
         for (i, lesson) in course.lessons.iter().enumerate() {
@@ -531,17 +609,68 @@ impl<'a> Lint<'a> {
                 continue;
             };
             let mut scenes = BTreeSet::new();
+            let mut interaction_gap = Vec::new();
             for (j, scene) in lesson.scenes.iter().enumerate() {
                 let path = format!("/lessons/{i}/scenes/{j}");
                 if !scenes.insert(&scene.id) {
                     duplicate(self.issues, format!("{path}/id"), &scene.id);
                 }
-                self.scene(scene, &path, lock, &roster);
+                self.scene(scene, &path, lock);
+                if scene.checkpoint.is_some()
+                    || scene
+                        .elements
+                        .iter()
+                        .any(|element| element.practice().is_some())
+                {
+                    self.interaction_gap(&interaction_gap);
+                    interaction_gap.clear();
+                } else {
+                    interaction_gap.push(path);
+                }
+            }
+            self.interaction_gap(&interaction_gap);
+            if !lesson
+                .scenes
+                .iter()
+                .flat_map(|scene| &scene.elements)
+                .any(|element| matches!(element, Element::Dialogue { .. }))
+            {
+                self.issues.push(Issue::warning(
+                    "cast.no_dialogue",
+                    format!("/lessons/{i}"),
+                    "Add cast banter in a dialogue widget",
+                    Value::Null,
+                ));
+            }
+            if i > 0
+                && (course.running_joke.is_none()
+                    || !lesson
+                        .scenes
+                        .iter()
+                        .any(|scene| scene.running_joke_callback))
+            {
+                self.issues.push(Issue::warning(
+                    "fun.no_callback",
+                    format!("/lessons/{i}"),
+                    "Call back to the Course running joke or running example",
+                    Value::Null,
+                ));
             }
         }
     }
 
-    fn lock(&mut self, lock: &StyleLock, path: &str, roster: &BTreeSet<&str>) {
+    fn interaction_gap(&mut self, paths: &[String]) {
+        if paths.len() > 3 {
+            self.issues.push(Issue::warning(
+                "pace.no_interaction",
+                &paths[0],
+                "Add a practice widget or checkpoint within three scenes",
+                json!({"scene_paths": paths}),
+            ));
+        }
+    }
+
+    fn lock(&mut self, lock: &StyleLock, path: &str) {
         if !self.registry.has_style_pack(&lock.style_pack) {
             let code = if pinned_parts(&lock.style_pack).is_none() {
                 "id.unpinned"
@@ -603,21 +732,13 @@ impl<'a> Lint<'a> {
         let mut members = BTreeSet::new();
         for (i, cast) in lock.cast.iter().enumerate() {
             let path = format!("{path}/cast/{i}/member");
-            if !roster.contains(cast.member.as_str()) {
-                missing_local(
-                    self.issues,
-                    path.clone(),
-                    &cast.member,
-                    "Cast member is missing from the course roster",
-                );
-            }
             if !members.insert(&cast.member) {
                 duplicate(self.issues, path, &cast.member);
             }
         }
     }
 
-    fn scene(&mut self, scene: &Scene, path: &str, lock: &StyleLock, roster: &BTreeSet<&str>) {
+    fn scene(&mut self, scene: &Scene, path: &str, lock: &StyleLock) {
         let layout = self.locked_preset(
             format!("{path}/layout"),
             &scene.layout,
@@ -655,14 +776,7 @@ impl<'a> Lint<'a> {
         }
         for (i, member) in scene.cast.iter().enumerate() {
             let path = format!("{path}/cast/{i}");
-            if !roster.contains(member.as_str()) {
-                missing_local(
-                    self.issues,
-                    path,
-                    member,
-                    "Cast member is missing from the course roster",
-                );
-            } else if !lock.cast.iter().any(|cast| cast.member == *member) {
+            if !lock.cast.iter().any(|cast| cast.member == *member) {
                 off_lock(self.issues, path, member);
             }
         }
@@ -724,6 +838,27 @@ impl<'a> Lint<'a> {
                 );
             }
         }
+        for (i, element) in scene.elements.iter().enumerate() {
+            let path = format!("{path}/elements/{i}");
+            if let Some((_, _, At::Cue(cue))) = element.practice() {
+                check_cue(cue, &format!("{path}/hold"), &lines, self.issues);
+            }
+            if let Element::Dialogue { bubbles, .. } = element {
+                let mut previous = 0;
+                for (i, bubble) in bubbles.iter().enumerate() {
+                    let cue_index = bubble.cue[1..].parse::<usize>().unwrap_or_default();
+                    if cue_index <= previous || !lines.contains_key(bubble.cue.as_str()) {
+                        self.issues.push(Issue::error(
+                            "cue.invalid",
+                            format!("{path}/bubbles/{i}/cue"),
+                            "Use existing dialog line ids in script order",
+                            json!(bubble.cue),
+                        ));
+                    }
+                    previous = cue_index;
+                }
+            }
+        }
         for (i, step) in scene.timeline.iter().enumerate() {
             let path = format!("{path}/timeline/{i}");
             if !elements.contains(step.target.as_str()) && !targets.contains(step.target.as_str()) {
@@ -780,7 +915,7 @@ impl<'a> Lint<'a> {
     ) -> usize {
         use crate::ChartType;
         use Element::*;
-        let (id, renderer) = match element {
+        let (id, renderer, automatic_steps) = match element {
             Text { .. } => return 0,
             Character { member, .. } => {
                 if !cast.contains(member) {
@@ -793,19 +928,52 @@ impl<'a> Lint<'a> {
                 }
                 return 0;
             }
+            QuickCheck {
+                preset, choices, ..
+            } => {
+                if choices.iter().filter(|choice| choice.marked).count() != 1 {
+                    self.issues.push(Issue::error(
+                        "widget.marked_choice",
+                        format!("{path}/choices"),
+                        "Mark exactly one quick-check choice",
+                        Value::Null,
+                    ));
+                }
+                (preset.as_str(), "quick-check", 1)
+            }
+            Dialogue {
+                preset, bubbles, ..
+            } => {
+                for (i, bubble) in bubbles.iter().enumerate() {
+                    if !cast.contains(&bubble.speaker) {
+                        missing_local(
+                            self.issues,
+                            format!("{path}/bubbles/{i}/speaker"),
+                            &bubble.speaker,
+                            "Speaker is missing from the scene cast",
+                        );
+                    }
+                }
+                (preset.as_str(), "dialogue", bubbles.len())
+            }
+            TapReveal { .. } | FlipCards { .. } | DragMatch { .. } | Predict { .. } => {
+                let (renderer, preset, _) = element.practice().expect("practice widget");
+                (preset, renderer, 1)
+            }
             Chart {
                 preset, chart_type, ..
             } => (
-                preset,
+                preset.as_str(),
                 match chart_type {
                     ChartType::Bar => "chart.bar",
                     ChartType::Line => "chart.line",
                 },
+                0,
             ),
-            Formula { preset, .. } => (preset, "formula.add"),
-            FormulaSteps { preset, .. } => (preset, "formula.steps"),
-            Table { preset, .. } => (preset, "table.add"),
-            TableCompare { preset, .. } => (preset, "table.compare"),
+            Formula { preset, .. } => (preset.as_str(), "formula.add", 0),
+            FormulaSteps { preset, .. } => (preset.as_str(), "formula.steps", 0),
+            Table { preset, .. } => (preset.as_str(), "table.add", 0),
+            TableCompare { preset, .. } => (preset.as_str(), "table.compare", 0),
         };
         let preset_path = format!("{path}/preset");
         if let Some(preset) =
@@ -819,7 +987,7 @@ impl<'a> Lint<'a> {
                 "Widget preset must match the element renderer",
             );
         }
-        visual::lint(element, path, &self.registry.formula_commands, self.issues)
+        automatic_steps + visual::lint(element, path, &self.registry.formula_commands, self.issues)
     }
 }
 

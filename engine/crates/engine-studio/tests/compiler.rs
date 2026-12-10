@@ -157,7 +157,7 @@ fn compiler_refuses_documents_beyond_publication_limits() {
     );
     let mut too_long = course();
     too_long["lessons"][0]["scenes"][0]["script"] = Value::Array(
-        (1..=48).map(|index| json!({"id": format!("d{index}"), "speaker": "moss", "text": "字".repeat(200)})).collect(),
+        (1..=48).map(|index| json!({"id": format!("d{index}"), "speaker": "sidekick", "text": "字".repeat(200)})).collect(),
     );
     for (document, code, path) in [
         (too_many, "manifest.too_many_slides", "/lessons/0/scenes"),
@@ -167,7 +167,11 @@ fn compiler_refuses_documents_beyond_publication_limits() {
             "/lessons/0/scenes/0/script",
         ),
     ] {
-        assert!(engine_studio::validate(&document, registry()).is_empty());
+        assert!(
+            engine_studio::validate(&document, registry())
+                .iter()
+                .all(|issue| issue.severity == engine_studio::Severity::Warning)
+        );
         let error = compile(&document, registry()).expect_err("unpublishable document compiled");
         assert!(
             error

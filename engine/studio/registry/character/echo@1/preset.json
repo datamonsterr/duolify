@@ -1,0 +1,20 @@
+{
+  "id": "char:echo@1",
+  "version": 1,
+  "kind": "character",
+  "purpose": "Place Echo from the Default cast",
+  "slots": {
+    "expression": {
+      "type": "enum",
+      "required": true
+    }
+  },
+  "limits": {},
+  "variants": [
+    "idle",
+    "happy",
+    "sad",
+    "thinking",
+    "celebrate"
+  ]
+}

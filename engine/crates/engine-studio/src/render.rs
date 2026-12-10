@@ -4,11 +4,12 @@ use engine_core::lessontest::timeline::Effect;
 use serde_json::{Value, json};
 
 use crate::{
-    Axis, CastMember, Cell, ChartType, Element, Expression, Issue, RegionBox, Registry, Reveal,
-    Scene, Series, StyleLock, Term, TextRole, TimelineStep,
+    Axis, Cell, ChartType, Element, Issue, RegionBox, Registry, Reveal, Scene, Series, StyleLock,
+    Term, TextRole, TimelineStep,
+    cast::{self, BoundCast},
     compile::sha256,
     formula::{FontAssets, FormulaEngine},
-    scenery,
+    practice, scenery,
     timeline::{MotionAt, MotionStep},
 };
 
@@ -26,7 +27,7 @@ const NUNITO: &[(u16, &[u8])] = &[
 
 pub(crate) struct Renderer<'a> {
     registry: &'a Registry,
-    cast: &'a [CastMember],
+    cast: BoundCast<'a>,
     asset_origin: &'a str,
     formula: Option<FormulaEngine>,
 }
@@ -34,14 +35,11 @@ pub(crate) struct Renderer<'a> {
 pub(crate) struct RenderedSlide {
     pub(crate) html: String,
     pub(crate) assets: Vec<(String, &'static [u8])>,
+    pub(crate) has_practice: bool,
 }
 
 impl<'a> Renderer<'a> {
-    pub(crate) fn new(
-        registry: &'a Registry,
-        cast: &'a [CastMember],
-        asset_origin: &'a str,
-    ) -> Self {
+    pub(crate) fn new(registry: &'a Registry, cast: BoundCast<'a>, asset_origin: &'a str) -> Self {
         Self {
             registry,
             cast,
@@ -92,6 +90,8 @@ impl<'a> Renderer<'a> {
             .iter()
             .filter_map(|(name, slot)| slot.required.then_some(name.as_str()))
             .collect();
+        let mut has_practice = false;
+        let mut has_dialogue = false;
         let mut terms: BTreeSet<_> = scene
             .elements
             .iter()
@@ -149,12 +149,34 @@ impl<'a> Renderer<'a> {
                 Element::Character {
                     member, expression, ..
                 } => {
-                    let preset = self
-                        .cast
-                        .iter()
-                        .find(|cast| cast.id == *member)
-                        .expect("validated cast");
-                    character(&mut body, &attrs, &preset.character, *expression);
+                    cast::placement(
+                        &mut body,
+                        &attrs,
+                        id,
+                        self.cast.art(member, *expression, None),
+                    );
+                }
+                Element::Dialogue { bubbles, .. } => {
+                    has_dialogue = true;
+                    write!(body, r#"<section {attrs} class="dialogue" aria-live="polite" aria-atomic="true" data-studio-dialogue>"#).unwrap();
+                    for (index, bubble) in bubbles.iter().enumerate() {
+                        let target = crate::timeline::bubble_target(id, index);
+                        let art = self.cast.art(
+                            &bubble.speaker,
+                            bubble.pose.expression(),
+                            Some(bubble.pose),
+                        );
+                        write!(body, r#"<div class="dialogue-bubble" id="{target}" hidden><span aria-hidden="true">{}</span><p><strong>{}</strong>{}</p></div>"#, cast::embedded_svg(art, &target), art.name, bubble.line).unwrap();
+                    }
+                    body.push_str("</section>");
+                }
+                Element::TapReveal { .. }
+                | Element::FlipCards { .. }
+                | Element::DragMatch { .. }
+                | Element::QuickCheck { .. }
+                | Element::Predict { .. } => {
+                    has_practice = true;
+                    practice::render(&mut body, &attrs, &scene.id, element);
                 }
                 Element::Table {
                     columns,
@@ -299,6 +321,9 @@ impl<'a> Renderer<'a> {
             ));
         }
         body.push_str("</main>");
+        if has_practice || has_dialogue {
+            styles.push_str(practice::STYLES);
+        }
         let mut assets = Vec::new();
         for &(weight, bytes) in NUNITO {
             let key = format!("lessons/studio/fonts/{}.woff2", sha256(bytes));
@@ -320,6 +345,7 @@ impl<'a> Renderer<'a> {
                 "<!doctype html><html><head><meta charset=\"utf-8\"><style>{styles}</style></head><body>{body}</body></html>\n"
             ),
             assets,
+            has_practice,
         })
     }
 
@@ -406,36 +432,6 @@ fn layout_rule(styles: &mut String, name: &str, region: &RegionBox, width: u32, 
         percent(region.y, height),
         percent(region.width, width),
         percent(region.height, height)
-    )
-    .unwrap();
-}
-
-fn character(body: &mut String, attrs: &str, preset: &str, expression: Expression) {
-    let rig = match (preset, expression) {
-        ("char:moss@1", Expression::Idle) => {
-            include_str!("../../../../docs/design/characters/default-cast/moss-idle.svg")
-        }
-        ("char:moss@1", Expression::Happy) => {
-            include_str!("../../../../docs/design/characters/default-cast/moss-happy.svg")
-        }
-        ("char:moss@1", Expression::Sad) => {
-            include_str!("../../../../docs/design/characters/default-cast/moss-sad.svg")
-        }
-        ("char:moss@1", Expression::Thinking) => {
-            include_str!("../../../../docs/design/characters/default-cast/moss-thinking.svg")
-        }
-        ("char:moss@1", Expression::Celebrate) => {
-            include_str!("../../../../docs/design/characters/default-cast/moss-celebrate.svg")
-        }
-        _ => "",
-    };
-    let label = if rig.is_empty() { "Character" } else { "Moss" };
-    let rig = rig
-        .trim()
-        .replace(r#" xmlns="http://www.w3.org/2000/svg""#, "");
-    write!(
-        body,
-        r#"<div {attrs} class="character" role="img" aria-label="{label}">{rig}</div>"#
     )
     .unwrap();
 }

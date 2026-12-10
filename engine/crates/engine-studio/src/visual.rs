@@ -155,7 +155,14 @@ pub(crate) fn lint(
                 }
             }
         }
-        Element::Text { .. } | Element::Character { .. } => {}
+        Element::Text { .. }
+        | Element::Character { .. }
+        | Element::TapReveal { .. }
+        | Element::FlipCards { .. }
+        | Element::DragMatch { .. }
+        | Element::QuickCheck { .. }
+        | Element::Predict { .. }
+        | Element::Dialogue { .. } => {}
     }
     0
 }

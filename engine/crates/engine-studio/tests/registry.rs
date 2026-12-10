@@ -6,7 +6,11 @@ use support::{course, registry, root};
 #[test]
 fn checked_in_course_and_registry_fixtures_validate() {
     let registry = registry();
-    assert!(validate(&course(), registry).is_empty());
+    assert!(
+        validate(&course(), registry)
+            .iter()
+            .all(|issue| issue.severity == Severity::Warning)
+    );
     let issues = registry.check();
     assert!(
         issues.iter().all(|i| i.severity == Severity::Warning),

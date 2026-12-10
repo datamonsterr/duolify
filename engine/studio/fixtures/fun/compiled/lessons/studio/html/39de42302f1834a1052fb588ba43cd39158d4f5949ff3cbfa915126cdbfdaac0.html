@@ -1,0 +1,373 @@
+<!doctype html><html><head><meta charset="utf-8"><style>* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; }
+
+#root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--canvas);
+  color: var(--ink);
+  font: clamp(16px, 3.25vw, 36px) var(--body-font);
+}
+#root[data-background='bg:lab@1'] {
+  background: radial-gradient(ellipse at 12% 12%, var(--surface), var(--canvas) 68%);
+}
+#root[data-background='bg:lab@2'] {
+  background: linear-gradient(125deg, var(--surface), var(--canvas) 72%);
+}
+#root[data-background='bg:desk@1'] {
+  background: linear-gradient(165deg, var(--canvas) 65%, var(--surface));
+}
+#root > [data-region] { position: absolute; margin: 0; }
+h1 { font: 800 clamp(24px, 5vw, 60px)/1.06 var(--title-font); }
+.caption, .callout { font-size: max(14px, .7em); }
+.callout {
+  padding: .32em .6em;
+  border-inline-start: .18em solid var(--series-0);
+  background: var(--surface);
+}
+.character { display: grid; place-items: center; }
+.character svg { width: 100%; height: 100%; max-height: 100%; }
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: .28em;
+  padding: .5em;
+  border-radius: .6em;
+  font-size: clamp(14px, 2.1vw, 28px);
+  line-height: 1.15;
+}
+.chart figcaption { font-weight: 800; }
+.chart svg { min-height: 0; max-width: 100%; flex: 1; width: 100%; }
+.chart .chart-phone { display: none; }
+.legend { display: flex; flex-wrap: wrap; gap: .4em 1em; font-size: max(14px, .7em); }
+.legend i { display: inline-block; width: .75em; height: .75em; margin-inline-end: .3em; }
+.table { font-size: clamp(14px, 1.55vw, 22px); }
+table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+th, td {
+  padding: .3em .5em;
+  border-bottom: 1px solid var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+thead th, .cell-highlight { background: var(--surface); }
+.reveal-column { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.accessible-table { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.formula { display: grid; place-items: center; font-size: 38px; }
+.formula-state { grid-area: 1/1; }
+[data-motion-timeline="off"] .formula-state:not(:last-child),
+[data-motion-timeline="off"] .transition { display: none; }
+.transition {
+  position: absolute;
+  inset: auto 0 0;
+  height: .18em;
+  background: var(--series-0);
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  h1 { font-size: 28px; }
+  .formula { font-size: 24px; }
+  .chart { justify-content: center; gap: .6em; }
+  .chart .chart-desktop { display: none; }
+  .chart .chart-phone { display: block; aspect-ratio: 1; flex: 0 1 auto; }
+}
+#root{--canvas:#f7f9f4;--ink:#2b2b2b;--surface:#ffffff;--series-0:#1f7a0d;--series-1:#1667ab;--series-2:#ffc233;--series-3:#b3261e;--title-font:Nunito,ui-rounded,ui-sans-serif,system-ui,sans-serif;--body-font:Nunito,ui-rounded,ui-sans-serif,system-ui,sans-serif;}#root>[data-region='guide']{left:80.93750%;top:3.05556%;width:10.31250%;height:17.77778%}#root>[data-region='main']{left:7.50000%;top:21.94444%;width:85.00000%;height:70.55556%}#root>[data-region='title']{left:7.50000%;top:5.83333%;width:70.31250%;height:13.05556%}@media(max-width:600px){#root>[data-region='guide']{left:75.55556%;top:3.75000%;width:17.77778%;height:12.81250%}#root>[data-region='main']{left:6.66667%;top:23.12500%;width:86.66667%;height:71.25000%}#root>[data-region='title']{left:6.66667%;top:3.75000%;width:68.88889%;height:16.25000%}}.practice[hidden],
+.practice [hidden],
+.dialogue [hidden] {
+  display: none;
+}
+.practice {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 1rem;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  overflow: hidden;
+}
+.practice-content {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  scrollbar-gutter: stable;
+  padding: 0.25rem;
+}
+.practice-prompt {
+  font-weight: 800;
+  font-size: clamp(1rem, 2.1vw, 1.25rem);
+  margin: 0 0 0.75rem;
+}
+.practice-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.65rem;
+}
+.practice-options [role="group"] {
+  display: grid;
+  gap: 0.65rem;
+}
+.practice button {
+  font: inherit;
+  font-size: clamp(0.875rem, 1.7vw, 1.25rem);
+  font-weight: 800;
+  min-height: 44px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--canvas);
+  border: 1px solid var(--ink);
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  width: 100%;
+}
+.practice button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.practice button[aria-expanded="true"],
+.practice button[aria-pressed="true"],
+.practice button[data-selected] {
+  background: color-mix(in srgb, var(--series-2) 25%, var(--surface));
+  border-style: dashed;
+}
+.practice button[data-matched],
+.practice button[data-marked][aria-disabled="true"] {
+  background: color-mix(in srgb, var(--series-0) 24%, var(--surface));
+}
+.practice button[data-matched]::after {
+  content: " ✓";
+}
+.practice button[aria-disabled="true"] {
+  cursor: default;
+}
+.practice-detail {
+  font-size: clamp(0.875rem, 1.6vw, 1rem);
+  margin: 0.45rem 0.2rem 0.65rem;
+}
+.practice-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.25rem 0.2rem;
+  border-top: 1px solid var(--ink);
+}
+.practice-footer p {
+  margin: 0;
+  font-size: clamp(0.875rem, 1.5vw, 1rem);
+  max-width: 70%;
+}
+.practice-footer button {
+  width: auto;
+  margin-left: auto;
+  color: var(--canvas);
+  background: var(--ink);
+}
+.practice-footer button[aria-disabled="true"] {
+  color: var(--ink);
+  background: var(--surface);
+}
+.dialogue {
+  display: grid;
+  place-items: center;
+}
+.dialogue-bubble {
+  box-sizing: border-box;
+  width: min(100%, 46rem);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(0.5rem, 2vw, 1rem);
+  padding: clamp(0.8rem, 3vw, 2rem);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 1rem;
+}
+.dialogue-bubble svg {
+  display: block;
+  width: clamp(3rem, 12vw, 7rem);
+  height: auto;
+}
+.dialogue-bubble p {
+  margin: 0;
+  font-size: clamp(1rem, 3vw, 1.75rem);
+}
+.dialogue-bubble strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: clamp(0.875rem, 2vw, 1.25rem);
+}
+.practice-footer [data-announcement] {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (min-width: 601px) {
+  /* The Lesson player may scale its full 1280px stage down to a phone viewport. */
+  .practice-prompt,
+  .dialogue-bubble p {
+    font-size: 2.5rem;
+  }
+  .practice button,
+  .practice-detail,
+  .practice-footer p,
+  .dialogue-bubble strong {
+    font-size: 1.75rem;
+  }
+  .practice button {
+    min-height: 86px;
+  }
+  .practice-footer button {
+    min-width: 160px;
+    text-align: center;
+  }
+}
+@font-face{font-family:Nunito;font-style:normal;font-weight:600;src:url(https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2) format('woff2')}@font-face{font-family:Nunito;font-style:normal;font-weight:800;src:url(https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2) format('woff2')}</style></head><body><main id="root" data-background="bg:lab@1"><h1 id="heading" data-region="title" data-duo-region="title" data-duo-required="true" class="title" data-duo-text>Tap reveal</h1><section id="practice" data-region="main" data-duo-region="main" data-duo-required="true" class="practice" data-studio-widget="tap-reveal" aria-label="Practice" hidden><span id="__practice-hold" hidden></span><div class="practice-content"><div class="practice-options"><div><button type="button" data-action="card" aria-expanded="false" aria-controls="__practice-card-0">The budget raccoon</button><p class="practice-detail" id="__practice-card-0" hidden>It audits every acorn.</p></div></div></div><footer class="practice-footer"><p role="status" data-practice-status></p><button type="button" data-action="continue">Continue</button></footer></section></main><script>(() => {
+  for (const widget of document.querySelectorAll("[data-studio-widget]")) {
+    const kind = widget.dataset.studioWidget;
+    const cards = [...widget.querySelectorAll('[data-action="card"]')];
+    const left = [...widget.querySelectorAll('[data-action="left"]')];
+    const choices = [...widget.querySelectorAll('[data-action="answer"]')];
+    const feedback = [...widget.querySelectorAll("[data-feedback]")];
+    const status = widget.querySelector("[data-practice-status]");
+    const next = widget.querySelector('[data-action="continue"]');
+    const revealed = new Set();
+    const matched = new Set();
+    let selected;
+    let finished = false;
+
+    function finish(outcome) {
+      if (finished) return;
+      finished = true;
+      next.setAttribute("aria-disabled", "true");
+      widget.dispatchEvent(
+        new CustomEvent("studio-widget-finished", { detail: outcome }),
+      );
+    }
+
+    function announce(text) {
+      status.dataset.announcement = "";
+      status.textContent = text;
+    }
+
+    function select(button) {
+      if (selected) selected.setAttribute("aria-pressed", "false");
+      selected = button;
+      if (selected) selected.setAttribute("aria-pressed", "true");
+    }
+
+    function match(button) {
+      if (!selected || matched.has(button.dataset.pair)) return;
+      if (button.dataset.pair !== selected.dataset.pair) {
+        status.textContent = "Try another pair.";
+        return;
+      }
+      matched.add(button.dataset.pair);
+      for (const entry of [selected, button]) {
+        entry.setAttribute("aria-disabled", "true");
+        entry.dataset.matched = "";
+      }
+      select(undefined);
+      status.textContent = "Pair matched.";
+      if (matched.size === left.length) finish("matched");
+    }
+
+    widget.addEventListener("studio-widget-reset", () => {
+      revealed.clear();
+      matched.clear();
+      select(undefined);
+      finished = false;
+      status.textContent = "";
+      for (const button of widget.querySelectorAll(
+        "[aria-disabled], [data-matched], [data-selected]",
+      )) {
+        button.removeAttribute("aria-disabled");
+        button.removeAttribute("data-matched");
+        button.removeAttribute("data-selected");
+      }
+      for (const card of cards) {
+        card.setAttribute("aria-expanded", "false");
+        card.nextElementSibling.hidden = true;
+      }
+      for (const reason of feedback) reason.hidden = true;
+    });
+
+    widget.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-action]");
+      if (
+        !button ||
+        widget.hidden ||
+        button.getAttribute("aria-disabled") === "true"
+      )
+        return;
+      switch (button.dataset.action) {
+        case "card": {
+          const detail = button.nextElementSibling;
+          detail.hidden = !detail.hidden;
+          button.setAttribute("aria-expanded", String(!detail.hidden));
+          if (!detail.hidden) {
+            announce(detail.textContent);
+            revealed.add(button);
+            if (revealed.size === cards.length) finish("revealed");
+          }
+          break;
+        }
+        case "left":
+          select(selected === button ? undefined : button);
+          break;
+        case "right":
+          match(button);
+          break;
+        case "answer":
+          button.dataset.selected = "";
+          for (const choice of choices)
+            choice.setAttribute("aria-disabled", "true");
+          for (const reason of feedback) reason.hidden = false;
+          announce(
+            document.getElementById(button.getAttribute("aria-controls"))
+              .textContent,
+          );
+          finish("answered");
+          break;
+        case "continue":
+          if (kind === "predict") {
+            feedback[0].hidden = false;
+            announce(feedback[0].textContent);
+            for (const choice of choices)
+              choice.setAttribute("aria-disabled", "true");
+          }
+          finish(
+            revealed.size ? "revealed" : matched.size ? "matched" : "skipped",
+          );
+          break;
+      }
+    });
+    if (kind === "drag-match") {
+      widget.addEventListener("dragstart", (event) => {
+        const button = event.target.closest('[data-action="left"]');
+        if (!button || button.getAttribute("aria-disabled") === "true") {
+          event.preventDefault();
+          return;
+        }
+        select(button);
+        event.dataTransfer.setData("text/plain", "");
+        event.dataTransfer.effectAllowed = "move";
+      });
+      widget.addEventListener("dragover", (event) => {
+        if (selected && event.target.closest('[data-action="right"]'))
+          event.preventDefault();
+      });
+      widget.addEventListener("drop", (event) => {
+        const button = event.target.closest('[data-action="right"]');
+        if (!button) return;
+        event.preventDefault();
+        match(button);
+      });
+    }
+  }
+})();
+</script></body></html>

@@ -1,0 +1,23 @@
+{
+  "id": "widget:tap-reveal@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Reveal the hidden line on each card",
+  "slots": {
+    "hold": {
+      "type": "cue",
+      "required": true
+    },
+    "cards": {
+      "type": "list",
+      "required": true
+    }
+  },
+  "limits": {
+    "cards_max": 4,
+    "label_chars": 60,
+    "line_chars": 120
+  },
+  "variants": [],
+  "renderer": "tap-reveal"
+}

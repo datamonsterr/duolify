@@ -5,7 +5,7 @@ import type { Manifest } from "../src/features/player/manifest";
 
 async function openFixture(page: Page, lesson: string, withAlignment = true) {
   const bundle = new URL(
-    `../../../engine/studio/fixtures/${lesson === "fun" ? "fun" : "course"}/compiled/`,
+    `../../../engine/studio/fixtures/${lesson === "fun" || lesson === "banter" ? "fun" : "course"}/compiled/`,
     import.meta.url,
   );
   const manifest = JSON.parse(
@@ -214,7 +214,10 @@ test("plays every Studio practice widget with reduced motion and keyboard contro
       await frame
         .getByRole("button", { name: "The budget raccoon" })
         .press("Enter");
-      await expect(frame.getByText("It audits every acorn.")).toBeVisible();
+      await expect(frame.locator(".practice-detail")).toHaveText(
+        "It audits every acorn.",
+      );
+      await expect(frame.locator(".practice-detail")).toBeVisible();
       outcome = "revealed";
     } else if (widget === "flip-cards") {
       const card = frame.getByRole("button", {
@@ -222,7 +225,11 @@ test("plays every Studio practice widget with reduced motion and keyboard contro
         exact: true,
       });
       await card.press("Space");
-      await expect(frame.getByText("The starting amount.")).toBeVisible();
+      await expect(
+        frame
+          .locator(".practice-detail")
+          .filter({ hasText: "The starting amount." }),
+      ).toBeVisible();
       await expect(card).toHaveCSS("transform", "none");
       outcome = "revealed";
     } else if (widget === "drag-match") {
@@ -239,9 +246,10 @@ test("plays every Studio practice widget with reduced motion and keyboard contro
         .getByRole("button", { name: "Both years pay the same" })
         .press("Enter");
       await expect(
-        frame.getByText(
-          "The second year earns interest on the first year's interest.",
-        ),
+        frame.locator("[data-feedback]").filter({
+          hasText:
+            "The second year earns interest on the first year's interest.",
+        }),
       ).toBeVisible();
       outcome = "answered";
     }
@@ -249,7 +257,9 @@ test("plays every Studio practice widget with reduced motion and keyboard contro
       await continueButton.press("Enter");
     if (widget === "predict")
       await expect(
-        frame.getByText("The raccoon reinvests every acorn."),
+        frame
+          .locator("[data-feedback]")
+          .filter({ hasText: "The raccoon reinvests every acorn." }),
       ).toBeVisible();
     expected.push({
       type: "widget_interacted",
@@ -260,12 +270,15 @@ test("plays every Studio practice widget with reduced motion and keyboard contro
     await expect
       .poll(async () => Number(await time.inputValue()))
       .toBeGreaterThan(Number(held));
-    if (index < widgets.length - 1) await next.click();
+    if (index < widgets.length - 1) await next.press("Enter");
   }
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-widget-events",
-    JSON.stringify(expected),
-  );
+  await expect
+    .poll(async () =>
+      JSON.parse(
+        (await page.locator("html").getAttribute("data-widget-events")) ?? "[]",
+      ),
+    )
+    .toEqual(expected);
   expect(
     writes.every(
       (write) => write.includes("/position") || write.includes("/progress"),
@@ -278,6 +291,31 @@ test("plays every Studio practice widget with reduced motion and keyboard contro
     JSON.stringify([localStorage, sessionStorage]),
   );
   expect(persisted).not.toMatch(/Both years pay the same|widget_interacted/);
+  await page
+    .getByRole("button", { name: "Previous", exact: true })
+    .press("Enter");
+  const quickCheck = page.frameLocator('iframe[title="Slide 4"]');
+  await expect(
+    quickCheck.getByRole("button", { name: "Continue" }),
+  ).toBeVisible();
+  await expect(quickCheck.locator("[data-feedback]").first()).toBeHidden();
+});
+
+test("reveals the cast's dialogue at its compiled cues", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { time, pause, manifest } = await openFixture(page, "banter");
+  const frame = page.frameLocator('iframe[title="Slide 1"]');
+  await expect(frame.getByRole("img", { name: "Glint" })).toBeVisible();
+  await pause.click();
+  await time.fill("0");
+  await expect(
+    frame.getByText("The budget raccoon is ready for an audit."),
+  ).toBeVisible();
+  await expect(
+    frame.getByText("Do acorns count as liquid assets?"),
+  ).toBeHidden();
+  await time.fill(String(manifest.slides[0].duration_ms));
+  await expect(frame.getByText("Only when it rains.")).toBeVisible();
 });
 
 test("loads compiled KaTeX font assets inside the player sandbox", async ({

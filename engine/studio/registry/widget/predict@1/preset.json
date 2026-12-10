@@ -1,0 +1,31 @@
+{
+  "id": "widget:predict@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Make a prediction before seeing what happens",
+  "slots": {
+    "hold": {
+      "type": "cue",
+      "required": true
+    },
+    "prompt": {
+      "type": "text",
+      "required": true
+    },
+    "options": {
+      "type": "list",
+      "required": true
+    },
+    "reveal": {
+      "type": "text",
+      "required": true
+    }
+  },
+  "limits": {
+    "options_max": 4,
+    "label_chars": 60,
+    "line_chars": 120
+  },
+  "variants": [],
+  "renderer": "predict"
+}

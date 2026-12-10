@@ -1,0 +1,18 @@
+{
+  "id": "widget:dialogue@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Tell a short scene through timed cast banter",
+  "slots": {
+    "bubbles": {
+      "type": "list",
+      "required": true
+    }
+  },
+  "limits": {
+    "bubbles_max": 6,
+    "line_chars": 90
+  },
+  "variants": [],
+  "renderer": "dialogue"
+}

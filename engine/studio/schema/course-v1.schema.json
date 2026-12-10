@@ -23,6 +23,7 @@
     "style_locks": {"type": "array", "items": {"$ref": "#/$defs/lock_event"}, "minItems": 1, "maxItems": 256},
     "cast": {"type": "array", "items": {"$ref": "#/$defs/cast_member"}, "maxItems": 16},
     "storyline": {"$ref": "#/$defs/preset"},
+    "running_joke": {"$ref": "#/$defs/practice_line"},
     "lessons": {"type": "array", "items": {"$ref": "#/$defs/lesson"}, "minItems": 1, "maxItems": 256},
     "exams": {"type": "array", "items": {"$ref": "#/$defs/id"}, "maxItems": 2, "uniqueItems": true}
   },
@@ -53,10 +54,11 @@
         "layout": {"$ref": "#/$defs/preset"},
         "background": {"$ref": "#/$defs/preset"},
         "elements": {"type": "array", "items": {"$ref": "#/$defs/element"}, "minItems": 1, "maxItems": 64},
-        "cast": {"type": "array", "items": {"$ref": "#/$defs/id"}, "maxItems": 16, "uniqueItems": true},
+        "cast": {"type": "array", "items": {"$ref": "#/$defs/cast_role"}, "maxItems": 3, "uniqueItems": true},
         "script": {"type": "array", "items": {"$ref": "#/$defs/dialog"}, "maxItems": 48},
         "timeline": {"type": "array", "items": {"$ref": "#/$defs/step"}, "maxItems": 24},
         "checkpoint": {"$ref": "#/$defs/id"},
+        "running_joke_callback": {"type": "boolean"},
         "transition_out": {"$ref": "#/$defs/preset"},
         "camera": { "$ref": "#/$defs/preset" },
         "sfx": { "type": "array", "items": { "$ref": "#/$defs/sound_cue" }, "maxItems": 4 }
@@ -68,7 +70,7 @@
       "required": ["id", "speaker", "text"],
       "properties": {
         "id": {"type": "string", "pattern": "^d[1-9][0-9]*$", "maxLength": 12},
-        "speaker": {"$ref": "#/$defs/id"},
+        "speaker": {"enum": ["narrator", "host", "sidekick", "guest"]},
         "text": {"type": "string", "minLength": 1, "maxLength": 200}
       }
     },
@@ -94,7 +96,7 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["text", "chart", "formula", "formula_steps", "table", "table_compare", "character"]
+          "enum": ["text", "chart", "formula", "formula_steps", "table", "table_compare", "character", "tap_reveal", "flip_cards", "drag_match", "quick_check", "predict", "dialogue"]
         }
       },
       "allOf": [
@@ -125,8 +127,164 @@
         {
           "if": {"properties": {"kind": {"const": "character"}}, "required": ["kind"]},
           "then": {"$ref": "#/$defs/character"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "tap_reveal"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/tap_reveal"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "flip_cards"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/flip_cards"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "drag_match"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/drag_match"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "quick_check"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/quick_check"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "predict"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/predict"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "dialogue"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/dialogue"}
         }
       ]
+    },
+    "cast_role": {"enum": ["host", "sidekick", "guest"]},
+    "practice_label": {"type": "string", "minLength": 1, "maxLength": 60, "pattern": "\\S"},
+    "practice_line": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S"},
+    "hold": {"anyOf": [{"$ref": "#/$defs/integer", "minimum": 0, "maximum": 60000}, {"type": "string", "minLength": 1, "maxLength": 96}]},
+    "reveal_card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["front", "back"],
+      "properties": {
+        "front": {"$ref": "#/$defs/practice_label"},
+        "back": {"$ref": "#/$defs/practice_line"}
+      }
+    },
+    "flip_pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["term", "meaning"],
+      "properties": {
+        "term": {"$ref": "#/$defs/practice_label"},
+        "meaning": {"$ref": "#/$defs/practice_line"}
+      }
+    },
+    "match_pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["left", "right"],
+      "properties": {
+        "left": {"$ref": "#/$defs/practice_label"},
+        "right": {"$ref": "#/$defs/practice_label"}
+      }
+    },
+    "practice_choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "marked", "reason"],
+      "properties": {
+        "text": {"$ref": "#/$defs/practice_label"},
+        "marked": {"type": "boolean"},
+        "reason": {"$ref": "#/$defs/practice_line"}
+      }
+    },
+    "bubble": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["speaker", "pose", "line", "cue"],
+      "properties": {
+        "speaker": {"$ref": "#/$defs/cast_role"},
+        "pose": {"enum": ["idle", "talk", "point", "think", "celebrate", "wave", "shrug"]},
+        "line": {"type": "string", "minLength": 1, "maxLength": 90, "pattern": "\\S"},
+        "cue": {"type": "string", "pattern": "^d[1-9][0-9]*$", "maxLength": 12}
+      }
+    },
+    "tap_reveal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "hold", "cards"],
+      "properties": {
+        "kind": {"const": "tap_reveal"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "hold": {"$ref": "#/$defs/hold"},
+        "cards": {"type": "array", "items": {"$ref": "#/$defs/reveal_card"}, "minItems": 1, "maxItems": 4}
+      }
+    },
+    "flip_cards": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "hold", "pairs"],
+      "properties": {
+        "kind": {"const": "flip_cards"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "hold": {"$ref": "#/$defs/hold"},
+        "pairs": {"type": "array", "items": {"$ref": "#/$defs/flip_pair"}, "minItems": 2, "maxItems": 6}
+      }
+    },
+    "drag_match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "hold", "pairs"],
+      "properties": {
+        "kind": {"const": "drag_match"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "hold": {"$ref": "#/$defs/hold"},
+        "pairs": {"type": "array", "items": {"$ref": "#/$defs/match_pair"}, "minItems": 3, "maxItems": 5}
+      }
+    },
+    "quick_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "hold", "prompt", "choices"],
+      "properties": {
+        "kind": {"const": "quick_check"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "hold": {"$ref": "#/$defs/hold"},
+        "prompt": {"$ref": "#/$defs/practice_line"},
+        "choices": {"type": "array", "items": {"$ref": "#/$defs/practice_choice"}, "minItems": 2, "maxItems": 4}
+      }
+    },
+    "predict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "hold", "prompt", "options", "reveal"],
+      "properties": {
+        "kind": {"const": "predict"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "hold": {"$ref": "#/$defs/hold"},
+        "prompt": {"$ref": "#/$defs/practice_line"},
+        "options": {"type": "array", "items": {"$ref": "#/$defs/practice_label"}, "minItems": 2, "maxItems": 4},
+        "reveal": {"$ref": "#/$defs/practice_line"}
+      }
+    },
+    "dialogue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "bubbles"],
+      "properties": {
+        "kind": {"const": "dialogue"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "bubbles": {"type": "array", "items": {"$ref": "#/$defs/bubble"}, "minItems": 2, "maxItems": 6}
+      }
     },
     "axis": {
       "type": "object",
@@ -237,13 +395,13 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["member", "voice"],
-      "properties": {"member": {"$ref": "#/$defs/id"}, "voice": {"$ref": "#/$defs/id"}}
+      "properties": {"member": {"$ref": "#/$defs/cast_role"}, "voice": {"$ref": "#/$defs/id"}}
     },
     "cast_member": {
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "character"],
-      "properties": {"id": {"$ref": "#/$defs/id"}, "character": {"$ref": "#/$defs/preset"}}
+      "properties": {"id": {"$ref": "#/$defs/cast_role"}, "character": {"$ref": "#/$defs/preset"}}
     },
     "motion": {
       "type": "object",
@@ -389,7 +547,7 @@
         "kind": {"const": "character"},
         "id": {"$ref": "#/$defs/id"},
         "region": {"$ref": "#/$defs/id"},
-        "member": {"$ref": "#/$defs/id"},
+        "member": {"$ref": "#/$defs/cast_role"},
         "expression": {"type": "string", "enum": ["idle", "happy", "sad", "thinking", "celebrate"]}
       }
     }

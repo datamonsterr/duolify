@@ -10,6 +10,13 @@ with the pinned registry and compiler. Presets are versioned repository content.
 Course Studio M1a provides the compiler and local bundle format. Database,
 object-storage publication, backup, export and erasure wiring are pending.
 
+Practice widgets add no Learner-owned data. Answers and interactions stay in
+the open Slide's memory. Authored widget content follows the Course version's
+backup, export and erasure rules. The client sends
+`studio_widget_interacted` with Course id, Lesson id, slide index, widget kind
+and outcome only. The Studio build event uses widget, dialogue and callback
+counts. No choices, scores or widget text go into analytics.
+
 E7-11: `credit_payment_attempts` references immutable inbox event ids and stores
 bounded attempts, cumulative attempts/replay counters, retry/terminal timestamps
 and a closed reason code. It contains no provider error or raw payload. Account

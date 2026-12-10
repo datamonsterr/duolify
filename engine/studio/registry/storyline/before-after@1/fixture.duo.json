@@ -29,7 +29,7 @@
         "widgets": [],
         "cast": [
           {
-            "member": "moss",
+            "member": "sidekick",
             "voice": "default"
           }
         ],
@@ -56,7 +56,7 @@
   ],
   "cast": [
     {
-      "id": "moss",
+      "id": "sidekick",
       "character": "char:moss@1"
     }
   ],
@@ -111,7 +111,7 @@
               "kind": "character",
               "id": "guide",
               "region": "character",
-              "member": "moss",
+              "member": "sidekick",
               "expression": "happy"
             },
             {
@@ -123,7 +123,7 @@
             }
           ],
           "cast": [
-            "moss"
+            "sidekick"
           ],
           "script": [
             {

@@ -1,5 +1,27 @@
 {
-  "warnings": [],
+  "warnings": [
+    {
+      "code": "cast.no_dialogue",
+      "path": "/lessons/0",
+      "severity": "warning",
+      "message": "Add cast banter in a dialogue widget",
+      "detail": null
+    },
+    {
+      "code": "cast.no_dialogue",
+      "path": "/lessons/1",
+      "severity": "warning",
+      "message": "Add cast banter in a dialogue widget",
+      "detail": null
+    },
+    {
+      "code": "fun.no_callback",
+      "path": "/lessons/1",
+      "severity": "warning",
+      "message": "Call back to the Course running joke or running example",
+      "detail": null
+    }
+  ],
   "lessons": [
     {
       "course_id": "interest",
@@ -7,7 +29,10 @@
       "scene_count": 4,
       "schema_version": 1,
       "registry_version": 1,
-      "manifest_key": "lessons/studio/manifests/c897b3a5ea77f0cf893da174fce2a64f1a3d37fe02c4dae5adaa369683d1b29e.json"
+      "manifest_key": "lessons/studio/manifests/c897b3a5ea77f0cf893da174fce2a64f1a3d37fe02c4dae5adaa369683d1b29e.json",
+      "widgets": 0,
+      "dialogues": 0,
+      "callbacks": 0
     },
     {
       "course_id": "interest",
@@ -15,7 +40,10 @@
       "scene_count": 3,
       "schema_version": 1,
       "registry_version": 1,
-      "manifest_key": "lessons/studio/manifests/426919eb4cf09db417628bdc521c130cd87b4b2cdb75b44a84e4f59fe20dc3fa.json"
+      "manifest_key": "lessons/studio/manifests/426919eb4cf09db417628bdc521c130cd87b4b2cdb75b44a84e4f59fe20dc3fa.json",
+      "widgets": 0,
+      "dialogues": 0,
+      "callbacks": 0
     }
   ]
 }

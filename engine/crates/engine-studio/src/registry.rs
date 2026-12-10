@@ -133,6 +133,7 @@ pub enum SlotType {
     Object,
     Enum,
     Latex,
+    Cue,
 }
 
 #[derive(Deserialize)]
@@ -487,7 +488,7 @@ fn missing_baselines<'a>(
         })
 }
 
-const V1_WIDGETS: [&str; 18] = [
+const V1_WIDGETS: [&str; 24] = [
     "chart-bar",
     "chart-line",
     "chart-pie",
@@ -506,6 +507,12 @@ const V1_WIDGETS: [&str; 18] = [
     "image",
     "callout",
     "progress",
+    "tap-reveal",
+    "flip-cards",
+    "drag-match",
+    "quick-check",
+    "predict",
+    "dialogue",
 ];
 
 fn minimum_issues<'a>(items: impl IntoIterator<Item = (Kind, &'a str)>) -> Vec<Issue> {

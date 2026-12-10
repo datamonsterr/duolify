@@ -1,6 +1,8 @@
+mod cast;
 mod compile;
 mod document;
 mod formula;
+mod practice;
 mod registry;
 mod render;
 mod scenery;
@@ -12,6 +14,7 @@ mod visual;
 #[cfg(test)]
 mod compile_tests;
 
+pub use cast::{CastCharacter, CastRole, StudioCast};
 pub use compile::*;
 pub use document::*;
 pub use registry::*;
