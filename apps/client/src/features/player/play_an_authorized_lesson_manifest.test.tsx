@@ -167,7 +167,7 @@ describe("authorized lesson boundary", () => {
   });
 });
 
-it("blocks navigation, forms, bases and network access for dynamic documents", () => {
+it("restricts forms, base URLs and network access with supported directives", () => {
   const html = sandboxDocument(
     '<a target="_top" href="https://evil.test">go</a>',
     "",
@@ -178,8 +178,8 @@ it("blocks navigation, forms, bases and network access for dynamic documents", (
     "connect-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
-    "navigate-to 'none'",
   ])
     expect(html).toContain(directive);
+  expect(html).not.toContain("navigate-to");
   expect(html).not.toContain(location.origin);
 });
