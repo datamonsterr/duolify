@@ -1,0 +1,64 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "interest",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:dark@1",
+        "palette": {"canvas": "color.dark.canvas", "ink": "color.dark.text"},
+        "fonts": {"title": "font.family", "body": "font.family"},
+        "layouts": ["layout:formula@1"],
+        "backgrounds": ["bg:desk@1"],
+        "widgets": ["widget:formula@1"],
+        "cast": [],
+        "motion": {
+          "enter": [],
+          "emphasis": [],
+          "transitions": ["transition:reveal@1"],
+          "speeds": ["normal", "fast"]
+        },
+        "pacing": {"wpm": 145, "seconds_per_scene": 12},
+        "recurring_segments": ["intro", "recap"]
+      }
+    }
+  ],
+  "cast": [],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "practice",
+      "scenes": [
+        {
+          "id": "formula",
+          "layout": "layout:formula@1",
+          "background": "bg:desk@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Write the rule"
+            },
+            {
+              "kind": "formula",
+              "id": "rule",
+              "region": "main",
+              "preset": "widget:formula@1",
+              "latex": "A = P(1 + r)^t"
+            }
+          ],
+          "cast": [],
+          "script": [{"id": "d1", "speaker": "narrator", "text": "Write the rule."}],
+          "timeline": [],
+          "transition_out": "transition:reveal@1"
+        }
+      ]
+    }
+  ],
+  "exams": []
+}

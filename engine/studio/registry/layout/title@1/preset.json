@@ -1,0 +1,41 @@
+{
+  "id": "layout:title@1",
+  "version": 1,
+  "kind": "layout",
+  "purpose": "Introduce a lesson with room for a guide",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "regions": {
+    "title": {
+      "required": true,
+      "1280x720": {
+        "x": 96,
+        "y": 45,
+        "width": 1088,
+        "height": 92
+      },
+      "360x640": {
+        "x": 24,
+        "y": 36,
+        "width": 312,
+        "height": 78
+      }
+    },
+    "guide": {
+      "required": false,
+      "1280x720": {
+        "x": 440,
+        "y": 168,
+        "width": 400,
+        "height": 460
+      },
+      "360x640": {
+        "x": 56,
+        "y": 150,
+        "width": 248,
+        "height": 370
+      }
+    }
+  }
+}

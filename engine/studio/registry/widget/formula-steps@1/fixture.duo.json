@@ -1,0 +1,60 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "interest",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:dark@1",
+        "palette": {"canvas": "color.dark.canvas", "ink": "color.dark.text"},
+        "fonts": {"title": "font.family", "body": "font.family"},
+        "layouts": ["layout:formula@1"],
+        "backgrounds": ["bg:desk@1"],
+        "widgets": ["widget:formula-steps@1"],
+        "cast": [],
+        "motion": {"enter": [], "emphasis": ["anim:underline@1"], "transitions": [], "speeds": ["normal", "fast"]},
+        "pacing": {"wpm": 145, "seconds_per_scene": 12},
+        "recurring_segments": ["intro", "recap"]
+      }
+    }
+  ],
+  "cast": [],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "practice",
+      "scenes": [
+        {
+          "id": "derive",
+          "layout": "layout:formula@1",
+          "background": "bg:desk@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Apply the rule"
+            },
+            {
+              "kind": "formula_steps",
+              "id": "derivation",
+              "region": "main",
+              "preset": "widget:formula-steps@1",
+              "latex": ["A = P(1 + r)^t", "A = 100 \\cdot 1.1^2", "A = 121"],
+              "terms": [{"id": "term:amount", "latex": "A"}],
+              "highlight": "term:amount"
+            }
+          ],
+          "cast": [],
+          "script": [{"id": "d1", "speaker": "narrator", "text": "Apply the rule."}],
+          "timeline": [{"at": "d1.start", "target": "term:amount", "animation": "anim:underline@1"}]
+        }
+      ]
+    }
+  ],
+  "exams": []
+}

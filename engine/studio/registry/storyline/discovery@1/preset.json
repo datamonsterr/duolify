@@ -1,0 +1,9 @@
+{
+  "id": "story:discovery@1",
+  "version": 1,
+  "kind": "storyline",
+  "purpose": "Introduce a rule, demonstrate it, then recap",
+  "slots": {},
+  "limits": {},
+  "variants": []
+}

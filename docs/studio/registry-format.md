@@ -1,0 +1,24 @@
+# Studio preset registry
+
+Add presets under `engine/studio/registry/<kind>/<name>@<version>/`. Use a lowercase slug and a positive integer version up to `4294967295` with no leading zeroes. Keep historical directories when adding revisions. Existing Courses resolve the exact version recorded in their document. Add known Style Pack ids to `registry.json` as `pack:<name>@<version>`. Each Course copies its chosen policies into its Style Lock.
+
+Kinds and reference prefixes are `theme:`, `bg:` (background), `char:` (character), `layout:`, `widget:`, `anim:` (animation), `transition:`, `camera:`, `sfx:` and `story:` (storyline). For example, `background/lab@2/preset.json` declares `"id": "bg:lab@2"`, `"kind": "background"` and `"version": 2`.
+
+## Preset data
+
+Each `preset.json` declares `id`, `kind`, `version`, a concise `purpose`, `slots`, `limits` and `variants`. Use objects for slots and limits and an array for variants, with empty values where the preset has none.
+
+- Each slot maps a field name to `{type, required}`. Types are `text`, `number`, `id`, `list`, `object`, `enum` and `latex`. `limits` maps named limits to unsigned integers. `variants` lists named alternatives. These fields describe the authoring catalogue. The [course schema](duo-v1.md) and rule checks enforce the data contract for supported element kinds.
+- Layouts supply `regions` keyed by region id. Each region has `required`, `1280x720` and `360x640`. Both stage boxes supply integer pixel `x`, `y`, `width` and `height` from the top left. Boxes require positive size and must fit their stage. Required occupancy will be enforced by the render check.
+- Themes supply `palette` with `canvas` and `ink`. Use dotted paths to color leaves in [docs/design/tokens.json](../design/tokens.json), such as `color.light.canvas`. Style Lock fonts use `fontFamily` leaves, such as `font.family`. The checker resolves the actual token and type. Use the design system's documented foreground/background combinations.
+- Widgets declare a `renderer` key, for example `chart.bar` or `formula.steps`. A new preset may reuse an existing data contract and renderer. A new widget family can be catalogued as data and needs a trusted renderer and a matching authoring contract before a Course uses it.
+- Animations, transitions and camera presets declare `motion` with a KR-1 `effect`, `dur` (100–4000 ms) and `speed` (`fast`, `normal`, `slow`). Animations also declare `family` (`enter`, `emphasis`, `exit`, `motion`). Reuse the existing effect names from KR-1.
+- `formula-commands.json` lists case-sensitive LaTeX control words and symbols without the leading backslash. Keep it limited to math and text primitives. Macro definitions, links, file inclusion, HTML commands and other unsafe commands are hard-blocked even if added to the file.
+
+## Fixture and screenshot checks
+
+Include one small `fixture.duo.json` Course per preset version. Pin the new id where the Course uses it, with the appropriate Style Lock entries, so the fixture exercises the preset. Reserve `baseline/1280x720.png` and `baseline/360x640.png` for the two rendered screenshots from slice 3.
+
+The Studio integration test runs as part of `mise run qa:run -- mise run engine:test` and reads the committed `enforce` object in `registry.json`. Every preset fixture is required and validated. Missing screenshots report warnings with the expected paths until slice 3 sets `enforce.baselines` to `true`. Set `enforce.v1_minimums` to `true` when #499 fills out the library. The two gates run independently.
+
+The v1 breadth check counts distinct preset **names** across versions: 4 themes, 16 backgrounds, the 3 built-in Default cast Characters, 12 layouts, 18 required widget families, 24 animations, 8 transitions, at least 1 camera move, 8 sound effects and 6 storylines. The widget checklist is bar/line/pie/scatter/area charts, flow/tree/cycle/Venn/sequence diagrams, formula, code with line focus, table, number counter, icon set, library image, callout and progress. Learner Character instances belong to the ADR 0010 rig pipeline. The seed includes one Character from the Default cast.

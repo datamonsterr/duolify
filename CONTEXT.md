@@ -21,6 +21,10 @@ One term, one meaning. Use these words in code, specs and UI copy.
 | **Review** | Daily session of due questions from earlier lessons across courses, scheduled per topic (successive relearning). Uses stored questions only; no Credits. |
 | **Interaction card** | Native, skippable card at a slide checkpoint: Guess first, Explain why or Free recall. Never gating. |
 | **Motion timeline** | Declarative per-slide list of animation steps (closed effects, element ids, narration cues) played by the trusted player runtime. |
+| **Scene document** | Versioned `.duo` JSON for one Course version. Holds authored scenes, cast, motion cues and assignment pointers for trusted compilation. |
+| **Preset** | Versioned, Designer-authored Studio data for a visual, motion, layout, Character or storyline choice. A scene references the exact preset version. |
+| **Preset registry** | Versioned catalogue of Studio presets, fixture scene documents and screenshot baselines. |
+| **Style Lock** | A Course version's Style Pack snapshot, including visual choices, cast and voices, motion grammar and pacing. Each change starts at a future Lesson. |
 | **Retry variant** | A paraphrased question on the same topic as a missed question, with paraphrased answer choices. Asked later in the same lesson test; it must be answered correctly to pass. |
 | **Gated generation** | The engine generates lesson N+1 only after the learner passes lesson N's test. |
 | **Course preview** | Example slides and a sample outline shown before the learner commits to generating a course. |

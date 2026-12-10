@@ -1,0 +1,15 @@
+{
+  "id": "anim:typewriter@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Reveal the text one character at a time",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "typewriter",
+    "dur": 800,
+    "speed": "normal",
+    "family": "enter"
+  }
+}
