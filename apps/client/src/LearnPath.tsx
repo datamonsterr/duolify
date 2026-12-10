@@ -6,7 +6,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useUiPreferences } from "./features/design/localization/Preferences";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
-import { api } from "./lib/api";
 import { AuthError, session } from "./features/accounts/session";
 import { RouteUnavailable } from "./features/shell/RouteBoundary";
 import { useLessonTestTracerEnabled } from "./lib/features";
@@ -28,30 +27,7 @@ import { CloseButton } from "./features/design/sheet/CloseButton";
 import { CourseMenu, type CourseMenuItem } from "./features/path/CourseMenu";
 import { PathNode } from "./features/path/PathNode";
 import type { NodeProblem } from "./features/path/nodeState";
-
-/** The course tree. Shared with the Learn home so it can start this fetch as soon as the list names the course. */
-export function courseTreeQuery(courseId: string, owner: string) {
-  return {
-    queryKey: ["course", courseId, owner],
-    queryFn: async () => {
-      try {
-        return await api.course(courseId);
-      } catch (err) {
-        if (
-          err instanceof AuthError ||
-          !(err instanceof TypeError || !navigator.onLine)
-        )
-          throw err;
-        const downloaded = getDownloadedCourses(owner)[courseId];
-        if (downloaded?.courseData) {
-          return downloaded.courseData;
-        }
-        throw err;
-      }
-    },
-    retry: false,
-  };
-}
+import { courseTreeQuery } from "./features/path/courseTreeQuery";
 
 // Below-the-fold panels load after the path itself, so the Learn home paints sooner.
 const SteerCourse = lazy(() =>
