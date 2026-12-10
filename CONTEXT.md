@@ -20,6 +20,8 @@ One term, one meaning. Use these words in code, specs and UI copy.
 | **Lesson assignment** | A mid-lesson exercise or the Lesson test, stored in the Lesson assignment document (one versioned JSON document per Lesson, outside the Slide bundle) and shown over the paused Slide at its anchored Slide and time. |
 | **Review** | Daily session of due questions from earlier lessons across courses, scheduled per topic (successive relearning). Uses stored questions only; no Credits. |
 | **Interaction card** | Native, skippable card at a slide checkpoint: Guess first, Explain why or Free recall. Never gating. |
+| **Practice widget** | Ungraded interactive moment compiled into a Studio Slide (tap-reveal, flip cards, drag-match, quick check, predict). Never scored, stored or gating (ADR 0032). Graded items are Lesson assignments. |
+| **Cast role** | `host`, `sidekick` or `guest` in a Studio scene. The compiler binds it to the Learner's Characters or the Default cast. |
 | **Motion timeline** | Declarative per-slide list of animation steps (closed effects, element ids, narration cues) played by the trusted player runtime. |
 | **Retry variant** | A paraphrased question on the same topic as a missed question, with paraphrased answer choices. Asked later in the same lesson test; it must be answered correctly to pass. |
 | **Gated generation** | The engine generates lesson N+1 only after the learner passes lesson N's test. |

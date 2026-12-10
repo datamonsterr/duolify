@@ -33,6 +33,17 @@ M0b spike (#522) ---------------------+--> 8 (M8 tool families + Style Packs)
 - [ ] 1.9 Code: render check stage, chart title and data rule, KaTeX formula presets (server-side render), table presets, Course Style Lock data model (tools land in M2 and M5).
 - [ ] 1.10 Open-source notices page generated from the lockfile; licence allowlist check in CI per design.md section 6 (fails on GPL code or grammar).
 
+## 1b. Fun kit: practice widgets, cast slots, dialogue (engine, client; M1b #499 and M2 #500; spec `studio-fun-kit`, ADR 0032)
+
+M1b ships as small PRs: (a) themes, backgrounds, layouts, animations, transitions, camera moves, sound effects, storylines to the v1 minimums; (b) visual widgets; (c) practice widgets, cast slots and dialogue. Group 2 carries the authoring contract.
+
+- [ ] 1b.1 E2E: a fixture Lesson with each practice widget plays in the player; the widget holds the timeline, Continue resumes, nothing is stored; reduced motion works; keyboard only works.
+- [ ] 1b.2 Integration: cast roles bind to Learner Characters and fall back to the Default cast; `drag-match` order is stable per scene id; every widget fixture passes the render check at both sizes.
+- [ ] 1b.3 Unit: widget schemas and caps, `exam.content_in_scene` outside widget slots, lint `pace.no_interaction`, `cast.no_dialogue`, `fun.no_callback`.
+- [ ] 1b.4 Code: widget presets and trusted runtime, bridge `hold` and `widget_interacted`, cast role binding, dialogue bubbles.
+- [ ] 1b.5 Analytics `studio_widget_interacted`; counts on `studio_lesson_built`; data note (no Learner-owned data).
+- [ ] 1b.6 Authoring prompt (kit only, running joke and callbacks, banter, interaction pacing) and `studio_build` golden cases for the fun checks; cheap model at least 90% after self-correct; flag `studio_authoring` off keeps the HTML pipeline.
+
 ## 2. Tools, op log and agent (proto, engine, api; M2; #500; mode (c) tool loop)
 
 - [ ] 2.1 E2E: brief to a validated, publishable Lesson through the agent loop on a stub model; cap reached fills layout defaults.
