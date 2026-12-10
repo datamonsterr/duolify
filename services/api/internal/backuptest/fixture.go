@@ -788,7 +788,7 @@ VALUES('a1111111-1111-4111-8111-111111111111','f3333333-3333-4333-8333-333333333
 	}
 	// E15-06: a pending delivered invite with its in-app and push outbox rows, and an accepted one.
 	for _, stmt := range []string{
-		`INSERT INTO course_invites(id,course_id,sender_id,recipient_id,operation_key,method,delivered,created_at,expires_at) VALUES('e1506000-1111-4111-8111-111111111111','f1111111-1111-4111-8111-111111111111','a1111111-1111-4111-8111-111111111111','a2222222-2222-4222-8222-222222222222','e1506000-9999-4999-8999-999999999991','username',true,'2026-11-10T00:00:00Z','2026-12-10T00:00:00Z')`,
+		`INSERT INTO course_invites(id,course_id,sender_id,recipient_id,operation_key,method,delivered,created_at,expires_at) VALUES('e1506000-1111-4111-8111-111111111111','f1111111-1111-4111-8111-111111111111','a1111111-1111-4111-8111-111111111111','a2222222-2222-4222-8222-222222222222','e1506000-9999-4999-8999-999999999991','username',true,'2026-11-10T00:00:00Z','2099-12-10T00:00:00Z')`,
 		`INSERT INTO course_invite_deliveries(invite_id,channel,status,attempts,created_at,sent_at) VALUES('e1506000-1111-4111-8111-111111111111','in_app','sent',0,'2026-11-10T00:00:00Z','2026-11-10T00:00:00Z'),('e1506000-1111-4111-8111-111111111111','push','suppressed',1,'2026-11-10T00:00:00Z',NULL)`,
 		`INSERT INTO course_invites(id,course_id,sender_id,recipient_id,operation_key,method,status,delivered,created_at,expires_at,resolved_at) VALUES('e1506000-2222-4222-8222-222222222222','f1111111-1111-4111-8111-111111111111','a1111111-1111-4111-8111-111111111111','a3333333-3333-4333-8333-333333333333','e1506000-9999-4999-8999-999999999992','friend','declined',true,'2026-11-01T00:00:00Z','2026-12-01T00:00:00Z','2026-11-02T00:00:00Z')`,
 	} {
@@ -1326,7 +1326,7 @@ func (f *Fixture) AssertRestored(t *testing.T, restored *store.Store) {
 	}
 	// E15-06: invites and their delivery state restore from the dump, so the inbox and the 90-day purge clock survive.
 	var invites int
-	if err := restored.Pool.QueryRow(t.Context(), `SELECT count(*) FROM course_invites i WHERE i.id='e1506000-1111-4111-8111-111111111111' AND i.status='pending' AND i.delivered AND i.method='username' AND i.expires_at='2026-12-10T00:00:00Z'
+	if err := restored.Pool.QueryRow(t.Context(), `SELECT count(*) FROM course_invites i WHERE i.id='e1506000-1111-4111-8111-111111111111' AND i.status='pending' AND i.delivered AND i.method='username' AND i.expires_at='2099-12-10T00:00:00Z'
 		AND (SELECT count(*) FROM course_invite_deliveries d WHERE d.invite_id=i.id)=2 AND EXISTS (SELECT 1 FROM course_invite_deliveries d WHERE d.invite_id=i.id AND d.channel='push' AND d.status='suppressed' AND d.attempts=1)
 		OR (i.id='e1506000-2222-4222-8222-222222222222' AND i.status='declined' AND i.resolved_at='2026-11-02T00:00:00Z')`).Scan(&invites); err != nil || invites != 2 {
 		t.Fatalf("restored course invites changed: %d %v", invites, err)
