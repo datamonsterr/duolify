@@ -1,4 +1,5 @@
-import { authRequest } from "./session";
+import { AuthError, authRequest, session } from "./session";
+import type { Locale } from "../design/localization/messages";
 import { setFeedbackSettings } from "../design/feedback/feedbackBridge";
 import { applyServerMascot } from "./mascot-settings";
 import { withChatTransport } from "../chat/load-chat-transport";
@@ -149,6 +150,115 @@ export function validateContext(
   }
   return errors;
 }
+type SidebarLocaleChange = {
+  scope: number;
+  locale: Locale;
+  failed: boolean;
+};
+let pendingSidebarLocale: SidebarLocaleChange | null = null;
+const localeListeners = new Set<() => void>();
+
+function currentSidebarLocale() {
+  return pendingSidebarLocale?.scope === session.accountScope()
+    ? pendingSidebarLocale
+    : null;
+}
+function setSidebarLocale(change: SidebarLocaleChange | null) {
+  pendingSidebarLocale = change;
+  localeListeners.forEach((listener) => listener());
+}
+
+function applySavedSettings(settings: LearnerSettings) {
+  setFeedbackSettings({
+    ui_sounds: settings.ui_sounds,
+    haptics: settings.haptics,
+  });
+  applyServerMascot(settings.mascot);
+  return settings;
+}
+
+let localeSave: { scope: number; result: Promise<LearnerSettings> } | undefined;
+
+async function saveSettings(
+  fields: Partial<SettingsFields>,
+  sidebarChange?: SidebarLocaleChange,
+) {
+  const body = { confirmed: true, fields };
+  if (fields.locale === undefined)
+    return applySavedSettings(
+      await authRequest<LearnerSettings>(
+        "/v1/me/settings",
+        body,
+        await accessToken(),
+      ),
+    );
+
+  if (!sidebarChange && currentSidebarLocale()) setSidebarLocale(null);
+  const scope = session.accountScope();
+  const previousSave =
+    localeSave?.scope === scope ? localeSave.result : undefined;
+  // Send writes in selection order so a slow request cannot revert the account.
+  const result: Promise<LearnerSettings> = Promise.resolve(previousSave)
+    .catch(() => {})
+    .then(async () => {
+      if (scope !== session.accountScope())
+        throw new AuthError("Session changed.", 401);
+      const settings = await session.request<LearnerSettings>(
+        "/v1/me/settings",
+        "POST",
+        body,
+      );
+      if (
+        localeSave?.result !== result ||
+        (sidebarChange && currentSidebarLocale() !== sidebarChange)
+      )
+        return settings;
+      await session.rememberLocale(settings.learner_id, settings.locale, scope);
+      return applySavedSettings(settings);
+    });
+  localeSave = { scope, result };
+  try {
+    return await result;
+  } finally {
+    if (localeSave?.result === result) localeSave = undefined;
+  }
+}
+
+async function persistSidebarLocale(change: SidebarLocaleChange) {
+  try {
+    await saveSettings({ locale: change.locale }, change);
+    if (currentSidebarLocale() === change) setSidebarLocale(null);
+  } catch {
+    if (currentSidebarLocale() === change)
+      setSidebarLocale({ ...change, failed: true });
+  }
+}
+
+export const sidebarLocale = {
+  current: currentSidebarLocale,
+  subscribe(listener: () => void) {
+    localeListeners.add(listener);
+    return () => {
+      localeListeners.delete(listener);
+    };
+  },
+  choose(locale: Locale) {
+    if (!session.current()) return;
+    const change = {
+      scope: session.accountScope(),
+      locale,
+      failed: !navigator.onLine,
+    };
+    setSidebarLocale(change);
+    if (!change.failed) void persistSidebarLocale(change);
+  },
+  retry() {
+    const change = currentSidebarLocale();
+    if (!change?.failed || !navigator.onLine) return;
+    sidebarLocale.choose(change.locale);
+  },
+};
+
 export const profileApi = {
   async read() {
     return authRequest<LearnerContext>(
@@ -186,19 +296,7 @@ export const profileApi = {
     );
   },
   readSettings: readLearnerSettings,
-  async saveSettings(fields: Partial<SettingsFields>) {
-    const settings = await authRequest<LearnerSettings>(
-      "/v1/me/settings",
-      { confirmed: true, fields },
-      await accessToken(),
-    );
-    setFeedbackSettings({
-      ui_sounds: settings.ui_sounds,
-      haptics: settings.haptics,
-    });
-    applyServerMascot(settings.mascot);
-    return settings;
-  },
+  saveSettings,
   async export() {
     return authRequest<LearnerContext>(
       "/v1/me/profile/export",

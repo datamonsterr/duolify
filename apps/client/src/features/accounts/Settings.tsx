@@ -33,6 +33,7 @@ import { AccountPrivacy } from "./AccountPrivacy";
 import {
   emptySettings,
   profileApi,
+  sidebarLocale,
   type LearnerSettings,
   type SettingsFields,
 } from "./learner-context";
@@ -80,7 +81,9 @@ export function Settings() {
   // Saving the account's language and appearance applies them to the app, not only this form.
   const applyToApp = (settings: LearnerSettings) => {
     const next = {
-      locale: resolveLocale(settings.locale),
+      locale:
+        sidebarLocale.current()?.locale ??
+        resolveLocale(session.current()?.locale ?? settings.locale),
       appearance: settings.appearance,
       reduceMotion: settings.motion === "reduce",
     };

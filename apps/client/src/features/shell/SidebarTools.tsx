@@ -1,10 +1,15 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { trackHotkey } from "../../lib/analytics";
-import { Icon } from "../design/Icon";
 import {
-  useUiPreferences,
-  type Preferences,
-} from "../design/localization/Preferences";
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { trackHotkey } from "../../lib/analytics";
+import { sidebarLocale } from "../accounts/learner-context";
+import { Button } from "../design/Button";
+import { Icon } from "../design/Icon";
+import { useUiPreferences } from "../design/localization/Preferences";
 import { useEscapeLayer } from "../hotkeys/escape";
 import { shortcutMessage } from "../hotkeys/messages";
 import { ShortcutButton } from "../hotkeys/ShortcutButton";
@@ -23,6 +28,10 @@ export function SidebarTools({
 }) {
   const menuId = useId();
   const { preferences, theme, update, t } = useUiPreferences();
+  const failed = useSyncExternalStore(
+    sidebarLocale.subscribe,
+    sidebarLocale.current,
+  )?.failed;
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -50,7 +59,7 @@ export function SidebarTools({
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
   const label = t("settings.language");
-  return (
+  const controls = (
     <div className="sidebar-tools" ref={root}>
       <div className="sidebar-language">
         <button
@@ -94,7 +103,8 @@ export function SidebarTools({
                 role="menuitemradio"
                 aria-checked={preferences.locale === locale}
                 onClick={() => {
-                  update({ locale: locale as Preferences["locale"] });
+                  update({ locale });
+                  sidebarLocale.choose(locale);
                   close(true);
                 }}
               >
@@ -132,5 +142,18 @@ export function SidebarTools({
         }}
       />
     </div>
+  );
+  return (
+    <>
+      {controls}
+      {failed && (
+        <div role="alert">
+          {t("settings.save_error")}
+          <Button variant="quiet" onClick={sidebarLocale.retry}>
+            {t("settings.retry_load")}
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
