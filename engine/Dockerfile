@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 FROM rust:1.99-bookworm AS chef
-RUN cargo install cargo-chef --locked && apt-get update && apt-get install -y --no-install-recommends protobuf-compiler && rm -rf /var/lib/apt/lists/*
+RUN cargo install cargo-chef --locked && apt-get update && apt-get install -y --no-install-recommends build-essential protobuf-compiler && rm -rf /var/lib/apt/lists/*
 WORKDIR /app/engine
 FROM chef AS probe
 ARG TARGETARCH
@@ -37,6 +37,9 @@ COPY services/api/internal/examples/content/javascript-essentials-v1.json servic
 COPY evals/promotion/live-report.json /app/evals/promotion/
 COPY evals/pinned-datasets.toml evals/thresholds.toml /app/evals/
 COPY evals/datasets/duolify-golden/golden.jsonl /app/evals/datasets/duolify-golden/
+# Studio uses the repo's original-v1 Character rig output and design tokens.
+COPY docs/design/characters/default-cast/moss-*.svg /app/docs/design/characters/default-cast/
+COPY docs/design/tokens.json /app/docs/design/
 RUN --mount=type=cache,target=/usr/local/cargo/registry cargo build --release --locked -p engine-server --bin duolify-engine
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=probe /grpc_health_probe /grpc_health_probe

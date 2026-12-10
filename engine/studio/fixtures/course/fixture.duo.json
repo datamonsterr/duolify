@@ -294,13 +294,18 @@
             {
               "id": "d2",
               "speaker": "narrator",
-              "text": "Compare compound interest with simple interest."
+              "text": "Compare compound interest. At a café, simple interest grows steadily."
             }
           ],
           "timeline": [
             {
               "at": "d2.word:compound",
               "target": "balances",
+              "animation": "anim:highlight@1"
+            },
+            {
+              "at": "d2.word:simple",
+              "target": "heading",
               "animation": "anim:highlight@1"
             }
           ],
@@ -426,7 +431,7 @@
               "region": "main",
               "preset": "widget:formula-steps@1",
               "latex": [
-                "A = P(1 + r)^t",
+                "\\term{amount}{A} = P(1 + r)^t",
                 "A = 100 \\cdot 1.1^2",
                 "A = 121"
               ],
@@ -449,9 +454,14 @@
           ],
           "timeline": [
             {
-              "at": "d1.start",
+              "at": 0,
               "target": "term:amount",
               "animation": "anim:underline@1"
+            },
+            {
+              "at": 8500,
+              "target": "term:amount",
+              "animation": "anim:highlight@1"
             }
           ]
         },

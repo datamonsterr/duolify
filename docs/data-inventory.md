@@ -1,5 +1,15 @@
 # Data inventory
 
+Course Studio scene documents (`.duo`) belong to the Course version in Postgres.
+That version links to a compiled Slide bundle in application object storage.
+The storage integration must include both in the nightly Course backup and
+Learner export. Course deletion and account erasure remove the document and
+its bundle with the Course, retaining any shared object while another retained
+version references it. Restore must recover the bundle or reproduce its bytes
+with the pinned registry and compiler. Presets are versioned repository content.
+Course Studio M1a provides the compiler and local bundle format. Database,
+object-storage publication, backup, export and erasure wiring are pending.
+
 E7-11: `credit_payment_attempts` references immutable inbox event ids and stores
 bounded attempts, cumulative attempts/replay counters, retry/terminal timestamps
 and a closed reason code. It contains no provider error or raw payload. Account
