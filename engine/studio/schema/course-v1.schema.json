@@ -57,7 +57,9 @@
         "script": {"type": "array", "items": {"$ref": "#/$defs/dialog"}, "maxItems": 48},
         "timeline": {"type": "array", "items": {"$ref": "#/$defs/step"}, "maxItems": 24},
         "checkpoint": {"$ref": "#/$defs/id"},
-        "transition_out": {"$ref": "#/$defs/preset"}
+        "transition_out": {"$ref": "#/$defs/preset"},
+        "camera": { "$ref": "#/$defs/preset" },
+        "sfx": { "type": "array", "items": { "$ref": "#/$defs/sound_cue" }, "maxItems": 4 }
       }
     },
     "dialog": {
@@ -70,6 +72,7 @@
         "text": {"type": "string", "minLength": 1, "maxLength": 200}
       }
     },
+    "sound_cue": {"type": "object", "additionalProperties": false, "required": ["at", "sound"], "properties": {"at": {"anyOf": [{"$ref": "#/$defs/integer", "minimum": 0, "maximum": 60000}, {"type": "string", "minLength": 0, "maxLength": 96}]}, "sound": {"$ref": "#/$defs/preset"}}},
     "step": {
       "type": "object",
       "additionalProperties": false,

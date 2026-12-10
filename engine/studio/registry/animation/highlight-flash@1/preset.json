@@ -1,0 +1,15 @@
+{
+  "id": "anim:highlight-flash@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Flash a highlighter behind an element on a cue word",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "highlight",
+    "dur": 150,
+    "speed": "fast",
+    "family": "emphasis"
+  }
+}

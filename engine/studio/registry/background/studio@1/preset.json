@@ -1,0 +1,9 @@
+{
+  "id": "bg:studio@1",
+  "version": 1,
+  "kind": "background",
+  "purpose": "Recording studio for host-style explanations and interviews",
+  "slots": {},
+  "limits": {},
+  "variants": []
+}

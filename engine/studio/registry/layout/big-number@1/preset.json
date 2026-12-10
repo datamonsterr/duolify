@@ -1,0 +1,73 @@
+{
+  "id": "layout:big-number@1",
+  "version": 1,
+  "kind": "layout",
+  "purpose": "One huge figure that lands a surprising fact",
+  "slots": {
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "number": {
+      "type": "text",
+      "required": true
+    },
+    "caption": {
+      "type": "text",
+      "required": true
+    }
+  },
+  "limits": {
+    "title_chars": 60,
+    "number_chars": 12,
+    "caption_chars": 100
+  },
+  "variants": [],
+  "regions": {
+    "title": {
+      "required": true,
+      "1280x720": {
+        "x": 96,
+        "y": 45,
+        "width": 1088,
+        "height": 92
+      },
+      "360x640": {
+        "x": 24,
+        "y": 36,
+        "width": 312,
+        "height": 78
+      }
+    },
+    "number": {
+      "required": true,
+      "1280x720": {
+        "x": 190,
+        "y": 200,
+        "width": 900,
+        "height": 220
+      },
+      "360x640": {
+        "x": 24,
+        "y": 170,
+        "width": 312,
+        "height": 150
+      }
+    },
+    "caption": {
+      "required": true,
+      "1280x720": {
+        "x": 190,
+        "y": 460,
+        "width": 900,
+        "height": 150
+      },
+      "360x640": {
+        "x": 24,
+        "y": 350,
+        "width": 312,
+        "height": 180
+      }
+    }
+  }
+}

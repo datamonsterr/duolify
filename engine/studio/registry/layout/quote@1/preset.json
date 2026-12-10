@@ -1,0 +1,53 @@
+{
+  "id": "layout:quote@1",
+  "version": 1,
+  "kind": "layout",
+  "purpose": "A single memorable line or claim with its source",
+  "slots": {
+    "quote": {
+      "type": "text",
+      "required": true
+    },
+    "source": {
+      "type": "text",
+      "required": false
+    }
+  },
+  "limits": {
+    "quote_chars": 60,
+    "source_chars": 60
+  },
+  "variants": [],
+  "regions": {
+    "quote": {
+      "required": true,
+      "1280x720": {
+        "x": 160,
+        "y": 150,
+        "width": 960,
+        "height": 300
+      },
+      "360x640": {
+        "x": 24,
+        "y": 110,
+        "width": 312,
+        "height": 300
+      }
+    },
+    "source": {
+      "required": false,
+      "1280x720": {
+        "x": 160,
+        "y": 490,
+        "width": 960,
+        "height": 80
+      },
+      "360x640": {
+        "x": 24,
+        "y": 440,
+        "width": 312,
+        "height": 70
+      }
+    }
+  }
+}

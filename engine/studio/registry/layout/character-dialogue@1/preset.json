@@ -1,0 +1,92 @@
+{
+  "id": "layout:character-dialogue@1",
+  "version": 1,
+  "kind": "layout",
+  "purpose": "A guide on one side speaking a short line beside them",
+  "slots": {
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "character": {
+      "type": "id",
+      "required": true
+    },
+    "dialogue": {
+      "type": "text",
+      "required": true
+    },
+    "caption": {
+      "type": "text",
+      "required": false
+    }
+  },
+  "limits": {
+    "title_chars": 60,
+    "dialogue_chars": 120,
+    "caption_chars": 80
+  },
+  "variants": [],
+  "regions": {
+    "title": {
+      "required": true,
+      "1280x720": {
+        "x": 96,
+        "y": 45,
+        "width": 1088,
+        "height": 92
+      },
+      "360x640": {
+        "x": 24,
+        "y": 36,
+        "width": 312,
+        "height": 78
+      }
+    },
+    "character": {
+      "required": true,
+      "1280x720": {
+        "x": 96,
+        "y": 168,
+        "width": 360,
+        "height": 480
+      },
+      "360x640": {
+        "x": 24,
+        "y": 370,
+        "width": 160,
+        "height": 240
+      }
+    },
+    "dialogue": {
+      "required": true,
+      "1280x720": {
+        "x": 488,
+        "y": 200,
+        "width": 696,
+        "height": 300
+      },
+      "360x640": {
+        "x": 24,
+        "y": 130,
+        "width": 312,
+        "height": 224
+      }
+    },
+    "caption": {
+      "required": false,
+      "1280x720": {
+        "x": 488,
+        "y": 532,
+        "width": 696,
+        "height": 100
+      },
+      "360x640": {
+        "x": 200,
+        "y": 400,
+        "width": 136,
+        "height": 180
+      }
+    }
+  }
+}

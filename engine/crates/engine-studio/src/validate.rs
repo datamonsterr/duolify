@@ -642,6 +642,17 @@ impl<'a> Lint<'a> {
                 off_lock(self.issues, path, id);
             }
         }
+        if let Some(id) = &scene.camera {
+            let path = format!("{path}/camera");
+            if let Some(camera) = self.preset(path.clone(), id, Kind::Camera)
+                && camera
+                    .motion
+                    .as_ref()
+                    .is_some_and(|motion| !lock.motion.speeds.contains(&motion.speed))
+            {
+                off_lock(self.issues, path, id);
+            }
+        }
         for (i, member) in scene.cast.iter().enumerate() {
             let path = format!("{path}/cast/{i}");
             if !roster.contains(member.as_str()) {
@@ -657,7 +668,9 @@ impl<'a> Lint<'a> {
         }
         let mut elements = BTreeSet::new();
         let mut targets = BTreeSet::new();
-        let mut steps = scene.timeline.len() + usize::from(scene.transition_out.is_some());
+        let mut steps = scene.timeline.len()
+            + usize::from(scene.transition_out.is_some())
+            + usize::from(scene.camera.is_some());
         for (i, element) in scene.elements.iter().enumerate() {
             let path = format!("{path}/elements/{i}");
             let (id, region) = element.placement();
@@ -740,6 +753,13 @@ impl<'a> Lint<'a> {
                     off_lock(self.issues, path, &step.animation);
                 }
             }
+        }
+        for (i, cue) in scene.sfx.iter().enumerate() {
+            let path = format!("{path}/sfx/{i}");
+            if let At::Cue(at) = &cue.at {
+                check_cue(at, &format!("{path}/at"), &lines, self.issues);
+            }
+            self.preset(format!("{path}/sound"), &cue.sound, Kind::Sfx);
         }
         if steps > MAX_TIMELINE_STEPS {
             self.issues.push(Issue::error(

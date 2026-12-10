@@ -1,0 +1,202 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "preset-demo",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:light@1",
+        "palette": {
+          "canvas": "color.light.canvas",
+          "ink": "color.light.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:big-number@1",
+          "layout:centered-card@1",
+          "layout:timeline-row@1"
+        ],
+        "backgrounds": [
+          "bg:lab@1"
+        ],
+        "widgets": [],
+        "cast": [],
+        "motion": {
+          "enter": [],
+          "emphasis": [],
+          "transitions": [],
+          "speeds": [
+            "fast",
+            "normal",
+            "slow"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 8
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    }
+  ],
+  "cast": [],
+  "storyline": "story:journey@1",
+  "lessons": [
+    {
+      "id": "demo",
+      "scenes": [
+        {
+          "id": "start",
+          "layout": "layout:centered-card@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "heading",
+              "role": "title",
+              "text": "Can ice float?"
+            },
+            {
+              "kind": "text",
+              "id": "body",
+              "region": "body",
+              "role": "body",
+              "text": "It does, and that keeps fish alive all winter."
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Set off from a familiar starting point."
+            }
+          ],
+          "timeline": []
+        },
+        {
+          "id": "stops",
+          "layout": "layout:timeline-row@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "title",
+              "region": "title",
+              "role": "title",
+              "text": "The water cycle"
+            },
+            {
+              "kind": "text",
+              "id": "step-1",
+              "region": "step-1",
+              "role": "callout",
+              "text": "Sun heats water"
+            },
+            {
+              "kind": "text",
+              "id": "step-2",
+              "region": "step-2",
+              "role": "callout",
+              "text": "Vapour rises"
+            },
+            {
+              "kind": "text",
+              "id": "step-3",
+              "region": "step-3",
+              "role": "callout",
+              "text": "Clouds form"
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Visit each stage in order."
+            }
+          ],
+          "timeline": []
+        },
+        {
+          "id": "milestone",
+          "layout": "layout:big-number@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "title",
+              "region": "title",
+              "role": "title",
+              "text": "Bones in a newborn"
+            },
+            {
+              "kind": "text",
+              "id": "number",
+              "region": "number",
+              "role": "title",
+              "text": "300"
+            },
+            {
+              "kind": "text",
+              "id": "caption",
+              "region": "caption",
+              "role": "body",
+              "text": "Many fuse together as the baby grows."
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Mark the most striking stop."
+            }
+          ],
+          "timeline": []
+        },
+        {
+          "id": "arrival",
+          "layout": "layout:centered-card@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "heading",
+              "role": "title",
+              "text": "Can ice float?"
+            },
+            {
+              "kind": "text",
+              "id": "body",
+              "region": "body",
+              "role": "body",
+              "text": "It does, and that keeps fish alive all winter."
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Look back over the whole route."
+            }
+          ],
+          "timeline": []
+        }
+      ]
+    }
+  ],
+  "exams": []
+}

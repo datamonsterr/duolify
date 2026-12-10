@@ -1,0 +1,9 @@
+{
+  "id": "bg:kitchen@1",
+  "version": 1,
+  "kind": "background",
+  "purpose": "Cooking counter for recipes, chemistry and ratios",
+  "slots": {},
+  "limits": {},
+  "variants": []
+}

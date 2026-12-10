@@ -1,0 +1,15 @@
+{
+  "id": "anim:fade-out@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Fade an element away once it has done its job",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "fade_out",
+    "dur": 300,
+    "speed": "normal",
+    "family": "exit"
+  }
+}

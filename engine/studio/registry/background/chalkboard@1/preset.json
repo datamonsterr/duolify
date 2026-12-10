@@ -1,0 +1,9 @@
+{
+  "id": "bg:chalkboard@1",
+  "version": 1,
+  "kind": "background",
+  "purpose": "Chalkboard for deriving a rule step by step",
+  "slots": {},
+  "limits": {},
+  "variants": []
+}

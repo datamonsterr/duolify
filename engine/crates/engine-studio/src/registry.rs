@@ -6,10 +6,10 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use engine_core::lessontest::timeline::Effect;
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-use crate::{Issue, Palette, Severity, Speed, validate};
+use crate::{Issue, Palette, Severity, Speed, sfx_recipe, validate};
 
 const MOTION_DURATION: std::ops::RangeInclusive<u32> = 100..=4000;
 
@@ -93,9 +93,29 @@ pub struct Preset {
     pub palette: Option<Palette>,
     pub renderer: Option<String>,
     pub motion: Option<PresetMotion>,
+    /// Storylines only: the scene beats in order.
+    #[serde(default)]
+    pub beats: Vec<Beat>,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Beat {
+    pub name: String,
+    pub goal: String,
+    pub layout: String,
+}
+
+/// What the authoring model sees of a preset. Rendering data stays in the compiler.
+#[derive(Serialize)]
+pub struct CatalogueEntry<'a> {
+    pub id: &'a str,
+    pub purpose: &'a str,
+    pub slots: &'a BTreeMap<String, Slot>,
+    pub variants: &'a [String],
+}
+
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Slot {
     #[serde(rename = "type")]
@@ -103,7 +123,7 @@ pub struct Slot {
     pub required: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SlotType {
     Text,
@@ -276,6 +296,19 @@ impl Registry {
         self.entries.get(id).map(|entry| &entry.preset)
     }
 
+    /// The model-facing list of presets, ordered by id.
+    pub fn catalogue(&self) -> Vec<CatalogueEntry<'_>> {
+        self.entries
+            .values()
+            .map(|Entry { preset, .. }| CatalogueEntry {
+                id: &preset.id,
+                purpose: &preset.purpose,
+                slots: &preset.slots,
+                variants: &preset.variants,
+            })
+            .collect()
+    }
+
     pub(crate) fn has_style_pack(&self, id: &str) -> bool {
         self.manifest.style_packs.contains(id)
     }
@@ -345,7 +378,8 @@ impl Registry {
     fn check_preset(&self, preset: &Preset, path: &str, issues: &mut Vec<Issue>) {
         let wrong_payload = (preset.kind == Kind::Layout) == preset.regions.is_empty()
             || (preset.kind == Kind::Theme) != preset.palette.is_some()
-            || (preset.kind == Kind::Widget) != preset.renderer.is_some()
+            || matches!(preset.kind, Kind::Widget | Kind::Sfx) != preset.renderer.is_some()
+            || (preset.kind == Kind::Storyline) == preset.beats.is_empty()
             || matches!(
                 preset.kind,
                 Kind::Animation | Kind::Transition | Kind::Camera
@@ -357,6 +391,32 @@ impl Registry {
                 "Preset payload must match its kind and have a purpose",
                 json!(preset.id),
             ));
+        }
+        if preset.kind == Kind::Sfx
+            && let Some(renderer) = &preset.renderer
+            && sfx_recipe(renderer).is_none()
+        {
+            issues.push(Issue::error(
+                "registry.preset_invalid",
+                format!("{path}/renderer"),
+                "Use a sound recipe the compiler provides",
+                json!(renderer),
+            ));
+        }
+        for (index, beat) in preset.beats.iter().enumerate() {
+            if !is_slug(&beat.name)
+                || beat.goal.trim().is_empty()
+                || self
+                    .get(&beat.layout)
+                    .is_none_or(|layout| layout.kind != Kind::Layout)
+            {
+                issues.push(Issue::error(
+                    "registry.preset_invalid",
+                    format!("{path}/beats/{index}"),
+                    "Give each beat a name, a goal and a registered layout",
+                    json!(preset.id),
+                ));
+            }
         }
         if let Some(palette) = &preset.palette {
             for (role, token) in [("canvas", &palette.canvas), ("ink", &palette.ink)] {

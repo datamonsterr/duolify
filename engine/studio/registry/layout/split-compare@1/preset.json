@@ -1,0 +1,93 @@
+{
+  "id": "layout:split-compare@1",
+  "version": 1,
+  "kind": "layout",
+  "purpose": "Two equal sides to contrast, with a verdict underneath",
+  "slots": {
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "left": {
+      "type": "text",
+      "required": true
+    },
+    "right": {
+      "type": "text",
+      "required": true
+    },
+    "verdict": {
+      "type": "text",
+      "required": false
+    }
+  },
+  "limits": {
+    "title_chars": 60,
+    "left_chars": 90,
+    "right_chars": 90,
+    "verdict_chars": 70
+  },
+  "variants": [],
+  "regions": {
+    "title": {
+      "required": true,
+      "1280x720": {
+        "x": 96,
+        "y": 45,
+        "width": 1088,
+        "height": 92
+      },
+      "360x640": {
+        "x": 24,
+        "y": 36,
+        "width": 312,
+        "height": 78
+      }
+    },
+    "left": {
+      "required": true,
+      "1280x720": {
+        "x": 96,
+        "y": 168,
+        "width": 520,
+        "height": 360
+      },
+      "360x640": {
+        "x": 24,
+        "y": 130,
+        "width": 312,
+        "height": 180
+      }
+    },
+    "right": {
+      "required": true,
+      "1280x720": {
+        "x": 664,
+        "y": 168,
+        "width": 520,
+        "height": 360
+      },
+      "360x640": {
+        "x": 24,
+        "y": 324,
+        "width": 312,
+        "height": 180
+      }
+    },
+    "verdict": {
+      "required": false,
+      "1280x720": {
+        "x": 96,
+        "y": 556,
+        "width": 1088,
+        "height": 100
+      },
+      "360x640": {
+        "x": 24,
+        "y": 520,
+        "width": 312,
+        "height": 96
+      }
+    }
+  }
+}

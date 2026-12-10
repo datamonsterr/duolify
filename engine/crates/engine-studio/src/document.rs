@@ -131,6 +131,17 @@ pub struct Scene {
     pub checkpoint: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transition_out: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub camera: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sfx: Vec<SoundCue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SoundCue {
+    pub at: At,
+    pub sound: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

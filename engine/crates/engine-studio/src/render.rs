@@ -8,6 +8,7 @@ use crate::{
     Scene, Series, StyleLock, Term, TextRole, TimelineStep,
     compile::sha256,
     formula::{FontAssets, FormulaEngine},
+    scenery,
     timeline::{MotionAt, MotionStep},
 };
 
@@ -72,8 +73,19 @@ impl<'a> Renderer<'a> {
             layout_rule(&mut styles, name, &region.phone, 360, 640);
         }
         styles.push('}');
+        styles.push_str(scenery::layout(&layout.id));
 
         let mut body = format!(r#"<main id="root" data-background="{}">"#, background.id);
+        // Added per slide so Slides without these presets keep their published bytes.
+        if let Some(art) = scenery::background(&background.id) {
+            styles.push_str(scenery::STYLE);
+            write!(
+                body,
+                r#"<svg class="scenery" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMax slice" aria-hidden="true">{}</svg>"#,
+                art.trim()
+            )
+            .unwrap();
+        }
         let mut has_formula = false;
         let mut unfilled_required: BTreeSet<_> = layout
             .regions
@@ -255,15 +267,26 @@ impl<'a> Renderer<'a> {
             .unwrap();
         }
         if let Some(motion) = scene
-            .transition_out
+            .camera
             .as_ref()
             .and_then(|id| self.registry.get(id))
             .and_then(|preset| preset.motion.as_ref())
         {
+            // Pushed after the widget steps, which index into the authored timeline.
+            steps.push(MotionStep::timed(0, "root", motion.effect, motion.dur));
+        }
+        if let Some((id, motion)) = scene.transition_out.as_ref().and_then(|id| {
+            let motion = self.registry.get(id)?.motion.as_ref()?;
+            Some((id, motion))
+        }) {
             let target = if matches!(motion.effect, Effect::Reveal) {
-                body.push_str(
-                    r#"<div id="__transition" class="transition" aria-hidden="true"></div>"#,
-                );
+                let (class, style) = scenery::transition(id);
+                styles.push_str(style);
+                write!(
+                    body,
+                    r#"<div id="__transition" class="transition{class}" aria-hidden="true"></div>"#
+                )
+                .unwrap();
                 "__transition"
             } else {
                 "root"
@@ -321,10 +344,8 @@ impl<'a> Renderer<'a> {
             .get(&lock.theme)
             .and_then(|preset| preset.palette.as_ref())
             .unwrap_or(&lock.palette);
-        let mode = palette
-            .canvas
-            .strip_suffix(".canvas")
-            .ok_or_else(token_issue)?;
+        // Sibling roles come from the canvas token's mode group, such as color.light.
+        let (mode, _) = palette.canvas.rsplit_once('.').ok_or_else(token_issue)?;
         styles.push_str("#root{");
         for (name, token) in [
             ("canvas", palette.canvas.clone()),

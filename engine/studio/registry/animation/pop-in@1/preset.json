@@ -1,0 +1,15 @@
+{
+  "id": "anim:pop-in@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Snap an element in for quick, punchy beats",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "reveal",
+    "dur": 120,
+    "speed": "fast",
+    "family": "enter"
+  }
+}

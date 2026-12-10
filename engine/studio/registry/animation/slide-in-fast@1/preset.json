@@ -1,0 +1,15 @@
+{
+  "id": "anim:slide-in-fast@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Zip an element up into place to keep energy high",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "slide_in",
+    "dur": 200,
+    "speed": "fast",
+    "family": "enter"
+  }
+}

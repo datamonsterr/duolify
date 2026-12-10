@@ -1,0 +1,15 @@
+{
+  "id": "anim:count-up-slow@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Count a big whole number up slowly; target text must be digits",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "count_up",
+    "dur": 2400,
+    "speed": "slow",
+    "family": "enter"
+  }
+}

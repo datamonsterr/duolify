@@ -1,0 +1,15 @@
+{
+  "id": "anim:glide-in@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Float an element up slowly for an important idea",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "slide_in",
+    "dur": 900,
+    "speed": "slow",
+    "family": "enter"
+  }
+}

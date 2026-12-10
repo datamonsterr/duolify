@@ -1,0 +1,14 @@
+{
+  "id": "transition:frame@1",
+  "version": 1,
+  "kind": "transition",
+  "purpose": "Flash a bright frame to mark a win or checkpoint",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "reveal",
+    "dur": 300,
+    "speed": "fast"
+  }
+}

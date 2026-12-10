@@ -1,0 +1,15 @@
+{
+  "id": "anim:underline-slow@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Underline an element gradually while it is explained",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "underline",
+    "dur": 900,
+    "speed": "slow",
+    "family": "emphasis"
+  }
+}

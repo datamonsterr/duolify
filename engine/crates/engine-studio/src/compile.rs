@@ -172,6 +172,14 @@ pub fn compile_with_asset_origin(
                     )],
                 ));
             }
+            if !scene.sfx.is_empty() {
+                report.warnings.push(Issue::warning(
+                    "sfx.playback_pending",
+                    format!("{path}/sfx"),
+                    "The player cannot play sound effects yet, so this Slide is silent",
+                    Value::Null,
+                ));
+            }
             let duration = timeline::duration(scene, registry, lock);
             let mut steps = timeline::authored(scene, registry, &path, &mut report.warnings);
             let rendered = renderer

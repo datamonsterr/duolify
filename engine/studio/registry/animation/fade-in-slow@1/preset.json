@@ -1,0 +1,15 @@
+{
+  "id": "anim:fade-in-slow@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Fade an element in gently for a calm or mysterious beat",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "reveal",
+    "dur": 900,
+    "speed": "slow",
+    "family": "enter"
+  }
+}

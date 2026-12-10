@@ -1,0 +1,208 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "preset-demo",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:light@1",
+        "palette": {
+          "canvas": "color.light.canvas",
+          "ink": "color.light.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:centered-card@1",
+          "layout:character-dialogue@1",
+          "layout:split-compare@1",
+          "layout:title-body@1"
+        ],
+        "backgrounds": [
+          "bg:lab@1"
+        ],
+        "widgets": [],
+        "cast": [
+          {
+            "member": "moss",
+            "voice": "default"
+          }
+        ],
+        "motion": {
+          "enter": [],
+          "emphasis": [],
+          "transitions": [],
+          "speeds": [
+            "fast",
+            "normal",
+            "slow"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 8
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    }
+  ],
+  "cast": [
+    {
+      "id": "moss",
+      "character": "char:moss@1"
+    }
+  ],
+  "storyline": "story:before-after@1",
+  "lessons": [
+    {
+      "id": "demo",
+      "scenes": [
+        {
+          "id": "before",
+          "layout": "layout:title-body@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "The idea"
+            },
+            {
+              "kind": "text",
+              "id": "point",
+              "region": "main",
+              "role": "body",
+              "text": "Show the problem as it was"
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Show the problem as it was."
+            }
+          ],
+          "timeline": []
+        },
+        {
+          "id": "change",
+          "layout": "layout:character-dialogue@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "title",
+              "region": "title",
+              "role": "title",
+              "text": "Moss has a question"
+            },
+            {
+              "kind": "character",
+              "id": "guide",
+              "region": "character",
+              "member": "moss",
+              "expression": "happy"
+            },
+            {
+              "kind": "text",
+              "id": "dialogue",
+              "region": "dialogue",
+              "role": "callout",
+              "text": "What happens to the ice if we add salt?"
+            }
+          ],
+          "cast": [
+            "moss"
+          ],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Let a guide introduce the idea."
+            }
+          ],
+          "timeline": []
+        },
+        {
+          "id": "after",
+          "layout": "layout:split-compare@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "title",
+              "region": "title",
+              "role": "title",
+              "text": "Mass or weight?"
+            },
+            {
+              "kind": "text",
+              "id": "left",
+              "region": "left",
+              "role": "callout",
+              "text": "Mass is how much matter you have."
+            },
+            {
+              "kind": "text",
+              "id": "right",
+              "region": "right",
+              "role": "callout",
+              "text": "Weight is how hard gravity pulls it."
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Put before and after side by side."
+            }
+          ],
+          "timeline": []
+        },
+        {
+          "id": "takeaway",
+          "layout": "layout:centered-card@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "heading",
+              "role": "title",
+              "text": "Can ice float?"
+            },
+            {
+              "kind": "text",
+              "id": "body",
+              "region": "body",
+              "role": "body",
+              "text": "It does, and that keeps fish alive all winter."
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Name the lesson to keep."
+            }
+          ],
+          "timeline": []
+        }
+      ]
+    }
+  ],
+  "exams": []
+}

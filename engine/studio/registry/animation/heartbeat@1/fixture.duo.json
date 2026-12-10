@@ -1,0 +1,97 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "preset-demo",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:light@1",
+        "palette": {
+          "canvas": "color.light.canvas",
+          "ink": "color.light.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:title-body@1"
+        ],
+        "backgrounds": [
+          "bg:lab@1"
+        ],
+        "widgets": [],
+        "cast": [],
+        "motion": {
+          "enter": [],
+          "emphasis": [
+            "anim:heartbeat@1"
+          ],
+          "transitions": [],
+          "speeds": [
+            "fast",
+            "normal",
+            "slow"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 8
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    }
+  ],
+  "cast": [],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "demo",
+      "scenes": [
+        {
+          "id": "demo",
+          "layout": "layout:title-body@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Watch this"
+            },
+            {
+              "kind": "text",
+              "id": "target",
+              "region": "main",
+              "role": "body",
+              "text": "Octopuses have three hearts."
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Here comes the surprising part."
+            }
+          ],
+          "timeline": [
+            {
+              "at": 500,
+              "target": "target",
+              "animation": "anim:heartbeat@1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exams": []
+}
