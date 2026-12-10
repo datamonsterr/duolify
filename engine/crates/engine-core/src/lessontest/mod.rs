@@ -995,6 +995,7 @@ pub fn prepare_lesson(text: &str) -> Option<String> {
             .is_some_and(serde_json::Value::is_array)
         {
             let ids = timeline::element_ids(slide["html"].as_str().unwrap_or_default());
+            let slot_names = timeline::slot_names(slide["html"].as_str().unwrap_or_default());
             if let Some(steps) = slide
                 .get_mut("timeline")
                 .and_then(serde_json::Value::as_array_mut)
@@ -1003,7 +1004,7 @@ pub fn prepare_lesson(text: &str) -> Option<String> {
                 steps.retain(|step| {
                     step.get("target")
                         .and_then(serde_json::Value::as_str)
-                        .is_none_or(|target| ids.contains(target))
+                        .is_none_or(|target| ids.contains(target) || slot_names.contains(target))
                 });
                 changed |= steps.len() != before;
             }

@@ -86,6 +86,32 @@ pub(crate) fn element_ids(html: &str) -> HashSet<String> {
         .collect()
 }
 
+/// Slot names include ambiguous and inert slot declarations. Keep their targets for strict
+/// validation instead of treating them as ordinary dangling ids.
+pub(crate) fn slot_names(html: &str) -> HashSet<String> {
+    static TAG: OnceLock<regex::Regex> = OnceLock::new();
+    static SLOT: OnceLock<regex::Regex> = OnceLock::new();
+    let tag = TAG.get_or_init(|| {
+        regex::Regex::new(r#"<[A-Za-z][A-Za-z0-9:-]*((?:[^>"']|"[^"]*"|'[^']*')*)>"#).unwrap()
+    });
+    let slot = SLOT.get_or_init(|| {
+        regex::Regex::new(r#"(?i)(?:^|\s)data-slot\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"#)
+            .unwrap()
+    });
+    tag.captures_iter(html)
+        .filter_map(|capture| capture.get(1))
+        .filter_map(|attrs| {
+            slot.captures(attrs.as_str()).and_then(|capture| {
+                capture
+                    .get(1)
+                    .or_else(|| capture.get(2))
+                    .or_else(|| capture.get(3))
+                    .map(|name| name.as_str().to_owned())
+            })
+        })
+        .collect()
+}
+
 /// Checks generated markup and builds the steps before a Lesson can be accepted or projected.
 pub fn steps(slide: &Value) -> Result<Vec<Step>> {
     let html = Html::parse_fragment(slide["html"].as_str().unwrap_or_default());

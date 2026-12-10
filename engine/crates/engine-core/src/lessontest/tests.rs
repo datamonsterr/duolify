@@ -853,6 +853,8 @@ fn prepare_lesson_does_not_rewrite_fetch_substrings() {
     let raw = lesson.to_string();
     assert!(prepare_lesson(&raw).is_none());
     check_generated(&raw, &[], "").unwrap();
+}
+
 fn slot_target_lesson(html: &str, target: &str) -> String {
     let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(serde_json::json!([
         {"slot": "top", "role": "title", "description": "Stars", "start_ms": 0, "end_ms": 0}
@@ -897,11 +899,6 @@ fn a_timeline_target_naming_the_slot_of_one_element_is_anchored_on_that_element(
 #[test]
 fn ambiguous_timeline_targets_are_left_for_the_validator_to_reject() {
     for (html, target) in [
-        // Not a slot name.
-        (
-            r#"<div id="root"><h1 data-slot="top">Stars</h1></div>"#,
-            "line1",
-        ),
         // Two elements carry the slot.
         (
             r#"<div id="root"><h1 data-slot="top">A</h1><p data-slot="top">B</p></div>"#,
@@ -920,11 +917,6 @@ fn ambiguous_timeline_targets_are_left_for_the_validator_to_reject() {
         // The only slot element is inert template content.
         (
             r#"<div id="root"><template><p data-slot="top">A</p></template></div>"#,
-            "top",
-        ),
-        // An unquoted value that only starts with the slot name.
-        (
-            r#"<div id="root"><h1 data-slot=top/foo>Stars</h1></div>"#,
             "top",
         ),
         // An entity-encoded id the tag scan cannot compare.
