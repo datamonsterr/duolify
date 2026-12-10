@@ -59,10 +59,11 @@ export function ResponsivePanel({
   }, [onClose]);
   useEffect(() => {
     if (!open) return;
-    trigger.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
+    const active = document.activeElement;
+    // An already-open sheet can replay its effects after focus moved inside.
+    if (!panel.current?.contains(active)) {
+      trigger.current = active instanceof HTMLElement ? active : null;
+    }
     const target = trigger.current;
     return () => {
       queueMicrotask(() => {

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { ResponsivePanel, sheetBelow75rem } from "../shell/AdaptiveLayouts";
 
 function media(matches: boolean) {
@@ -14,20 +14,22 @@ function media(matches: boolean) {
     })),
   );
 }
-function Harness() {
+function Harness({ mountOnOpen = false }: { mountOnOpen?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <div>
       <button onClick={() => setOpen(true)}>Open sheet</button>
       <button>Behind</button>
-      <ResponsivePanel
-        title="Transcript"
-        open={open}
-        onClose={() => setOpen(false)}
-        sheetQuery={sheetBelow75rem}
-      >
-        <button>Inside</button>
-      </ResponsivePanel>
+      {(!mountOnOpen || open) && (
+        <ResponsivePanel
+          title="Transcript"
+          open={open}
+          onClose={() => setOpen(false)}
+          sheetQuery={sheetBelow75rem}
+        >
+          <button>Inside</button>
+        </ResponsivePanel>
+      )}
     </div>
   );
 }
@@ -52,6 +54,22 @@ it("Escape closes the sheet and restores focus to its opener", async () => {
   const opener = screen.getByRole("button", { name: "Open sheet" });
   opener.focus();
   fireEvent.click(opener);
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  await Promise.resolve();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(opener);
+});
+
+it("restores the opener when a sheet mounts already open in Strict Mode", async () => {
+  render(
+    <StrictMode>
+      <Harness mountOnOpen />
+    </StrictMode>,
+  );
+  const opener = screen.getByRole("button", { name: "Open sheet" });
+  opener.focus();
+  fireEvent.click(opener);
+  await Promise.resolve();
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
   await Promise.resolve();
   expect(screen.queryByRole("dialog")).toBeNull();
