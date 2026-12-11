@@ -189,14 +189,6 @@
   font-weight: 700;
   font-size: var(--font-size-caption);
 }
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 
 /* E5-06 Learning analytics and exports */
 .analytics-section {
