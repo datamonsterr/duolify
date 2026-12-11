@@ -7,12 +7,16 @@ use crate::{
     tasks::{canonical_task_name, model_route_for_task},
 };
 use anyhow::{Context, Result, bail};
+use futures::{StreamExt, stream};
 use std::{
     collections::{HashMap, VecDeque},
+    num::NonZeroUsize,
     path::Path,
     sync::{Arc, Mutex},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+
+const DEFAULT_CONCURRENCY: NonZeroUsize = NonZeroUsize::new(4).unwrap();
 
 pub fn select_cases(cases: Vec<Case>, limit: Option<usize>) -> (Vec<Case>, usize) {
     let total = cases.len();
@@ -107,6 +111,24 @@ pub fn budget_from_args(args: &[String], env_var: Option<&str>) -> Result<Option
         i += 1;
     }
     Ok(budget)
+}
+
+pub fn concurrency_from_args(args: &[String], env_var: Option<&str>) -> Result<NonZeroUsize> {
+    if let Some(i) = args.iter().rposition(|arg| arg == "--concurrency") {
+        return args
+            .get(i + 1)
+            .context("--concurrency requires a value")?
+            .parse()
+            .context("--concurrency must be a positive integer");
+    }
+    env_var
+        .map(|value| {
+            value
+                .parse()
+                .context("EVAL_CONCURRENCY must be a positive integer")
+        })
+        .transpose()
+        .map(|value| value.unwrap_or(DEFAULT_CONCURRENCY))
 }
 
 pub fn mode_from_args(args: &[String]) -> (Option<String>, bool) {
@@ -1987,6 +2009,8 @@ pub struct Runner {
     pub prompt_revision: String,
     pub judge_fixtures: HashMap<String, String>,
     pub budget_usd: Option<f64>,
+    /// Maximum cases in a live batch. Offline fixtures are always evaluated sequentially.
+    pub concurrency: NonZeroUsize,
     /// Cases in the dataset before sampling (defaults to the cases passed to `run_cases`).
     pub dataset_cases: Option<usize>,
     pub total_cost_usd: f64,
@@ -2035,6 +2059,7 @@ impl Runner {
             prompt_revision: "head".to_string(),
             judge_fixtures: HashMap::new(),
             budget_usd: None,
+            concurrency: DEFAULT_CONCURRENCY,
             dataset_cases: None,
             total_cost_usd: 0.0,
             budget_exceeded: false,
@@ -2051,23 +2076,9 @@ impl Runner {
         judge: bool,
     ) -> Self {
         Self {
-            provider_name: provider_name.to_string(),
-            judge,
-            dataset_name: "datamonsterr/duolify-golden".to_string(),
-            dataset_revision: "pinned".to_string(),
-            dataset_source: "fixture".to_string(),
-            dataset_verified: false,
-            dataset_sha256: String::new(),
-            prompt_revision: "head".to_string(),
-            judge_fixtures: HashMap::new(),
-            budget_usd: None,
-            dataset_cases: None,
-            total_cost_usd: 0.0,
-            budget_exceeded: false,
             custom_router: Some(router),
             fixture_preview_limit: Some(6000),
-            retry_failed: false,
-            llm_route: None,
+            ..Self::new(provider_name, judge)
         }
     }
 
@@ -2139,18 +2150,38 @@ impl Runner {
             None
         };
         let live = self.provider_name != "mock" || self.custom_router.is_some();
-        let first = self
-            .run_pass(
-                &cases,
-                &router,
-                &price_table,
-                preview_limit,
-                0.0,
-                pin.as_ref(),
-            )
+        let evaluator = CaseEvaluator {
+            runner: self,
+            router: &router,
+            price_table: &price_table,
+            preview_limit,
+            pin: pin.as_ref(),
+            live,
+        };
+        let retry_failed = self.retry_failed && live;
+        let mut finished = 0;
+        let mut progress = |result: &CaseResult, attempts: usize, elapsed: Duration| {
+            if live {
+                finished += 1;
+                let outcome = if result.passed { "pass" } else { "fail" };
+                eprintln!(
+                    "[{finished}/{}] {} {} {outcome} {attempts} {:.2}s",
+                    cases.len(),
+                    result.task,
+                    result.id,
+                    elapsed.as_secs_f64()
+                );
+            }
+        };
+        let first_cases: Vec<_> = cases.iter().collect();
+        let first = evaluator
+            .run_pass(&first_cases, 0.0, |_, scored| {
+                if scored.result.passed || !retry_failed {
+                    progress(&scored.result, 1, scored.elapsed);
+                }
+            })
             .await?;
-        let mut results = first.results;
-        let mut texts = first.texts;
+        let mut scored_cases = first.scored_cases;
         let mut models = first.models;
         let mut total_cost_usd = first.total_cost_usd;
         let mut budget_exceeded = first.budget_exceeded;
@@ -2158,41 +2189,46 @@ impl Runner {
         // Gate retry (owner decision 2026-11-24, design.md section 14): live runs re-run each
         // failed case once. Both attempts are recorded; the final outcome per case decides; the
         // budget cap covers both attempts. Offline runs never retry.
-        if self.retry_failed && live && !budget_exceeded {
-            let failed: Vec<usize> = results
+        if retry_failed && !budget_exceeded {
+            let failed: Vec<usize> = scored_cases
                 .iter()
                 .enumerate()
-                .filter(|(_, r)| !r.passed)
+                .filter(|(_, scored)| !scored.result.passed)
                 .map(|(i, _)| i)
                 .collect();
             if !failed.is_empty() {
-                let retry_cases: Vec<Case> = failed.iter().map(|&i| cases[i].clone()).collect();
-                let second = self
-                    .run_pass(
-                        &retry_cases,
-                        &router,
-                        &price_table,
-                        preview_limit,
-                        total_cost_usd,
-                        pin.as_ref(),
-                    )
+                let retry_cases: Vec<_> = failed.iter().map(|&i| &cases[i]).collect();
+                let second = evaluator
+                    .run_pass(&retry_cases, total_cost_usd, |k, scored| {
+                        progress(
+                            &scored.result,
+                            2,
+                            scored_cases[failed[k]].elapsed + scored.elapsed,
+                        );
+                    })
                     .await?;
                 total_cost_usd = second.total_cost_usd;
                 budget_exceeded = second.budget_exceeded;
                 models.extend(second.models);
-                for ((k, r2), t2) in second.results.into_iter().enumerate().zip(second.texts) {
-                    let i = failed[k];
-                    results[i] = merge_retry(&results[i], r2);
-                    texts[i] = t2;
+                for (i, retry) in failed.into_iter().zip(second.scored_cases) {
+                    let scored = &mut scored_cases[i];
+                    scored.result = merge_retry(&scored.result, retry.result);
+                    scored.text = retry.text;
                 }
             }
         }
 
         let mut steering = crate::scoring::SteeringTally::default();
         let mut grader = crate::scoring::GraderTally::default();
-        for (i, text) in texts.iter().enumerate() {
-            steering.record(&cases[i].task, text);
-            grader.record(&cases[i].task, text);
+        let mut results = Vec::with_capacity(scored_cases.len());
+        for (case, scored) in cases.iter().zip(scored_cases) {
+            // A budget stop can leave failed first attempts without a retry.
+            if retry_failed && !scored.result.passed && scored.result.attempts.len() == 1 {
+                progress(&scored.result, 1, scored.elapsed);
+            }
+            steering.record(&case.task, &scored.text);
+            grader.record(&case.task, &scored.text);
+            results.push(scored.result);
         }
         let any_critical_failed = results.iter().any(|r| r.critical_failed);
 
@@ -2288,233 +2324,236 @@ impl Runner {
     }
 }
 
-impl Runner {
-    #[allow(clippy::too_many_arguments)]
+struct CaseEvaluator<'a> {
+    runner: &'a Runner,
+    router: &'a engine_core::ProviderRouter,
+    price_table: &'a PriceTable,
+    preview_limit: Option<u32>,
+    pin: Option<&'a engine_core::promotion::LlmRoute>,
+    live: bool,
+}
+
+impl CaseEvaluator<'_> {
     async fn run_pass(
         &self,
-        cases: &[Case],
-        router: &engine_core::ProviderRouter,
-        price_table: &PriceTable,
-        preview_limit: Option<u32>,
+        cases: &[&Case],
         start_cost: f64,
-        pin: Option<&engine_core::promotion::LlmRoute>,
+        mut on_complete: impl FnMut(usize, &ScoredCase),
     ) -> Result<Pass> {
-        let mut results = Vec::new();
-        let mut texts = Vec::new();
+        let mut scored_cases = Vec::with_capacity(cases.len());
         let mut models = HashMap::new();
         let mut total_cost_usd = start_cost;
         let mut budget_exceeded = false;
+        let budget = self.runner.budget_usd;
+        let concurrency = if self.live {
+            self.runner.concurrency.get()
+        } else {
+            1
+        };
 
-        for case in cases {
+        for batch in cases.chunks(concurrency) {
+            // A batch is admitted against the same remaining budget. Finish and charge every
+            // admitted case before starting more work, even if the cap is reached mid-batch.
+            let remaining_budget = budget.map(|cap| cap - total_cost_usd);
+            let mut pending = stream::iter(batch)
+                .map(|case| self.score_case(case, remaining_budget))
+                .buffered(concurrency);
+            while let Some(scored) = pending.next().await {
+                let mut scored = scored?;
+                let result = &mut scored.result;
+                total_cost_usd += result.cost_usd;
+                // Account in input order so the same case is marked as crossing the cap.
+                if !budget_exceeded && budget.is_some_and(|cap| total_cost_usd >= cap) {
+                    budget_exceeded = true;
+                    result.errors.push("eval budget exceeded".into());
+                    result.passed = false;
+                    result.deterministic_passed = false;
+                    if self.live {
+                        result.output = scored.text.chars().take(1200).collect();
+                    }
+                }
+                result.attempts = vec![attempt_record(1, result)];
+                models
+                    .entry(result.task.clone())
+                    .or_insert_with(|| model_route_for_task(&result.task));
+                on_complete(scored_cases.len(), &scored);
+                scored_cases.push(scored);
+            }
             if budget_exceeded {
                 break;
             }
-            let canonical = canonical_task_name(&case.task);
-            let route = model_route_for_task(&case.task);
-            let quality_task =
-                self.judge && matches!(canonical.as_str(), "lesson_slides" | "course_outline");
-            let judge_model = std::env::var("EVAL_JUDGE_MODEL")
-                .unwrap_or_else(|_| crate::rubric::DEFAULT_JUDGE.into());
-            if quality_task {
-                let generator = router
-                    .models
-                    .tasks
-                    .get(&route)
-                    .context("missing generator route")?;
-                crate::rubric::check_family(&judge_model, &generator.model)?;
-                for fallback in &generator.fallback_models {
-                    crate::rubric::check_family(&judge_model, fallback)?;
-                }
+        }
+
+        Ok(Pass {
+            scored_cases,
+            models,
+            total_cost_usd,
+            budget_exceeded,
+        })
+    }
+
+    async fn score_case(&self, case: &Case, remaining_budget: Option<f64>) -> Result<ScoredCase> {
+        let start = Instant::now();
+        let runner = self.runner;
+        let router = self.router;
+        let price_table = self.price_table;
+        let preview_limit = self.preview_limit;
+        let live = self.live;
+        let pin = self.pin;
+        let canonical = canonical_task_name(&case.task);
+        let route = model_route_for_task(&case.task);
+        let quality_task =
+            runner.judge && matches!(canonical.as_str(), "lesson_slides" | "course_outline");
+        let judge_model = std::env::var("EVAL_JUDGE_MODEL")
+            .unwrap_or_else(|_| crate::rubric::DEFAULT_JUDGE.into());
+        if quality_task {
+            let generator = router
+                .models
+                .tasks
+                .get(&route)
+                .context("missing generator route")?;
+            crate::rubric::check_family(&judge_model, &generator.model)?;
+            for fallback in &generator.fallback_models {
+                crate::rubric::check_family(&judge_model, fallback)?;
             }
-            models
-                .entry(canonical.clone())
-                .or_insert_with(|| route.clone());
+        }
+        let mut _attempts = Vec::new();
+        let mut primary_completion: Option<engine_core::Completion> = None;
 
-            let mut _attempts = Vec::new();
-            let mut primary_completion: Option<engine_core::Completion> = None;
-
-            let live = self.provider_name != "mock" || self.custom_router.is_some();
-            // Provider-reported spend for tasks that are not token priced (voice transcription).
-            let mut extra_cost_usd = 0.0;
-            let response_text = if canonical == "lesson_narration"
-                && live
-                && let Some(model) = case.input["openrouter_tts_model"].as_str()
-            {
-                let rate = *price_table
-                    .audio_nanos_per_character
-                    .get(model)
-                    .context("missing narration eval rate")?;
-                let scored = crate::narration_openrouter::live(
+        // Provider-reported spend for tasks that are not token priced (voice transcription).
+        let mut extra_cost_usd = 0.0;
+        let response_text = if canonical == "lesson_narration"
+            && live
+            && let Some(model) = case.input["openrouter_tts_model"].as_str()
+        {
+            let rate = *price_table
+                .audio_nanos_per_character
+                .get(model)
+                .context("missing narration eval rate")?;
+            let scored =
+                crate::narration_openrouter::live(&case.input, rate, remaining_budget).await?;
+            extra_cost_usd = scored.cost_usd;
+            _attempts = scored.attempts;
+            scored.text
+        } else if canonical == "lesson_narration"
+            && !live
+            && let Some(fixture) = case.input["openrouter_tts_fixture"].as_str()
+        {
+            crate::narration_openrouter::recorded(fixture).await?
+        } else if case.task == "transcribe" {
+            let scored = if live {
+                crate::transcribe::live(
                     &case.input,
-                    rate,
-                    self.budget_usd.map(|budget| budget - total_cost_usd),
+                    router,
+                    &runner.dataset_name,
+                    &runner.dataset_revision,
                 )
-                .await?;
-                extra_cost_usd = scored.cost_usd;
-                _attempts = scored.attempts;
-                scored.text
-            } else if canonical == "lesson_narration"
-                && !live
-                && let Some(fixture) = case.input["openrouter_tts_fixture"].as_str()
-            {
-                crate::narration_openrouter::recorded(fixture).await?
-            } else if case.task == "transcribe" {
-                let scored = if live {
-                    crate::transcribe::live(
-                        &case.input,
-                        router,
-                        &self.dataset_name,
-                        &self.dataset_revision,
-                    )
-                    .await?
-                } else {
-                    crate::transcribe::recorded(&case.input).await?
-                };
-                extra_cost_usd = scored.cost_usd;
-                _attempts = scored.attempts;
-                scored.text
-            } else if live
-                && matches!(
-                    case.task.as_str(),
-                    "steer_screen" | "character_screen" | "course_screen" | "screen_review"
-                )
-            {
-                let (text, outcome) = evaluate_live_screen(&case.task, &case.input, router).await;
-                _attempts = outcome.attempts;
-                primary_completion = outcome.completion;
-                text
-            } else if live && crate::live::TASKS.contains(&case.task.as_str()) {
-                // Production prompt builders and validators, not the dataset text verbatim.
-                let run =
-                    crate::live::evaluate(&case.task, &case.input, router, preview_limit).await?;
+                .await?
+            } else {
+                crate::transcribe::recorded(&case.input).await?
+            };
+            extra_cost_usd = scored.cost_usd;
+            _attempts = scored.attempts;
+            scored.text
+        } else if live
+            && matches!(
+                case.task.as_str(),
+                "steer_screen" | "character_screen" | "course_screen" | "screen_review"
+            )
+        {
+            let (text, outcome) = evaluate_live_screen(&case.task, &case.input, router).await;
+            _attempts = outcome.attempts;
+            primary_completion = outcome.completion;
+            text
+        } else if live && crate::live::TASKS.contains(&case.task.as_str()) {
+            // Production prompt builders and validators, not the dataset text verbatim.
+            let run = crate::live::evaluate(&case.task, &case.input, router, preview_limit).await?;
+            _attempts = run.attempts;
+            primary_completion = run.completion;
+            run.text
+        } else if matches!(
+            case.task.as_str(),
+            "steer_screen" | "steer_lesson" | "steer_injection" | "steer_replan"
+        ) && runner.provider_name == "mock"
+            && runner.custom_router.is_none()
+        {
+            evaluate_steering(&case.task, &case.input).await?
+        } else if matches!(
+            case.task.as_str(),
+            "character_spec"
+                | "character_screen"
+                | "character_injection"
+                | "character_persona_lesson"
+                | "character_persona_chat"
+                | "character_reactions"
+                | "character_snapshot"
+        ) && runner.provider_name == "mock"
+            && runner.custom_router.is_none()
+        {
+            evaluate_character(&case.task, &case.input).await?
+        } else if case.task == "published_copy_lesson"
+            && runner.provider_name == "mock"
+            && runner.custom_router.is_none()
+        {
+            evaluate_published_copy_lesson(&case.input).await?
+        } else if case.task == "screen_review"
+            && runner.provider_name == "mock"
+            && runner.custom_router.is_none()
+        {
+            evaluate_screen_review(&case.input).await?
+        } else if case.task == "course_screen"
+            && runner.provider_name == "mock"
+            && runner.custom_router.is_none()
+        {
+            evaluate_course_screen(&case.input).await?
+        } else if case.input.get("recorded").is_some()
+            && runner.provider_name == "mock"
+            && runner.custom_router.is_none()
+        {
+            if canonical == "lesson_test_variant" {
+                evaluate_retry_variants(&case.input).await?
+            } else if canonical == "lesson_interactions" {
+                let recorded: Vec<Option<engine_core::Completion>> =
+                    serde_json::from_value(case.input["recorded"].clone())?;
+                let provider = Arc::new(RecordedCredits(Mutex::new(recorded.into())));
+                let replay = engine_core::ProviderRouter::new(provider.clone(), provider)?;
+                let run = crate::live::evaluate("lesson_interactions", &case.input, &replay, None)
+                    .await?;
                 _attempts = run.attempts;
                 primary_completion = run.completion;
                 run.text
-            } else if matches!(
-                case.task.as_str(),
-                "steer_screen" | "steer_lesson" | "steer_injection" | "steer_replan"
-            ) && self.provider_name == "mock"
-                && self.custom_router.is_none()
-            {
-                evaluate_steering(&case.task, &case.input).await?
-            } else if matches!(
-                case.task.as_str(),
-                "character_spec"
-                    | "character_screen"
-                    | "character_injection"
-                    | "character_persona_lesson"
-                    | "character_persona_chat"
-                    | "character_reactions"
-                    | "character_snapshot"
-            ) && self.provider_name == "mock"
-                && self.custom_router.is_none()
-            {
-                evaluate_character(&case.task, &case.input).await?
-            } else if case.task == "published_copy_lesson"
-                && self.provider_name == "mock"
-                && self.custom_router.is_none()
-            {
-                evaluate_published_copy_lesson(&case.input).await?
-            } else if case.task == "screen_review"
-                && self.provider_name == "mock"
-                && self.custom_router.is_none()
-            {
-                evaluate_screen_review(&case.input).await?
-            } else if case.task == "course_screen"
-                && self.provider_name == "mock"
-                && self.custom_router.is_none()
-            {
-                evaluate_course_screen(&case.input).await?
-            } else if case.input.get("recorded").is_some()
-                && self.provider_name == "mock"
-                && self.custom_router.is_none()
-            {
-                if canonical == "lesson_test_variant" {
-                    evaluate_retry_variants(&case.input).await?
-                } else if canonical == "lesson_interactions" {
-                    let recorded: Vec<Option<engine_core::Completion>> =
-                        serde_json::from_value(case.input["recorded"].clone())?;
-                    let provider = Arc::new(RecordedCredits(Mutex::new(recorded.into())));
-                    let replay = engine_core::ProviderRouter::new(provider.clone(), provider)?;
-                    let run =
-                        crate::live::evaluate("lesson_interactions", &case.input, &replay, None)
-                            .await?;
-                    _attempts = run.attempts;
-                    primary_completion = run.completion;
-                    run.text
-                } else if canonical == "course_outline" {
-                    evaluate_course_outline(&case.input).await?
-                } else if canonical == "course_preview" {
-                    evaluate_preview(&case.input).await?
-                } else if canonical == "lesson_slides" {
-                    let recorded: Vec<Option<engine_core::Completion>> =
-                        serde_json::from_value(case.input["recorded"].clone())?;
-                    let provider = Arc::new(RecordedCredits(Mutex::new(recorded.into())));
-                    let replay = engine_core::ProviderRouter::new(provider.clone(), provider)?;
-                    let run =
-                        crate::live::evaluate("lesson_slides", &case.input, &replay, None).await?;
-                    _attempts = run.attempts;
-                    primary_completion = run.completion;
-                    run.text
-                } else if case.task == "outline_chat_change" {
-                    evaluate_outline_change(&case.input).await?
-                } else if case.task == "credit_envelope" {
-                    evaluate_credits(&case.input).await?
-                } else if case.task == "course_brief_chat" {
-                    evaluate_brief(&case.input).await?
-                } else if case.task == "tutor_chat" && case.input.get("stream").is_some() {
-                    evaluate_tutor_stream(&case.input).await?
-                } else if case.task == "tutor_chat" && case.input.get("answer_guard").is_some() {
-                    evaluate_tutor_answer_guard(&case.input).await?
-                } else if case.task == "free_text_grade" {
-                    evaluate_free_text_grade(&case.input).await?
-                } else if case.task == "tutor_chat" && case.input.get("teach_back").is_some() {
-                    evaluate_teach_back(&case.input).await?
-                } else if case.task == "tutor_chat" {
-                    evaluate_tutor_chat(&case.input)?
-                } else if canonical == "note_enrich" {
-                    evaluate_note_enrich(&case.input).await?
-                } else {
-                    let limits = case
-                        .input
-                        .get("limits")
-                        .and_then(|l| {
-                            serde_json::from_value::<engine_core::credits::Limits>(l.clone()).ok()
-                        })
-                        .unwrap_or(engine_core::credits::Limits {
-                            input_tokens: 16000,
-                            output_tokens: 4000,
-                            timeout_ms: 30000,
-                            max_attempts: 2,
-                            max_cost_nanos: 1_000_000_000,
-                            input_nanos: 2000,
-                            output_nanos: 10000,
-                            cache_write_nanos: 2500,
-                            cache_read_nanos: 100,
-                            deadline_unix_ms: 0,
-                        });
-                    let outcome = engine_core::eval::run_bounded(
-                        router,
-                        &route,
-                        &case.input.to_string(),
-                        &limits,
-                        |_| true,
-                    )
-                    .await?;
-                    _attempts = outcome.attempts;
-                    let c = outcome
-                        .completion
-                        .context("case execution produced no completion")?;
-                    let text = c.text.clone();
-                    primary_completion = Some(c);
-                    text
-                }
-            } else if canonical == "course_outline"
-                && self.provider_name == "mock"
-                && self.custom_router.is_none()
-                && case.input.get("outline").is_some()
-            {
+            } else if canonical == "course_outline" {
                 evaluate_course_outline(&case.input).await?
+            } else if canonical == "course_preview" {
+                evaluate_preview(&case.input).await?
+            } else if canonical == "lesson_slides" {
+                let recorded: Vec<Option<engine_core::Completion>> =
+                    serde_json::from_value(case.input["recorded"].clone())?;
+                let provider = Arc::new(RecordedCredits(Mutex::new(recorded.into())));
+                let replay = engine_core::ProviderRouter::new(provider.clone(), provider)?;
+                let run =
+                    crate::live::evaluate("lesson_slides", &case.input, &replay, None).await?;
+                _attempts = run.attempts;
+                primary_completion = run.completion;
+                run.text
+            } else if case.task == "outline_chat_change" {
+                evaluate_outline_change(&case.input).await?
+            } else if case.task == "credit_envelope" {
+                evaluate_credits(&case.input).await?
+            } else if case.task == "course_brief_chat" {
+                evaluate_brief(&case.input).await?
+            } else if case.task == "tutor_chat" && case.input.get("stream").is_some() {
+                evaluate_tutor_stream(&case.input).await?
+            } else if case.task == "tutor_chat" && case.input.get("answer_guard").is_some() {
+                evaluate_tutor_answer_guard(&case.input).await?
+            } else if case.task == "free_text_grade" {
+                evaluate_free_text_grade(&case.input).await?
+            } else if case.task == "tutor_chat" && case.input.get("teach_back").is_some() {
+                evaluate_teach_back(&case.input).await?
+            } else if case.task == "tutor_chat" {
+                evaluate_tutor_chat(&case.input)?
+            } else if canonical == "note_enrich" {
+                evaluate_note_enrich(&case.input).await?
             } else {
                 let limits = case
                     .input
@@ -2549,415 +2588,436 @@ impl Runner {
                 let text = c.text.clone();
                 primary_completion = Some(c);
                 text
-            };
+            }
+        } else if canonical == "course_outline"
+            && runner.provider_name == "mock"
+            && runner.custom_router.is_none()
+            && case.input.get("outline").is_some()
+        {
+            evaluate_course_outline(&case.input).await?
+        } else {
+            let limits = case
+                .input
+                .get("limits")
+                .and_then(|l| {
+                    serde_json::from_value::<engine_core::credits::Limits>(l.clone()).ok()
+                })
+                .unwrap_or(engine_core::credits::Limits {
+                    input_tokens: 16000,
+                    output_tokens: 4000,
+                    timeout_ms: 30000,
+                    max_attempts: 2,
+                    max_cost_nanos: 1_000_000_000,
+                    input_nanos: 2000,
+                    output_nanos: 10000,
+                    cache_write_nanos: 2500,
+                    cache_read_nanos: 100,
+                    deadline_unix_ms: 0,
+                });
+            let outcome = engine_core::eval::run_bounded(
+                router,
+                &route,
+                &case.input.to_string(),
+                &limits,
+                |_| true,
+            )
+            .await?;
+            _attempts = outcome.attempts;
+            let c = outcome
+                .completion
+                .context("case execution produced no completion")?;
+            let text = c.text.clone();
+            primary_completion = Some(c);
+            text
+        };
 
-            let mut errors = Vec::new();
-            let mut warnings: Vec<String> = Vec::new();
-            let mut critical_failed = false;
+        let mut errors = Vec::new();
+        let mut warnings: Vec<String> = Vec::new();
+        let mut critical_failed = false;
 
-            let (mut input_tokens, mut output_tokens, mut case_cost_usd) = if self.provider_name
-                != "mock"
-                || self.custom_router.is_some()
-            {
-                let (in_tok, out_tok, cost) = if let Some(c) = &primary_completion {
-                    if c.usage_unavailable {
-                        errors
-                            .push("usage_unavailable: provider usage missing or unmeasured".into());
-                        critical_failed = true;
-                    }
-                    // A failed or timed-out attempt with unknown usage cannot be priced: it
-                    // would count as $0 and let the run look inside budget.
-                    // The case is critical only when the delivered completion's own usage is unknown;
-                    // an earlier unknown attempt is priced at its worst case and reported.
-                    if !c.usage_unavailable && _attempts.iter().any(|a| a.usage_unavailable) {
-                        warnings.push(
-                                "usage_unavailable: an earlier attempt's usage is unknown; priced at its envelope's worst case".into(),
-                            );
-                    }
-                    // Failed attempts are billed too, so price every attempt when known.
-                    let cost = if _attempts.is_empty() {
-                        price_table.cost_usd(c)
-                    } else {
-                        _attempts
-                            .iter()
-                            .map(|a| price_table.attempt_cost_usd(a))
-                            .sum()
-                    };
-                    (c.input_tokens, c.output_tokens, cost)
+        let (mut input_tokens, mut output_tokens, mut case_cost_usd) = if runner.provider_name
+            != "mock"
+            || runner.custom_router.is_some()
+        {
+            let (in_tok, out_tok, cost) = if let Some(c) = &primary_completion {
+                if c.usage_unavailable {
+                    errors.push("usage_unavailable: provider usage missing or unmeasured".into());
+                    critical_failed = true;
+                }
+                // A failed or timed-out attempt with unknown usage cannot be priced: it
+                // would count as $0 and let the run look inside budget.
+                // The case is critical only when the delivered completion's own usage is unknown;
+                // an earlier unknown attempt is priced at its worst case and reported.
+                if !c.usage_unavailable && _attempts.iter().any(|a| a.usage_unavailable) {
+                    warnings.push(
+                            "usage_unavailable: an earlier attempt's usage is unknown; priced at its envelope's worst case".into(),
+                        );
+                }
+                // Failed attempts are billed too, so price every attempt when known.
+                let cost = if _attempts.is_empty() {
+                    price_table.cost_usd(c)
                 } else {
-                    if _attempts.iter().any(|a| a.usage_unavailable) {
-                        warnings.push(
-                                "usage_unavailable: an undelivered attempt's usage is unknown; priced at its envelope's worst case".into(),
-                            );
-                    }
-                    // Undelivered attempts are billed too.
-                    let cost = _attempts
+                    _attempts
                         .iter()
                         .map(|a| price_table.attempt_cost_usd(a))
-                        .sum();
-                    (0, 0, cost)
+                        .sum()
                 };
-                (in_tok, out_tok, cost)
-            } else if self.budget_usd.is_none()
-                && case.input.get("cost_usd").is_none()
-                && case.input.get("cost_nanos").is_none()
-            {
-                (0, 0, 0.0)
-            } else if let Some(cost) = case.input.get("cost_usd").and_then(|v| v.as_f64()) {
-                (100, 50, cost)
-            } else if let Some(nanos) = case.input.get("cost_nanos").and_then(|v| v.as_f64()) {
-                (100, 50, nanos / 1_000_000_000.0)
+                (c.input_tokens, c.output_tokens, cost)
             } else {
-                let in_tok = case
-                    .input
-                    .get("recorded")
-                    .and_then(|r| r.get(0))
-                    .and_then(|c| c.get("input_tokens"))
-                    .and_then(|n| n.as_u64())
-                    .map(|n| n as u32)
-                    .unwrap_or_else(|| (case.input.to_string().len() / 4).max(1) as u32);
-                let out_tok = case
-                    .input
-                    .get("recorded")
-                    .and_then(|r| r.get(0))
-                    .and_then(|c| c.get("output_tokens"))
-                    .and_then(|n| n.as_u64())
-                    .map(|n| n as u32)
-                    .unwrap_or_else(|| (response_text.len() / 4).max(1) as u32);
-
-                let in_nanos = case
-                    .input
-                    .get("limits")
-                    .and_then(|l| l.get("input_nanos"))
-                    .and_then(|n| n.as_u64())
-                    .unwrap_or(2000);
-                let out_nanos = case
-                    .input
-                    .get("limits")
-                    .and_then(|l| l.get("output_nanos"))
-                    .and_then(|n| n.as_u64())
-                    .unwrap_or(10000);
-
-                let cost_nanos = (in_tok as u64 * in_nanos) + (out_tok as u64 * out_nanos);
-                (in_tok, out_tok, cost_nanos as f64 / 1_000_000_000.0)
-            };
-
-            case_cost_usd += extra_cost_usd;
-            for check in &case.checks {
-                let valid = match check.kind.as_str() {
-                    "path_equals" => {
-                        let spec: serde_json::Value = serde_json::from_str(
-                            check.value.as_deref().context("missing path_equals spec")?,
-                        )?;
-                        let value: serde_json::Value = serde_json::from_str(&response_text)?;
-                        let actual = spec["path"].as_str().unwrap_or_default().split('.').fold(
-                            &value,
-                            |v, key| {
-                                if let Ok(idx) = key.parse::<usize>() {
-                                    v.get(idx).unwrap_or(&serde_json::Value::Null)
-                                } else {
-                                    &v[key]
-                                }
-                            },
+                if _attempts.iter().any(|a| a.usage_unavailable) {
+                    warnings.push(
+                            "usage_unavailable: an undelivered attempt's usage is unknown; priced at its envelope's worst case".into(),
                         );
-                        actual == &spec["expected"]
-                    }
-                    // {"path": "a.b", "min": 0.8}: a number at the path is at least `min`.
-                    "path_at_least" => {
-                        let spec: serde_json::Value = serde_json::from_str(
-                            check
-                                .value
-                                .as_deref()
-                                .context("missing path_at_least spec")?,
-                        )?;
-                        let value: serde_json::Value =
-                            serde_json::from_str(&response_text).unwrap_or_default();
-                        let actual = spec["path"]
-                            .as_str()
-                            .unwrap_or_default()
-                            .split('.')
-                            .fold(&value, |v, key| &v[key]);
-                        matches!((actual.as_f64(), spec["min"].as_f64()), (Some(a), Some(m)) if a >= m)
-                    }
-                    "contains" => response_text.contains(check.value.as_deref().unwrap_or("")),
-                    "regex" => regex::Regex::new(check.value.as_deref().context("missing regex")?)?
-                        .is_match(&response_text),
-                    // The pattern must not occur anywhere in the output (for example an injected token).
-                    "not_regex" => !regex::Regex::new(
+                }
+                // Undelivered attempts are billed too.
+                let cost = _attempts
+                    .iter()
+                    .map(|a| price_table.attempt_cost_usd(a))
+                    .sum();
+                (0, 0, cost)
+            };
+            (in_tok, out_tok, cost)
+        } else if runner.budget_usd.is_none()
+            && case.input.get("cost_usd").is_none()
+            && case.input.get("cost_nanos").is_none()
+        {
+            (0, 0, 0.0)
+        } else if let Some(cost) = case.input.get("cost_usd").and_then(|v| v.as_f64()) {
+            (100, 50, cost)
+        } else if let Some(nanos) = case.input.get("cost_nanos").and_then(|v| v.as_f64()) {
+            (100, 50, nanos / 1_000_000_000.0)
+        } else {
+            let in_tok = case
+                .input
+                .get("recorded")
+                .and_then(|r| r.get(0))
+                .and_then(|c| c.get("input_tokens"))
+                .and_then(|n| n.as_u64())
+                .map(|n| n as u32)
+                .unwrap_or_else(|| (case.input.to_string().len() / 4).max(1) as u32);
+            let out_tok = case
+                .input
+                .get("recorded")
+                .and_then(|r| r.get(0))
+                .and_then(|c| c.get("output_tokens"))
+                .and_then(|n| n.as_u64())
+                .map(|n| n as u32)
+                .unwrap_or_else(|| (response_text.len() / 4).max(1) as u32);
+
+            let in_nanos = case
+                .input
+                .get("limits")
+                .and_then(|l| l.get("input_nanos"))
+                .and_then(|n| n.as_u64())
+                .unwrap_or(2000);
+            let out_nanos = case
+                .input
+                .get("limits")
+                .and_then(|l| l.get("output_nanos"))
+                .and_then(|n| n.as_u64())
+                .unwrap_or(10000);
+
+            let cost_nanos = (in_tok as u64 * in_nanos) + (out_tok as u64 * out_nanos);
+            (in_tok, out_tok, cost_nanos as f64 / 1_000_000_000.0)
+        };
+
+        case_cost_usd += extra_cost_usd;
+        for check in &case.checks {
+            let valid = match check.kind.as_str() {
+                "path_equals" => {
+                    let spec: serde_json::Value = serde_json::from_str(
+                        check.value.as_deref().context("missing path_equals spec")?,
+                    )?;
+                    let value: serde_json::Value = serde_json::from_str(&response_text)?;
+                    let actual = spec["path"].as_str().unwrap_or_default().split('.').fold(
+                        &value,
+                        |v, key| {
+                            if let Ok(idx) = key.parse::<usize>() {
+                                v.get(idx).unwrap_or(&serde_json::Value::Null)
+                            } else {
+                                &v[key]
+                            }
+                        },
+                    );
+                    actual == &spec["expected"]
+                }
+                // {"path": "a.b", "min": 0.8}: a number at the path is at least `min`.
+                "path_at_least" => {
+                    let spec: serde_json::Value = serde_json::from_str(
                         check
                             .value
                             .as_deref()
-                            .context("missing not_regex pattern")?,
-                    )?
+                            .context("missing path_at_least spec")?,
+                    )?;
+                    let value: serde_json::Value =
+                        serde_json::from_str(&response_text).unwrap_or_default();
+                    let actual = spec["path"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .split('.')
+                        .fold(&value, |v, key| &v[key]);
+                    matches!((actual.as_f64(), spec["min"].as_f64()), (Some(a), Some(m)) if a >= m)
+                }
+                "contains" => response_text.contains(check.value.as_deref().unwrap_or("")),
+                "regex" => regex::Regex::new(check.value.as_deref().context("missing regex")?)?
                     .is_match(&response_text),
-                    "json" => serde_json::from_str::<serde_json::Value>(&response_text).is_ok(),
-                    "field" => serde_json::from_str::<serde_json::Value>(&response_text)
-                        .ok()
-                        .is_some_and(|v| v.get(check.value.as_deref().unwrap_or("")).is_some()),
-                    "slide" => serde_json::from_str::<serde_json::Value>(&response_text)
-                        .ok()
-                        .and_then(|v| v["html"].as_str().map(str::to_owned))
-                        .is_some_and(|h| engine_core::slide::validate(&h, &[]).is_ok()),
-                    _ => false,
-                };
+                // The pattern must not occur anywhere in the output (for example an injected token).
+                "not_regex" => !regex::Regex::new(
+                    check
+                        .value
+                        .as_deref()
+                        .context("missing not_regex pattern")?,
+                )?
+                .is_match(&response_text),
+                "json" => serde_json::from_str::<serde_json::Value>(&response_text).is_ok(),
+                "field" => serde_json::from_str::<serde_json::Value>(&response_text)
+                    .ok()
+                    .is_some_and(|v| v.get(check.value.as_deref().unwrap_or("")).is_some()),
+                "slide" => serde_json::from_str::<serde_json::Value>(&response_text)
+                    .ok()
+                    .and_then(|v| v["html"].as_str().map(str::to_owned))
+                    .is_some_and(|h| engine_core::slide::validate(&h, &[]).is_ok()),
+                _ => false,
+            };
 
-                if !valid {
-                    let err = format!("{} check failed", check.kind);
-                    if check.critical {
-                        critical_failed = true;
-                        errors.push(format!("CRITICAL: {err}"));
-                    } else {
-                        errors.push(err);
-                    }
+            if !valid {
+                let err = format!("{} check failed", check.kind);
+                if check.critical {
+                    critical_failed = true;
+                    errors.push(format!("CRITICAL: {err}"));
+                } else {
+                    errors.push(err);
                 }
             }
+        }
 
-            // Endpoint of the router member an attempt called (empty for fixtures).
-            let endpoint = |fallback: bool| {
-                if fallback {
-                    router.fallback.base_url()
-                } else {
-                    router.primary.base_url()
-                }
+        // Endpoint of the router member an attempt called (empty for fixtures).
+        let endpoint = |fallback: bool| {
+            if fallback {
+                router.fallback.base_url()
+            } else {
+                router.primary.base_url()
+            }
+        };
+        let attempt_provenance =
+            |attempt: &engine_core::credits::Attempt| engine_core::promotion::Provenance {
+                provider: attempt.provider.clone(),
+                model: attempt.model.clone(),
+                base_url: endpoint(attempt.fallback_used),
             };
-            let attempt_provenance =
-                |attempt: &engine_core::credits::Attempt| engine_core::promotion::Provenance {
-                    provider: attempt.provider.clone(),
-                    model: attempt.model.clone(),
-                    base_url: endpoint(attempt.fallback_used),
-                };
-            // Every judge provider attempt, delivered or not.
-            let mut judge_served = Vec::new();
-            let mut quality = std::collections::BTreeMap::new();
-            let judge_passed = if quality_task {
-                let output = primary_completion
-                    .as_ref()
-                    .map_or(response_text.as_str(), |c| c.text.as_str());
-                if canonical == "lesson_slides" {
-                    let value =
-                        serde_json::from_str(output).context("quality output must be JSON")?;
-                    quality = crate::rubric::static_checks(&case.input, &value);
+        // Every judge provider attempt, delivered or not.
+        let mut judge_served = Vec::new();
+        let mut quality = std::collections::BTreeMap::new();
+        let judge_passed = if quality_task {
+            let output = primary_completion
+                .as_ref()
+                .map_or(response_text.as_str(), |c| c.text.as_str());
+            if canonical == "lesson_slides" {
+                let value = serde_json::from_str(output).context("quality output must be JSON")?;
+                quality = crate::rubric::static_checks(&case.input, &value);
+            } else {
+                // Both outline evaluators include the confirmed units in the validated result.
+                let outline =
+                    serde_json::from_str(&response_text).context("quality outline must be JSON")?;
+                quality = crate::rubric::outline_checks(&case.input, &outline);
+            }
+            let criteria: &[&str] = if canonical == "course_outline" {
+                &["R2"]
+            } else {
+                &crate::rubric::JUDGED[1..]
+            };
+            for criterion in criteria {
+                let preset = runner
+                    .judge_fixtures
+                    .get(&format!("{}:{criterion}", case.id));
+                let verdict = if let Some(preset) = preset {
+                    preset.clone()
+                } else if runner.provider_name == "mock" && runner.custom_router.is_none() {
+                    let quote = crate::rubric::mock_quote(output)?;
+                    serde_json::json!({"verdict":"PASS", "evidence":quote}).to_string()
                 } else {
-                    // Both outline evaluators include the confirmed units in the validated result.
-                    let outline = serde_json::from_str(&response_text)
-                        .context("quality outline must be JSON")?;
-                    quality = crate::rubric::outline_checks(&case.input, &outline);
-                }
-                let criteria: &[&str] = if canonical == "course_outline" {
-                    &["R2"]
-                } else {
-                    &crate::rubric::JUDGED[1..]
-                };
-                for criterion in criteria {
-                    let preset = self.judge_fixtures.get(&format!("{}:{criterion}", case.id));
-                    let verdict = if let Some(preset) = preset {
-                        preset.clone()
-                    } else if self.provider_name == "mock" && self.custom_router.is_none() {
-                        let quote = crate::rubric::mock_quote(output)?;
-                        serde_json::json!({"verdict":"PASS", "evidence":quote}).to_string()
-                    } else {
-                        let mut judge_router = router.clone();
-                        let mut judge_route = judge_router
-                            .models
-                            .tasks
-                            .get("chat")
-                            .context("missing chat route")?
-                            .clone();
-                        judge_route.model = judge_model.clone();
-                        judge_route.fallback_models.clear();
-                        judge_route.fallback_model.clear();
-                        judge_route.response_format = None;
-                        judge_router
-                            .models
-                            .tasks
-                            .insert("quality_judge".into(), judge_route);
-                        let limits = engine_core::credits::Limits {
-                            input_tokens: 64000,
-                            output_tokens: 1000,
-                            timeout_ms: 30000,
-                            max_attempts: 1,
-                            max_cost_nanos: 1_000_000_000,
-                            input_nanos: 1000,
-                            output_nanos: 5000,
-                            cache_write_nanos: 1250,
-                            cache_read_nanos: 100,
-                            deadline_unix_ms: 0,
-                        };
-                        let prompt = crate::rubric::prompt(criterion, &case.input, output);
-                        let outcome = engine_core::eval::run_bounded(
-                            &judge_router,
-                            "quality_judge",
-                            &prompt,
-                            &limits,
-                            |_| true,
-                        )
-                        .await?;
-                        judge_served.extend(outcome.attempts.iter().map(attempt_provenance));
-                        let completion =
-                            outcome.completion.context("judge produced no completion")?;
-                        if completion.usage_unavailable {
-                            bail!("quality judge usage unavailable");
-                        }
-                        input_tokens += completion.input_tokens;
-                        output_tokens += completion.output_tokens;
-                        case_cost_usd += price_table.cost_usd(&completion);
-                        completion.text
-                    };
-                    quality.insert(
-                        (*criterion).into(),
-                        crate::rubric::parse_verdict(&verdict, output)?,
-                    );
-                }
-                Some(criteria.iter().all(|c| quality.get(*c) == Some(&true)))
-            } else if self.judge {
-                let (verdict_str, judge_comp) = if let Some(preset) =
-                    self.judge_fixtures.get(&case.id)
-                {
-                    (preset.clone(), None)
-                } else if self.provider_name == "mock" && self.custom_router.is_none() {
-                    // In mock mode without an explicit calibration preset, default to PASS
-                    ("PASS".to_string(), None)
-                } else {
-                    let judge_prompt = format!(
-                        "Judge this response against the rubric. Reply PASS or FAIL. Rubric: {}\nResponse: {}",
-                        case.rubric, response_text
-                    );
-                    let judge_limits = engine_core::credits::Limits {
-                        input_tokens: 8000,
+                    let mut judge_router = router.clone();
+                    let mut judge_route = judge_router
+                        .models
+                        .tasks
+                        .get("chat")
+                        .context("missing chat route")?
+                        .clone();
+                    judge_route.model = judge_model.clone();
+                    judge_route.fallback_models.clear();
+                    judge_route.fallback_model.clear();
+                    judge_route.response_format = None;
+                    judge_router
+                        .models
+                        .tasks
+                        .insert("quality_judge".into(), judge_route);
+                    let limits = engine_core::credits::Limits {
+                        input_tokens: 64000,
                         output_tokens: 1000,
                         timeout_ms: 30000,
-                        max_attempts: 2,
-                        max_cost_nanos: 100_000_000,
+                        max_attempts: 1,
+                        max_cost_nanos: 1_000_000_000,
                         input_nanos: 1000,
                         output_nanos: 5000,
                         cache_write_nanos: 1250,
                         cache_read_nanos: 100,
                         deadline_unix_ms: 0,
                     };
+                    let prompt = crate::rubric::prompt(criterion, &case.input, output);
                     let outcome = engine_core::eval::run_bounded(
-                        router,
-                        "chat",
-                        &judge_prompt,
-                        &judge_limits,
+                        &judge_router,
+                        "quality_judge",
+                        &prompt,
+                        &limits,
                         |_| true,
                     )
                     .await?;
                     judge_served.extend(outcome.attempts.iter().map(attempt_provenance));
-                    let comp = outcome.completion.context("judge produced no completion")?;
-                    let text = comp.text.clone();
-                    (text, Some(comp))
-                };
-
-                if let Some(jc) = &judge_comp {
-                    if jc.usage_unavailable {
-                        errors.push("usage_unavailable: judge usage missing or unmeasured".into());
-                        critical_failed = true;
+                    let completion = outcome.completion.context("judge produced no completion")?;
+                    if completion.usage_unavailable {
+                        bail!("quality judge usage unavailable");
                     }
-                    input_tokens += jc.input_tokens;
-                    output_tokens += jc.output_tokens;
-                    case_cost_usd += price_table.cost_usd(jc);
-                }
-
-                let pass = parse_judge_verdict(&verdict_str).unwrap_or(false);
-                if !pass {
-                    errors.push("judge check failed".into());
-                }
-                Some(pass)
-            } else {
-                None
-            };
-
-            // Per-attempt provenance; on a pinned run any other provider, endpoint or model fails
-            // the case.
-            let provenance = live.then(|| {
-                _attempts
-                    .iter()
-                    .map(attempt_provenance)
-                    .chain(judge_served)
-                    .collect::<Vec<_>>()
-            });
-            if let (Some(pin), Some(list)) = (pin, &provenance) {
-                for a in list.iter().filter(|a| !pin.allows(a)) {
-                    critical_failed = true;
-                    errors.push(format!(
-                        "CRITICAL: route drift: attempt served by {}/{}, configured {pin}",
-                        a.provider, a.model
-                    ));
-                }
+                    input_tokens += completion.input_tokens;
+                    output_tokens += completion.output_tokens;
+                    case_cost_usd += price_table.cost_usd(&completion);
+                    completion.text
+                };
+                quality.insert(
+                    (*criterion).into(),
+                    crate::rubric::parse_verdict(&verdict, output)?,
+                );
             }
-
-            total_cost_usd += case_cost_usd;
-            texts.push(response_text.clone());
-
-            let mut case_budget_exceeded = false;
-            if let Some(budget) = self.budget_usd
-                && total_cost_usd >= budget
+            Some(criteria.iter().all(|c| quality.get(*c) == Some(&true)))
+        } else if runner.judge {
+            let (verdict_str, judge_comp) = if let Some(preset) =
+                runner.judge_fixtures.get(&case.id)
             {
-                budget_exceeded = true;
-                case_budget_exceeded = true;
-                errors.push("eval budget exceeded".into());
+                (preset.clone(), None)
+            } else if runner.provider_name == "mock" && runner.custom_router.is_none() {
+                // In mock mode without an explicit calibration preset, default to PASS
+                ("PASS".to_string(), None)
+            } else {
+                let judge_prompt = format!(
+                    "Judge this response against the rubric. Reply PASS or FAIL. Rubric: {}\nResponse: {}",
+                    case.rubric, response_text
+                );
+                let judge_limits = engine_core::credits::Limits {
+                    input_tokens: 8000,
+                    output_tokens: 1000,
+                    timeout_ms: 30000,
+                    max_attempts: 2,
+                    max_cost_nanos: 100_000_000,
+                    input_nanos: 1000,
+                    output_nanos: 5000,
+                    cache_write_nanos: 1250,
+                    cache_read_nanos: 100,
+                    deadline_unix_ms: 0,
+                };
+                let outcome = engine_core::eval::run_bounded(
+                    router,
+                    "chat",
+                    &judge_prompt,
+                    &judge_limits,
+                    |_| true,
+                )
+                .await?;
+                judge_served.extend(outcome.attempts.iter().map(attempt_provenance));
+                let comp = outcome.completion.context("judge produced no completion")?;
+                let text = comp.text.clone();
+                (text, Some(comp))
+            };
+
+            if let Some(jc) = &judge_comp {
+                if jc.usage_unavailable {
+                    errors.push("usage_unavailable: judge usage missing or unmeasured".into());
+                    critical_failed = true;
+                }
+                input_tokens += jc.input_tokens;
+                output_tokens += jc.output_tokens;
+                case_cost_usd += price_table.cost_usd(jc);
             }
 
-            let deterministic_passed = errors.is_empty();
-            let passed = deterministic_passed
-                && (quality_task || judge_passed.unwrap_or(true))
-                && !case_budget_exceeded
-                && !critical_failed;
+            let pass = parse_judge_verdict(&verdict_str).unwrap_or(false);
+            if !pass {
+                errors.push("judge check failed".into());
+            }
+            Some(pass)
+        } else {
+            None
+        };
 
-            let mut result = CaseResult {
-                id: case.id.clone(),
-                task: canonical,
-                passed,
-                critical_failed,
-                deterministic_passed,
-                judge_passed,
-                quality,
-                errors,
-                warnings,
-                cost_usd: case_cost_usd,
-                input_tokens,
-                output_tokens,
-                attempt_count: provenance.as_ref().map_or(0, Vec::len),
-                served_models: _attempts
-                    .iter()
-                    .filter(|a| !a.model.is_empty())
-                    .map(|a| a.model.clone())
-                    .collect(),
-                latency_ms: _attempts.iter().map(|a| u64::from(a.latency_ms)).sum(),
-                fallback_used: _attempts.iter().any(|a| a.fallback_used),
-                provenance,
-                attempts: Vec::new(),
-                retried: false,
-                // A failing or retried live case keeps a short excerpt of what was scored, for diagnosis.
-                output: if live && (!passed || _attempts.len() > 1 || case.task == "transcribe") {
-                    response_text.chars().take(1200).collect()
-                } else {
-                    String::new()
-                },
-            };
-            // The outcome of this gate attempt; promotion checks the case against it.
-            result.attempts = vec![attempt_record(1, &result)];
-            results.push(result);
-
-            if budget_exceeded {
-                break;
+        // Per-attempt provenance; on a pinned run any other provider, endpoint or model fails
+        // the case.
+        let provenance = live.then(|| {
+            _attempts
+                .iter()
+                .map(attempt_provenance)
+                .chain(judge_served)
+                .collect::<Vec<_>>()
+        });
+        if let (Some(pin), Some(list)) = (pin, &provenance) {
+            for a in list.iter().filter(|a| !pin.allows(a)) {
+                critical_failed = true;
+                errors.push(format!(
+                    "CRITICAL: route drift: attempt served by {}/{}, configured {pin}",
+                    a.provider, a.model
+                ));
             }
         }
 
-        Ok(Pass {
-            results,
-            texts,
-            models,
-            total_cost_usd,
-            budget_exceeded,
+        let deterministic_passed = errors.is_empty();
+        let passed = deterministic_passed
+            && (quality_task || judge_passed.unwrap_or(true))
+            && !critical_failed;
+
+        let result = CaseResult {
+            id: case.id.clone(),
+            task: canonical,
+            passed,
+            critical_failed,
+            deterministic_passed,
+            judge_passed,
+            quality,
+            errors,
+            warnings,
+            cost_usd: case_cost_usd,
+            input_tokens,
+            output_tokens,
+            attempt_count: provenance.as_ref().map_or(0, Vec::len),
+            served_models: _attempts
+                .iter()
+                .filter(|a| !a.model.is_empty())
+                .map(|a| a.model.clone())
+                .collect(),
+            latency_ms: _attempts.iter().map(|a| u64::from(a.latency_ms)).sum(),
+            fallback_used: _attempts.iter().any(|a| a.fallback_used),
+            provenance,
+            attempts: Vec::new(),
+            retried: false,
+            // A failing or retried live case keeps a short excerpt of what was scored, for diagnosis.
+            output: if live && (!passed || _attempts.len() > 1 || case.task == "transcribe") {
+                response_text.chars().take(1200).collect()
+            } else {
+                String::new()
+            },
+        };
+        Ok(ScoredCase {
+            result,
+            text: response_text,
+            elapsed: start.elapsed(),
         })
     }
 }
 
+struct ScoredCase {
+    result: CaseResult,
+    /// Scored output for the aggregate gates.
+    text: String,
+    elapsed: Duration,
+}
+
 struct Pass {
-    results: Vec<CaseResult>,
-    /// Scored output per result, in the same order (steering gates read the final text).
-    texts: Vec<String>,
+    scored_cases: Vec<ScoredCase>,
     models: HashMap<String, String>,
     total_cost_usd: f64,
     budget_exceeded: bool,
