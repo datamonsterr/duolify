@@ -828,6 +828,7 @@ pub const EXCLUDED_SOURCES: &[&str] = &[
     "engine-eval/src/lib.rs",
     "engine-eval/src/main.rs",
     "engine-eval/src/report.rs",
+    "engine-eval/src/studio_evidence.rs",
     "engine-eval/src/analytics.rs",
     "engine-eval/src/compare.rs",
     // Guard parity harness: compares two guard arms, never decides a case.

@@ -2385,7 +2385,7 @@ impl CaseEvaluator<'_> {
                     result.errors.push("eval budget exceeded".into());
                     result.passed = false;
                     result.deterministic_passed = false;
-                    if self.live {
+                    if self.live && !crate::studio::TASKS.contains(&result.task.as_str()) {
                         result.output = scored.text.chars().take(1200).collect();
                     }
                 }
@@ -2439,7 +2439,8 @@ impl CaseEvaluator<'_> {
 
         // Provider-reported spend for tasks that are not token priced (voice transcription).
         let mut extra_cost_usd = 0.0;
-        let response_text = if crate::studio::TASKS.contains(&canonical.as_str()) {
+        let studio_case = crate::studio::TASKS.contains(&canonical.as_str());
+        let response_text = if studio_case {
             let run =
                 crate::studio::evaluate(&canonical, &case.input, router, live, price_table).await?;
             _attempts = run.attempts;
@@ -3016,11 +3017,10 @@ impl CaseEvaluator<'_> {
             provenance,
             attempts: Vec::new(),
             retried: false,
-            // Studio reports keep an excerpt for sampling. Live failures and retries keep it
-            // for diagnosis, as do live transcription cases.
-            output: if crate::studio::TASKS.contains(&case.task.as_str())
-                || (live && (!passed || _attempts.len() > 1 || case.task == "transcribe"))
-            {
+            // Studio sampling uses the full response. Other live tasks keep a diagnostic excerpt.
+            output: if studio_case {
+                response_text.clone()
+            } else if live && (!passed || _attempts.len() > 1 || case.task == "transcribe") {
                 response_text.chars().take(1200).collect()
             } else {
                 String::new()

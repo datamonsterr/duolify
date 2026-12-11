@@ -1,5 +1,6 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, fs, path::Path};
 
+use anyhow::{Context, ensure};
 use ring::digest::{SHA256, digest};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -19,6 +20,44 @@ const MAX_NARRATION_BYTES: usize = 20_000;
 pub struct CompiledCourse {
     pub files: BTreeMap<String, Vec<u8>>,
     pub report: CompileReport,
+}
+
+impl CompiledCourse {
+    /// Write into an empty or new directory, publishing the complete bundle at once.
+    pub fn write_to(&self, output: &Path) -> anyhow::Result<()> {
+        let name = output.file_name().context("Output must name a directory")?;
+        let parent = output
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        fs::create_dir_all(parent)?;
+        if output.exists() {
+            ensure!(
+                output.symlink_metadata()?.file_type().is_dir()
+                    && fs::read_dir(output)?.next().is_none(),
+                "Output directory must be empty: {}",
+                output.display()
+            );
+        }
+        let mut staging_name = std::ffi::OsString::from(".");
+        staging_name.push(name);
+        staging_name.push(format!(".studio-{}", std::process::id()));
+        let staging = parent.join(staging_name);
+        fs::create_dir(&staging)?;
+        let result = (|| -> anyhow::Result<()> {
+            for (key, contents) in &self.files {
+                let path = staging.join(key);
+                fs::create_dir_all(path.parent().expect("bundle file parent"))?;
+                fs::write(&path, contents).with_context(|| format!("Write {}", path.display()))?;
+            }
+            fs::rename(&staging, output)
+                .with_context(|| format!("Publish bundle directory {}", output.display()))
+        })();
+        if result.is_err() {
+            let _ = fs::remove_dir_all(staging);
+        }
+        result
+    }
 }
 
 #[derive(Debug, Serialize)]

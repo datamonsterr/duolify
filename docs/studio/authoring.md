@@ -12,4 +12,24 @@ The Engine batches `studio_tool_called` and `studio_lesson_built` through its Po
 
 ## Evaluation
 
-`mise run engine:eval` evaluates scripted `studio_build` and `studio_selfcorrect` cases across 20 briefs. Each row builds two Lessons so the checks can verify reuse of the running example. Repair cases insert a rejected preset ID and score recovery within the same authoring loop. See the [golden set instructions](../../evals/README.md#course-studio-generation-briefs-m2a) for the live command and promotion requirements.
+`mise run engine:eval` evaluates scripted `studio_build` and `studio_selfcorrect` cases across 20 briefs. Each row builds two Lessons so the checks can verify reuse of the running example. Repair cases insert a rejected preset ID and score recovery within the same authoring loop.
+
+Once the workflow is on the default branch, dispatch the live Z.ai eval on the branch you want to evaluate. A positive limit runs a smaller diagnostic sample with the deterministic case checks.
+
+```sh
+gh workflow run studio-eval-live.yml --ref <branch> -f budget_usd=1.0 -f limit=0
+```
+
+Download the `studio-eval-live` artifact for the JSON and Markdown reports and three sample Lesson folders. Short runs with fewer than three available live Lessons fill the remaining slots from the stub provider. Each folder's `sample.json` records its source and whether authoring fell back to defaults. See the [golden set instructions](../../evals/README.md#course-studio-generation-briefs-m2a) for promotion requirements.
+
+## Compile a sample for screenshots
+
+Use an empty output directory. Omit `--report` to run the offline stub, or point it at a Studio eval report such as the artifact's `latest.json`.
+
+```sh
+mise run studio:sample -- --out evals/reports/sample
+mise run studio:sample -- --report evals/reports/latest.json --out evals/reports/report-sample
+mise exec -- python3 -m http.server 8000 --bind 127.0.0.1 --directory evals/reports/sample
+```
+
+Open `http://127.0.0.1:8000/` and follow a Slide link from the sample index. Serve each sample folder as its own root so its fonts load. To serve on a different port, pass the matching loopback URL via `--asset-origin`. The Lesson manifest is under `lessons/<lesson-id>/manifest.json`.

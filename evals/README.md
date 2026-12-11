@@ -365,7 +365,7 @@ Run the Studio-only live eval from the repository root with `ZAI_API_KEY` set.
 It calls Z.ai and may incur charges:
 
 ```bash
-CARGO_BUILD_JOBS=2 LLM_PROVIDER=zai LLM_MODEL=glm-5.3-flash LLM_REASONING_EFFORT=low mise exec -- cargo run --manifest-path engine/Cargo.toml -p engine-eval --bin duolify-eval -- --provider live --data evals/fixtures/studio-generation.jsonl --limit 0
+mise run engine:eval-studio-live -- --budget 1.0 --limit 0
 ```
 
 The local fixture run evaluates the cheap model. For live promotion, include

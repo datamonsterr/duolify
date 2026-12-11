@@ -20,6 +20,20 @@ description = "CI live eval: engine:eval-golden in ready mode (pinned local gold
 dir = "engine"
 run = "cargo run -p engine-eval --bin duolify-eval -- --mode ready --provider live --data ../evals/datasets/duolify-golden/golden.jsonl --dataset datamonsterr/duolify-golden --revision 00bf216924a8d605d7d23206cb63a7891d240ae5 --limit 0"
 
+["engine:eval-studio-live"]
+description = "Run the Studio fixtures live on Z.ai glm-5.3-flash. Requires ZAI_API_KEY."
+dir = "{{config_root}}"
+env = { LLM_PROVIDER = "zai", LLM_MODEL = "glm-5.3-flash", LLM_REASONING_EFFORT = "low", LLM_BASE_URL = "https://api.z.ai/api/paas/v4", CARGO_BUILD_JOBS = "2" }
+run = '''
+export EVAL_BUDGET_USD="${EVAL_BUDGET_USD:-1.0}"
+cargo run --manifest-path engine/Cargo.toml --locked -p engine-eval --bin duolify-eval -- --provider live --data evals/fixtures/studio-generation.jsonl --thresholds evals/fixtures/studio-generation.thresholds.toml --studio-summary
+'''
+
+["studio:sample"]
+description = "Compile one screenshot-ready Studio Lesson from a report or a local stub run"
+dir = "{{config_root}}"
+run = "cargo run --manifest-path engine/Cargo.toml --locked -q -p engine-eval --bin duolify-eval -- studio-sample"
+
 ["engine:gate"]
 description = "Verify promotion gate against an evaluation report"
 dir = "engine"

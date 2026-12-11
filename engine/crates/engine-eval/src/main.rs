@@ -5,13 +5,19 @@ use engine_eval::{
     generate_json_report, generate_markdown_report, is_pinned_commit, mode_from_args,
     sample_limit_from_args, select_cases,
 };
-use std::path::PathBuf;
+use std::{fs::OpenOptions, io::Write, path::PathBuf};
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.len() >= 2 && args[1] == "judge-calibrate" {
         return engine_eval::calibration::run(args.iter().any(|a| a == "--mock")).await;
+    }
+    if args
+        .get(1)
+        .is_some_and(|command| command == "studio-sample")
+    {
+        return engine_eval::studio_evidence::samples(&args[2..]).await;
     }
     if args.len() >= 2 && args[1] == "gate" {
         let report_path = args
@@ -130,6 +136,13 @@ async fn main() -> Result<()> {
     let budget = budget_from_args(&args, std::env::var("EVAL_BUDGET_USD").ok().as_deref())?;
     let concurrency =
         concurrency_from_args(&args, std::env::var("EVAL_CONCURRENCY").ok().as_deref())?;
+    let studio_summary = args.iter().any(|arg| arg == "--studio-summary");
+    if studio_summary
+        && provider == "live"
+        && !budget.is_some_and(|usd| usd.is_finite() && usd > 0.0)
+    {
+        bail!("live Studio eval requires a positive and finite USD budget");
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../evals");
     if custom_reports.is_none() {
         let default_reports = root.join("reports");
@@ -410,7 +423,7 @@ async fn main() -> Result<()> {
         }
     }
 
-    let thresholds: Thresholds = if let Some(path) = custom_thresholds {
+    let mut thresholds: Thresholds = if let Some(path) = custom_thresholds {
         let content = std::fs::read_to_string(&path)
             .with_context(|| format!("failed to read custom thresholds file at {path}"))?;
         toml::from_str(&content)?
@@ -418,6 +431,15 @@ async fn main() -> Result<()> {
         let content = std::fs::read_to_string(root.join("thresholds.toml"))?;
         toml::from_str(&content)?
     };
+    if is_custom_run
+        && limit.is_some_and(|n| n > 0 && n < total)
+        && cases
+            .iter()
+            .all(|case| matches!(case.task.as_str(), "studio_build" | "studio_selfcorrect"))
+    {
+        // A sampled Studio run still scores its cases, but cannot measure full-set gates.
+        thresholds.studio = None;
+    }
 
     let prompt_rev = std::env::var("PROMPT_REVISION").unwrap_or_else(|_| "git-head".to_string());
 
@@ -447,13 +469,30 @@ async fn main() -> Result<()> {
 
     let stamp = report.timestamp_millis;
     let json_bytes = generate_json_report(&report)?;
-    let md_text = generate_markdown_report(&report);
+    let mut md_text = generate_markdown_report(&report);
+    let summary = studio_summary
+        .then(|| engine_eval::studio_evidence::summary(&report))
+        .flatten();
+    if let Some(summary) = &summary {
+        md_text.push('\n');
+        md_text.push_str(summary);
+    }
 
     std::fs::write(reports_dir.join(format!("{stamp}.json")), &json_bytes)?;
     std::fs::write(reports_dir.join(format!("{stamp}.md")), &md_text)?;
     if custom_reports.is_none() {
         let _ = std::fs::write(reports_dir.join("latest.json"), &json_bytes);
         let _ = std::fs::write(reports_dir.join("latest.md"), &md_text);
+    }
+    if let Some(summary) = summary {
+        println!("{summary}");
+        if let Some(path) = std::env::var_os("GITHUB_STEP_SUMMARY") {
+            OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)?
+                .write_all(summary.as_bytes())?;
+        }
     }
 
     // A live run with its LLM key that evaluated no LLM case is no evidence: fail, never skip.

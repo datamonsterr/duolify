@@ -2,7 +2,7 @@ use std::{env, fs, path::Path, process::ExitCode};
 
 use anyhow::{Context, Result, bail, ensure};
 use engine_studio::{
-    CompiledCourse, DEFAULT_ASSET_ORIGIN, Registry, StudioCast, compile_with_cast_and_asset_origin,
+    DEFAULT_ASSET_ORIGIN, Registry, StudioCast, compile_with_cast_and_asset_origin,
 };
 
 const USAGE: &str = "Usage: duolify-studio compile <course.duo.json> --out <dir> [--asset-origin <url>] [--cast <pinned-cast.json>]";
@@ -78,41 +78,6 @@ fn run() -> Result<bool> {
             return Ok(false);
         }
     };
-    write_bundle(&bundle, Path::new(&output))?;
+    bundle.write_to(Path::new(&output))?;
     Ok(true)
-}
-
-fn write_bundle(bundle: &CompiledCourse, output: &Path) -> Result<()> {
-    let name = output.file_name().context("Output must name a directory")?;
-    let parent = output
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    fs::create_dir_all(parent)?;
-    if output.exists() {
-        ensure!(
-            output.symlink_metadata()?.file_type().is_dir()
-                && fs::read_dir(output)?.next().is_none(),
-            "Output directory must be empty: {}",
-            output.display()
-        );
-    }
-    let mut staging_name = std::ffi::OsString::from(".");
-    staging_name.push(name);
-    staging_name.push(format!(".studio-{}", std::process::id()));
-    let staging = parent.join(staging_name);
-    fs::create_dir(&staging)?;
-    let result = (|| -> Result<()> {
-        for (key, contents) in &bundle.files {
-            let path = staging.join(key);
-            fs::create_dir_all(path.parent().expect("bundle file parent"))?;
-            fs::write(&path, contents).with_context(|| format!("Write {}", path.display()))?;
-        }
-        fs::rename(&staging, output)
-            .with_context(|| format!("Publish bundle directory {}", output.display()))
-    })();
-    if result.is_err() {
-        let _ = fs::remove_dir_all(staging);
-    }
-    result
 }

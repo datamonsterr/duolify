@@ -74,7 +74,7 @@ pub async fn evaluate(
         let schemas = engine_studio::course_schema_validator().is_valid(&doc);
         let compiled = !report.manifest_key.is_empty()
             && built.compiled.files.contains_key(&report.manifest_key);
-        let fun = fun_checks(&built.document);
+        let fun = fun_checks(&built.document, !built.fallback_used);
         let cost_usd: f64 = built
             .usage
             .iter()
@@ -96,7 +96,11 @@ pub async fn evaluate(
             "document_valid":schemas && !issues.iter().any(|issue| issue.severity == Severity::Error),
             "compiled":compiled,
             "text_caps_and_no_exam":text_and_exam,
-            "fun":fun && !built.fallback_used,
+            "fun":fun.passed(),
+            "interaction_pacing":fun.interaction_pacing,
+            "dialogue":fun.dialogue,
+            "callback":fun.callback,
+            "cast_roles":fun.cast_roles,
             "recovered": built.self_corrections > 0 && !built.fallback_used,
             "tool_calls":built.tool_calls,
             "duration_ms":time,
@@ -138,7 +142,7 @@ pub async fn evaluate(
         "document_valid":both("document_valid"), "compiled":both("compiled"),
         "text_caps_and_no_exam":both("text_caps_and_no_exam"),
         "fun":both("fun"), "recovered":lessons[1]["recovered"],
-        "lessons":lessons,
+        "lessons":lessons, "document":previous,
     })
     .to_string();
     Ok(crate::live::Live {
@@ -148,38 +152,52 @@ pub async fn evaluate(
     })
 }
 
-fn fun_checks(document: &CourseDocument) -> bool {
-    document.lessons.iter().enumerate().all(|(index, lesson)| {
-        let mut gap = 0;
-        let pacing = lesson.scenes.iter().all(|scene| {
-            gap = if interactive(scene) { 0 } else { gap + 1 };
-            gap < 3
-        }) && lesson.scenes.iter().any(interactive);
-        let dialogue = lesson
-            .scenes
-            .iter()
-            .flat_map(|s| &s.elements)
-            .any(|element| matches!(element, Element::Dialogue { .. }));
-        let role = |s: &str| matches!(s, "host" | "sidekick" | "guest");
-        let cast = lesson.scenes.iter().all(|scene| {
-            scene.cast.iter().all(|s| role(s))
-                && scene.elements.iter().all(|element| match element {
-                    Element::Dialogue { bubbles, .. } => {
-                        bubbles.iter().all(|bubble| role(&bubble.speaker))
-                    }
-                    Element::Character { member, .. } => role(member),
-                    _ => true,
-                })
-        });
-        pacing
-            && dialogue
-            && cast
-            && (index == 0
-                || lesson
-                    .scenes
+struct FunChecks {
+    interaction_pacing: bool,
+    dialogue: bool,
+    callback: Option<bool>,
+    cast_roles: bool,
+}
+
+impl FunChecks {
+    fn passed(&self) -> bool {
+        self.interaction_pacing && self.dialogue && self.callback.unwrap_or(true) && self.cast_roles
+    }
+}
+
+fn fun_checks(document: &CourseDocument, authored: bool) -> FunChecks {
+    let scenes = &document.lessons.last().expect("built Lesson").scenes;
+    let mut gap = 0;
+    let pacing = scenes.iter().all(|scene| {
+        gap = if interactive(scene) { 0 } else { gap + 1 };
+        gap < 3
+    }) && scenes.iter().any(interactive);
+    let dialogue = scenes
+        .iter()
+        .flat_map(|scene| &scene.elements)
+        .any(|element| matches!(element, Element::Dialogue { .. }));
+    let role = |s: &str| matches!(s, "host" | "sidekick" | "guest");
+    let cast = scenes.iter().all(|scene| {
+        scene.cast.iter().all(|s| role(s))
+            && scene.elements.iter().all(|element| match element {
+                Element::Dialogue { bubbles, .. } => {
+                    bubbles.iter().all(|bubble| role(&bubble.speaker))
+                }
+                Element::Character { member, .. } => role(member),
+                _ => true,
+            })
+    });
+    FunChecks {
+        interaction_pacing: authored && pacing,
+        dialogue: authored && dialogue,
+        callback: (document.lessons.len() > 1).then(|| {
+            authored
+                && scenes
                     .iter()
-                    .any(|scene| callback(scene, document.running_joke.as_deref())))
-    })
+                    .any(|scene| callback(scene, document.running_joke.as_deref()))
+        }),
+        cast_roles: authored && cast,
+    }
 }
 
 struct Script(Mutex<VecDeque<Value>>);
