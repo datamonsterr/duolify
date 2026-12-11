@@ -394,6 +394,7 @@ pub async fn generate(router: &ProviderRouter, ctx: &Context, limits: &credits::
             system: None,
             temperature: Some(0.0),
             fixed_repair: false,
+            first_attempt_share: None,
         },
         |text| {
             let value: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;

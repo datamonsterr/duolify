@@ -51,6 +51,102 @@ fn preparation_reassigns_conflicting_blocks_and_preserves_html_ids_and_windows()
 }
 
 #[test]
+fn preparation_splits_duplicate_half_slots_into_document_order_quarters() {
+    for (half, first, second) in [
+        ("right", "right_top", "right_bottom"),
+        ("left", "left_top", "left_bottom"),
+    ] {
+        let mut s = slide(
+            &format!(
+                r#"<div id="root"><p data-slot="{half}">First</p><p data-slot="{half}">Second</p></div>"#
+            ),
+            json!([
+                region(half, "example", "First"),
+                region(half, "caption", "Second"),
+            ]),
+        );
+        assert!(slide_regions(&s).is_err());
+        assert!(prepare(&mut s));
+        assert_eq!(
+            slide_regions(&s)
+                .unwrap()
+                .iter()
+                .map(|r| r.slot.as_str())
+                .collect::<Vec<_>>(),
+            [first, second]
+        );
+        let html = s["html"].as_str().unwrap();
+        assert!(
+            html.find(first).unwrap() < html.find(second).unwrap(),
+            "{html}"
+        );
+        assert!(html.contains(&format!(r#"data-slot="{first}">First"#)));
+        assert!(html.contains(&format!(r#"data-slot="{second}">Second"#)));
+        assert!(!prepare(&mut s));
+    }
+}
+
+#[test]
+fn preparation_searches_free_slots_for_duplicate_body_and_quarter_regions() {
+    for (duplicate, expected_a, expected_b) in [
+        ("body", "left", "right"),
+        ("right_top", "right_top", "right_bottom"),
+    ] {
+        let mut s = slide(
+            &format!(
+                r#"<div id="root"><p data-slot="{duplicate}">First</p><p data-slot="{duplicate}">Second</p></div>"#
+            ),
+            json!([
+                region(duplicate, "example", "First"),
+                region(duplicate, "caption", "Second"),
+            ]),
+        );
+        assert!(prepare(&mut s), "{duplicate}");
+        let regions = slide_regions(&s).unwrap();
+        assert_eq!(regions[0].slot, expected_a, "{duplicate}");
+        assert_eq!(regions[1].slot, expected_b, "{duplicate}");
+        assert!(!prepare(&mut s));
+    }
+}
+
+#[test]
+fn duplicate_half_slot_repair_is_a_noop_when_quarters_are_occupied_or_blocks_ambiguous() {
+    let mut occupied = slide(
+        r#"<div id="root"><p data-slot="right">First</p><p data-slot="right">Second</p><p data-slot="right_top">Other</p></div>"#,
+        json!([
+            region("right", "example", "First"),
+            region("right", "caption", "Second"),
+            region("right_top", "diagram", "Other"),
+        ]),
+    );
+    let original = occupied.clone();
+    assert!(!prepare(&mut occupied));
+    assert_eq!(occupied, original);
+
+    let mut too_many = slide(
+        r#"<div id="root"><p data-slot="right">First</p><p data-slot="right">Second</p><p data-slot="right">Third</p></div>"#,
+        json!([
+            region("right", "example", "First"),
+            region("right", "caption", "Second"),
+        ]),
+    );
+    let original = too_many.clone();
+    assert!(!prepare(&mut too_many));
+    assert_eq!(too_many, original);
+
+    let mut nested = slide(
+        r#"<div id="root"><div data-slot="right"><p data-slot="right">First</p></div><p data-slot="right">Second</p></div>"#,
+        json!([
+            region("right", "example", "First"),
+            region("right", "caption", "Second"),
+        ]),
+    );
+    let original = nested.clone();
+    assert!(!prepare(&mut nested));
+    assert_eq!(nested, original);
+}
+
+#[test]
 fn preparation_unwraps_only_plain_description_formatting_and_clamps_window_end() {
     let mut s = slide(
         r#"<div id="root"><p data-slot="body">Water cycle</p></div>"#,

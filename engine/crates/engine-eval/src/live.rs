@@ -464,6 +464,9 @@ pub async fn evaluate(
                     format: Some(engine_core::structured::lesson_format()),
                     prepare: Some(engine_core::lessontest::prepare_lesson),
                     system,
+                    first_attempt_share: engine_core::eval::lesson_first_attempt_share(
+                        input["lesson_length"].as_str().unwrap_or_default(),
+                    ),
                     ..Default::default()
                 },
                 |text| {

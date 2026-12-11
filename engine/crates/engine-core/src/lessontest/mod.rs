@@ -700,10 +700,9 @@ pub(crate) fn decode_html_entities(s: &str, allow_angle_brackets: bool) -> Strin
             "nbsp" | "#160" | "#xa0" | "ensp" | "emsp" | "thinsp" => Some(" "),
             "gt" if allow_angle_brackets => Some(">"),
             "lt" if allow_angle_brackets
-                && after_semi
-                    .as_bytes()
-                    .first()
-                    .is_some_and(|b| b.is_ascii_whitespace() || b.is_ascii_digit()) =>
+                && after_semi.as_bytes().first().is_none_or(|b| {
+                    b.is_ascii_whitespace() || b.is_ascii_digit() || *b == b'='
+                }) =>
             {
                 Some("<")
             }
@@ -877,11 +876,11 @@ fn replace_fetch_in_segment(text: &str, out: &mut String) {
 /// in slide HTML text nodes only, preserving tags (including quoted `>`), comments, and content
 /// inside `<code>`, `<pre>`, `<script>`, and `<style>` elements (tracking nesting).
 fn rewrite_fetch_in_html(html: &str) -> String {
-    if !html
+    let has_fetch = html
         .as_bytes()
         .windows(5)
-        .any(|w| w.eq_ignore_ascii_case(b"fetch"))
-    {
+        .any(|w| w.eq_ignore_ascii_case(b"fetch"));
+    if !has_fetch && !html.contains('&') {
         return html.to_owned();
     }
     let bytes = html.as_bytes();
@@ -949,11 +948,11 @@ fn rewrite_fetch_in_html(html: &str) -> String {
             }
             j += 1;
         }
-        let segment = &html[i..j];
+        let decoded = decode_html_entities(&html[i..j], true);
         if skip_stack.is_empty() {
-            replace_fetch_in_segment(segment, &mut out);
+            replace_fetch_in_segment(&decoded, &mut out);
         } else {
-            out.push_str(segment);
+            out.push_str(&decoded);
         }
         i = j;
     }
@@ -1419,8 +1418,7 @@ pub fn prepare_lesson(text: &str) -> Option<String> {
         .and_then(serde_json::Value::as_array_mut);
     for slide in slides.into_iter().flatten() {
         if let Some(html) = slide.get("html").and_then(serde_json::Value::as_str) {
-            let decoded = decode_html_entities(html, true);
-            let rewritten = rewrite_fetch_in_html(&decoded);
+            let rewritten = rewrite_fetch_in_html(html);
             if rewritten != html {
                 slide["html"] = serde_json::Value::String(rewritten);
                 changed = true;

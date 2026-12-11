@@ -6,53 +6,33 @@ use std::{sync::Arc, time::Duration};
 #[test]
 fn long_lesson_reserves_two_thirds_of_the_same_deadline_for_its_first_attempt() {
     let envelope = Duration::from_secs(180);
-    let long_first = attempt_timeout_duration(
-        "lesson",
-        r#"{"lesson_length":"long"}"#,
-        envelope,
-        2,
-        0,
-        true,
-    );
+    let long_first = attempt_timeout_duration("lesson", envelope, 2, 0, true, Some((2, 3)));
     assert_eq!(long_first, Duration::from_secs(120));
     assert_eq!(
-        attempt_timeout_duration("lesson", "repair", envelope - long_first, 1, 1, true),
+        attempt_timeout_duration("lesson", envelope - long_first, 1, 1, true, Some((2, 3)),),
         Duration::from_secs(60)
     );
 
     assert_eq!(
-        attempt_timeout_duration(
-            "lesson",
-            r#"{"lesson_length":"medium"}"#,
-            envelope,
-            2,
-            0,
-            true,
-        ),
+        attempt_timeout_duration("lesson", envelope, 2, 0, true, None,),
         Duration::from_secs(90)
     );
     assert_eq!(
-        attempt_timeout_duration(
-            "preview",
-            r#"{"lesson_length":"long"}"#,
-            envelope,
-            2,
-            0,
-            true
-        ),
+        attempt_timeout_duration("preview", envelope, 2, 0, true, Some((2, 3))),
         Duration::from_secs(90)
     );
     assert_eq!(
-        attempt_timeout_duration(
-            "lesson",
-            r#"{"lesson_length":"long"}"#,
-            envelope,
-            2,
-            0,
-            false
-        ),
+        attempt_timeout_duration("lesson", envelope, 2, 0, false, Some((2, 3))),
         envelope
     );
+}
+
+#[test]
+fn only_normalized_long_lesson_length_creates_a_typed_timeout_share() {
+    assert_eq!(lesson_first_attempt_share("long"), Some((2, 3)));
+    for length in ["", "short", "medium", "unknown", "LONG"] {
+        assert_eq!(lesson_first_attempt_share(length), None, "{length:?}");
+    }
 }
 
 struct FailingProvider {

@@ -140,7 +140,7 @@ pub(crate) fn prepare(slide: &mut Value) -> bool {
             changed = true;
         }
     }
-    changed | reassign_overlapping_slots(cfg, slide)
+    changed | reassign_duplicate_slots(cfg, slide) | reassign_overlapping_slots(cfg, slide)
 }
 
 const CENTER_SLOTS: [&str; 7] = [
@@ -177,13 +177,7 @@ fn reassign_overlapping_slots(cfg: &Config, slide: &mut Value) -> bool {
     if best.1.is_empty() {
         return false;
     }
-    let renames: HashMap<&str, &str> = regions
-        .iter()
-        .zip(&best.1)
-        .filter(|(old, new)| old.slot != new.slot)
-        .map(|(old, new)| (old.slot.as_str(), new.slot.as_str()))
-        .collect();
-    let Some(html) = rename_slots(html, &renames) else {
+    let Some(html) = rename_region_slots(html, &regions, &best.1) else {
         return false;
     };
     let mut candidate = slide.clone();
@@ -193,6 +187,106 @@ fn reassign_overlapping_slots(cfg: &Config, slide: &mut Value) -> bool {
         .expect("validated regions")
         .iter_mut()
         .zip(best.1)
+    {
+        item["slot"] = json!(region.slot);
+    }
+    if slide_regions_with(cfg, &candidate).is_err() {
+        return false;
+    }
+    *slide = candidate;
+    true
+}
+
+/// Repair duplicate region slots only when each duplicated anchor represents exactly two
+/// separate top-level HTML blocks. Half slots split into their own side's quarters; duplicated
+/// body or quarter slots use the same bounded compatible-slot search as overlap repairs.
+fn reassign_duplicate_slots(cfg: &Config, slide: &mut Value) -> bool {
+    let Ok(mut regions) = read_regions_with(cfg, slide, false, true) else {
+        return false;
+    };
+    let mut counts = HashMap::<String, usize>::new();
+    for region in &regions {
+        *counts.entry(region.slot.clone()).or_default() += 1;
+    }
+    let duplicates: Vec<_> = counts.into_iter().filter(|(_, count)| *count > 1).collect();
+    if duplicates.is_empty() || duplicates.iter().any(|(_, count)| *count != 2) {
+        return false;
+    }
+
+    let html = slide["html"].as_str().unwrap_or_default();
+    let lower = html.to_ascii_lowercase();
+    // Authored selectors and inert trees may depend on the original slot names.
+    if lower.contains("[data-slot") || lower.contains("<template") {
+        return false;
+    }
+    let found = elements(html);
+    for (slot, _) in &duplicates {
+        if !found.get(slot).is_some_and(|element| {
+            element.count == 2 && element.in_root && element.inside.is_none()
+        }) {
+            return false;
+        }
+    }
+
+    let original = regions.clone();
+    let mut fixed_halves = Vec::new();
+    for (slot, _) in &duplicates {
+        let quarters = match slot.as_str() {
+            "left" => ["left_top", "left_bottom"],
+            "right" => ["right_top", "right_bottom"],
+            _ => continue,
+        };
+        let indices: Vec<_> = regions
+            .iter()
+            .enumerate()
+            .filter_map(|(index, region)| (region.slot == *slot).then_some(index))
+            .collect();
+        if indices.len() != 2
+            || regions.iter().enumerate().any(|(index, region)| {
+                !indices.contains(&index) && quarters.contains(&region.slot.as_str())
+            })
+        {
+            return false;
+        }
+        for (index, quarter) in indices.iter().zip(quarters) {
+            regions[*index].slot = quarter.to_owned();
+            regions[*index].id = quarter.to_owned();
+            regions[*index].bbox = cfg.slots[quarter];
+        }
+        fixed_halves.push((indices, quarters));
+    }
+
+    // Body and quarter duplicates have no fixed pair. Search for a compatible, unused layout.
+    if duplicates
+        .iter()
+        .any(|(slot, _)| !matches!(slot.as_str(), "left" | "right"))
+    {
+        let mut best = (u32::MAX, Vec::new());
+        assign_slots(cfg, &regions, &mut Vec::new(), 0, &mut best);
+        if best.1.is_empty() {
+            return false;
+        }
+        regions = best.1;
+        if fixed_halves.iter().any(|(indices, slots)| {
+            indices
+                .iter()
+                .zip(slots)
+                .any(|(index, slot)| regions[*index].slot != *slot)
+        }) {
+            return false;
+        }
+    }
+
+    let Some(html) = rename_region_slots(html, &original, &regions) else {
+        return false;
+    };
+    let mut candidate = slide.clone();
+    candidate["html"] = json!(html);
+    for (item, region) in candidate["regions"]
+        .as_array_mut()
+        .expect("read_regions checked the array")
+        .iter_mut()
+        .zip(&regions)
     {
         item["slot"] = json!(region.slot);
     }
@@ -251,8 +345,19 @@ fn assign_slots(
     }
 }
 
-/// Rewrite only the data-slot attribute values, leaving element ids and timeline anchors intact.
-fn rename_slots(html: &str, renames: &HashMap<&str, &str>) -> Option<String> {
+/// Rewrite data-slot values in region/document order, leaving element ids and timeline anchors
+/// intact. A slot may occur twice in the source only when the candidate explicitly splits it.
+fn rename_region_slots(html: &str, before: &[Region], after: &[Region]) -> Option<String> {
+    if before.len() != after.len() {
+        return None;
+    }
+    let mut targets = HashMap::<String, Vec<String>>::new();
+    for (old, new) in before.iter().zip(after) {
+        targets
+            .entry(old.slot.clone())
+            .or_default()
+            .push(new.slot.clone());
+    }
     static RE: OnceLock<[Regex; 2]> = OnceLock::new();
     let [tag, attr] = RE.get_or_init(|| {
         [
@@ -261,7 +366,7 @@ fn rename_slots(html: &str, renames: &HashMap<&str, &str>) -> Option<String> {
         ]
     });
     let mut edits = Vec::new();
-    let mut renamed = HashSet::new();
+    let mut seen = HashMap::<String, usize>::new();
     for tag in tag.captures_iter(html) {
         let attrs = tag.get(3).expect("tag attributes");
         for attr in attr.captures_iter(attrs.as_str()) {
@@ -272,38 +377,28 @@ fn rename_slots(html: &str, renames: &HashMap<&str, &str>) -> Option<String> {
                 .get(2)
                 .or_else(|| attr.get(3))
                 .or_else(|| attr.get(4))?;
-            if let Some(&new) = renames.get(value.as_str()) {
-                if !renamed.insert(value.as_str()) {
-                    return None;
+            if let Some(names) = targets.get(value.as_str()) {
+                let index = seen.entry(value.as_str().to_owned()).or_default();
+                let new = names.get(*index)?;
+                *index += 1;
+                if value.as_str() != new {
+                    edits.push((
+                        attrs.start() + value.start()..attrs.start() + value.end(),
+                        new.clone(),
+                    ));
                 }
-                edits.push((
-                    attrs.start() + value.start()..attrs.start() + value.end(),
-                    new,
-                ));
             }
         }
     }
-    if renamed.len() != renames.len() {
+    if targets
+        .iter()
+        .any(|(slot, names)| seen.get(slot).copied() != Some(names.len()))
+    {
         return None;
     }
     let mut rewritten = html.to_owned();
     for (range, name) in edits.into_iter().rev() {
-        rewritten.replace_range(range, name);
-    }
-    // Confirm that every renamed value is an actual DOM attribute, not a tag-shaped string.
-    let dom = scraper::Html::parse_fragment(&rewritten);
-    for &name in renames.values() {
-        if dom
-            .tree
-            .root()
-            .descendants()
-            .filter_map(scraper::ElementRef::wrap)
-            .filter(|element| element.attr("data-slot") == Some(name))
-            .count()
-            != 1
-        {
-            return None;
-        }
+        rewritten.replace_range(range, &name);
     }
     Some(rewritten)
 }
@@ -415,10 +510,19 @@ pub fn slide_regions(slide: &Value) -> Result<Vec<Region>, String> {
 }
 
 pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, String> {
-    read_regions(cfg, slide, true)
+    read_regions_with(cfg, slide, true, false)
 }
 
 fn read_regions(cfg: &Config, slide: &Value, check_overlap: bool) -> Result<Vec<Region>, String> {
+    read_regions_with(cfg, slide, check_overlap, false)
+}
+
+fn read_regions_with(
+    cfg: &Config,
+    slide: &Value,
+    check_overlap: bool,
+    allow_duplicate_slots: bool,
+) -> Result<Vec<Region>, String> {
     let empty = Vec::new();
     let items = match &slide["regions"] {
         Value::Null => &empty,
@@ -457,7 +561,7 @@ fn read_regions(cfg: &Config, slide: &Value, check_overlap: bool) -> Result<Vec<
             ));
             continue;
         };
-        if !seen.insert(slot) {
+        if !seen.insert(slot) && !allow_duplicate_slots {
             errors.push(format!(
                     "slot {slot} is used by more than one region; give each separate block its own unused slot in both regions and data-slot, and keep one regions entry per block"
             ));
@@ -506,7 +610,7 @@ fn read_regions(cfg: &Config, slide: &Value, check_overlap: bool) -> Result<Vec<
         };
         let problem = match found.get(id) {
             None => Some("no element in the html has it".to_owned()),
-            Some(e) if e.count > 1 => Some(
+            Some(e) if e.count > 1 && !allow_duplicate_slots => Some(
                 "more than one element has it (put data-slot on the outer element only and give sibling blocks separate slots)".to_owned(),
             ),
             Some(e) if !e.in_root => Some("its element is outside the root element".to_owned()),

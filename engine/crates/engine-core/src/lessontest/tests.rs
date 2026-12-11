@@ -1085,6 +1085,63 @@ fn prepare_lesson_rewrites_fetch_forms_in_slide_text_only() {
 }
 
 #[test]
+fn prepare_lesson_decodes_unambiguous_lt_and_gt_only_in_text_nodes() {
+    use serde_json::json;
+
+    let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot":"top","role":"title","description":"Comparisons","start_ms":0,"end_ms":0}
+    ])))
+    .unwrap();
+    lesson["slides"][0]["html"] = json!(concat!(
+        r#"<div id="root"><h1 data-slot="top">Comparisons</h1>"#,
+        r#"<p>a &lt; b; c &lt;= d; e &lt;3; f &lt; and g &gt; h</p>"#,
+        r#"</div>"#,
+    ));
+
+    let raw = lesson.to_string();
+    assert!(check_generated(&raw, &[], "").is_err());
+    let prepared = prepare_lesson(&raw).expect("safe comparison entities should decode");
+    let fixed: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    assert_eq!(
+        fixed["slides"][0]["html"],
+        r#"<div id="root"><h1 data-slot="top">Comparisons</h1><p>a < b; c <= d; e <3; f < and g > h</p></div>"#
+    );
+    check_generated(&prepared, &[], "").unwrap();
+    assert!(prepare_lesson(&prepared).is_none());
+}
+
+#[test]
+fn prepare_lesson_leaves_ambiguous_and_non_text_entities_for_the_repair_turn() {
+    use serde_json::json;
+
+    let lesson_with_html = |html: &str| {
+        let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+            {"slot":"top","role":"title","description":"Caching","start_ms":0,"end_ms":0}
+        ])))
+        .unwrap();
+        lesson["slides"][0]["html"] = json!(html);
+        lesson
+    };
+
+    let ambiguous = lesson_with_html(
+        r#"<div id="root"><h1 data-slot="top">Caching</h1><p>Do not decode &lt;script</p></div>"#,
+    )
+    .to_string();
+    assert!(prepare_lesson(&ambiguous).is_none());
+    assert!(check_generated(&ambiguous, &[], "").is_err());
+
+    let non_text = lesson_with_html(concat!(
+        r#"<div id="root"><h1 data-slot="top" data-note="&lt;tag &gt;">Caching</h1>"#,
+        r#"<!-- &gt; -->"#,
+        r#"<script>const value = "&gt;";</script>"#,
+        r#"<style>.x::after { content: "&gt;"; }</style></div>"#,
+    ))
+    .to_string();
+    assert!(prepare_lesson(&non_text).is_none());
+    assert!(check_generated(&non_text, &[], "").is_err());
+}
+
+#[test]
 fn prepare_lesson_leaves_fetch_in_tags_comments_and_code_pre_script_style_untouched() {
     use serde_json::json;
 
