@@ -1,3 +1,4 @@
+import type { coursePreviewEn } from "../../courses/previewMessages";
 import type { lessonTestEn } from "../../lessontest/messages";
 import { guidedEn } from "../../guided-chat/messages";
 import { onboardingEn } from "../../onboarding/messages";
@@ -210,44 +211,6 @@ export const en = {
   "outline.create_balance_after":
     " → {balance}. Unused credits return after the job.",
   "outline.create_default_failure": "Your edits are saved.",
-  "preview.quote_unavailable":
-    "Quote unavailable. Your brief is kept; connect and retry.",
-  "preview.preparing": "Preparing preview… Your brief is kept.",
-  "preview.invalid": "Invalid preview. Your brief is kept.",
-  "preview.unavailable":
-    "Preview unavailable. Your brief is kept; retry with a fresh quote.",
-  "preview.ready": "Ready to preview?",
-  "preview.quote_terms": "Up to {count} credits · Original terms {version}",
-  "preview.eligible_balance": {
-    one: "Balance for this preview {before} → {count} credit",
-    other: "Balance for this preview {before} → {count} credits",
-  },
-  "preview.purchased_required":
-    "Purchased credits required. Daily free credits cannot pay for previews.",
-  "preview.brief_saved":
-    "Your brief stays saved. Preview won't make a course or join you.",
-  "preview.expires": "Expires {date}",
-  "preview.expired": "Quote expired. Review a fresh quote before continuing.",
-  "preview.confirm": "Confirm & preview · {count}",
-  "preview.renew": "Renew preview quote",
-  "preview.review_cost": "Review preview cost",
-  "preview.credits": "Get credits — your brief is kept",
-  "preview.back_brief": "Back to brief",
-  "preview.personalized": "Personalized preview",
-  "preview.sample_badge": "Sample · No course has been created",
-  "preview.course_title": "Course preview",
-  "preview.sample_description":
-    "These examples show the approach. Lesson content is prepared one lesson at a time.",
-  "preview.sample_frame": "Preview sample {index}",
-  "preview.sample_progress": "Sample {index} of {count} ·",
-  "preview.sample_playback":
-    "Starts paused. If playback fails, you can still read the text above.",
-  "preview.sample_play": "Play sample",
-  "preview.sample_pause": "Pause sample",
-  "preview.sample_previous": "Previous sample",
-  "preview.sample_next": "Next sample",
-  "preview.regenerate_cost": "Regenerate preview — review fresh cost",
-  "preview.discard": "Discard preview",
   "player.more_controls": "More controls",
   "lesson.estimate": {
     one: "About {count} credit per Lesson",
@@ -798,6 +761,7 @@ export const en = {
   "outline.clarify.error":
     "Couldn't save your answer. Your outline is kept; try again.",
   ...({} as typeof lessonTestEn),
+  ...({} as typeof coursePreviewEn),
 } satisfies Record<string, Message>;
 export type MessageId = keyof typeof en;
 // The Arabic catalogue is its own chunk: English readers never download it.

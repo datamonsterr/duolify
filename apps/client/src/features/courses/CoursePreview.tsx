@@ -20,6 +20,7 @@ import type { Outline } from "../design/chat/OutlineEditor";
 import { AppLink } from "../../lib/navigation";
 import { SandboxFrame } from "../lesson-player/SandboxFrame";
 import { trackQuoteShown } from "../../lib/analytics";
+import "./previewMessages";
 
 type PreviewQuote = Pick<
   ActionQuote,
