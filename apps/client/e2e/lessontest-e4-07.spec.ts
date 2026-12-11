@@ -232,8 +232,10 @@ for (const mobile of [false, true]) {
     await expect(
       page.getByText("What makes the Sun rise in the east?"),
     ).toBeVisible();
-    await expect(page.getByText("Resolved 0 of 1")).toBeVisible();
-    await expect(page.getByText("Retry queue 0")).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "Test progress" }),
+    ).toHaveAttribute("aria-valuenow", "0");
+    await expect(page.getByText("You'll see this idea again")).toHaveCount(0);
 
     // Check button initially disabled with helper text
     const checkBtn = page.getByRole("button", { name: /Check/i });
@@ -242,6 +244,8 @@ for (const mobile of [false, true]) {
     // Answer Q1 incorrectly
     if (!mobile) {
       await page.keyboard.press("1");
+      // Enter submits the rendered selection; wait for it so the keypress cannot outrun React.
+      await expect(page.getByRole("radio").nth(0)).toBeChecked();
       await page.keyboard.press("Enter");
     } else {
       await page.getByLabel("The Sun orbits Earth daily.").check();
@@ -250,7 +254,7 @@ for (const mobile of [false, true]) {
 
     // Verify correction sheet
     await expect(page.getByText(/Not quite — here's why/i)).toBeVisible();
-    await expect(page.getByText("Retry queue 1")).toBeVisible();
+    await expect(page.getByText("You'll see this idea again")).toBeVisible();
     await page.getByRole("button", { name: /Continue/i }).click();
 
     // 2. Variant 1 served from pool
@@ -305,6 +309,8 @@ for (const mobile of [false, true]) {
     // Choices are reordered: choice 1 is now "Your side of Earth is turning toward the Sun."
     if (!mobile) {
       await page.keyboard.press("1");
+      // Enter submits the rendered selection; wait for it so the keypress cannot outrun React.
+      await expect(page.getByRole("radio").nth(0)).toBeChecked();
       await page.keyboard.press("Enter");
     } else {
       await page
@@ -318,7 +324,7 @@ for (const mobile of [false, true]) {
     await page.getByRole("button", { name: /Continue/i }).click();
 
     // 6. Test passes: all topics resolved
-    await expect(page.getByText(/Lesson complete!/i)).toBeVisible();
+    await expect(page.getByText(/One idea clearer/i)).toBeVisible();
     expect(answerAttempts).toBe(4);
   });
 }

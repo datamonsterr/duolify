@@ -7,6 +7,7 @@ import { quoteAPI } from "../pricing/quotes";
 import { trackCourseRecovery, trackQuoteShown } from "../../lib/analytics";
 import type { ConfirmedOutline } from "./outline";
 import { AppLink, navigateTo } from "../../lib/navigation";
+import { useUiPreferences } from "../design/localization/Preferences";
 
 type Terms = {
   id: string;
@@ -95,6 +96,7 @@ export function CourseCreate({
   service?: CreationService;
   onEnrolled?: (id: string) => void;
 }) {
+  const { t, number, preferences } = useUiPreferences();
   const key = `course-creation:${session.current()?.id ?? "anonymous"}:${snapshot.draft_id}:${snapshot.revision}`;
   const [terms, setTerms] = useState<Terms>();
   const [balance, setBalance] = useState<number>();
@@ -134,12 +136,10 @@ export function CourseCreate({
     const controller = new AbortController();
     void service.watch(job.id, setJob, controller.signal).catch(() => {
       if (!controller.signal.aborted)
-        setError(
-          "Connection lost. Your edits are kept. Resume status to reconnect to this job.",
-        );
+        setError(t("outline.create_connection_lost"));
     });
     return () => controller.abort();
-  }, [job, service]);
+  }, [job, service, t]);
   useEffect(() => {
     if (job?.state === "enrolled" && job.course_id) {
       sessionStorage.removeItem(key);
@@ -162,7 +162,7 @@ export function CourseCreate({
           : (w.check_in ?? 0) + w.purchased + w.subscription,
       );
     } catch {
-      setError("Cost unavailable. Your edits are kept; connect and retry.");
+      setError(t("outline.create_cost_unavailable"));
     } finally {
       setBusy(false);
     }
@@ -188,9 +188,7 @@ export function CourseCreate({
       setRecovery(`job:${next.id}`);
       setJob(next);
     } catch {
-      setError(
-        "Creation unavailable. Your edits are kept. Resume status before trying again.",
-      );
+      setError(t("outline.create_unavailable"));
     } finally {
       setBusy(false);
     }
@@ -207,9 +205,7 @@ export function CourseCreate({
       setRecovery(`job:${next.id}`);
       setJob(next);
     } catch {
-      setError(
-        "Status unavailable. Your edits are kept; connect and resume status.",
-      );
+      setError(t("outline.create_status_unavailable"));
     } finally {
       setBusy(false);
     }
@@ -223,68 +219,79 @@ export function CourseCreate({
     setError("");
   }
   return (
-    <section className="course-create" aria-label="Create course outline">
-      <h2>Create your course outline</h2>
-      <p role="status">
-        Outline confirmed. No course has been created. Creation needs a separate
-        review and confirmation.
-      </p>
+    <section className="course-create" aria-label={t("outline.create_title")}>
+      <h2>{t("outline.create_title")}</h2>
+      <p role="status">{t("outline.create_confirmed")}</p>
       <p>
-        Confirmed revision {snapshot.revision} · {snapshot.outline.length} units
+        {t("outline.create_revision_confirmed", {
+          revision: snapshot.revision,
+          count: snapshot.outline.length,
+        })}
       </p>
-      <p>
-        This creates the outline and enrolls you. Lessons are prepared
-        separately as you reach them.
-      </p>
+      <p>{t("outline.create_lesson_note")}</p>
       {error && <p role="alert">{error}</p>}
-      {busy && (
-        <p role="status">Preparing your outline… Your edits are kept.</p>
-      )}
+      {busy && <p role="status">{t("outline.create_preparing")}</p>}
       {job && job.state !== "failed" && (
         <p role="status">
           {job.state === "enrolled"
-            ? "Course ready. Opening your path…"
+            ? t("outline.create_ready")
             : job.state === "validated"
-              ? "Saving your outline…"
-              : "Preparing your outline…"}
+              ? t("outline.create_saving")
+              : t("outline.create_preparing")}
         </p>
       )}
       {job?.state === "failed" && (
         <div role="alert" className="course-create-failure-banner">
-          <h3>Couldn&apos;t create it</h3>
+          <h3>{t("outline.create_failed")}</h3>
           <p>
-            Your {terms?.content_ceiling ?? 55} reserved credits were released.
-            Your edits are saved.
+            {t("outline.create_released", {
+              count: number(terms?.content_ceiling ?? 55),
+            })}
           </p>
-          <Button onClick={handleTryAgain}>Try again</Button>
+          <Button onClick={handleTryAgain}>{t("outline.create_retry")}</Button>
         </div>
       )}
       {terms && !job && (
         <div aria-live="polite">
-          <h3>Reserve up to {terms.content_ceiling} credits</h3>
+          <h3>
+            {t("outline.create_reserve", {
+              count: number(terms.content_ceiling),
+            })}
+          </h3>
           <p>
-            Content up to {terms.content_ceiling} · Audio{" "}
-            {terms.audio_ceiling ?? 0} credits. Narration is included in later
-            lesson estimates.
+            {t("outline.create_content", {
+              count: number(terms.content_ceiling),
+              audio: number(terms.audio_ceiling ?? 0),
+            })}
           </p>
           <p>
-            Check-in Credits → purchased/subscription {terms.content_ceiling};
-            held only after Create. Original terms {terms.pricing_version}.
+            {t("outline.create_terms", {
+              count: number(terms.content_ceiling),
+              version: terms.pricing_version,
+            })}
           </p>
           <p>
-            Eligible balance {balance ?? "unavailable"}
+            {t("outline.create_balance", {
+              balance:
+                balance === undefined
+                  ? t("outline.create_balance_unavailable")
+                  : number(balance),
+            })}
             {balance !== undefined &&
-              ` → ${Math.max(0, balance - terms.content_ceiling)}`}
-            . Unused reserved credits return after settlement.
+              t("outline.create_balance_after", {
+                balance: number(Math.max(0, balance - terms.content_ceiling)),
+              })}
           </p>
-          <p>Expires {new Date(terms.expires_at).toLocaleString()}</p>
-          {expired && (
-            <p role="alert">Quote expired. Review a fresh creation cost.</p>
-          )}
+          <p>
+            {t("outline.create_expires", {
+              date: new Date(terms.expires_at).toLocaleString(
+                preferences.locale,
+              ),
+            })}
+          </p>
+          {expired && <p role="alert">{t("outline.create_expired")}</p>}
           {balance !== undefined && balance < terms.content_ceiling && (
-            <p role="alert">
-              Not enough eligible credits. Your edits are kept.
-            </p>
+            <p role="alert">{t("outline.create_insufficient")}</p>
           )}
           <Button
             disabled={
@@ -296,29 +303,31 @@ export function CourseCreate({
             }
             onClick={() => void create()}
           >
-            Create outline · up to {terms.content_ceiling} credits
+            {t("outline.create_confirm_button", {
+              count: terms.content_ceiling,
+            })}
           </Button>
         </div>
       )}
       {!recovery && !job && (
         <Button disabled={busy} onClick={() => void review()}>
-          Review creation cost
+          {t("outline.create_review")}
         </Button>
       )}
       {recovery && job?.state !== "failed" && (
         <Button disabled={busy} onClick={() => void resume()}>
-          Resume status
+          {t("outline.create_resume")}
         </Button>
       )}
       {(error || terms) && (
-        <AppLink href="/credits">Get credits — your edits are kept</AppLink>
+        <AppLink href="/credits">{t("outline.create_credits")}</AppLink>
       )}
       <Button
         variant="quiet"
         disabled={busy || (!!job && job.state !== "failed")}
         onClick={onBack}
       >
-        Back to outline
+        {t("outline.create_back")}
       </Button>
     </section>
   );

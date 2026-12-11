@@ -51,6 +51,10 @@ func (e *previewEngine) PreviewCourse(ctx context.Context, r *enginev1.PreviewCo
 		}
 	}
 	response := &enginev1.PreviewCourseResponse{SampleOutline: &enginev1.CourseOutline{Title: "Sample", Units: []*enginev1.Unit{{Title: "Unit", Lessons: []*enginev1.LessonRef{{Title: "Lesson", Goal: "Learn"}}}}}, ExampleSlides: []*enginev1.Slide{{SlideId: "sample", Html: `<div id="root">Example</div>`, Narration: "Example", DurationMs: 1000}}, Attempts: []*enginev1.Usage{{Provider: r.Limits.Provider, Model: r.Limits.Model, Attempt: 1, Component: "content", Delivered: true, InputTokens: 100, OutputTokens: 20}}}
+	// LQ-4: a vague brief gets questions; the brief of "Astronomy"-style topics gets none.
+	if r.Topic == "New topic" || r.Topic == "concurrent" || r.Topic == "private-topic" {
+		response.ClarifyingQuestions = []*enginev1.ClarifyingQuestion{{QuestionId: "prior", Text: "How private is your Moon question?", Options: []string{"Very", "Not"}}}
+	}
 	if r.Topic == "malformed" {
 		response.SampleOutline.Title = ""
 	}
@@ -221,8 +225,12 @@ func TestQuotedPreviewIntegration(t *testing.T) {
 		t.Fatalf("stale %d calls %d", code, fixture.calls)
 	}
 	q = quote(second)
-	if code := preview(second, q); code != 200 {
+	code, body := call("POST", "/v1/courses/preview", map[string]string{"brief_revision": second}, token, q)
+	if code != 200 {
 		t.Fatalf("preview %d", code)
+	}
+	if asked, _ := body["clarifying_questions"].([]any); len(asked) != 1 || asked[0].(map[string]any)["question_id"] != "prior" || len(asked[0].(map[string]any)["options"].([]any)) != 2 {
+		t.Fatalf("preview lost clarifying questions %v", body)
 	}
 	var jobDeadline time.Time
 	if err = db.Pool.QueryRow(ctx, "SELECT deadline_at FROM credit_jobs WHERE quote_id::text=$1", q).Scan(&jobDeadline); err != nil {
@@ -302,12 +310,16 @@ func TestQuotedPreviewIntegration(t *testing.T) {
 		name, _ := event["event"].(string)
 		counts[name]++
 		raw, _ := json.Marshal(event)
-		if strings.Contains(string(raw), "private-topic") || strings.Contains(string(raw), "History") || strings.Contains(string(raw), "Moon") {
+		if strings.Contains(string(raw), "private-topic") || strings.Contains(string(raw), "History") || strings.Contains(string(raw), "Moon") || strings.Contains(string(raw), "How private") {
 			t.Fatalf("private event %s", raw)
 		}
 		if event["distinct_id"] != owner {
 			t.Fatalf("wrong learner %v", event)
 		}
+	}
+	// The client emits outline_clarify_shown when it displays the questions; the API never does.
+	if counts["outline_clarify_shown"] != 0 {
+		t.Fatalf("outline_clarify_shown %v", counts)
 	}
 	if counts["course_preview_requested"] != 5 || counts["course_preview_viewed"] != 2 || counts["course_generation_failed"] != 3 || counts["$ai_generation"] != 5 {
 		t.Fatalf("course event delivery/optout %v", counts)

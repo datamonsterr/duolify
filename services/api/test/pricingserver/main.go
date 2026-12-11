@@ -32,6 +32,7 @@ import (
 	"github.com/datamonsterr/duolify/services/api/internal/credits"
 	"github.com/datamonsterr/duolify/services/api/internal/credits/creditstest"
 	"github.com/datamonsterr/duolify/services/api/internal/httpapi"
+	"github.com/datamonsterr/duolify/services/api/internal/interactions"
 	"github.com/datamonsterr/duolify/services/api/internal/lessontest"
 	"github.com/datamonsterr/duolify/services/api/internal/narration"
 	"github.com/datamonsterr/duolify/services/api/internal/narration/narrationtest"
@@ -197,7 +198,7 @@ func run() (result error) {
 		}()
 	}
 	lateNarration := &lateNarrationRecovery{}
-	lessonPlayer := player.New(player.Options{Pool: db.Pool, Objects: objects, AssetOrigin: playerfixture.AssetOrigin, Credits: paidCredits, Narration: lateNarration, CastSafety: characters.PoolSafetyProjection(db.Pool)})
+	lessonPlayer := player.New(player.Options{Pool: db.Pool, Objects: objects, AssetOrigin: playerfixture.AssetOrigin, Credits: paidCredits, Narration: lateNarration, CastSafety: characters.PoolSafetyProjection(db.Pool), InteractionCards: true})
 	mux := http.NewServeMux()
 	registerSteeringFixture(mux, auth, db.Pool, objects)
 	registerBuilderFundingFixture(mux, auth, db.Pool)
@@ -265,6 +266,17 @@ func run() (result error) {
 		w.WriteHeader(201)
 		_ = json.NewEncoder(w).Encode(map[string]string{"lesson_id": id, "course_id": courseID})
 	})))
+	mux.Handle("POST /test/interactions/fixture", auth.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lesson, course, err := playerfixture.SeedInteractions(r.Context(), db.Pool, objects, accounts.LearnerID(r.Context()))
+		if err != nil {
+			http.Error(w, "seed unavailable: "+err.Error(), http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(201)
+		_ = json.NewEncoder(w).Encode(map[string]string{"lesson_id": lesson, "course_id": course})
+	})))
+	mux.Handle("POST /v1/courses/{id}/lessons/{lessonId}/interactions/{kind}/grade", auth.Protect(interactions.New(interactions.Options{Pool: db.Pool, Grader: fixtureGrader{}, Enabled: true})))
 	mux.Handle("POST /test/subscription/fund", auth.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		owner := accounts.LearnerID(r.Context())
 		plan := catalogue.Config().Plans[0]
@@ -507,6 +519,7 @@ func run() (result error) {
 		LessonTestTracerEnabled: tracerEnabled,
 		RetentionReviewEnabled:  os.Getenv("RETENTION_REVIEW_ENABLED") == "true",
 		ConfidenceTapEnabled:    os.Getenv("CONFIDENCE_TAP_ENABLED") == "true",
+		InteractionCardsEnabled: true,
 		LessonTest:              lessonHandler,
 		Review:                  reviewHandler,
 		Characters:              charHandler,
@@ -1180,4 +1193,24 @@ func saltedManifest(objects *fixtureObjects, salt string) (player.ObjectManifest
 		}
 	}
 	return manifest, nil
+}
+
+// fixtureGrader stands in for the Engine: an idea is present when the answer names its id, and an
+// answer containing "grader-down" fails like an unavailable Engine so the self-check list shows.
+type fixtureGrader struct{}
+
+func (fixtureGrader) GradeFreeText(_ context.Context, r *enginev1.GradeFreeTextRequest) (*enginev1.GradeFreeTextResponse, error) {
+	answer := strings.ToLower(r.GetAnswer())
+	if strings.Contains(answer, "grader-down") {
+		return nil, errors.New("fixture grader down")
+	}
+	res := &enginev1.GradeFreeTextResponse{}
+	for _, idea := range r.GetKeyIdeas() {
+		status := enginev1.IdeaStatus_IDEA_STATUS_ABSENT
+		if strings.Contains(answer, idea.GetId()) {
+			status = enginev1.IdeaStatus_IDEA_STATUS_PRESENT
+		}
+		res.Ideas = append(res.Ideas, &enginev1.IdeaGrade{Id: idea.GetId(), Status: status})
+	}
+	return res, nil
 }

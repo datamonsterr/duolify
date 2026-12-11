@@ -13,6 +13,7 @@ import (
 	enginev1 "github.com/datamonsterr/duolify/services/api/gen/duolify/engine/v1"
 	"github.com/datamonsterr/duolify/services/api/internal/characters"
 	"github.com/datamonsterr/duolify/services/api/internal/lessoncontent"
+	"github.com/datamonsterr/duolify/services/api/internal/player"
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -452,9 +453,18 @@ func (s *Service) installBuildLesson(ctx context.Context, b builderBuild, row bu
 			return errors.New("stored lesson unreadable")
 		}
 	}
-	in := lessoncontent.InstallInput{Owner: b.Owner, CourseID: b.CourseID, StubID: row.StubID, Title: step.Title, Lesson: lesson, Cast: cast}
+	in := lessoncontent.InstallInput{Owner: b.Owner, CourseID: b.CourseID, StubID: row.StubID, Title: step.Title, Lesson: lesson, Cast: cast, Manifest: map[string]any{}}
 	if cast != nil {
-		in.Manifest = map[string]any{"cast_key": characters.BuilderPreviewCastKey}
+		in.Manifest["cast_key"] = characters.BuilderPreviewCastKey
+	}
+	// KR-2 interaction cards travel with the Lesson as in the learner-gated flow: the player wires
+	// them in when it materializes the manifest and the grade endpoint reads them from here.
+	deck := make([]player.GeneratedSlide, 0, len(lesson.Slides))
+	for _, slide := range lesson.Slides {
+		deck = append(deck, player.GeneratedSlide{ID: slide.SlideId, DurationMS: int(slide.DurationMs)})
+	}
+	if cards := player.UsableInteractions(deck, player.InteractionsFromEngine(lesson.Interactions)); len(cards) > 0 {
+		in.Manifest["interactions"] = cards
 	}
 	if err = lessoncontent.InstallLessonContentTx(ctx, tx, in); err != nil {
 		return err

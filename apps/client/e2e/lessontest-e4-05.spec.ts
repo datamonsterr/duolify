@@ -150,9 +150,14 @@ for (const mobile of [false, true]) {
 
     // Keyboard selection test (press '1' then Enter)
     if (!mobile) {
-      await page.keyboard.press("1");
-      // Enter submits the rendered selection; wait for it so the keypress cannot outrun React.
-      await expect(page.getByLabel("The horizon")).toBeChecked();
+      // The hotkey listener mounts a tick after the question renders; retry the keypress until
+      // the selection renders so a cold-start press cannot be dropped, then Enter submits it.
+      await expect(async () => {
+        await page.keyboard.press("1");
+        await expect(page.getByLabel("The horizon")).toBeChecked({
+          timeout: 500,
+        });
+      }).toPass({ timeout: 10_000 });
       await page.keyboard.press("Enter");
     } else {
       await page.getByLabel("The horizon").check();
@@ -170,9 +175,9 @@ for (const mobile of [false, true]) {
     }
 
     // Canvas S12-Finish assertion:
-    // "Lesson complete", stat cards, Back to learn path
+    // "One idea clearer.", stat tiles, Back to learn path
     await expect(
-      page.getByRole("heading", { name: /Lesson complete/i }),
+      page.getByRole("heading", { name: /One idea clearer/i }),
     ).toBeVisible();
     await expect(page.getByText(/15 XP/i)).toBeVisible();
 
@@ -299,9 +304,9 @@ for (const mobile of [false, true]) {
       page.getByRole("link", { name: /See credit options/i }),
     ).toBeVisible();
 
-    // Verify "Lesson complete" heading stands — completion is NOT undone
+    // Verify the finish heading stands — completion is NOT undone
     await expect(
-      page.getByRole("heading", { name: /Lesson complete/i }),
+      page.getByRole("heading", { name: /One idea clearer/i }),
     ).toBeVisible();
   });
 }

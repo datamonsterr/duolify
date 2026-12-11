@@ -29,6 +29,7 @@
 | [0029](0029-lesson-assignments-outside-slide-bundle.md) | Lesson assignments live outside the Slide bundle, scheduled on the media clock | Accepted |
 | [0030](0030-llm-text-tasks-on-zai.md) | LLM text tasks on Z.ai (glm-5.3-flash), OpenRouter selectable by environment | Accepted |
 | [0031](0031-course-studio-duo-scene-document.md) | Course Studio: `.duo` scene document is the authored lesson source | Accepted |
-| [0032](0032-course-builder-funding-and-prebuild.md) | Course builder funding and prebuild after approval | Accepted |
+| [0032](0032-practice-widgets-in-slides.md) | Ungraded practice widgets live inside Slides | Accepted |
+| [0033](0033-course-builder-funding-and-prebuild.md) | Course builder funding and prebuild after approval | Accepted |
 
 New ADR: copy the newest file, increase the number, keep it under one page.

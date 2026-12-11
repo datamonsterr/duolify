@@ -10,7 +10,7 @@ The owner asked (2026-11-23) to remove form filling for all use cases and replac
 
 ## Decision
 
-Course builder exception: [ADR 0032](0032-course-builder-funding-and-prebuild.md) and `openspec/changes/course-builder-chat` supersede the client-script-only, no-counter, generic draft-cap and unchanged-endpoint assumptions below for Builder sessions. The builder uses server-authoritative typed turns, four visible stages and dedicated persisted versions. Its intended free-until-Approve funding remains subject to E12 sign-off; other guided flows retain this ADR.
+Course builder exception: [ADR 0033](0033-course-builder-funding-and-prebuild.md) and `openspec/changes/course-builder-chat` supersede the client-script-only, no-counter, generic draft-cap and unchanged-endpoint assumptions below for Builder sessions. The builder uses server-authoritative typed turns, four visible stages and dedicated persisted versions. Its intended free-until-Approve funding remains subject to E12 sign-off; other guided flows retain this ADR.
 
 - Questions come from deterministic, versioned scripts bundled in the client (typed TS modules, JSON Schema checked in CI). No model call, no Credits. Branches use a closed expression language (`eq`, `in`, `answered`, `not`), never `eval`.
 - Widgets are real native controls: single chips, multi-select checkboxes, time, date, stepper, toggle, short and long text, file or image, rating, confirm card, and secure email, one-time code and password inputs (labelled, with `autocomplete`, inside a one-field `<form>` so password managers and OTP autofill keep working).

@@ -271,9 +271,27 @@ func TestForkAPublishedCopyBeforeSteering(t *testing.T) {
 type priceDouble struct {
 	credits int64
 	err     error
+	seen    *string
 }
 
-func (p priceDouble) LessonCredits(context.Context) (int64, error) { return p.credits, p.err }
+func (p priceDouble) LessonCredits(_ context.Context, length string) (int64, error) {
+	if p.seen != nil {
+		*p.seen = length
+	}
+	return p.credits, p.err
+}
+
+func TestForkWarningPricesTheCourseLessonLength(t *testing.T) {
+	c := newCopyFixture(t)
+	if _, err := c.db.Pool.Exec(c.ctx, `UPDATE courses SET lesson_length='long' WHERE id=$1::uuid`, c.copy); err != nil {
+		t.Fatal(err)
+	}
+	var seen string
+	c.s = New(Options{Pool: c.db.Pool, Engine: c.screen, Events: c.events, Price: priceDouble{credits: 190, seen: &seen}})
+	if l, err := c.s.List(c.ctx, c.owner, c.copy); err != nil || l.Fork == nil || l.Fork.LessonCredits != 190 || seen != "long" {
+		t.Fatalf("list %+v %v length %q", l.Fork, err, seen)
+	}
+}
 
 func TestForkWarningCarriesTheActiveLessonPrice(t *testing.T) {
 	c := newCopyFixture(t)
@@ -318,7 +336,7 @@ func TestForkWarningCarriesTheActiveLessonPrice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := quotes.LessonCredits(c.ctx)
+	got, err := quotes.LessonCredits(c.ctx, "medium")
 	if err != nil || got != q.ContentCeiling+q.AudioCeiling || got <= 0 {
 		t.Fatalf("lesson credits %d (%v), quote %d+%d", got, err, q.ContentCeiling, q.AudioCeiling)
 	}

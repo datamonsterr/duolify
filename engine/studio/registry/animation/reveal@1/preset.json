@@ -1,0 +1,15 @@
+{
+  "id": "anim:reveal@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Reveal an element",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "reveal",
+    "dur": 250,
+    "speed": "fast",
+    "family": "enter"
+  }
+}

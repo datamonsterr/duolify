@@ -539,7 +539,7 @@ function PublicPreviewRoute() {
 }
 function SignInRoute() {
   const navigate = useNavigate();
-  return <SignIn onSignedIn={(path) => void navigate({ to: path })} />;
+  return <SignIn onSignedIn={(path: string) => void navigate({ to: path })} />;
 }
 export const createAppRouter = (history?: RouterHistory) => {
   const router = buildRouter(history);

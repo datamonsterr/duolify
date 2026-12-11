@@ -17,6 +17,7 @@ type Identity = {
 let identity: Identity | undefined;
 const exposed = new Set<string>();
 const shownQuotes = new Set<string>();
+const shownClarificationPreviews = new Set<string>();
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -25,6 +26,7 @@ export function configureAnalytics(value: Identity | null) {
   if (identity?.learnerId !== value?.learnerId) {
     exposed.clear();
     shownQuotes.clear();
+    shownClarificationPreviews.clear();
   }
   identity = value ?? undefined;
   try {
@@ -193,6 +195,25 @@ export function track(
       });
   } catch {
     /* Analytics must not interrupt a lesson. */
+  }
+}
+/** outline_clarify_shown (LQ-4): visible questions only; previewKey stays local. */
+export function trackOutlineClarifyShown(previewKey: string, count: number) {
+  if (!identity || identity.optedOut || !uuid.test(identity.learnerId)) return;
+  if (!previewKey || shownClarificationPreviews.has(previewKey)) return;
+  if (!Number.isSafeInteger(count) || count < 1 || count > 3) return;
+  try {
+    if (posthog.has_opted_out_capturing()) return;
+    posthog.capture("outline_clarify_shown", {
+      distinct_id: identity.learnerId,
+      platform: identity.platform,
+      app_version: identity.appVersion ?? appVersion,
+      source: "client",
+      question_count: count,
+    });
+    shownClarificationPreviews.add(previewKey);
+  } catch {
+    /* Questions never depend on analytics. */
   }
 }
 // Compatibility with the theme foundation; auth has one shared analytics boundary.
@@ -366,6 +387,31 @@ export function trackControl(controlId: CourseControl, courseId?: string) {
     });
   } catch {
     // Analytics is derived data; transport failure must never block the control.
+  }
+}
+
+/** Lesson length and Credit estimate: closed length and surface enums, Credits and ids only. */
+export function trackLessonEstimateShown(properties: {
+  course_id?: string;
+  lesson_length: "short" | "medium" | "long";
+  credits: number;
+  surface: "preview" | "outline_confirm" | "course_settings";
+}) {
+  if (!identity || identity.optedOut || !uuid.test(identity.learnerId)) return;
+  try {
+    if (posthog.has_opted_out_capturing()) return;
+    posthog.capture("lesson_estimate_shown", {
+      distinct_id: identity.learnerId,
+      platform: identity.platform,
+      app_version: identity.appVersion ?? appVersion,
+      source: "client",
+      ...(properties.course_id ? { course_id: properties.course_id } : {}),
+      lesson_length: properties.lesson_length,
+      credits: properties.credits,
+      surface: properties.surface,
+    });
+  } catch {
+    // Analytics is derived data; it never blocks the estimate.
   }
 }
 
@@ -1068,7 +1114,8 @@ export function trackRegion(
   }
 }
 
-export type VoiceEntryPoint = "answer_panel" | "tutor_sheet" | "quick_note";
+export type VoiceEntryPoint =
+  "answer_panel" | "tutor_sheet" | "quick_note" | "interaction_card";
 export type VoiceErrorClass =
   | "unavailable"
   | "too_long"
@@ -1112,7 +1159,9 @@ export function trackVoice(
       "voice_transcript_discarded",
     ].includes(value.event) ||
     !["tutor", "note"].includes(value.purpose) ||
-    !["answer_panel", "tutor_sheet", "quick_note"].includes(value.entry_point)
+    !["answer_panel", "tutor_sheet", "quick_note", "interaction_card"].includes(
+      value.entry_point,
+    )
   )
     return;
   const properties: Record<string, string | number | boolean> = {
@@ -1489,5 +1538,59 @@ export function captureBuilderEvent(
     });
   } catch {
     // The builder works even when analytics is unavailable.
+  }
+}
+
+// KR-2 interaction cards: ids, booleans and a coverage ratio only, never learner or card text.
+export type InteractionEvent =
+  | {
+      event: "guess_first_answered";
+      lesson_id: string;
+      correct: boolean;
+      skipped: boolean;
+    }
+  | {
+      event: "explain_why_submitted";
+      lesson_id: string;
+      coverage: number;
+      skipped: boolean;
+      input: "text" | "voice";
+    }
+  | {
+      event: "free_recall_submitted";
+      lesson_id: string;
+      coverage: number;
+      skipped: boolean;
+    };
+export function trackInteraction(value: InteractionEvent) {
+  if (!identity || identity.optedOut || !uuid.test(identity.learnerId)) return;
+  if (!uuid.test(value.lesson_id)) return;
+  const properties: Record<string, string | number | boolean> = {
+    distinct_id: identity.learnerId,
+    platform: identity.platform,
+    app_version: identity.appVersion ?? appVersion,
+    source: "client",
+    lesson_id: value.lesson_id,
+    skipped: value.skipped === true,
+  };
+  if (value.event === "guess_first_answered") {
+    properties.correct = value.correct === true;
+  } else if (
+    value.event === "explain_why_submitted" ||
+    value.event === "free_recall_submitted"
+  ) {
+    if (!Number.isFinite(value.coverage)) return;
+    properties.coverage =
+      Math.round(Math.min(1, Math.max(0, value.coverage)) * 100) / 100;
+    if (value.event === "explain_why_submitted") {
+      if (value.input !== "text" && value.input !== "voice") return;
+      properties.input = value.input;
+    }
+  } else return;
+  try {
+    if (posthog.has_opted_out_capturing()) return;
+    if (key) posthog.capture(value.event, properties);
+  } catch {
+    /* Analytics delivery cannot block the Lesson. */
   }
 }

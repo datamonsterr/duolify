@@ -14,6 +14,18 @@ export type OutlineDraft = {
   outline: Outline;
   history: OutlineSnapshot[];
   confirmed: ConfirmedOutline | null;
+  // The Learner's answers to the preview's clarifying questions (LQ-4).
+  clarifications?: Clarification[];
+};
+export type Clarification = {
+  question_id: string;
+  question: string;
+  answer: string;
+};
+export type ClarifyingQuestion = {
+  question_id: string;
+  text: string;
+  options: string[];
 };
 export type OutlineConflict = { current: OutlineDraft; recovery: OutlineDraft };
 type WorkingOutline = {
@@ -101,7 +113,10 @@ export interface OutlineService {
     outline: Outline,
     history: OutlineSnapshot[],
   ): Promise<OutlineDraft>;
-  confirm(draft: OutlineDraft): Promise<ConfirmedOutline>;
+  confirm(
+    draft: OutlineDraft,
+    questions?: ClarifyingQuestion[] | null,
+  ): Promise<ConfirmedOutline>;
 }
 export function conflictFrom(error: unknown): OutlineConflict | undefined {
   if (
@@ -133,11 +148,21 @@ export const outlineApi: OutlineService = {
       "PUT",
       { expected_revision: draft.revision, outline, history },
     ),
-  confirm: (draft) =>
+  confirm: (draft, questions) =>
     session.request(
       `/v1/outline-drafts/${encodeURIComponent(draft.id)}/confirm`,
       "POST",
-      { expected_revision: draft.revision },
+      {
+        expected_revision: draft.revision,
+        ...(questions == null
+          ? {}
+          : {
+              questions: questions.map(({ question_id, text }) => ({
+                question_id,
+                question: text.trim(),
+              })),
+            }),
+      },
     ),
 };
 

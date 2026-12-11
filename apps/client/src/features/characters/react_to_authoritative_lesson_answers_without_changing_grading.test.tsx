@@ -176,7 +176,8 @@ describe("E17-06 reactions to authoritative answers", () => {
     renderTest({ ...wrong, reaction: { trigger: "bad" } }, { cast: broken });
     const reaction = await screen.findByTestId("character-reaction");
     expect(reaction).toHaveAttribute("data-expression", "idle");
-    expect(reaction.querySelector("svg")).not.toBeNull();
+    // Buo (the lazy-loaded mascot) replaces the bundled placeholder when the Cast is unusable.
+    await waitFor(() => expect(reaction.querySelector("svg")).not.toBeNull());
     expect(screen.getByText("Stars shine by fusion.")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Continue|Next/i }),

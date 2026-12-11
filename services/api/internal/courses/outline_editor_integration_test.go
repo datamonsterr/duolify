@@ -94,6 +94,9 @@ func TestOutlineEditorIntegration(t *testing.T) {
 		t.Fatalf("create draft: %d %v", code, draft)
 	}
 	path := "/v1/outline-drafts/" + draft["id"].(string)
+	if _, err = db.Pool.Exec(ctx, `UPDATE outline_drafts SET clarifications='[{"question_id":"q1","question":"What matters?","answer":"Practical use"}]'::jsonb WHERE id=$1::uuid`, draft["id"]); err != nil {
+		t.Fatal("seed recovery clarification", err)
+	}
 	for _, method := range []string{"GET", "PUT", "DELETE"} {
 		if code, _ := call(method, path, map[string]any{"expected_revision": 1, "outline": outline, "history": []any{}}, other); code != 404 {
 			t.Fatalf("ownership %s %d", method, code)
@@ -145,6 +148,10 @@ func TestOutlineEditorIntegration(t *testing.T) {
 			code, recovered := call("GET", "/v1/outline-drafts/"+recovery["id"].(string), nil, token)
 			if code != 200 || recovered["revision"] != float64(1) {
 				t.Fatal("lost conflict branch", code, recovered)
+			}
+			clarifications := recovered["clarifications"].([]any)
+			if len(clarifications) != 1 || clarifications[0].(map[string]any)["answer"] != "Practical use" {
+				t.Fatal("recovery copy lost clarifications", recovered)
 			}
 		}
 	}

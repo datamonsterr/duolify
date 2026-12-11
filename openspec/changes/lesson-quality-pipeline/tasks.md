@@ -21,20 +21,20 @@ Each group is one ticket and one PR. TDD order inside each: e2e, integration, un
 
 ## 3. Lesson length and Credit estimate (proto, api, engine, client; ticket LQ-3)
 
-- [ ] 3.1 E2E: set `short` in the brief, then Course settings shows "About N Credits per Lesson"; change to `long`, the estimate updates and the next Lesson has 8 Slides (mock engine).
-- [ ] 3.2 Integration: `courses.lesson_length` seeded from the brief, default `medium`; change applies to ungenerated Lessons only; estimate endpoint uses the active pricing version and narration setting; no reservation.
-- [ ] 3.3 Proto `lesson_length` on `GenerateLessonRequest`; engine passes it into 1.2.
-- [ ] 3.4 Pricing: optional `lesson_content_by_length` in the schema and resolver; quotes use the Course length (pricing-config delta). No price values change.
-- [ ] 3.5 Client: estimate chip on preview, outline confirm and Course settings; length control in Course settings; copy in all locales.
-- [ ] 3.6 Analytics `lesson_length_changed`, `lesson_estimate_shown`.
+- [x] 3.1 E2E: set `short` in the brief, then Course settings shows "About N Credits per Lesson"; change to `long`, the estimate updates and the next Lesson has 8 Slides (mock engine).
+- [x] 3.2 Integration: `courses.lesson_length` seeded from the brief, default `medium`; change applies to ungenerated Lessons only; estimate endpoint uses the active pricing version and narration setting; no reservation.
+- [x] 3.3 Proto `lesson_length` on `GenerateLessonRequest`; engine passes it into 1.2.
+- [x] 3.4 Pricing: optional `lesson_content_by_length` in the schema and resolver; quotes use the Course length (pricing-config delta). No price values change.
+- [x] 3.5 Client: estimate chip on preview, outline confirm and Course settings; length control in Course settings; copy in all locales.
+- [x] 3.6 Analytics `lesson_length_changed`, `lesson_estimate_shown`.
 
 ## 4. Outline clarifying questions (engine, proto, api, client; ticket LQ-4, after PR #427)
 
-- [ ] 4.1 E2E: a vague-depth brief gives a preview with questions; answering one shows a quoted outline proposal; accept changes the outline; skip-all still creates the Course.
-- [ ] 4.2 Skill `outline_clarify` in `engine/config/skills/course_preview.toml` (at most 150 tokens, one example, rule-routed default-on). The preview core and schema add `clarifying_questions` (0 to 3, 4 options max).
-- [ ] 4.3 Proto `clarifying_questions` on the preview response; API stores answers on the outline draft (30 days idle, erasure cascade) and sends them as `clarifications` (2.3).
-- [ ] 4.4 Client: questions in the outline review chat with quick replies and Skip; an answer calls the existing outline-chat proposal path.
-- [ ] 4.5 Analytics `outline_clarify_shown`, `outline_clarify_answered`.
+- [x] 4.1 E2E: a vague-depth brief gives a preview with questions; answering one shows a quoted outline proposal; accept changes the outline; skip-all still creates the Course.
+- [x] 4.2 Skill `outline_clarify` in `engine/config/skills/course_preview.toml` (at most 150 tokens, one example, rule-routed default-on). The preview core and schema add `clarifying_questions` (0 to 3, 4 options max).
+- [x] 4.3 Proto `clarifying_questions` on the preview response; API stores answers on the outline draft until the brief expires 30 days after creation, cascades erasure, and sends answers matching confirmed questions as `clarifications` (2.3).
+- [x] 4.4 Client: questions in the outline review chat with quick replies and Skip; an answer calls the existing outline-chat proposal path.
+- [x] 4.5 Analytics `outline_clarify_shown`, `outline_clarify_answered`.
 
 ## 5. Review questions (api, client; ticket LQ-5)
 

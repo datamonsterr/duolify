@@ -670,7 +670,7 @@ func (s *Service) revisionRequest(ctx context.Context, r builderRevision, base p
 	// The retry pool stays server-side: the Engine needs only slides and test to revise.
 	trimmed := proto.Clone(baseLesson).(*enginev1.Lesson)
 	trimmed.VariantPool = nil
-	return &enginev1.ReviseLessonRequest{Outline: req.Outline, Lesson: req.Lesson, Learner: req.Learner, Limits: limits.RevisionLimits(time.Now()), Base: trimmed, Chips: r.Chips, Feedback: r.Feedback}, nil
+	return &enginev1.ReviseLessonRequest{Outline: req.Outline, Lesson: req.Lesson, Learner: req.Learner, Limits: limits.RevisionLimits(time.Now()), Base: trimmed, Chips: r.Chips, Feedback: r.Feedback, LessonLength: req.LessonLength}, nil
 }
 
 // generateBuilderRevision asks the Engine for the revised Lesson once and stores it validated with

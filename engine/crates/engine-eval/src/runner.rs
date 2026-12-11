@@ -594,11 +594,16 @@ async fn evaluate_preview(input: &serde_json::Value) -> Result<String> {
         engine_core::courses::validate_preview,
     )
     .await?;
+    let preview = outcome
+        .completion
+        .as_ref()
+        .and_then(|c| serde_json::from_str::<serde_json::Value>(&c.text).ok());
     Ok(serde_json::json!({
         "delivered": outcome.completion.is_some(),
         "attempt_count": outcome.attempts.len(),
         "fallback_used": outcome.attempts.iter().any(|a| a.fallback_used),
-        "preview": outcome.completion.and_then(|c| serde_json::from_str::<serde_json::Value>(&c.text).ok())
+        "clarifying_question_count": preview.as_ref().map_or(0, |p| engine_core::courses::valid_clarifying_questions(&p["clarifying_questions"]).len()),
+        "preview": preview
     })
     .to_string())
 }
@@ -1014,6 +1019,33 @@ async fn evaluate_tutor_answer_guard(input: &serde_json::Value) -> Result<String
         "delivered_text": delivered_text,
     })
     .to_string())
+}
+
+async fn evaluate_free_text_grade(input: &serde_json::Value) -> Result<String> {
+    use engine_core::chat::grade;
+
+    let ctx: grade::Context = serde_json::from_value(input["grade"].clone())?;
+    let attempts = input["recorded"]
+        .as_array()
+        .context("free-text grade fixture replies")?;
+    let completions = attempts.iter().map(|answer| {
+        (!answer.is_null()).then(|| engine_core::Completion {
+            text: answer
+                .as_str()
+                .map_or_else(|| answer.to_string(), str::to_owned),
+            provider: "recorded".into(),
+            input_tokens: 300,
+            output_tokens: 40,
+            ..Default::default()
+        })
+    });
+    let provider = Arc::new(RecordedCredits(Mutex::new(completions.collect())));
+    let router = engine_core::ProviderRouter::new(provider.clone(), provider)?;
+    let result = grade::run(&router, &ctx, &retention_fixture_limits()).await?;
+    Ok(
+        crate::scoring::grade_output(input, result.grade.as_ref(), result.attempts.len())
+            .to_string(),
+    )
 }
 
 async fn evaluate_teach_back(input: &serde_json::Value) -> Result<String> {
@@ -2212,8 +2244,10 @@ impl Runner {
         }
 
         let mut steering = crate::scoring::SteeringTally::default();
+        let mut grader = crate::scoring::GraderTally::default();
         for (i, text) in texts.iter().enumerate() {
             steering.record(&cases[i].task, text);
+            grader.record(&cases[i].task, text);
         }
         let any_critical_failed = results.iter().any(|r| r.critical_failed);
 
@@ -2228,6 +2262,23 @@ impl Runner {
                 deterministic_passed: false,
                 judge_passed: None,
                 errors: gate_errors,
+                cost_usd: 0.0,
+                input_tokens: 0,
+                output_tokens: 0,
+                ..Default::default()
+            });
+        }
+        // KR-2 grader gates over the labelled free-text rows.
+        let grader_errors = grader.gate_errors();
+        if !grader_errors.is_empty() {
+            results.push(CaseResult {
+                id: "grader-gates".into(),
+                task: "free_text_grade".into(),
+                passed: false,
+                critical_failed: true,
+                deterministic_passed: false,
+                judge_passed: None,
+                errors: grader_errors,
                 cost_usd: 0.0,
                 input_tokens: 0,
                 output_tokens: 0,
@@ -2436,6 +2487,17 @@ impl Runner {
             {
                 if canonical == "lesson_test_variant" {
                     evaluate_retry_variants(&case.input).await?
+                } else if canonical == "lesson_interactions" {
+                    let recorded: Vec<Option<engine_core::Completion>> =
+                        serde_json::from_value(case.input["recorded"].clone())?;
+                    let provider = Arc::new(RecordedCredits(Mutex::new(recorded.into())));
+                    let replay = engine_core::ProviderRouter::new(provider.clone(), provider)?;
+                    let run =
+                        crate::live::evaluate("lesson_interactions", &case.input, &replay, None)
+                            .await?;
+                    _attempts = run.attempts;
+                    primary_completion = run.completion;
+                    run.text
                 } else if canonical == "course_outline" {
                     evaluate_course_outline(&case.input).await?
                 } else if canonical == "course_preview" {
@@ -2445,9 +2507,11 @@ impl Runner {
                         serde_json::from_value(case.input["recorded"].clone())?;
                     let provider = Arc::new(RecordedCredits(Mutex::new(recorded.into())));
                     let replay = engine_core::ProviderRouter::new(provider.clone(), provider)?;
-                    crate::live::evaluate("lesson_slides", &case.input, &replay, None)
-                        .await?
-                        .text
+                    let run =
+                        crate::live::evaluate("lesson_slides", &case.input, &replay, None).await?;
+                    _attempts = run.attempts;
+                    primary_completion = run.completion;
+                    run.text
                 } else if case.task == "outline_chat_change" {
                     evaluate_outline_change(&case.input).await?
                 } else if case.task == "course_plan" {
@@ -2462,6 +2526,8 @@ impl Runner {
                     evaluate_tutor_stream(&case.input).await?
                 } else if case.task == "tutor_chat" && case.input.get("answer_guard").is_some() {
                     evaluate_tutor_answer_guard(&case.input).await?
+                } else if case.task == "free_text_grade" {
+                    evaluate_free_text_grade(&case.input).await?
                 } else if case.task == "tutor_chat" && case.input.get("teach_back").is_some() {
                     evaluate_teach_back(&case.input).await?
                 } else if case.task == "tutor_chat" {

@@ -89,7 +89,7 @@ export async function openLessonTest(page: Page, flow: Flow): Promise<void> {
 }
 
 /**
- * Answer the lesson test until "Lesson complete!". Choices already tried for a question (keyed by
+ * Answer the lesson test until "One idea clearer.". Choices already tried for a question (keyed by
  * its choice texts) are not repeated. With `missFirst`, choices are tried last-first until one
  * answer is wrong, so the retry-variant path is exercised.
  */
@@ -98,7 +98,7 @@ export async function answerLessonTest(
   flow: Flow,
   { missFirst = false } = {},
 ): Promise<{ missed: boolean; sawVariant: boolean }> {
-  const done = page.getByRole("heading", { name: "Lesson complete!" });
+  const done = page.getByRole("heading", { name: "One idea clearer." });
   const choices = page
     .getByRole("group", { name: "Question choices" })
     .getByRole("radio");

@@ -142,8 +142,12 @@ pub fn response_format(task: &str) -> Option<Value> {
                 "slides":{"type":"array","items":{"type":"object","properties":{
                     "html":{"type":"string"},"narration":{"type":"string"},
                     "duration_ms":{"type":"integer","minimum":crate::lessontest::MIN_DURATION_MS,"maximum":crate::lessontest::MAX_DURATION_MS}},
-                    "required":["html","narration","duration_ms"],"additionalProperties":false}}},
-                "required":["title","description","units","slides"],"additionalProperties":false}),
+                    "required":["html","narration","duration_ms"],"additionalProperties":false}},
+                "clarifying_questions":{"type":"array","items":{"type":"object","properties":{
+                    "question_id":{"type":"string"},"text":{"type":"string"},
+                    "options":{"type":"array","items":{"type":"string"}}},
+                    "required":["question_id","text","options"],"additionalProperties":false}}},
+                "required":["title","description","units","slides","clarifying_questions"],"additionalProperties":false}),
         ),
         "lesson"
         | "published_copy_lesson"

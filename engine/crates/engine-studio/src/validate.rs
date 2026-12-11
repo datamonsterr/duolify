@@ -1,0 +1,869 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::LazyLock,
+};
+
+use jsonschema::error::ValidationErrorKind;
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use serde_path_to_error::Segment;
+
+use crate::{
+    AnimationFamily, At, CourseDocument, Element, Kind, Preset, Registry, Scene, StyleLock,
+    registry::pinned_parts, visual,
+};
+
+pub const COURSE_SCHEMA: &str = include_str!("../../../studio/schema/course-v1.schema.json");
+const MAX_TIMELINE_STEPS: usize = 24;
+
+static SCHEMA_JSON: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(COURSE_SCHEMA).expect("course schema JSON"));
+
+static SCHEMA: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
+    jsonschema::draft202012::options()
+        .offline()
+        .with_keyword("x-duo-integer-token", |_, _, _| Ok(Box::new(IntegerToken)))
+        .build(&SCHEMA_JSON)
+        .expect("course schema v1")
+});
+
+struct IntegerToken;
+
+impl<'a> jsonschema::Keyword<'a> for IntegerToken {
+    fn validate(&self, instance: &'a Value) -> Result<(), jsonschema::ValidationError<'a>> {
+        if self.is_valid(instance) {
+            Ok(())
+        } else {
+            Err(jsonschema::ValidationError::custom(
+                "Use an integer without a fraction or exponent",
+            ))
+        }
+    }
+
+    fn is_valid(&self, instance: &'a Value) -> bool {
+        !instance.is_f64()
+    }
+}
+
+/// The v1 schema with the integer-token extension used by Studio.
+pub fn course_schema_validator() -> &'static jsonschema::Validator {
+    &SCHEMA
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Severity {
+    Error,
+    Warning,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Issue {
+    pub code: String,
+    pub path: String,
+    pub severity: Severity,
+    pub message: String,
+    pub detail: Value,
+}
+
+impl Issue {
+    pub(crate) fn error(code: &str, path: impl Into<String>, message: &str, detail: Value) -> Self {
+        let path = path.into();
+        Self {
+            code: code.into(),
+            path: if path.is_empty() { "/".into() } else { path },
+            severity: Severity::Error,
+            message: message.into(),
+            detail,
+        }
+    }
+
+    pub(crate) fn warning(
+        code: &str,
+        path: impl Into<String>,
+        message: &str,
+        detail: Value,
+    ) -> Self {
+        Self {
+            severity: Severity::Warning,
+            ..Self::error(code, path, message, detail)
+        }
+    }
+}
+
+pub(crate) fn sort_issues(issues: &mut [Issue]) {
+    issues.sort_by(|a, b| {
+        (&a.path, &a.code, a.severity, &a.message).cmp(&(&b.path, &b.code, b.severity, &b.message))
+    });
+}
+
+pub(crate) fn escape(key: &str) -> String {
+    key.replace('~', "~0").replace('/', "~1")
+}
+
+/// Validate raw JSON first so unknown fields and structural errors retain their JSON Pointers.
+pub fn validate(document: &Value, registry: &Registry) -> Vec<Issue> {
+    let mut issues = Vec::new();
+    exam_fields(document, "", &mut issues);
+    for error in course_schema_validator().iter_errors(document) {
+        schema_issue(&error, &mut issues);
+    }
+    // Exam fields take precedence over the generic schema error for the same field.
+    let exam_paths: BTreeSet<_> = issues
+        .iter()
+        .filter(|i| i.code == "exam.content_in_scene")
+        .map(|i| i.path.clone())
+        .collect();
+    issues.retain(|issue| issue.code != "schema.invalid" || !exam_paths.contains(&issue.path));
+    if issues.is_empty() {
+        match serde_path_to_error::deserialize::<_, CourseDocument>(document) {
+            Ok(course) => {
+                text_fields(document, "", &mut issues);
+                let mut lint = Lint {
+                    registry,
+                    issues: &mut issues,
+                };
+                lint.course(&course);
+            }
+            Err(error) => issues.push(serde_issue(&error)),
+        }
+    }
+    sort_issues(&mut issues);
+    issues
+}
+
+fn serde_issue(error: &serde_path_to_error::Error<serde_json::Error>) -> Issue {
+    let mut pointer = String::new();
+    for segment in error.path() {
+        let field = match segment {
+            Segment::Seq { index } => index.to_string(),
+            Segment::Map { key } => escape(key),
+            Segment::Enum { variant } => escape(variant),
+            Segment::Unknown => break,
+        };
+        pointer.push('/');
+        pointer.push_str(&field);
+    }
+    Issue::error(
+        "schema.invalid",
+        pointer,
+        "Value could not be represented as a Course Document",
+        json!({ "reason": error.inner().to_string() }),
+    )
+}
+
+fn schema_issue(error: &jsonschema::ValidationError<'_>, issues: &mut Vec<Issue>) {
+    use ValidationErrorKind::*;
+    let path = error.instance_path().to_string();
+    let field = path.rsplit('/').next().unwrap_or("");
+    let (code, message, detail) = match error.kind() {
+        AdditionalProperties { unexpected } => {
+            for key in unexpected {
+                issues.push(Issue::error(
+                    "schema.invalid",
+                    format!("{path}/{}", escape(key)),
+                    "Unknown field",
+                    Value::Null,
+                ));
+            }
+            return;
+        }
+        Required { property } => {
+            let property = property.as_str().unwrap_or("");
+            let (code, message) = if matches!(property, "x_axis" | "y_axis") {
+                (
+                    "chart.axis_unlabelled",
+                    "Provide both a label and a unit for each axis",
+                )
+            } else {
+                ("schema.invalid", "Required field is missing")
+            };
+            issues.push(Issue::error(
+                code,
+                format!("{path}/{}", escape(property)),
+                message,
+                Value::Null,
+            ));
+            return;
+        }
+        MaxLength { limit } => (
+            "text.too_long",
+            "Value exceeds its character cap",
+            json!({ "maximum": limit }),
+        ),
+        Pattern { pattern }
+            if SCHEMA_JSON["$defs"]["preset"]["pattern"].as_str() == Some(pattern) =>
+        {
+            let id = error.instance().as_str().expect("pattern checks strings");
+            let (code, message) = if pinned_parts(id).is_some() {
+                (
+                    "id.version_invalid",
+                    "Preset version must fit in a positive u32",
+                )
+            } else {
+                ("id.unpinned", "Use a pinned preset id such as bg:lab@1")
+            };
+            (code, message, json!(id))
+        }
+        MaxItems { limit } if matches!(field, "rows" | "criteria") => (
+            "table.too_many_rows",
+            "Split the table across scenes",
+            json!({ "maximum": limit, "suggestion": "split" }),
+        ),
+        MaxItems { limit }
+            if field == "columns"
+                || path
+                    .rsplit_once('/')
+                    .is_some_and(|(parent, _)| parent.ends_with("/rows")) =>
+        {
+            (
+                "table.too_many_columns",
+                "Table exceeds its column cap",
+                json!({ "maximum": limit }),
+            )
+        }
+        MaxItems { limit } if field == "series" => (
+            "chart.too_many_series",
+            "Chart exceeds its series cap",
+            json!({ "maximum": limit }),
+        ),
+        MaxItems { limit } if field == "timeline" => (
+            "timeline.too_many_steps",
+            "Scene exceeds the KR-1 timeline step cap",
+            json!({ "maximum": limit }),
+        ),
+        _ => (
+            "schema.invalid",
+            "Value does not match the course schema",
+            json!({ "keyword": error.kind().keyword() }),
+        ),
+    };
+    issues.push(Issue::error(code, path, message, detail));
+}
+
+fn exam_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
+    match value {
+        Value::Object(fields) => {
+            for (key, value) in fields {
+                let path = format!("{path}/{}", escape(key));
+                let spelling: String = key
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric())
+                    .map(|c| c.to_ascii_lowercase())
+                    .collect();
+                if matches!(
+                    spelling.as_str(),
+                    "question"
+                        | "questions"
+                        | "questiontext"
+                        | "questionstem"
+                        | "questionid"
+                        | "option"
+                        | "options"
+                        | "choice"
+                        | "choices"
+                        | "answer"
+                        | "answers"
+                        | "answerkey"
+                        | "answerindex"
+                        | "correctanswer"
+                        | "correctoption"
+                        | "correctchoice"
+                        | "correctindex"
+                        | "correctoptionid"
+                        | "correctchoiceid"
+                        | "distractors"
+                        | "correct"
+                        | "exam"
+                        | "quiz"
+                ) {
+                    issues.push(Issue::error(
+                        "exam.content_in_scene",
+                        path,
+                        "Use assignment ids for checkpoints and exams",
+                        Value::Null,
+                    ));
+                } else {
+                    exam_fields(value, &path, issues);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for (i, item) in items.iter().enumerate() {
+                exam_fields(item, &format!("{path}/{i}"), issues);
+            }
+        }
+        Value::String(text) if ANSWER_MARKER.is_match(text) || has_option_list(text) => {
+            issues.push(Issue::error(
+                "exam.content_in_scene",
+                path,
+                "Move question choices and answers to an assignment",
+                Value::Null,
+            ));
+        }
+        _ => {}
+    }
+}
+
+static UNSAFE_TEXT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)//|\bwww\.|\burl\s*\(|[\p{Cf}\p{Zl}\p{Zp}]",
+        r"|\b(?:https?|ftp|wss?|data|javascript|mailto|file|blob|vbscript)\s*:",
+        r"|(?:^|[^\w-])(?:color|position|display|width|height|opacity|overflow|z-index|transform|line-height",
+        r"|background(?:-(?:color|image|position|size|repeat|attachment|origin|clip|blend-mode))?",
+        r"|font(?:-(?:family|size|style|weight|variant|stretch|kerning|feature-settings|variation-settings))?",
+        r"|(?:margin|padding)(?:-(?:top|right|bottom|left|(?:block|inline)(?:-start|-end)?))?",
+        r")\s*:",
+    ))
+    .expect("plain text pattern")
+});
+
+static ANSWER_MARKER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(?:answer\s*:|answer\s+key\b|correct\s+(?:answer|choice|option)\b)")
+        .expect("exam marker pattern")
+});
+
+static OPTION_MARKERS: LazyLock<[Regex; 2]> = LazyLock::new(|| {
+    [
+        r"(?m)(?:^|[\s:?])[\t ]*\(?([A-Za-z]|[0-9]+)\)[\t ]+",
+        r"(?m)(?:^|[\r:?])[\t ]*([A-Za-z])\.[\t ]+",
+    ]
+    .map(|pattern| Regex::new(pattern).expect("option marker pattern"))
+});
+
+fn has_option_list(text: &str) -> bool {
+    OPTION_MARKERS.iter().any(|pattern| {
+        let mut markers = pattern.captures_iter(text).peekable();
+        while let Some(option) = markers.next() {
+            let end = option.get(0).expect("whole match").end();
+            let Some(next) = markers.peek() else {
+                break;
+            };
+            let start = next.get(0).expect("whole match").start();
+            if end >= start
+                || text[end..start].trim().is_empty()
+                || text[next.get(0).expect("whole match").end()..]
+                    .trim()
+                    .is_empty()
+            {
+                continue;
+            }
+            let consecutive = match (&option[1], &next[1]) {
+                (first, second) if first.as_bytes()[0].is_ascii_alphabetic() => {
+                    first.as_bytes()[0].to_ascii_lowercase() + 1
+                        == second.as_bytes()[0].to_ascii_lowercase()
+                }
+                (first, second) => first.parse::<u32>().ok().is_some_and(|index| {
+                    index
+                        .checked_add(1)
+                        .is_some_and(|next| second.parse() == Ok(next))
+                }),
+            };
+            if consecutive {
+                return true;
+            }
+        }
+        false
+    })
+}
+
+fn text_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
+    fn inspect(value: &Value, path: &str, issues: &mut Vec<Issue>) {
+        if let Some(s) = value.as_str() {
+            if s.contains(['<', '>', '&', '\\', '{', '}'])
+                || s.chars()
+                    .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+                || UNSAFE_TEXT.is_match(s)
+            {
+                issues.push(Issue::error(
+                    "text.markup",
+                    path,
+                    "Use plain text without markup, URLs or CSS",
+                    Value::Null,
+                ));
+            }
+        } else if let Some(items) = value.as_array() {
+            for (i, item) in items.iter().enumerate() {
+                inspect(item, &format!("{path}/{i}"), issues);
+            }
+        }
+    }
+
+    if let Some(fields) = value.as_object() {
+        for (key, item) in fields {
+            let path = format!("{path}/{}", escape(key));
+            if matches!(
+                key.as_str(),
+                "text"
+                    | "title"
+                    | "label"
+                    | "unit"
+                    | "name"
+                    | "legend"
+                    | "title_series"
+                    | "rows"
+                    | "columns"
+                    | "a"
+                    | "b"
+            ) {
+                inspect(item, &path, issues);
+            } else if key != "fonts" {
+                text_fields(item, &path, issues);
+            }
+        }
+    } else if let Some(items) = value.as_array() {
+        for (i, item) in items.iter().enumerate() {
+            text_fields(item, &format!("{path}/{i}"), issues);
+        }
+    }
+}
+
+fn missing_local(issues: &mut Vec<Issue>, path: String, id: &str, message: &str) {
+    issues.push(Issue::error("id.unknown", path, message, json!(id)));
+}
+
+fn duplicate(issues: &mut Vec<Issue>, path: String, id: &str) {
+    issues.push(Issue::error(
+        "id.duplicate",
+        path,
+        "Use a unique id in this scope",
+        json!(id),
+    ));
+}
+
+fn off_lock(issues: &mut Vec<Issue>, path: String, id: &str) {
+    issues.push(Issue::error(
+        "style.off_lock",
+        path,
+        "Preset or cast member is outside the effective Style Lock",
+        json!(id),
+    ));
+}
+
+struct Lint<'a> {
+    registry: &'a Registry,
+    issues: &'a mut Vec<Issue>,
+}
+
+impl<'a> Lint<'a> {
+    fn preset(&mut self, path: String, id: &str, kind: Kind) -> Option<&'a Preset> {
+        match self.registry.get(id).filter(|preset| preset.kind == kind) {
+            Some(preset) => Some(preset),
+            None => {
+                if pinned_parts(id).is_none() {
+                    self.issues.push(Issue::error(
+                        "id.unpinned",
+                        path,
+                        "Use a pinned preset id such as bg:lab@1",
+                        json!(id),
+                    ));
+                } else {
+                    missing_local(
+                        self.issues,
+                        path,
+                        id,
+                        "Preset does not exist at that version and kind",
+                    );
+                }
+                None
+            }
+        }
+    }
+
+    fn locked_preset(
+        &mut self,
+        path: String,
+        id: &str,
+        kind: Kind,
+        allowed: &[String],
+    ) -> Option<&'a Preset> {
+        let preset = self.preset(path.clone(), id, kind)?;
+        if !allowed.iter().any(|candidate| candidate == id) {
+            off_lock(self.issues, path, id);
+        }
+        Some(preset)
+    }
+
+    fn course(&mut self, course: &CourseDocument) {
+        if course.registry != self.registry.version() {
+            self.issues.push(Issue::error(
+                "id.unknown",
+                "/registry",
+                "Registry version is unavailable",
+                json!(course.registry),
+            ));
+        }
+        self.preset("/storyline".into(), &course.storyline, Kind::Storyline);
+        let mut roster = BTreeSet::new();
+        for (i, member) in course.cast.iter().enumerate() {
+            self.preset(
+                format!("/cast/{i}/character"),
+                &member.character,
+                Kind::Character,
+            );
+            if member.id == "narrator" || !roster.insert(member.id.as_str()) {
+                duplicate(self.issues, format!("/cast/{i}/id"), &member.id);
+            }
+        }
+        let mut previous = 0;
+        for (i, entry) in course.style_locks.iter().enumerate() {
+            if (i == 0 && entry.from_lesson != 1) || entry.from_lesson <= previous {
+                self.issues.push(Issue::error(
+                    "style.lock_order",
+                    format!("/style_locks/{i}/from_lesson"),
+                    "Start at lesson 1 and use strictly increasing lesson numbers",
+                    json!(entry.from_lesson),
+                ));
+            }
+            previous = entry.from_lesson;
+            self.lock(&entry.lock, &format!("/style_locks/{i}/lock"), &roster);
+        }
+        let mut lessons = BTreeSet::new();
+        for (i, lesson) in course.lessons.iter().enumerate() {
+            if !lessons.insert(&lesson.id) {
+                duplicate(self.issues, format!("/lessons/{i}/id"), &lesson.id);
+            }
+            let Some(lock) =
+                course.effective_lock(u32::try_from(i + 1).expect("schema lesson cap"))
+            else {
+                continue;
+            };
+            let mut scenes = BTreeSet::new();
+            for (j, scene) in lesson.scenes.iter().enumerate() {
+                let path = format!("/lessons/{i}/scenes/{j}");
+                if !scenes.insert(&scene.id) {
+                    duplicate(self.issues, format!("{path}/id"), &scene.id);
+                }
+                self.scene(scene, &path, lock, &roster);
+            }
+        }
+    }
+
+    fn lock(&mut self, lock: &StyleLock, path: &str, roster: &BTreeSet<&str>) {
+        if !self.registry.has_style_pack(&lock.style_pack) {
+            let code = if pinned_parts(&lock.style_pack).is_none() {
+                "id.unpinned"
+            } else {
+                "id.unknown"
+            };
+            self.issues.push(Issue::error(
+                code,
+                format!("{path}/style_pack"),
+                "Use a known Style Pack at a pinned version",
+                json!(lock.style_pack),
+            ));
+        }
+        self.preset(format!("{path}/theme"), &lock.theme, Kind::Theme);
+        for (field, token, kind) in [
+            ("palette/canvas", &lock.palette.canvas, "color"),
+            ("palette/ink", &lock.palette.ink, "color"),
+            ("fonts/title", &lock.fonts.title, "fontFamily"),
+            ("fonts/body", &lock.fonts.body, "fontFamily"),
+        ] {
+            if !self.registry.has_token(token, kind) {
+                missing_local(
+                    self.issues,
+                    format!("{path}/{field}"),
+                    token,
+                    "Design token does not exist with this type",
+                );
+            }
+        }
+        for (field, ids, kind) in [
+            ("layouts", &lock.layouts, Kind::Layout),
+            ("backgrounds", &lock.backgrounds, Kind::Background),
+            ("widgets", &lock.widgets, Kind::Widget),
+            (
+                "motion/transitions",
+                &lock.motion.transitions,
+                Kind::Transition,
+            ),
+        ] {
+            for (i, id) in ids.iter().enumerate() {
+                self.preset(format!("{path}/{field}/{i}"), id, kind);
+            }
+        }
+        for (field, family, ids) in [
+            ("enter", AnimationFamily::Enter, &lock.motion.enter),
+            ("emphasis", AnimationFamily::Emphasis, &lock.motion.emphasis),
+            ("exit", AnimationFamily::Exit, &lock.motion.exit),
+            ("motion", AnimationFamily::Motion, &lock.motion.motion),
+        ] {
+            for (i, id) in ids.iter().enumerate() {
+                let path = format!("{path}/motion/{field}/{i}");
+                if let Some(preset) = self.preset(path.clone(), id, Kind::Animation)
+                    && preset.motion.as_ref().and_then(|motion| motion.family) != Some(family)
+                {
+                    off_lock(self.issues, path, id);
+                }
+            }
+        }
+        let mut members = BTreeSet::new();
+        for (i, cast) in lock.cast.iter().enumerate() {
+            let path = format!("{path}/cast/{i}/member");
+            if !roster.contains(cast.member.as_str()) {
+                missing_local(
+                    self.issues,
+                    path.clone(),
+                    &cast.member,
+                    "Cast member is missing from the course roster",
+                );
+            }
+            if !members.insert(&cast.member) {
+                duplicate(self.issues, path, &cast.member);
+            }
+        }
+    }
+
+    fn scene(&mut self, scene: &Scene, path: &str, lock: &StyleLock, roster: &BTreeSet<&str>) {
+        let layout = self.locked_preset(
+            format!("{path}/layout"),
+            &scene.layout,
+            Kind::Layout,
+            &lock.layouts,
+        );
+        self.locked_preset(
+            format!("{path}/background"),
+            &scene.background,
+            Kind::Background,
+            &lock.backgrounds,
+        );
+        if let Some(id) = &scene.transition_out {
+            let path = format!("{path}/transition_out");
+            if let Some(transition) =
+                self.locked_preset(path.clone(), id, Kind::Transition, &lock.motion.transitions)
+                && transition
+                    .motion
+                    .as_ref()
+                    .is_some_and(|motion| !lock.motion.speeds.contains(&motion.speed))
+            {
+                off_lock(self.issues, path, id);
+            }
+        }
+        for (i, member) in scene.cast.iter().enumerate() {
+            let path = format!("{path}/cast/{i}");
+            if !roster.contains(member.as_str()) {
+                missing_local(
+                    self.issues,
+                    path,
+                    member,
+                    "Cast member is missing from the course roster",
+                );
+            } else if !lock.cast.iter().any(|cast| cast.member == *member) {
+                off_lock(self.issues, path, member);
+            }
+        }
+        let mut elements = BTreeSet::new();
+        let mut targets = BTreeSet::new();
+        let mut steps = scene.timeline.len() + usize::from(scene.transition_out.is_some());
+        for (i, element) in scene.elements.iter().enumerate() {
+            let path = format!("{path}/elements/{i}");
+            let (id, region) = element.placement();
+            if !elements.insert(id) {
+                duplicate(self.issues, format!("{path}/id"), id);
+            }
+            if let Some(layout) = layout
+                && !layout.regions.contains_key(region)
+            {
+                self.issues.push(Issue::error(
+                    "id.unknown",
+                    format!("{path}/region"),
+                    "Region does not exist on this layout",
+                    json!({ "id": region, "layout": layout.id }),
+                ));
+            }
+            steps += self.element(element, &path, lock, &scene.cast);
+            for (i, term) in visual::terms(element).iter().enumerate() {
+                if !targets.insert(term.id.as_str()) {
+                    duplicate(self.issues, format!("{path}/terms/{i}/id"), &term.id);
+                }
+            }
+        }
+        let mut lines = BTreeMap::new();
+        for (i, line) in scene.script.iter().enumerate() {
+            if lines.insert(line.id.as_str(), line.text.as_str()).is_some() {
+                duplicate(self.issues, format!("{path}/script/{i}/id"), &line.id);
+            } else if line.id != format!("d{}", i + 1) {
+                self.issues.push(Issue::error(
+                    "script.line_id",
+                    format!("{path}/script/{i}/id"),
+                    "Number dialog lines consecutively from d1",
+                    json!({ "expected": format!("d{}", i + 1) }),
+                ));
+            }
+            if line.speaker != "narrator" && !scene.cast.contains(&line.speaker) {
+                missing_local(
+                    self.issues,
+                    format!("{path}/script/{i}/speaker"),
+                    &line.speaker,
+                    "Speaker is missing from the scene cast",
+                );
+            }
+        }
+        for (i, step) in scene.timeline.iter().enumerate() {
+            let path = format!("{path}/timeline/{i}");
+            if !elements.contains(step.target.as_str()) && !targets.contains(step.target.as_str()) {
+                missing_local(
+                    self.issues,
+                    format!("{path}/target"),
+                    &step.target,
+                    "Timeline target must be in this scene",
+                );
+            }
+            if let At::Cue(cue) = &step.at {
+                check_cue(cue, &format!("{path}/at"), &lines, self.issues);
+            }
+            let path = format!("{path}/animation");
+            if let Some(preset) = self.preset(path.clone(), &step.animation, Kind::Animation) {
+                let allowed = preset.motion.as_ref().is_some_and(|motion| {
+                    let ids = match motion.family {
+                        Some(AnimationFamily::Enter) => &lock.motion.enter,
+                        Some(AnimationFamily::Emphasis) => &lock.motion.emphasis,
+                        Some(AnimationFamily::Exit) => &lock.motion.exit,
+                        Some(AnimationFamily::Motion) => &lock.motion.motion,
+                        None => return false,
+                    };
+                    ids.contains(&step.animation) && lock.motion.speeds.contains(&motion.speed)
+                });
+                if !allowed {
+                    off_lock(self.issues, path, &step.animation);
+                }
+            }
+        }
+        if steps > MAX_TIMELINE_STEPS {
+            self.issues.push(Issue::error(
+                "timeline.too_many_steps",
+                format!("{path}/timeline"),
+                "Scene exceeds the KR-1 step cap including transitions and widget reveals",
+                json!({ "actual": steps, "maximum": MAX_TIMELINE_STEPS }),
+            ));
+        }
+    }
+
+    fn element(
+        &mut self,
+        element: &Element,
+        path: &str,
+        lock: &StyleLock,
+        cast: &[String],
+    ) -> usize {
+        use crate::ChartType;
+        use Element::*;
+        let (id, renderer) = match element {
+            Text { .. } => return 0,
+            Character { member, .. } => {
+                if !cast.contains(member) {
+                    missing_local(
+                        self.issues,
+                        format!("{path}/member"),
+                        member,
+                        "Character is missing from the scene cast",
+                    );
+                }
+                return 0;
+            }
+            Chart {
+                preset, chart_type, ..
+            } => (
+                preset,
+                match chart_type {
+                    ChartType::Bar => "chart.bar",
+                    ChartType::Line => "chart.line",
+                },
+            ),
+            Formula { preset, .. } => (preset, "formula.add"),
+            FormulaSteps { preset, .. } => (preset, "formula.steps"),
+            Table { preset, .. } => (preset, "table.add"),
+            TableCompare { preset, .. } => (preset, "table.compare"),
+        };
+        let preset_path = format!("{path}/preset");
+        if let Some(preset) =
+            self.locked_preset(preset_path.clone(), id, Kind::Widget, &lock.widgets)
+            && preset.renderer.as_deref() != Some(renderer)
+        {
+            missing_local(
+                self.issues,
+                preset_path,
+                id,
+                "Widget preset must match the element renderer",
+            );
+        }
+        visual::lint(element, path, &self.registry.formula_commands, self.issues)
+    }
+}
+
+static CUE_WORD: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"[\p{L}\p{N}\p{M}_]+(?:['’-][\p{L}\p{N}\p{M}_]+)*").expect("cue word pattern")
+});
+
+fn check_cue(cue: &str, path: &str, lines: &BTreeMap<&str, &str>, issues: &mut Vec<Issue>) {
+    let invalid = |detail| {
+        Issue::error(
+            "cue.invalid",
+            path,
+            "Use d<n>.start, d<n>.end or d<n>.word:<word>",
+            detail,
+        )
+    };
+    let Some((line, event)) = cue.split_once('.') else {
+        issues.push(invalid(json!(cue)));
+        return;
+    };
+    let Some(text) = lines.get(line) else {
+        issues.push(invalid(json!({ "line": line })));
+        return;
+    };
+    if matches!(event, "start" | "end") {
+        return;
+    }
+    let Some(word) = event
+        .strip_prefix("word:")
+        .filter(|word| CUE_WORD.find(word).is_some_and(|m| m.as_str() == *word))
+    else {
+        issues.push(invalid(json!(cue)));
+        return;
+    };
+    if !CUE_WORD
+        .find_iter(text)
+        .any(|m| m.as_str().to_lowercase() == word.to_lowercase())
+    {
+        issues.push(Issue::warning(
+            "cue.word_missing",
+            path,
+            "Word is absent from the script. Use the start of its line.",
+            json!({ "line": line, "word": word }),
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serde_errors_report_json_pointers() {
+        let value = json!({"values/~": [1, 1.0]});
+        let error =
+            serde_path_to_error::deserialize::<_, BTreeMap<String, Vec<u32>>>(&value).unwrap_err();
+        let issue = serde_issue(&error);
+        assert_eq!(issue.code, "schema.invalid");
+        assert_eq!(issue.path, "/values~1~0/1");
+    }
+
+    #[test]
+    fn timeline_caps_match_kr1() {
+        let runtime = engine_core::lessontest::timeline::schema();
+        let course = serde_json::from_str::<Value>(COURSE_SCHEMA).unwrap();
+        assert_eq!(runtime["maxItems"], json!(MAX_TIMELINE_STEPS));
+        assert_eq!(
+            course["$defs"]["scene"]["properties"]["timeline"]["maxItems"],
+            runtime["maxItems"],
+        );
+        assert_eq!(
+            course["$defs"]["step"]["properties"]["at"]["anyOf"][0]["maximum"],
+            json!(engine_core::lessontest::MAX_DURATION_MS),
+        );
+    }
+}

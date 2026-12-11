@@ -1,0 +1,147 @@
+/* KR-2 checkpoint cards: native UI above the Slide frame (and the immersive layer). Tokens only. */
+.interaction-card {
+  gap: var(--space-3);
+}
+.interaction-card h2 {
+  margin: 0;
+  font-size: var(--font-size-title);
+}
+.interaction-card h3 {
+  margin: 0;
+  font-size: var(--font-size-body);
+}
+.interaction-eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font-weight: var(--weight-strong);
+}
+.interaction-live {
+  margin: 0;
+}
+.interaction-live:empty {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+.interaction-choices {
+  display: grid;
+  gap: var(--space-2);
+}
+.interaction-choice {
+  min-block-size: var(--size-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--canvas);
+  color: var(--text);
+  text-align: start;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-press) var(--ease-standard);
+}
+.interaction-choice:hover {
+  background: var(--raised);
+}
+.interaction-choice:active {
+  transform: translateY(var(--size-press-offset));
+}
+@media (prefers-reduced-motion: reduce) {
+  .interaction-choice:active {
+    transform: none;
+  }
+}
+:root[data-motion="reduce"] .interaction-choice:active {
+  transform: none;
+}
+.interaction-answer {
+  inline-size: 100%;
+  min-block-size: 6rem;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--canvas);
+  color: var(--text);
+  font: inherit;
+}
+.interaction-answer:focus-visible {
+  outline: var(--size-focus-width) solid var(--focus);
+  outline-offset: var(--size-focus-offset);
+}
+.interaction-ideas {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.interaction-ideas label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-block-size: var(--size-target);
+}
+.interaction-ideas [data-status] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.interaction-status {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-strong);
+}
+.interaction-ideas [data-status="present"] .interaction-status {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.interaction-ideas [data-status="partial"] .interaction-status {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.interaction-ideas [data-status="absent"] .interaction-status {
+  background: var(--raised);
+  color: var(--muted);
+}
+.interaction-warning {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.interaction-model {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--info-bg);
+  color: var(--info);
+}
+.interaction-model p {
+  margin: var(--space-1) 0 0;
+  color: inherit;
+}
+.interaction-banner {
+  position: fixed;
+  inset-block-start: var(--space-4);
+  inset-inline: var(--space-4);
+  z-index: 2100;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  margin-inline: auto;
+  inline-size: fit-content;
+  max-inline-size: calc(100% - 2 * var(--space-4));
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+}

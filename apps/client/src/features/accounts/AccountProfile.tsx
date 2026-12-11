@@ -9,6 +9,8 @@ import { profileApi } from "./learner-context";
 import { CourseLevelOverride } from "../courses/CourseLevelOverride";
 import { GuidedCourseLevel } from "../guided-chat/GuidedCourseLevel";
 import { guidedEnabled } from "../guided-chat/flags";
+import { CourseLessonLength } from "../courses/CourseLessonLength";
+import { isLessonLength } from "../courses/lessonLength";
 
 const LevelPicker = (
   props: React.ComponentProps<typeof CourseLevelOverride>,
@@ -96,17 +98,27 @@ export function AccountProfile() {
             {coursesData && coursesData.length > 0 ? (
               <div className="course-levels-list">
                 {coursesData.map((course) => (
-                  <LevelPicker
-                    key={course.id}
-                    courseId={course.id}
-                    courseTitle={course.title}
-                    levelOverride={course.level_override ?? ""}
-                    globalLevel={profileContext?.level || "beginner"}
-                    onSaveLevel={async (courseId, level) => {
-                      await api.setCourseLevel(courseId, level);
-                      void refetchCourses();
-                    }}
-                  />
+                  <div key={course.id}>
+                    <LevelPicker
+                      courseId={course.id}
+                      courseTitle={course.title}
+                      levelOverride={course.level_override ?? ""}
+                      globalLevel={profileContext?.level || "beginner"}
+                      onSaveLevel={async (courseId, level) => {
+                        await api.setCourseLevel(courseId, level);
+                        void refetchCourses();
+                      }}
+                    />
+                    <CourseLessonLength
+                      courseId={course.id}
+                      lessonLength={
+                        isLessonLength(course.lesson_length)
+                          ? course.lesson_length
+                          : "medium"
+                      }
+                      onChanged={() => void refetchCourses()}
+                    />
+                  </div>
                 ))}
               </div>
             ) : (

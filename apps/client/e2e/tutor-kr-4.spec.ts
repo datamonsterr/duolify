@@ -164,7 +164,7 @@ test("teach-back asks twice and links a missed point to the lesson", async ({
 
   await page.goto(testUrl);
   await expect(
-    page.getByRole("link", { name: /back to your path/i }),
+    page.getByRole("link", { name: /back to learn path/i }),
   ).toBeVisible();
   await expect(page.getByText("Optional, about 1 minute")).toBeVisible();
   await page.getByRole("button", { name: "Teach it back" }).click();

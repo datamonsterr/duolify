@@ -70,6 +70,7 @@ model-backed RPC needs its task to pass in that report:
 | Transcribe | `transcribe` | | MapCharacter (v2 draft) | `character_spec` |
 | | | | PlanCourse | `course_plan` |
 | ReviseLesson | `lesson_slides` and `builder_revision` | | | |
+| GradeFreeText | `free_text_grade` | | | |
 
 The report is accepted only when it is a live run (`provider = live`, `status = passed`, no
 critical failure, inside budget) on a 40-character revision whose bytes match the pin in
@@ -121,7 +122,10 @@ The same rows run live through `live::evaluate` (`course_plan`, `builder_revisio
 prompt, validator and bounded runner. Eighteen live Course Builder rows (`live-course-plan-*` and
 `live-builder-revision-*`: seven `course_plan`, eleven `builder_revision`, with checks a correct live
 answer can meet) are published in revision `7856072910c989095766377eafdeff12afafb4f5` (223 cases, see
-below), pinned in `pinned-datasets.toml`, so both launch tasks need passing live evidence. The recorded
+below), pinned in `pinned-datasets.toml`, so both launch tasks need passing live evidence. Main's
+KR-2 and LQ-4 rows landed on a parallel revision (`00bf2169…`, 246 cases), so the embedded golden copy is
+main's until one combined revision (main's rows, then these 18) is published, pinned and given fresh live
+evidence; until then the Course Builder rows live only in `7856…`. The recorded
 fault rows (outage, wrong count, rejected answers) stay in `fixtures/golden.sample.jsonl`, where the
 mock run replays them. Large plans
 (more Lessons than one answer holds) run as two parallel sections; a section whose answer fails
@@ -292,6 +296,16 @@ cases above. The earlier combined revision `4e6856938b6c955b7cffdbe262803797b6e7
 Revision `ad1eb42d53226e69497c2965567399ce0ef627a9` (217 cases) had appended them to the 199 rows alone. It supersedes the unpinned
 `7817fde8`, which had appended the recorded fixture rows instead.
 
+LQ-4 (`outline_clarify`, change `lesson-quality-pipeline`) adds five live `course_preview` rows
+(`live-preview-clarify-*`) in revision `00bf216924a8d605d7d23206cb63a7891d240ae5` (HF branch
+`lq4-clarify-5c5a1630`, 246 cases: the first 241 rows are byte-identical to `c27b6e45…`). Three
+vague-depth briefs (Python, personal finance, Spanish; no level or topics) must return at least
+one clarifying question (`clarifying_question_count`, `path_at_least`), two briefs that state
+level, goal and topics must return none (`path_equals` 0); every row also needs `delivered`.
+Offline, `fixtures/golden.sample.jsonl` has three recorded `course-preview-clarify-*` rows (asks,
+none, and a malformed four-question set dropped on the first attempt while the valid preview is
+still delivered without questions).
+
 The 199-case v2 Character revision `922d07b12ee2d7f377df3ed6ae791adb8aa7e16c`
 extends PR #416's 93 unchanged cases with 66 `character_spec` attribute-mapping
 cases and 40 `character_screen` refusal cases. Attribute cases check the
@@ -371,3 +385,16 @@ Quality judging for `lesson_slides` and `course_outline` is enabled by `--judge`
 ## Voice quick note formatting (`note_enrich`)
 
 `note_enrich` also formats a note: `title` (at most 80 characters) and `formatted_body` (at most 4000), using the optional `course_title`, `lesson_title`, `slide_title` and `dictated` inputs. Offline rows `voice-note-format-*` in `fixtures/golden.sample.jsonl` cover dictation repair with course terms, the note's own language, an injection inside the note, and an invalid title (the note is not delivered, so the API keeps the raw note). Live rows `live-voice-note-format-*` are in the pinned dataset revision above. The steering and transcription rows noted as gaps above stay as they are: the transcription rows already live in revision `d902ce8c…` and the steering rows are recorded mocks with no live form yet.
+
+## Course Studio generation briefs (M2)
+
+`fixtures/studio-generation.jsonl` holds 20 local `studio_build` briefs for #500,
+including repair and provider-timeout scenarios for the mocked agent. M2 will
+wire the Studio agent, run each brief and record schema validity for the first
+complete document and again after the bounded self-correct pass.
+`fixtures/studio-generation.thresholds.toml` requires at least 20 cases, at least
+95% schema-valid on first pass and at least 99% after self-correct. Compute rates
+over all briefs, counting a missing or invalid document as a failure. On these
+20 briefs that means at least 19 of 20 and 20 of 20, respectively.
+The briefs and thresholds are offline inputs for M2. The existing mock eval
+and pinned live dataset use their current files.

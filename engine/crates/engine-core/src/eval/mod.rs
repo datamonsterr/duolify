@@ -300,6 +300,11 @@ pub struct Shape {
     /// Byte-stable system prefix of a routed prompt (`skills::Prompt::system`); `None` keeps
     /// today's single user message.
     pub system: Option<String>,
+    /// Sampling temperature for this call (`Route::temperature`); `None` keeps the provider default.
+    pub temperature: Option<f32>,
+    /// The repair turn sends only the corrective message and never the rejected output, for
+    /// callers whose output can echo untrusted Learner text outside its data delimiters.
+    pub fixed_repair: bool,
 }
 
 /// Launch policy: at most 2 attempts per call (primary + at most 1 repair/fallback).
@@ -411,6 +416,7 @@ pub async fn run_bounded_capped<F: Fn(&str) -> std::result::Result<(), String>>(
             route_cfg.response_format = shape.format.clone();
         }
         route_cfg.system = shape.system.clone();
+        route_cfg.temperature = shape.temperature;
         let input = inputs[(index as usize).min(inputs.len() - 1)];
         let max_out = shape.system.as_ref().map_or(l.output_tokens, |s| {
             routed_max_tokens(
@@ -520,11 +526,14 @@ pub async fn run_bounded_capped<F: Fn(&str) -> std::result::Result<(), String>>(
                             Err(error) => {
                                 attempt.error_code = Some("invalid_schema".into());
                                 repair = Some(crate::Repair {
-                                    previous: c
-                                        .text
-                                        .chars()
-                                        .take(crate::structured::REPAIR_QUOTE_CHARS)
-                                        .collect(),
+                                    previous: if shape.fixed_repair {
+                                        String::new()
+                                    } else {
+                                        c.text
+                                            .chars()
+                                            .take(crate::structured::REPAIR_QUOTE_CHARS)
+                                            .collect()
+                                    },
                                     message: crate::structured::repair_message(&error),
                                 });
                             }

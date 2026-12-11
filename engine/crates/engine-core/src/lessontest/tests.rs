@@ -66,6 +66,27 @@ fn lesson_context_is_allowlisted_and_caps_history() {
 }
 
 #[test]
+fn request_lesson_length_reaches_the_prompt_targets() {
+    for (raw, want) in [
+        ("short", "short"),
+        ("medium", "medium"),
+        ("long", "long"),
+        ("", "medium"),
+        ("epic", "medium"),
+        ("LONG", "medium"),
+    ] {
+        assert_eq!(request_lesson_length(raw), want, "{raw:?}");
+    }
+    let value = serde_json::json!({"outline": {}, "lesson": {}, "learner": {}, "history": []});
+    let context = lesson_context(&value, Some(request_lesson_length("long"))).to_string();
+    assert!(context.contains(r#""lesson_length":"long""#));
+    let prompt = lesson_prompt(&context);
+    assert!(prompt.contains("short 3 slides/2 questions"));
+    assert!(prompt.contains("long 8 slides/5 questions"));
+    assert!(prompt.contains(r#""lesson_length":"long""#));
+}
+
+#[test]
 fn static_quality_checks_warn_without_rejecting() {
     let lesson = serde_json::json!({"slides": [{"html": format!("<div id='root'>{}</div>", "word ".repeat(41)), "narration": "word word word", "duration_ms": 10000}]});
     let warnings = quality_warnings(&lesson);
@@ -620,8 +641,216 @@ fn lesson_prompt_carries_concreteness_fading_analogy_and_first_principles_within
     let envelope =
         crate::steering::hardened_prompt(&lesson_prompt(&"x".repeat(2500)), &[]).unwrap();
     assert!(
-        envelope.len() <= 5900,
+        envelope.len() <= 5900, // KR-5 (~5500) + KR-1 timeline (~377)
         "lesson prompt {} bytes exceeds 5900",
         envelope.len()
     );
+}
+
+#[test]
+fn lesson_generation_excludes_interactions_from_prompt_schema_and_validation() {
+    let prompt = lesson_prompt("{}");
+    assert!(!prompt.contains("interactions"), "{prompt}");
+    let schema = crate::structured::lesson_format();
+    let root = &schema["json_schema"]["schema"];
+    assert!(root["properties"].get("interactions").is_none());
+    assert!(
+        !root["required"]
+            .as_array()
+            .unwrap()
+            .contains(&serde_json::json!("interactions"))
+    );
+    let lesson = region_lesson(serde_json::json!([
+        {"slot": "top", "role": "title", "description": "Title: Stars", "start_ms": 0, "end_ms": 0}
+    ]));
+    check_generated(&lesson, &[], "").unwrap();
+}
+
+#[test]
+fn timeline_steps_reports_all_invalid_steps_with_available_ids_and_word_count() {
+    let slide = serde_json::json!({
+        "slide_id": "s2",
+        "html": "<div id=\"root\"><h1 id=\"heading\">Hi</h1><svg><path id=\"arc\"/></svg></div>",
+        "narration": "One two three.",
+        "duration_ms": 3000,
+        "timeline": [
+            {"at": 0, "target": "ghost", "effect": "highlight", "dur": 300},
+            {"at": {"cue": 5}, "target": "heading", "effect": "pulse", "dur": 300}
+        ]
+    });
+    let err = timeline::steps(&slide).err().unwrap().to_string();
+    assert!(err.contains("step 0") && err.contains("ghost"), "{err}");
+    assert!(
+        err.contains("\"arc\"") && err.contains("\"heading\""),
+        "{err}"
+    );
+    assert!(
+        err.contains("step 1") && err.contains("cue 5") && err.contains("3"),
+        "{err}"
+    );
+}
+
+#[test]
+fn prepare_lesson_decodes_gt_and_drops_dangling_timeline_targets() {
+    use serde_json::json;
+
+    let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot": "top", "role": "title", "description": "Stars", "start_ms": 0, "end_ms": 0}
+    ])))
+    .unwrap();
+    lesson["slides"][0]["html"] =
+        json!(r#"<div id="root"><h1 data-slot="top">Browser -&gt; Cache</h1></div>"#);
+
+    let mut slide2 = lesson["slides"][0].clone();
+    slide2["slide_id"] = json!("s2");
+    slide2["html"] = json!(r#"<div id="root"><h1 id="title" data-slot="top">Stars</h1></div>"#);
+    slide2["timeline"] = json!([
+        {"at": 0, "target": "title", "effect": "highlight", "dur": 300},
+        {"at": 500, "target": "missing", "effect": "reveal", "dur": 300}
+    ]);
+    lesson["slides"].as_array_mut().unwrap().push(slide2);
+
+    let raw = lesson.to_string();
+    assert!(check_generated(&raw, &[], "").is_err());
+
+    let prepared = prepare_lesson(&raw).expect("prepare_lesson should modify lesson");
+    check_generated(&prepared, &[], "").unwrap();
+
+    let fixed: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    assert!(
+        fixed["slides"][0]["html"]
+            .as_str()
+            .unwrap()
+            .contains("Browser -> Cache")
+    );
+    let steps = fixed["slides"][1]["timeline"].as_array().unwrap();
+    assert_eq!(steps.len(), 1);
+    assert_eq!(steps[0]["target"], "title");
+    assert!(prepare_lesson(&prepared).is_none());
+}
+
+#[test]
+fn prepare_lesson_drops_template_targets_and_leaves_non_array_timelines_alone() {
+    use serde_json::json;
+
+    let mut base: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot": "top", "role": "title", "description": "Stars", "start_ms": 0, "end_ms": 0}
+    ])))
+    .unwrap();
+    base["slides"][0]["html"] = json!(
+        r#"<div id="root"><h1 id="title" data-slot="top">Stars</h1><template><p id="inert">Inert</p></template></div>"#
+    );
+    base["slides"][0]["timeline"] = json!([
+        {"at": 0, "target": "inert", "effect": "reveal", "dur": 300},
+        {"at": 0, "target": "title", "effect": "highlight", "dur": 300}
+    ]);
+    let prepared = prepare_lesson(&base.to_string()).unwrap();
+    check_generated(&prepared, &[], "").unwrap();
+    let fixed: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    assert_eq!(fixed["slides"][0]["timeline"].as_array().unwrap().len(), 1);
+    assert_eq!(fixed["slides"][0]["timeline"][0]["target"], "title");
+
+    // Non-array timeline is left untouched for timeline::steps to reject.
+    base["slides"][0]["timeline"] = json!("not-an-array");
+    let raw = base.to_string();
+    assert!(prepare_lesson(&raw).is_none());
+    assert!(check_generated(&raw, &[], "").is_err());
+}
+
+#[test]
+fn lesson_prompt_bans_the_word_fetch_before_the_first_attempt() {
+    // A topic like HTTP caching invites "the browser fetches"; the slide scan rejects the word, so
+    // the model must hear the ban up front, not only in the repair hint. (WebSocket, sendBeacon and
+    // the other banned names are API names, not prose, and stay in the repair hint only.)
+    assert!(lesson_rules().contains("never the word fetch"));
+    assert!(crate::slide::dangerous_match("<p>the browser fetch step</p>").is_some());
+}
+
+#[test]
+fn prepare_lesson_rewrites_fetch_forms_in_slide_text_only() {
+    use serde_json::json;
+
+    let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot": "top", "role": "title", "description": "HTTP Caching", "start_ms": 0, "end_ms": 0}
+    ])))
+    .unwrap();
+    let html = r#"<div id="root"><h1 data-slot="top">HTTP Caching</h1><p>Fetching: The browser will Fetch the page, then fetches and fetched while fetching. Also FETCH, a &lt; 3, Browser -&gt; Cache.</p></div>"#;
+    lesson["slides"][0]["html"] = json!(html);
+
+    let raw = lesson.to_string();
+    assert!(crate::slide::dangerous_match(html).is_some());
+    assert!(check_generated(&raw, &[], "").is_err());
+
+    let prepared = prepare_lesson(&raw).expect("prepare_lesson should rewrite fetch in text");
+    let fixed: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    let fixed_html = fixed["slides"][0]["html"].as_str().unwrap();
+
+    assert_eq!(
+        fixed_html,
+        r#"<div id="root"><h1 data-slot="top">HTTP Caching</h1><p>Getting: The browser will Get the page, then gets and got while getting. Also GET, a < 3, Browser -> Cache.</p></div>"#
+    );
+    assert_eq!(crate::slide::dangerous_match(fixed_html), None);
+    check_generated(&prepared, &[], "").unwrap();
+    assert!(prepare_lesson(&prepared).is_none());
+}
+
+#[test]
+fn prepare_lesson_leaves_fetch_in_tags_comments_and_code_pre_script_style_untouched() {
+    use serde_json::json;
+
+    let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot": "top", "role": "title", "description": "HTTP Caching", "start_ms": 0, "end_ms": 0}
+    ])))
+    .unwrap();
+    let html = concat!(
+        r#"<div id="root"><h1 data-slot="top">Caching</h1>"#,
+        r#"<p id="fetch-step" class="fetch" data-note="a > b fetch">fetch</p>"#,
+        r#"<code>fetch(url)</code>"#,
+        r#"<code><code>inner fetch</code> outer fetch</code>"#,
+        r#"<pre><code>fetch</code> still pre: fetch</pre>"#,
+        r#"<!-- fetch comment <code>fetch</code> -->"#,
+        r#"<script>if (a < b) { fetch("/x"); }</script>"#,
+        r#"<style>.x::before { content: "fetch"; }</style>"#,
+        r#"</div>"#,
+    );
+    lesson["slides"][0]["html"] = json!(html);
+
+    let prepared =
+        prepare_lesson(&lesson.to_string()).expect("prepare_lesson should rewrite p text node");
+    let fixed: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    let fixed_html = fixed["slides"][0]["html"].as_str().unwrap();
+
+    assert_eq!(
+        fixed_html,
+        concat!(
+            r#"<div id="root"><h1 data-slot="top">Caching</h1>"#,
+            r#"<p id="fetch-step" class="fetch" data-note="a > b fetch">get</p>"#,
+            r#"<code>fetch(url)</code>"#,
+            r#"<code><code>inner fetch</code> outer fetch</code>"#,
+            r#"<pre><code>fetch</code> still pre: fetch</pre>"#,
+            r#"<!-- fetch comment <code>fetch</code> -->"#,
+            r#"<script>if (a < b) { fetch("/x"); }</script>"#,
+            r#"<style>.x::before { content: "fetch"; }</style>"#,
+            r#"</div>"#,
+        )
+    );
+    assert!(crate::slide::dangerous_match(fixed_html).is_some());
+    assert!(prepare_lesson(&prepared).is_none());
+}
+
+#[test]
+fn prepare_lesson_does_not_rewrite_fetch_substrings() {
+    use serde_json::json;
+
+    let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot": "top", "role": "title", "description": "Caching", "start_ms": 0, "end_ms": 0}
+    ])))
+    .unwrap();
+    lesson["slides"][0]["html"] = json!(
+        r#"<div id="root"><h1 data-slot="top">Caching</h1><p>Use prefetch, a fetcher, or fetch_helper.</p></div>"#
+    );
+
+    let raw = lesson.to_string();
+    assert!(prepare_lesson(&raw).is_none());
+    check_generated(&raw, &[], "").unwrap();
 }

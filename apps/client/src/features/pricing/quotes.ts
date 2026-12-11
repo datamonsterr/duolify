@@ -46,10 +46,13 @@ export const quoteAPI = {
     action: string,
     narrationCharacters?: number,
     briefRevision?: string,
+    courseId?: string,
   ) =>
     request<ActionQuote>("/v1/quotes", {
       action,
       brief_revision: briefRevision,
+      // The API prices the Course's own lesson length for this Course.
+      course_id: action === "lesson_content" ? courseId : undefined,
       narration_characters: narrationCharacters,
     }),
   accept: (id: string) =>

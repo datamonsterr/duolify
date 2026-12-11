@@ -48,8 +48,104 @@ export type Manifest = {
   slides: ManifestSlide[];
   /** Immutable Cast pinned when the generation job started. */
   cast?: LessonCastSnapshot;
+  /** KR-2 checkpoint cards; served only while the interaction_cards flag is on. */
+  interactions?: Interaction[];
 };
+export type KeyIdea = { id: string; text: string };
+export type Interaction =
+  | {
+      kind: "guess_first";
+      slide_id: string;
+      checkpoint_id: string;
+      prompt: string;
+      choices: string[];
+      answer_index: number;
+    }
+  | {
+      kind: "explain_why" | "free_recall";
+      slide_id: string;
+      checkpoint_id: string;
+      prompt: string;
+      key_ideas: KeyIdea[];
+      model_answer: string;
+    };
 const id = /^[A-Za-z0-9_-]{1,100}$/;
+const plain = (value: unknown, max: number): value is string =>
+  typeof value === "string" &&
+  value.trim().length > 0 &&
+  value.length <= max * 4 &&
+  !value.includes("<") &&
+  !value.includes(">") &&
+  ![...value].some((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127);
+function validInteractions(value: unknown, slides: unknown[]) {
+  if (value === undefined) return true;
+  if (!Array.isArray(value) || value.length > 3) return false;
+  const kinds = new Set<string>();
+  const slideIds = new Set(
+    slides.map((s) => (record(s) ? String(s.slide_id) : "")),
+  );
+  return value.every((card) => {
+    if (
+      !record(card) ||
+      typeof card.kind !== "string" ||
+      kinds.has(card.kind) ||
+      card.checkpoint_id !== `interaction-${card.kind}` ||
+      typeof card.slide_id !== "string" ||
+      !slideIds.has(card.slide_id) ||
+      !plain(card.prompt, 300)
+    )
+      return false;
+    kinds.add(card.kind);
+    if (card.kind === "guess_first")
+      return (
+        keys(card, [
+          "kind",
+          "slide_id",
+          "checkpoint_id",
+          "prompt",
+          "choices",
+          "answer_index",
+        ]) &&
+        Array.isArray(card.choices) &&
+        card.choices.length >= 3 &&
+        card.choices.length <= 4 &&
+        card.choices.every((c) => plain(c, 200)) &&
+        Number.isSafeInteger(card.answer_index) &&
+        Number(card.answer_index) >= 0 &&
+        Number(card.answer_index) < card.choices.length
+      );
+    if (card.kind !== "explain_why" && card.kind !== "free_recall")
+      return false;
+    const ideas = new Set<string>();
+    return (
+      keys(card, [
+        "kind",
+        "slide_id",
+        "checkpoint_id",
+        "prompt",
+        "key_ideas",
+        "model_answer",
+      ]) &&
+      plain(card.model_answer, 800) &&
+      Array.isArray(card.key_ideas) &&
+      card.key_ideas.length >= 2 &&
+      card.key_ideas.length <= (card.kind === "explain_why" ? 3 : 4) &&
+      card.key_ideas.every((idea) => {
+        if (
+          !record(idea) ||
+          !keys(idea, ["id", "text"]) ||
+          typeof idea.id !== "string" ||
+          !id.test(idea.id) ||
+          ideas.has(idea.id) ||
+          !plain(idea.text, 200)
+        )
+          return false;
+        ideas.add(idea.id);
+        return true;
+      })
+    );
+  });
+}
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 function omit(value: Record<string, unknown>, name: string) {
@@ -209,7 +305,7 @@ export function validAssetOrigin(origin: unknown): origin is string {
 export function isManifest(value: unknown): value is Manifest {
   if (
     !record(value) ||
-    !keys(omit(value, "cast"), [
+    !keys(omit(omit(value, "cast"), "interactions"), [
       "lesson_id",
       "course_id",
       "title",
@@ -229,7 +325,8 @@ export function isManifest(value: unknown): value is Manifest {
     !validCast(value.cast) ||
     !Array.isArray(value.slides) ||
     value.slides.length < 1 ||
-    value.slides.length > 100
+    value.slides.length > 100 ||
+    !validInteractions(value.interactions, value.slides)
   )
     return false;
   const seen = new Set<string>();

@@ -567,6 +567,7 @@ export default function ImmersiveLayer({
             </div>
             {view.ended &&
               view.autoAdvance &&
+              !view.cardOpen &&
               !ext.busy &&
               !lastSlide &&
               !view.failed && (

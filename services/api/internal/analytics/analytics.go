@@ -84,6 +84,8 @@ func allowlisted(event string) bool {
 	switch event {
 	case "course_replan_quoted", "course_replan_proposed", "course_replan_confirmed", "course_replan_discarded", "course_replan_failed":
 		return true
+	case "lesson_length_changed", "lesson_estimate_shown":
+		return true
 	case "course_instruction_added", "course_instruction_edited", "course_instruction_deleted", "course_instruction_rejected", "course_instruction_applied", "course_instruction_output_flagged", "course_forked_from_published":
 		return true
 	case "xp_earned", "daily_goal_met", "lesson_completed", "streak_extended", "streak_broken", "streak_freeze_earned", "streak_freeze_used", "league_promoted", "league_demoted", "friend_streak_started", "friend_streak_extended", "friend_streak_broken", "friend_nudge_sent":
@@ -98,7 +100,7 @@ func allowlisted(event string) bool {
 		return true
 	case "turnstile_verification":
 		return true
-	case "action_quote_accepted", "learner_signed_up", "lesson_started", "lesson_player_error", "course_outline_generated", "course_enrolled", "outline_proposal_requested", "outline_proposal_delivered", "outline_proposal_failed", "outline_proposal_applied", "outline_proposal_discarded", "outline_proposal_undone", "course_preview_requested", "course_preview_viewed", "course_generation_failed", "ui_recovery_selected", "learner_profile_updated", "onboarding_completed", "analytics_opt_out_changed",
+	case "action_quote_accepted", "learner_signed_up", "lesson_started", "lesson_player_error", "course_outline_generated", "course_enrolled", "outline_clarify_shown", "outline_clarify_answered", "outline_proposal_requested", "outline_proposal_delivered", "outline_proposal_failed", "outline_proposal_applied", "outline_proposal_discarded", "outline_proposal_undone", "course_preview_requested", "course_preview_viewed", "course_generation_failed", "ui_recovery_selected", "learner_profile_updated", "onboarding_completed", "analytics_opt_out_changed",
 		"lesson_generation_requested", "lesson_generated", "lesson_test_started", "lesson_test_submitted", "lesson_test_passed",
 		"lesson_test_answer_wrong", "retry_variant_queued", "retry_variant_served", "retry_variant_answered", "retry_variant_generation_failed", "retry_variant_pool_exhausted", "lesson_test_recap_shown", "ui_test_retry_presented", "review_question_answered",
 		"confidence_tapped", "review_started", "review_completed",
@@ -106,7 +108,7 @@ func allowlisted(event string) bool {
 		"plan_purchased", "subscription_grant_issued", "entitlement_changed", "subscription_renewed", "subscription_cancelled", "subscription_payment_failed",
 		"backup_completed", "backup_failed", "restore_drill_completed", "eval_run_completed", "ai_cost_budget_alert",
 		"duolify_integration_check",
-		"$ai_generation", "tutor_message_sent", "tutor_reply_completed", "tutor_reply_failed", "tutor_reply_stopped", "chat_transport_fallback", "tutor_answer_guard_hit", "teach_back_completed", "ui_control_activated", "ui_navigation_selected", "ui_screen_viewed",
+		"$ai_generation", "tutor_message_sent", "tutor_reply_completed", "tutor_reply_failed", "tutor_reply_stopped", "chat_transport_fallback", "tutor_answer_guard_hit", "teach_back_completed", "guess_first_answered", "explain_why_submitted", "free_recall_submitted", "interaction_cards_unavailable", "ui_control_activated", "ui_navigation_selected", "ui_screen_viewed",
 		"paywall_viewed", "credits_upsell_shown", "pricing_version_exposed", "ui_purchase_option_selected", "ui_checkout_requested",
 		"pricing_version_created", "pricing_version_approved", "pricing_version_rejected",
 		"pricing_version_activated", "pricing_version_rolled_back", "price_table_activated",
@@ -271,6 +273,18 @@ func safeProperties(event string, input map[string]any) map[string]any {
 		numeric("credits", "lessons_added", "lessons_removed", "lessons_changed", "outline_version")
 		if value, ok := input["reason"].(string); ok && slices.Contains([]string{"quote_invalid", "insufficient_credits", "protected_lesson_changed", "invalid_proposal", "replan_unavailable", "generation_failed"}, value) {
 			out["reason"] = value
+		}
+	case "lesson_length_changed", "lesson_estimate_shown":
+		ids("course_id")
+		lengths := []string{"short", "medium", "long"}
+		for _, key := range []string{"from", "to", "lesson_length"} {
+			if value, ok := input[key].(string); ok && slices.Contains(lengths, value) {
+				out[key] = value
+			}
+		}
+		numeric("credits")
+		if value, ok := input["surface"].(string); ok && slices.Contains([]string{"preview", "outline_confirm", "course_settings"}, value) {
+			out["surface"] = value
 		}
 	case "example_courses_viewed", "example_course_enrolled":
 		if event == "example_course_enrolled" {
@@ -601,6 +615,11 @@ func safeProperties(event string, input map[string]any) map[string]any {
 	case "ui_test_retry_presented":
 		ids("course_id", "lesson_id", "topic_id", "question_id")
 		numeric("queue_size")
+	// LQ-4: counts and flags only; model-generated question ids may contain learner data.
+	case "outline_clarify_shown":
+		numeric("question_count")
+	case "outline_clarify_answered":
+		boolean("skipped")
 	case "outline_proposal_requested", "outline_proposal_delivered", "outline_proposal_failed", "outline_proposal_applied", "outline_proposal_discarded", "outline_proposal_undone":
 		ids("proposal_id")
 		numeric("base_revision")
@@ -858,6 +877,28 @@ func safeProperties(event string, input map[string]any) map[string]any {
 		numeric("due_count")
 	case "review_completed":
 		numeric("due_count", "answered", "correct")
+	// KR-2 interaction cards: enums, booleans and coverage only, never the Learner's text.
+	case "guess_first_answered":
+		ids("lesson_id")
+		boolean("correct")
+		boolean("skipped")
+	case "explain_why_submitted", "free_recall_submitted":
+		ids("lesson_id")
+		boolean("skipped")
+		if coverage, ok := input["coverage"].(float64); ok && coverage >= 0 && coverage <= 1 {
+			out["coverage"] = coverage
+		}
+		if inputKind, ok := input["input"].(string); ok && event == "explain_why_submitted" && (inputKind == "text" || inputKind == "voice") {
+			out["input"] = inputKind
+		}
+	case "interaction_cards_unavailable":
+		ids("course_id", "lesson_id")
+		if reason, ok := input["reason_code"].(string); ok {
+			switch reason {
+			case "not_promoted", "empty_lesson", "input_exceeds_envelope", "timeout", "rate_limited", "provider_error", "invalid_output", "budget_exceeded", "unavailable":
+				out["reason_code"] = reason
+			}
+		}
 	case "analytics_opt_out_changed":
 		boolean("enabled")
 	case "learner_profile_updated":

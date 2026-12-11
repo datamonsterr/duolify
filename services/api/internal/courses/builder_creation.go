@@ -935,7 +935,7 @@ func (s *Service) saveBuilderCourse(ctx context.Context, c builderCreation) (bui
 		return c, errors.New("plan has no topic")
 	}
 	var courseID, firstStub string
-	if err = tx.QueryRow(ctx, `INSERT INTO courses(learner_id, title, description) VALUES($1::uuid,$2,'') RETURNING id::text`, c.Owner, title).Scan(&courseID); err != nil {
+	if err = tx.QueryRow(ctx, `INSERT INTO courses(learner_id, title, description, lesson_length) VALUES($1::uuid,$2,'',$3) RETURNING id::text`, c.Owner, title, s.lessonLengthFromBrief(plan.Brief.LessonLength)).Scan(&courseID); err != nil {
 		return c, err
 	}
 	for i, u := range plan.Units {
@@ -1112,7 +1112,19 @@ func (s *Service) lessonRequest(ctx context.Context, c builderCreation, plan Bui
 		learner.Locale = plan.Brief.Language
 	}
 	learner.Topic = plan.Brief.Topic
-	return &enginev1.GenerateLessonRequest{Outline: outline, Lesson: &enginev1.LessonRef{LessonId: first.ID, Title: first.Title, Goal: first.Goal}, Learner: learner, Limits: limits}, nil
+	// LQ-3: the Course lesson length (seeded from the brief at Create, changeable later) sizes the Lesson.
+	lessonLength := s.lessonLengthFromBrief(plan.Brief.LessonLength)
+	if c.CourseID != "" {
+		var stored string
+		err = s.opts.Pool.QueryRow(ctx, `SELECT lesson_length FROM courses WHERE id=$1::uuid AND learner_id=$2::uuid`, c.CourseID, c.Owner).Scan(&stored)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		if stored != "" {
+			lessonLength = stored
+		}
+	}
+	return &enginev1.GenerateLessonRequest{Outline: outline, Lesson: &enginev1.LessonRef{LessonId: first.ID, Title: first.Title, Goal: first.Goal}, Learner: learner, Limits: limits, LessonLength: lessonLength}, nil
 }
 
 func (s *Service) usageEvents(ctx context.Context, owner, requestID string, attempts []*enginev1.Usage) {

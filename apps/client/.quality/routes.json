@@ -1,0 +1,64 @@
+{
+  "initScript": "screens-fixture.js",
+  "routes": [
+    {
+      "path": "/",
+      "name": "Landing",
+      "waitFor": "#landing-h1"
+    },
+    {
+      "path": "/sign-in",
+      "name": "Sign-in welcome",
+      "waitFor": ".auth-welcome [data-welcome-primary]"
+    },
+    {
+      "path": "/sign-in?returning=true",
+      "name": "Returning learner sign-in",
+      "waitFor": ".auth-steps .guided-signin"
+    },
+    {
+      "path": "/?screen=learner",
+      "name": "Learner home",
+      "waitFor": ".path .node.current"
+    },
+    {
+      "path": "/courses",
+      "name": "Courses",
+      "waitFor": ".courses-page .course-card"
+    },
+    {
+      "path": "/course/astronomy",
+      "name": "Course path",
+      "waitFor": ".path .node.current"
+    },
+    {
+      "path": "/lesson/sky",
+      "name": "Lesson player",
+      "waitFor": ".stage-frame iframe[title='Slide 1']",
+      "ignore": [
+        "console:Unrecognized Content-Security-Policy directive 'navigate-to'"
+      ],
+      "ignoreReason": "Tracked in #551; remove this entry when the Slide CSP drops navigate-to."
+    },
+    {
+      "path": "/credits",
+      "name": "Credits wallet",
+      "waitFor": ".wallet-card-available .wallet-card-value"
+    },
+    {
+      "path": "/credits?screen=pricing",
+      "name": "Pricing offers",
+      "waitFor": ".pricing-offers .pricing-card"
+    },
+    {
+      "path": "/profile",
+      "name": "Learner profile",
+      "waitFor": "[data-learner-id] .course-levels-list"
+    },
+    {
+      "path": "/settings",
+      "name": "Settings",
+      "waitFor": ".settings-page[aria-busy='false']"
+    }
+  ]
+}

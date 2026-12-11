@@ -1,0 +1,15 @@
+{
+  "id": "anim:highlight@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Emphasize an existing element",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "highlight",
+    "dur": 300,
+    "speed": "normal",
+    "family": "emphasis"
+  }
+}

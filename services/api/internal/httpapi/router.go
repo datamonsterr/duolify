@@ -50,10 +50,14 @@ type Dependencies struct {
 	Characters      http.Handler
 	Steering        http.Handler
 	Tutor           http.Handler
-	ChatEdge        *chat.Edge
-	Gamification    http.Handler
-	Social          http.Handler
-	Sharing         interface {
+	// Interactions grades KR-2 Explain why and Free recall cards (platform-paid, capped).
+	Interactions http.Handler
+	// InteractionCardsEnabled is the `interaction_cards` release flag (INTERACTION_CARDS_ENABLED).
+	InteractionCardsEnabled bool
+	ChatEdge                *chat.Edge
+	Gamification            http.Handler
+	Social                  http.Handler
+	Sharing                 interface {
 		MountRoutes(*http.ServeMux, func(http.Handler) http.Handler, func(http.Handler) http.Handler)
 	}
 	// NarrationVoices serves the voice list, quote and consent endpoints; nil when narration is off.
@@ -61,9 +65,12 @@ type Dependencies struct {
 	LessonTestTracerEnabled bool
 	RetentionReviewEnabled  bool
 	ConfidenceTapEnabled    bool
-	LessonTest              http.Handler
-	Review                  http.Handler
-	Accounts                interface {
+	// LessonLengthDisabled is the LESSON_LENGTH_ENABLED=false kill switch (zero value: enabled).
+	// The flag also controls effective length for new Courses, lesson quotes and estimates.
+	LessonLengthDisabled bool
+	LessonTest           http.Handler
+	Review               http.Handler
+	Accounts             interface {
 		http.Handler
 		Protect(http.Handler) http.Handler
 	}
@@ -185,6 +192,7 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			ServeCoursesListHTTP(http.ResponseWriter, *http.Request)
 			ServeCourseSelectHTTP(http.ResponseWriter, *http.Request)
 			ServeCourseLevelHTTP(http.ResponseWriter, *http.Request)
+			ServeCourseLessonLengthHTTP(http.ResponseWriter, *http.Request)
 		}); ok {
 			h := deps.Accounts.Protect(http.HandlerFunc(creation.ServeCreationHTTP))
 			mux.Handle("/v1/course-creations", h)
@@ -195,6 +203,9 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			mux.Handle("POST /v1/courses/{id}/select", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseSelectHTTP)))
 			mux.Handle("POST /v1/courses/{id}/level", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLevelHTTP)))
 			mux.Handle("PUT /v1/courses/{id}/level", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLevelHTTP)))
+			if !deps.LessonLengthDisabled {
+				mux.Handle("PUT /v1/courses/{id}/lesson-length", deps.Accounts.Protect(http.HandlerFunc(creation.ServeCourseLessonLengthHTTP)))
+			}
 		}
 		if outlines, ok := deps.CourseBrief.(interface {
 			ServeOutlineHTTP(http.ResponseWriter, *http.Request)
@@ -215,6 +226,8 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 		mux.Handle("POST /v1/quotes", deps.Quotes)
 		mux.Handle("GET /v1/quotes/{id}", deps.Quotes)
 		mux.Handle("POST /v1/quotes/{id}/accept", deps.Quotes)
+		mux.Handle("GET /v1/lesson-estimate", deps.Quotes)
+		mux.Handle("GET /v1/courses/{id}/lesson-estimate", deps.Quotes)
 	}
 	if deps.Credits != nil && deps.Accounts != nil {
 		mux.Handle("POST /v1/payments/stripe/webhook", deps.Credits)
@@ -257,6 +270,9 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			})
 		}
 	}
+	if deps.Interactions != nil && deps.Accounts != nil {
+		mux.Handle("POST /v1/courses/{id}/lessons/{lessonId}/interactions/{kind}/grade", deps.Accounts.Protect(deps.Interactions))
+	}
 	if deps.Tutor != nil && deps.Accounts != nil {
 		tutor := deps.Accounts.Protect(deps.Tutor)
 		mux.Handle("POST /v1/courses/{id}/tutor/quote", tutor)
@@ -295,11 +311,14 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 		// Process-wide flags, identical for every caller: public and revalidated by ETag.
 		httpcache.WriteJSON(w, r, http.StatusOK, httpcache.Public, map[string]any{
 			"lesson_test_tracer_enabled": deps.LessonTestTracerEnabled,
+			"lesson_length_enabled":      !deps.LessonLengthDisabled,
 			// E15-07 release flag: the Marketplace stays hidden until moderation, takedown and legal approval.
 			"marketplace_enabled": marketplace,
 			"chat_edge_enabled":   deps.ChatEdge != nil && deps.Accounts != nil,
 			"retention_review":    deps.RetentionReviewEnabled,
 			"confidence_tap":      deps.ConfidenceTapEnabled,
+			// KR-2 interaction cards at Slide checkpoints.
+			"interaction_cards_enabled": deps.InteractionCardsEnabled,
 		})
 	})
 	if deps.RetentionReviewEnabled && deps.Review != nil && deps.Accounts != nil {
@@ -512,6 +531,11 @@ func New(deps Dependencies, logger *slog.Logger) http.Handler {
 			request.Limits.TimeoutMs = min(request.Limits.TimeoutMs, uint32(remaining))
 		}
 		response, err := deps.Engine.PreviewCourse(providerCtx, request)
+		if filter, ok := deps.CourseBrief.(interface {
+			FilterClarifying(*enginev1.PreviewCourseResponse)
+		}); ok {
+			filter.FilterClarifying(response)
+		}
 		valid := err == nil && providerCtx.Err() == nil && courses.ValidatePreview(response) == nil && len(response.Attempts) > 0 && response.Attempts[len(response.Attempts)-1].GetDelivered()
 		if !valid && response != nil {
 			for _, attempt := range response.Attempts {

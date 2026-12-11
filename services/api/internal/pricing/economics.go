@@ -89,19 +89,57 @@ func enforceRouteBudget(p QuotePolicy, action string, input, output, credits int
 // character and retains its separately costed protected standard envelope.
 var standardActions = []string{"preview", "outline", "outline_replan", "lesson_content", "narration", "tutor_short", "tutor_long", "quick_note"}
 
-// routedPrefixTokens is the most input tokens a routed prompt adds to a quote's input bound. The
-// quote already covers a monolithic prompt, which holds the task's instructions, so a routed one
-// adds at most the skill budget (`budget_tokens` in engine/config/skills/<task>.toml) minus the
-// instruction text that moved into skills (tutor chat: the region and persona paragraphs, 175
-// tokens). course_outline has no skills, so it adds nothing. A test keeps the table in step with
-// the skills files.
+// routedPrefixTokens adds protected input cost beyond each action's base budget. Outline also
+// adds its clarification allowance to the quote's runtime and settlement bound.
 var routedPrefixTokens = map[string]int64{
-	"preview":        360,
-	"outline":        0,
+	"preview":        500,
+	"outline":        MaxOutlineClarificationJSONBytes + 200,
 	"outline_replan": 200,
 	"lesson_content": 600,
 	"tutor_short":    225,
 	"tutor_long":     225,
+}
+
+// MaxOutlineClarificationJSONBytes caps serialized draft answers. Budget one token per
+// UTF-8 byte to cover multibyte CJK runes and JSON escapes, plus the prompt's framing.
+const MaxOutlineClarificationJSONBytes = 6000
+
+const outlineClarificationBudget = "outline_clarification_tokens"
+
+func outlineClarificationAllowance(p QuotePolicy, input, output, credits int64, ceiling, jobLimit float64) int64 {
+	const action = "outline"
+	allowance := routedPrefixTokens[action]
+	input += allowance
+	ceiling = min(ceiling, defaultEconomicsPolicy().ProtectedCostCeiling)
+	if credits <= 0 || ceiling <= 0 || jobLimit <= 0 || enforceRouteBudget(p, action, input, output, credits, ceiling) != nil {
+		return 0
+	}
+	fits := func(route QuotePolicy) bool {
+		model := route.ActionModels[action]
+		rate := route.Models[model]
+		if rate.ContextMax < input+output {
+			return false
+		}
+		for _, fallback := range route.Fallbacks(model) {
+			if fallback.ContextMax < input+output {
+				return false
+			}
+		}
+		worst := (Quote{Policy: route, Rate: rate, Input: QuoteInput{Model: model}}).WorstRate()
+		inputRate := max(worst.Input, worst.CacheRead, worst.CacheWrite)
+		reservationCostNanos := (input*inputRate + output*worst.Output) * int64(route.MaxAttempts)
+		jobLimitNanos := int64(jobLimit * 1e9)
+		return reservationCostNanos <= jobLimitNanos
+	}
+	if !fits(p) {
+		return 0
+	}
+	for provider := range p.ProviderActionModels {
+		if !fits(p.ForProvider(provider)) {
+			return 0
+		}
+	}
+	return allowance
 }
 
 const standardNarrationProtectedCostUSD = 0.06336
@@ -294,7 +332,12 @@ func validateEconomics(ctx context.Context, raw []byte, verifier ExternalVerifie
 			}
 			// A task that runs routed prepends its core and skills to the quoted input; price
 			// the worst case so flipping prompt_mode never needs a pricing change.
-			in += float64(routedPrefixTokens[actionName])
+			if actionName == "outline" {
+				jobLimit, _ := number(limits["generation_usd_per_request"])
+				in += float64(outlineClarificationAllowance(p, int64(in), int64(out), int64(credits), ceiling, jobLimit))
+			} else {
+				in += float64(routedPrefixTokens[actionName])
+			}
 			if err := enforceRouteBudget(p, actionName, int64(in), int64(out), int64(credits), ceiling); err != nil {
 				return err
 			}

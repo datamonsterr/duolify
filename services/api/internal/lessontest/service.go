@@ -23,6 +23,7 @@ import (
 	"github.com/datamonsterr/duolify/services/api/internal/gamification"
 	"github.com/datamonsterr/duolify/services/api/internal/lessoncontent"
 	"github.com/datamonsterr/duolify/services/api/internal/player"
+	"github.com/datamonsterr/duolify/services/api/internal/pricing"
 	"github.com/datamonsterr/duolify/services/api/internal/steering"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -60,7 +61,9 @@ type Options struct {
 	SessionTTL          time.Duration
 	// ReviewQuestionsDisabled is the REVIEW_QUESTIONS_ENABLED=false kill switch; the zero value keeps review on.
 	ReviewQuestionsDisabled bool
-	Now                     func() time.Time
+	// LessonLengthDisabled defaults legacy unbound jobs to medium; length-bound queued jobs keep their terms.
+	LessonLengthDisabled bool
+	Now                  func() time.Time
 }
 
 // Service manages lesson generation, player delivery, and gated testing.
@@ -356,6 +359,46 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 	}
 
 	if state == "queued" {
+		quoted, quoteErr := pricing.ReadQuote(ctx, s.opts.Pool, owner, quoteID)
+		if quoteErr != nil {
+			if errors.Is(quoteErr, pgx.ErrNoRows) || pricing.IsInvalidQuote(quoteErr) {
+				return fail("quote_unavailable", fmt.Errorf("lesson quote: %w", quoteErr))
+			}
+			return fmt.Errorf("lesson quote: %w", quoteErr)
+		}
+		if quoted.Action != "lesson_content" {
+			return fail("quote_unavailable", errors.New("generation quote is not lesson_content"))
+		}
+		lessonLength := quoted.Input.LessonLength
+		if lessonLength != "" {
+			if !pricing.ValidLessonLength(lessonLength) {
+				return fail("quote_price_mismatch", errors.New("lesson quote has an invalid bound length"))
+			}
+		} else {
+			if err = s.opts.Pool.QueryRow(ctx, `SELECT lesson_length FROM courses WHERE id=$1::uuid`, courseID).Scan(&lessonLength); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return fail("quote_unavailable", fmt.Errorf("course lesson length: %w", err))
+				}
+				return fmt.Errorf("course lesson length: %w", err)
+			}
+			if s.opts.LessonLengthDisabled {
+				lessonLength = "medium"
+			}
+			var rawConfig []byte
+			if err = s.opts.Pool.QueryRow(ctx, `SELECT config FROM pricing_versions WHERE version=$1`, quoted.PricingVersion).Scan(&rawConfig); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return fail("quote_unavailable", fmt.Errorf("lesson quote pricing version: %w", err))
+				}
+				return fmt.Errorf("lesson quote pricing version: %w", err)
+			}
+			quoteConfig, parseErr := pricing.Parse(rawConfig)
+			if parseErr != nil {
+				return fail("quote_unavailable", fmt.Errorf("lesson quote pricing config: %w", parseErr))
+			}
+			if !pricing.QuoteCoversLessonLength(quoteConfig, quoted, lessonLength) {
+				return fail("quote_price_mismatch", errors.New("legacy lesson quote no longer covers the effective lesson length"))
+			}
+		}
 		job, e := s.opts.Financial.ReserveAction(ctx, owner, quoteID, "lesson_content")
 		if e != nil || job.State != "reserved" {
 			return fail("insufficient_credits", fmt.Errorf("reserve credits failed: %w", e))
@@ -372,7 +415,6 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 		if e = s.opts.Financial.Claim(ctx, owner, reservation); e != nil {
 			return fail("claim_error", fmt.Errorf("claim error: %w", e))
 		}
-
 		var authoredID, title, goal string
 		var pos int
 		var planJSON []byte
@@ -496,7 +538,8 @@ func (s *Service) RunLessonGeneration(ctx context.Context, id string) error {
 		}
 
 		req := &enginev1.GenerateLessonRequest{
-			Outline: outline,
+			LessonLength: lessonLength,
+			Outline:      outline,
 			Lesson: &enginev1.LessonRef{
 				LessonId: authoredID,
 				Title:    title,
@@ -603,7 +646,8 @@ func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lesso
 	}
 	// A validated checkpoint survives storage/settlement failures. Never write
 	// objects in SettleWith's transaction or repeat the paid generation on retry.
-	manifestKey, publishErr := player.PublishGenerated(finishCtx, s.opts.Objects, "lessons/generated/"+id, slides, s.opts.AssetOrigin)
+	interactions := player.UsableInteractions(slides, player.InteractionsFromEngine(lesson.Interactions))
+	manifestKey, publishErr := player.PublishGenerated(finishCtx, s.opts.Objects, "lessons/generated/"+id, slides, s.opts.AssetOrigin, interactions...)
 	if publishErr != nil {
 		return fmt.Errorf("publish generated lesson: %w", publishErr)
 	}
@@ -616,6 +660,10 @@ func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lesso
 
 		var cast *characters.LessonCastSnapshot
 		manifest := map[string]any{}
+		if len(interactions) > 0 {
+			// The grade endpoint reads key ideas and model answers from here, never from the client.
+			manifest["interactions"] = interactions
+		}
 		if s.opts.Casts != nil {
 			if snapshot, castErr := s.opts.Casts.SnapshotTx(finishCtx, tx, owner, courseID, id); castErr == nil {
 				cast = &snapshot
@@ -665,43 +713,59 @@ func (s *Service) completeGeneration(ctx context.Context, owner, courseID, lesso
 		return s.failGeneration(finishCtx, owner, id, reservation, "settle_failed")
 	}
 
-	// Analytics
-	if s.opts.Events != nil {
-		for range appliedIDs {
-			_ = s.opts.Events.Capture(owner, "course_instruction_applied", map[string]any{"source": "api", "platform": "web", "app_version": "1.0.0", "course_id": courseID, "lesson_id": lessonID})
-		}
-		var totalDuration int
-		for _, slide := range lesson.Slides {
-			totalDuration += int(slide.DurationMs)
-		}
-		provider := "engine"
-		model := "default"
-		if len(attempts) > 0 && attempts[0] != nil {
-			provider = attempts[0].Provider
-			model = attempts[0].Model
-		}
-		_ = s.opts.Events.Capture(owner, "lesson_generated", map[string]any{
+	s.emitGenerationAnalytics(finishCtx, owner, courseID, lessonID, lesson, attempts, appliedIDs)
+
+	return nil
+}
+
+func (s *Service) emitGenerationAnalytics(ctx context.Context, owner, courseID, lessonID string, lesson *enginev1.Lesson, attempts []*enginev1.Usage, appliedIDs []string) {
+	if s.opts.Events == nil {
+		return
+	}
+	for range appliedIDs {
+		_ = s.opts.Events.Capture(owner, "course_instruction_applied", map[string]any{"source": "api", "platform": "web", "app_version": "1.0.0", "course_id": courseID, "lesson_id": lessonID})
+	}
+	var totalDuration int
+	for _, slide := range lesson.GetSlides() {
+		totalDuration += int(slide.GetDurationMs())
+	}
+	provider := "engine"
+	model := "default"
+	if len(attempts) > 0 && attempts[0] != nil {
+		provider = attempts[0].Provider
+		model = attempts[0].Model
+	}
+	_ = s.opts.Events.Capture(owner, "lesson_generated", map[string]any{
+		"source":      "api",
+		"platform":    "web",
+		"app_version": "1.0.0",
+		"course_id":   courseID,
+		"lesson_id":   lessonID,
+		"slide_count": len(lesson.GetSlides()),
+		"duration_ms": totalDuration,
+		"provider":    provider,
+		"model":       model,
+	})
+	if reason := lesson.GetInteractionsUnavailableReason(); reason != "" {
+		_ = s.opts.Events.Capture(owner, "interaction_cards_unavailable", map[string]any{
 			"source":      "api",
 			"platform":    "web",
 			"app_version": "1.0.0",
 			"course_id":   courseID,
 			"lesson_id":   lessonID,
-			"slide_count": len(lesson.Slides),
-			"duration_ms": totalDuration,
-			"provider":    provider,
-			"model":       model,
+			"reason_code": reason,
 		})
-		// E15-04: a Lesson generated in a pinned Course copy, paid by the copy's owner.
+	}
+	// E15-04: a Lesson generated in a pinned Course copy, paid by the copy's owner.
+	if s.opts.Pool != nil {
 		var version int
-		if copyErr := s.opts.Pool.QueryRow(finishCtx, `SELECT version FROM course_copies WHERE copy_course_id=$1::uuid AND learner_id=$2::uuid`, courseID, owner).Scan(&version); copyErr == nil {
+		if copyErr := s.opts.Pool.QueryRow(ctx, `SELECT version FROM course_copies WHERE copy_course_id=$1::uuid AND learner_id=$2::uuid`, courseID, owner).Scan(&version); copyErr == nil {
 			_ = s.opts.Events.Capture(owner, "published_lesson_generated_on_demand", map[string]any{
 				"source": "api", "platform": "web", "app_version": "1.0.0",
 				"course_id": courseID, "lesson_id": lessonID, "version": version,
 			})
 		}
 	}
-
-	return nil
 }
 
 func (s *Service) failGeneration(ctx context.Context, owner, id, reservation, errorCode string) error {

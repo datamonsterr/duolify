@@ -285,10 +285,10 @@ for (const mobile of [false, true]) {
     await page.getByRole("button", { name: /Continue/i }).click();
 
     // 4. Verify Finish screen
-    await expect(page.getByText(/Lesson complete!/i)).toBeVisible();
+    await expect(page.getByText(/One idea clearer/i)).toBeVisible();
 
     // Return to path
-    await page.getByRole("link", { name: /Back to your path/i }).click();
+    await page.getByRole("link", { name: /Back to learn path/i }).click();
     await expect(page).toHaveURL(new RegExp(`/course/${courseId}`));
 
     // Verify Lesson 1 is now marked done and Lesson 2 is now ready_to_generate

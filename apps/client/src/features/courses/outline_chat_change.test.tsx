@@ -71,7 +71,7 @@ it("requires configured quote consent, labels all diff kinds and never edits on 
     target: { value: "Change this" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Review change cost" }));
-  await screen.findByText(/up to 9 credits/i);
+  await screen.findByRole("button", { name: /up to 9 credits/i });
   expect(service.generate).not.toHaveBeenCalled();
   fireEvent.click(
     screen.getByRole("button", { name: /Confirm.*suggest change/ }),
@@ -129,7 +129,7 @@ it("keeps failed requests and resumes the same quote without a second generation
     target: { value: "Private request" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Review change cost" }));
-  await screen.findByText(/up to 8 credits/i);
+  await screen.findByRole("button", { name: /up to 8 credits/i });
   fireEvent.click(
     screen.getByRole("button", { name: /Confirm.*suggest change/ }),
   );
@@ -141,6 +141,38 @@ it("keeps failed requests and resumes the same quote without a second generation
   await screen.findByText("Retitled", { exact: true });
   expect(service.get).toHaveBeenCalledWith("", "q");
   expect(service.generate).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  [
+    new TypeError("Failed to fetch"),
+    "Connection lost. Your outline and request are kept.",
+  ],
+  [
+    new Error("Request rejected"),
+    "Request rejected Your outline and request are kept.",
+  ],
+])("shows the right error for %s", async (failure, message) => {
+  const service: ProposalService = {
+    quote: vi.fn().mockRejectedValue(failure),
+    accept: vi.fn(),
+    generate: vi.fn(),
+    get: vi.fn(),
+    decide: vi.fn(),
+  };
+  render(
+    <OutlineChat
+      draft={draft}
+      dirty={false}
+      onDraft={vi.fn()}
+      service={service}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Ask for an outline change"), {
+    target: { value: "Change this" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Review change cost" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
 });
 
 it("invalidates quote consent after draft changes and keeps manual editing usable", async () => {

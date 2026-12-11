@@ -42,9 +42,10 @@ it("keeps an optional teach-back draft on failure and can show a self-check summ
   expect(screen.getByText("Optional, about 1 minute")).toBeVisible();
   const teachBackButton = screen.getByRole("button", { name: "Teach it back" });
   expect(teachBackButton).toHaveAttribute("data-action-level", "secondary");
-  expect(
-    screen.getByRole("link", { name: /back to your path/i }),
-  ).toHaveAttribute("data-action-level", "primary");
+  expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute(
+    "data-action-level",
+    "primary",
+  );
   fireEvent.click(teachBackButton);
   const explanation = await screen.findByRole("textbox", {
     name: "Your explanation",
@@ -55,7 +56,7 @@ it("keeps an optional teach-back draft on failure and can show a self-check summ
   expect(document.querySelector(".teach-back-prompt .m-avatar")).not.toBeNull();
   expect(screen.queryByText(/^Tutor:/i)).not.toBeInTheDocument();
   expect(
-    screen.getByRole("link", { name: /back to your path/i }),
+    screen.getByRole("link", { name: /back to learn path/i }),
   ).toBeVisible();
   fireEvent.change(explanation, { target: { value: "  The Moon moves.  " } });
   const send = screen.getByRole("button", { name: "Send explanation" });

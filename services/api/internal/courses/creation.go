@@ -208,6 +208,9 @@ func (s *Service) ServeCreationHTTP(w http.ResponseWriter, r *http.Request) {
 		outline.Units = append(outline.Units, unit)
 	}
 	request := &enginev1.GenerateCourseOutlineRequest{Topic: brief.Topic, Learner: profile, Brief: brief.proto(), EditedOutline: outline, OutlineRevision: snapshot.Revision, DraftId: snapshot.DraftID}
+	if !s.opts.OutlineClarifyDisabled && q.AllowsOutlineClarifications() {
+		request.Clarifications = clarificationsProto(snapshot.clarifications)
+	}
 	raw, err := protojson.Marshal(request)
 	if err != nil {
 		outlineError(w, 400)
@@ -397,6 +400,13 @@ func (s *Service) RunCreation(ctx context.Context, id string) error {
 		if s.opts.OutlineEngine == nil {
 			return errors.New("outline engine unavailable")
 		}
+		// Older queued requests may already contain answers without a budgeted confirmation.
+		if len(request.Clarifications) > 0 {
+			quote, quoteErr := pricing.ReadQuote(ctx, s.opts.Pool, owner, quoteID)
+			if s.opts.OutlineClarifyDisabled || quoteErr != nil || !quote.AllowsOutlineClarifications() {
+				request.Clarifications = nil
+			}
+		}
 		if ctx.Err() != nil {
 			return s.failCreation(context.WithoutCancel(ctx), owner, id, quoteID, "queued", "", nil)
 		}
@@ -461,7 +471,7 @@ func (s *Service) RunCreation(ctx context.Context, id string) error {
 		} else if err != nil {
 			return err
 		}
-		if err = tx.QueryRow(ctx, `INSERT INTO courses(learner_id,creation_id,title,description) VALUES($1::uuid,$2::uuid,$3,$4) RETURNING id::text`, owner, id, o.Title, o.Description).Scan(&courseID); err != nil {
+		if err = tx.QueryRow(ctx, `INSERT INTO courses(learner_id,creation_id,title,description,lesson_length) VALUES($1::uuid,$2::uuid,$3,$4,$5) RETURNING id::text`, owner, id, o.Title, o.Description, s.lessonLengthFromBrief(request.GetBrief().GetLessonLength())).Scan(&courseID); err != nil {
 			return err
 		}
 		for i, u := range o.Units {
@@ -486,7 +496,7 @@ func (s *Service) RunCreation(ctx context.Context, id string) error {
 		if _, err = tx.Exec(ctx, `INSERT INTO course_enrollments(learner_id,course_id) VALUES($1::uuid,$2::uuid)`, owner, courseID); err != nil {
 			return err
 		}
-		if err = tx.QueryRow(ctx, `UPDATE course_creations SET state='enrolled',course_id=$2::uuid WHERE id=$1::uuid AND state='validated' AND reservation_id=$3::uuid RETURNING id::text`, id, courseID, reservation).Scan(&locked); err != nil {
+		if err = tx.QueryRow(ctx, `UPDATE course_creations SET state='enrolled',course_id=$2::uuid,request=request-'clarifications' WHERE id=$1::uuid AND state='validated' AND reservation_id=$3::uuid RETURNING id::text`, id, courseID, reservation).Scan(&locked); err != nil {
 			return err
 		}
 		return nil
@@ -551,7 +561,7 @@ func (s *Service) failCreation(ctx context.Context, owner, id, quoteID, expected
 	}
 	changed := false
 	transition := func(tx pgx.Tx, _ credits.Reservation) error {
-		tag, err := tx.Exec(ctx, `UPDATE course_creations SET state='failed' WHERE id=$1::uuid AND state=$2 AND ($3::text='' OR reservation_id IS NULL OR reservation_id=NULLIF($3::text,'')::uuid) AND quote_id=$4::uuid`, id, expected, reservation, quoteID)
+		tag, err := tx.Exec(ctx, `UPDATE course_creations SET state='failed',request=request-'clarifications' WHERE id=$1::uuid AND state=$2 AND ($3::text='' OR reservation_id IS NULL OR reservation_id=NULLIF($3::text,'')::uuid) AND quote_id=$4::uuid`, id, expected, reservation, quoteID)
 		if err != nil {
 			return err
 		}
@@ -645,7 +655,7 @@ func (s *Service) ServeCourseHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var raw []byte
-	err := s.opts.Pool.QueryRow(r.Context(), `SELECT jsonb_build_object('id',c.id,'title',c.title,'description',c.description,'visibility',c.visibility,'level_override',COALESCE(e.level_override,''),'pinned_version',(SELECT cc.version FROM course_copies cc WHERE cc.copy_course_id=c.id),'moderation_blocked',EXISTS(SELECT 1 FROM course_copies bc WHERE bc.copy_course_id=c.id AND bc.blocked_at IS NOT NULL),'copy_origin', (SELECT jsonb_build_object('creator_username', u.username, 'creator_deleted', cc.source_owner_id IS NULL, 'source_available', EXISTS(SELECT 1 FROM courses sc WHERE sc.id=cc.source_course_id AND sc.deleted_at IS NULL AND sc.visibility<>'private')) FROM course_copies cc LEFT JOIN learner_usernames u ON u.learner_id=cc.source_owner_id WHERE cc.copy_course_id=c.id AND cc.example_slug IS NULL),'example_slug',(SELECT cc.example_slug FROM course_copies cc WHERE cc.copy_course_id=c.id),'units',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',u.id,'title',u.title,'lessons',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',l.id,'title',l.title,'goal',l.goal,'state',l.status,'content',CASE WHEN EXISTS(SELECT 1 FROM generated_lessons g WHERE g.lesson_stub_id=l.id) THEN 'ready' ELSE 'needs_generation' END,'reused',l.reused_from_snapshot) ORDER BY l.position) FROM course_lesson_stubs l WHERE l.unit_id=u.id),'[]'::jsonb)) ORDER BY u.position) FROM course_units u WHERE u.course_id=c.id AND u.archived_at IS NULL),'[]'::jsonb)) FROM courses c JOIN course_enrollments e ON e.course_id=c.id WHERE c.id=$1::uuid AND e.learner_id=$2::uuid AND c.deleted_at IS NULL`, id, owner).Scan(&raw)
+	err := s.opts.Pool.QueryRow(r.Context(), `SELECT jsonb_build_object('id',c.id,'title',c.title,'description',c.description,'visibility',c.visibility,'level_override',COALESCE(e.level_override,''),'lesson_length',c.lesson_length,'pinned_version',(SELECT cc.version FROM course_copies cc WHERE cc.copy_course_id=c.id),'moderation_blocked',EXISTS(SELECT 1 FROM course_copies bc WHERE bc.copy_course_id=c.id AND bc.blocked_at IS NOT NULL),'copy_origin', (SELECT jsonb_build_object('creator_username', u.username, 'creator_deleted', cc.source_owner_id IS NULL, 'source_available', EXISTS(SELECT 1 FROM courses sc WHERE sc.id=cc.source_course_id AND sc.deleted_at IS NULL AND sc.visibility<>'private')) FROM course_copies cc LEFT JOIN learner_usernames u ON u.learner_id=cc.source_owner_id WHERE cc.copy_course_id=c.id AND cc.example_slug IS NULL),'example_slug',(SELECT cc.example_slug FROM course_copies cc WHERE cc.copy_course_id=c.id),'units',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',u.id,'title',u.title,'lessons',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',l.id,'title',l.title,'goal',l.goal,'state',l.status,'content',CASE WHEN EXISTS(SELECT 1 FROM generated_lessons g WHERE g.lesson_stub_id=l.id) THEN 'ready' ELSE 'needs_generation' END,'reused',l.reused_from_snapshot) ORDER BY l.position) FROM course_lesson_stubs l WHERE l.unit_id=u.id),'[]'::jsonb)) ORDER BY u.position) FROM course_units u WHERE u.course_id=c.id AND u.archived_at IS NULL),'[]'::jsonb)) FROM courses c JOIN course_enrollments e ON e.course_id=c.id WHERE c.id=$1::uuid AND e.learner_id=$2::uuid AND c.deleted_at IS NULL`, id, owner).Scan(&raw)
 	if err != nil {
 		outlineError(w, 404)
 		return

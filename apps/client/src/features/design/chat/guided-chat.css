@@ -235,6 +235,10 @@
 .guided-panel-trigger {
   display: none;
 }
+.guided-panel-badge {
+  margin-inline-start: var(--space-1);
+  font-weight: 700;
+}
 .guided-summary {
   background: var(--surface);
 }

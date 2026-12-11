@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -131,6 +133,10 @@ type Options struct {
 	Events         analytics.Events
 	Environment    string
 	LiveApproved   bool
+	// LessonLengthDisabled makes newly created Courses use the legacy medium length.
+	LessonLengthDisabled bool
+	// OutlineClarifyDisabled is the OUTLINE_CLARIFY_ENABLED=false kill switch; the zero value keeps it on.
+	OutlineClarifyDisabled bool
 }
 
 // Service owns request-local clarification and immutable revisions.
@@ -138,6 +144,13 @@ type Service struct{ opts Options }
 
 // New constructs a brief service with no learner wallet dependency.
 func New(opts Options) *Service { return &Service{opts: opts} }
+
+func (s *Service) lessonLengthFromBrief(text string) string {
+	if s.opts.LessonLengthDisabled {
+		return "medium"
+	}
+	return LessonLengthFromBrief(text)
+}
 
 type bounds struct {
 	InputTokens            uint32 `json:"input_tokens"`
@@ -376,4 +389,45 @@ func (s *Service) get(w http.ResponseWriter, r *http.Request, owner, id string) 
 		return
 	}
 	respond(w, 200, map[string]any{"id": result.ID, "brief": json.RawMessage(result.Brief), "content_hash": result.ContentHash, "created_at": result.CreatedAt.Time, "expires_at": result.ExpiresAt.Time})
+}
+
+var (
+	briefLengthNumber = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*([^\d\s.,;:()~-]*)`)
+	arabicDigits      = strings.NewReplacer("٠", "0", "١", "1", "٢", "2", "٣", "3", "٤", "4", "٥", "5", "٦", "6", "٧", "7", "٨", "8", "٩", "9")
+)
+
+// LessonLengthFromBrief maps the brief's free-text lesson length to a Course lesson length
+// (short, medium or long). It takes the first number and its unit anywhere in the text
+// ("about 5 minutes", "~5 min", "1 hour", "30 seconds"); hours and seconds are converted to
+// minutes and a missing unit means minutes. Up to 6 minutes is short, up to 12 is medium, longer
+// is long, which puts the suggested answers 5, 10 and 15 minutes on short, medium and long.
+// Unknown or empty text gives medium.
+func LessonLengthFromBrief(text string) string {
+	text = strings.ToLower(strings.TrimSpace(arabicDigits.Replace(text)))
+	switch text {
+	case "short", "medium", "long":
+		return text
+	}
+	m := briefLengthNumber.FindStringSubmatch(text)
+	if m == nil {
+		return "medium"
+	}
+	value, err := strconv.ParseFloat(strings.ReplaceAll(m[1], ",", "."), 64)
+	if err != nil {
+		return "medium"
+	}
+	unit := m[2]
+	switch {
+	case strings.HasPrefix(unit, "h"), strings.HasPrefix(unit, "ساع"):
+		value *= 60
+	case strings.HasPrefix(unit, "s"), strings.HasPrefix(unit, "ثان"):
+		value /= 60
+	}
+	switch {
+	case value <= 6:
+		return "short"
+	case value <= 12:
+		return "medium"
+	}
+	return "long"
 }

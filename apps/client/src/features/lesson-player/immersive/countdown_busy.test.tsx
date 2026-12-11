@@ -82,6 +82,20 @@ describe("end-of-slide countdown", () => {
   });
 });
 
+describe("end-of-slide countdown with an interaction card", () => {
+  it("is suspended while a card is open, so autoplay cannot discard the answer", () => {
+    render(
+      <ImmersiveLayer
+        view={{ ...view, cardOpen: true }}
+        actions={actions}
+        lastSlide={false}
+        lessonId="l"
+      />,
+    );
+    expect(screen.queryByTestId("immersive-countdown")).toBeNull();
+  });
+});
+
 describe("Tab handling while the controls are hidden", () => {
   it("steals Tab to show the controls, but never inside the answer panel or notes", () => {
     vi.useFakeTimers();

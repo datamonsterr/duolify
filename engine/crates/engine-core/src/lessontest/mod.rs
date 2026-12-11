@@ -179,26 +179,71 @@ pub fn validate_variant(
     Ok(())
 }
 
-pub fn validate_lesson(v: &serde_json::Value) -> Result<()> {
-    let slides = v["slides"]
-        .as_array()
-        .ok_or_else(|| anyhow::anyhow!("missing slides array"))?;
+fn decorate_slide_error(slide: &serde_json::Value, err: &str) -> String {
+    let html = slide["html"].as_str().unwrap_or_default();
+    if err.contains("obfuscation") {
+        let found = crate::slide::dangerous_match(html)
+            .map(|m| format!(", found {m:?}"))
+            .unwrap_or_default();
+        format!("{err}{found}{SLIDE_HINT}")
+    } else if err.contains("external URL") || err.contains("invalid URL") {
+        let found = crate::slide::url_match(html)
+            .map(|m| format!(", found {m:?}"))
+            .unwrap_or_default();
+        format!(
+            "{err}{found} (slide html references no URL: draw figures as inline SVG, write text inline)"
+        )
+    } else if err.contains("narration length") {
+        format!(
+            "{err} (set each slide's duration_ms to at least 400 times its narration word count)"
+        )
+    } else {
+        err.to_owned()
+    }
+}
+
+fn validate_lesson_errors(v: &serde_json::Value, decorate: bool) -> Vec<String> {
+    let Some(slides) = v["slides"].as_array() else {
+        return vec!["missing slides array".into()];
+    };
     if slides.is_empty() {
-        bail!("lesson must contain at least one slide");
+        return vec!["lesson must contain at least one slide".into()];
     }
 
+    let mut errors = Vec::new();
     let mut taught_topics: HashSet<String> = HashSet::new();
 
     for s in slides {
         let html = s["html"].as_str().unwrap_or_default();
-        let duration_ms = match s["duration_ms"].as_u64() {
-            Some(n) => u32::try_from(n)
-                .map_err(|_| anyhow::anyhow!("duration_ms out of allowed bounds [1000, 60000]"))?,
-            None => 3000,
-        };
         let narration = s["narration"].as_str().unwrap_or_default();
-        validate_slide(html, duration_ms, narration)?;
-        timeline::steps(s).map_err(|e| anyhow::anyhow!("slide {}: {e}", s["slide_id"]))?;
+        match s["duration_ms"].as_u64() {
+            Some(n) => match u32::try_from(n) {
+                Ok(duration_ms) => {
+                    if let Err(e) = validate_slide(html, duration_ms, narration) {
+                        let msg = e.to_string();
+                        errors.push(if decorate {
+                            decorate_slide_error(s, &msg)
+                        } else {
+                            msg
+                        });
+                    }
+                }
+                Err(_) => errors.push("duration_ms out of allowed bounds [1000, 60000]".into()),
+            },
+            None => {
+                if let Err(e) = validate_slide(html, 3000, narration) {
+                    let msg = e.to_string();
+                    errors.push(if decorate {
+                        decorate_slide_error(s, &msg)
+                    } else {
+                        msg
+                    });
+                }
+            }
+        }
+        if let Err(e) = timeline::steps(s) {
+            errors.push(format!("slide {}: {e}", s["slide_id"]));
+        }
 
         let topic_ids: Vec<String> = s["topic_ids"]
             .as_array()
@@ -206,35 +251,47 @@ pub fn validate_lesson(v: &serde_json::Value) -> Result<()> {
             .flatten()
             .filter_map(|t| t.as_str().map(str::to_owned))
             .collect();
-        validate_slide_topics(&topic_ids)?;
-        for t in topic_ids {
-            taught_topics.insert(t);
+        if let Err(e) = validate_slide_topics(&topic_ids) {
+            errors.push(e.to_string());
+        } else {
+            for t in topic_ids {
+                taught_topics.insert(t);
+            }
         }
     }
 
-    let test = v["test"]
-        .as_array()
-        .ok_or_else(|| anyhow::anyhow!("missing test array"))?;
+    let Some(test) = v["test"].as_array() else {
+        errors.push("missing test array".into());
+        return errors;
+    };
     if test.is_empty() {
-        bail!("lesson must contain at least one test question");
+        errors.push("lesson must contain at least one test question".into());
+        return errors;
     }
+
+    let mut sorted_topics: Vec<&str> = taught_topics.iter().map(String::as_str).collect();
+    sorted_topics.sort_unstable();
 
     let mut questions_by_topic: std::collections::HashMap<String, &serde_json::Value> =
         std::collections::HashMap::new();
-
+    let mut questions_by_id: std::collections::HashMap<String, &serde_json::Value> =
+        std::collections::HashMap::new();
     let mut question_ids = HashSet::new();
     for q in test {
         let id = q["question_id"].as_str().unwrap_or_default();
         if id.trim().is_empty() || !question_ids.insert(id.to_string()) {
-            bail!("source question_id must be nonempty and unique");
+            errors.push("source question_id must be nonempty and unique".into());
+        } else {
+            questions_by_id.insert(id.to_string(), q);
         }
 
         let topic_id = q["topic_id"].as_str().unwrap_or_default();
         if topic_id.trim().is_empty() {
-            bail!("question must have a non-empty topic_id");
-        }
-        if !taught_topics.contains(topic_id) {
-            bail!("question topic '{topic_id}' is not taught by any slide in the lesson");
+            errors.push("question must have a non-empty topic_id".into());
+        } else if !taught_topics.contains(topic_id) {
+            errors.push(format!(
+                "question topic '{topic_id}' is not taught by any slide in the lesson (slide topic_ids: {sorted_topics:?})"
+            ));
         }
 
         let prompt = q["prompt"].as_str().unwrap_or_default();
@@ -246,10 +303,22 @@ pub fn validate_lesson(v: &serde_json::Value) -> Result<()> {
             .collect();
         let answer_index = q["answer_index"].as_u64().unwrap_or(0) as u32;
         let explanation = q["explanation"].as_str().unwrap_or_default();
-        validate_question(prompt, &choices, answer_index, explanation)?;
+        if let Err(e) = validate_question(prompt, &choices, answer_index, explanation) {
+            errors.push(if id.trim().is_empty() {
+                e.to_string()
+            } else {
+                format!("question {id:?}: {e}")
+            });
+        }
 
-        if questions_by_topic.insert(topic_id.to_string(), q).is_some() {
-            bail!("each source question must have a distinct topic_id");
+        if !topic_id.trim().is_empty() {
+            if questions_by_topic.contains_key(topic_id) {
+                errors.push(format!(
+                    "each source question must have a distinct topic_id (duplicate {topic_id:?} on question {id:?}; slide topic_ids: {sorted_topics:?}; split into one distinct topic_id per question across slides, test, and variant_pool)"
+                ));
+            } else {
+                questions_by_topic.insert(topic_id.to_string(), q);
+            }
         }
     }
 
@@ -258,37 +327,48 @@ pub fn validate_lesson(v: &serde_json::Value) -> Result<()> {
         for tp in pool {
             let pool_topic = tp["topic_id"].as_str().unwrap_or_default();
             if !taught_topics.contains(pool_topic) {
-                bail!("variant pool topic '{pool_topic}' is not taught by any slide");
+                errors.push(format!(
+                    "variant pool topic '{pool_topic}' is not taught by any slide"
+                ));
+                continue;
             }
-            let source_q = match questions_by_topic.get(pool_topic) {
-                Some(q) => *q,
-                None => bail!("variant pool topic '{pool_topic}' has no source question in test"),
+            let Some(default_source_q) = questions_by_topic.get(pool_topic).copied() else {
+                errors.push(format!(
+                    "variant pool topic '{pool_topic}' has no source question in test"
+                ));
+                continue;
             };
-            let source_prompt = source_q["prompt"].as_str().unwrap_or_default();
-            let source_choices: Vec<String> = source_q["choices"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|c| c.as_str().map(str::to_owned))
-                .collect();
-            let source_answer_index = source_q["answer_index"].as_u64().unwrap_or(0) as u32;
 
             if let Some(variants) = tp["variants"].as_array() {
                 let mut prev_prompts: Vec<String> = Vec::new();
                 let mut variant_ids = HashSet::new();
                 for var in variants {
                     let id = var["question_id"].as_str().unwrap_or_default();
+                    let source_q = var["variant_of"]
+                        .as_str()
+                        .and_then(|vof| questions_by_id.get(vof).copied())
+                        .filter(|q| q["topic_id"].as_str() == Some(pool_topic))
+                        .unwrap_or(default_source_q);
                     if id.trim().is_empty()
                         || question_ids.contains(id)
                         || !variant_ids.insert(id.to_string())
                         || var["topic_id"].as_str() != Some(pool_topic)
                         || var["variant_of"].as_str() != source_q["question_id"].as_str()
                     {
-                        bail!(
+                        errors.push(format!(
                             "variant identity or topic linkage mismatch: variant {id:?} needs a new question_id not used by any test question or other variant, topic_id {pool_topic:?} and variant_of {:?}",
                             source_q["question_id"].as_str().unwrap_or_default()
-                        );
+                        ));
+                        continue;
                     }
+                    let source_prompt = source_q["prompt"].as_str().unwrap_or_default();
+                    let source_choices: Vec<String> = source_q["choices"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|c| c.as_str().map(str::to_owned))
+                        .collect();
+                    let source_answer_index = source_q["answer_index"].as_u64().unwrap_or(0) as u32;
 
                     let v_prompt = var["prompt"].as_str().unwrap_or_default();
                     let v_choices: Vec<String> = var["choices"]
@@ -300,7 +380,7 @@ pub fn validate_lesson(v: &serde_json::Value) -> Result<()> {
                     let v_ans_idx = var["answer_index"].as_u64().unwrap_or(0) as u32;
                     let v_exp = var["explanation"].as_str().unwrap_or_default();
 
-                    validate_variant(
+                    if let Err(e) = validate_variant(
                         pool_topic,
                         source_q["question_id"].as_str().unwrap_or_default(),
                         source_prompt,
@@ -311,10 +391,8 @@ pub fn validate_lesson(v: &serde_json::Value) -> Result<()> {
                         v_ans_idx,
                         v_exp,
                         &prev_prompts,
-                    )
-                    .map_err(|e| {
-                        // Name the variant and the source answer so a repair can fix exactly it.
-                        anyhow::anyhow!(
+                    ) {
+                        let mut msg = format!(
                             "variant {id} of {}: {e}; the source choices are {:?} with correct choice {:?}",
                             source_q["question_id"].as_str().unwrap_or_default(),
                             source_choices,
@@ -322,19 +400,31 @@ pub fn validate_lesson(v: &serde_json::Value) -> Result<()> {
                                 .get(source_answer_index as usize)
                                 .map(String::as_str)
                                 .unwrap_or_default()
-                        )
-                    })?;
+                        );
+                        if decorate && msg.contains("semantically equal") {
+                            msg.push_str(" (reuse the source question's exact correct choice text in each variant)");
+                        }
+                        errors.push(msg);
+                    }
                     prev_prompts.push(v_prompt.to_string());
                 }
             }
         }
     }
 
+    errors
+}
+
+pub fn validate_lesson(v: &serde_json::Value) -> Result<()> {
+    let errors = validate_lesson_errors(v, false);
+    if !errors.is_empty() {
+        bail!("{}", errors.join("; "));
+    }
     Ok(())
 }
 
 /// The JSON contract every generated lesson answers (`validate_lesson` enforces it).
-pub const LESSON_SHAPE: &str = "Return JSON: title, slides (slide_id, html, narration, duration_ms, topic_ids), test, variant_pool (topic_id, variants). Teach one objective (plan objective over the lesson goal; goal only when no plan is present): open with recall or a hook, then concept, worked example, check, summary. Per concept, in order: concrete example, its diagram, then the rule (concreteness fading). One analogy with a \"Where it breaks: ...\" line; exactly one \"Rests on: A, B\" line (2-3 facts). Wrong choices use the plan's stored misconceptions (else common ones); explain every answer. Max 40 visible words per slide. Narration explains, not reads, slides; at least 330 ms per narration word. Slide html: one root id=\"root\", inline CSS only; no scripts, URLs, backslashes or HTML entities (e.g. &#160;; type the character). duration_ms 3000-60000. Test: one question per taught topic_id, unique question_ids, 2 to 6 different choices. variant_pool: one variant per tested topic with a new question_id, variant_of=test question_id, a genuine paraphrase prompt, the exact source choice strings reordered (never reworded or re-inflected) and answer_index on the same correct text.";
+pub const LESSON_SHAPE: &str = "Return JSON: title, slides (slide_id, html, narration, duration_ms, topic_ids), test, variant_pool (topic_id, variants). Teach one objective (plan objective over the lesson goal; goal only when no plan is present): open with recall or a hook, then concept, worked example, check, summary. Per concept, in order: concrete example, its diagram, then the rule (concreteness fading). One analogy with a \"Where it breaks: ...\" line; exactly one \"Rests on: A, B\" line (2-3 facts). Wrong choices use the plan's stored misconceptions (else common ones); explain every answer. Max 40 visible words per slide. Narration explains, not reads, slides; at least 330 ms per narration word. Slide html: one root id=\"root\", inline CSS only; no scripts, URLs, backslashes or HTML entities (e.g. &#160;; type the character); never the word fetch. duration_ms 3000-60000. Test: one question per taught topic_id, unique question_ids, 2 to 6 different choices. variant_pool: one variant per tested topic with a new question_id, variant_of=test question_id, a genuine paraphrase prompt, the exact source choice strings reordered (never reworded or re-inflected) and answer_index on the same correct text.";
 
 /// Extra guidance for the repair turn when a slide trips the static safety check.
 const SLIDE_HINT: &str = " (slide html must not contain HTML entities such as &amp;, &nbsp; or &#160; (type the character itself, a plain space for spacing), backslashes, the words fetch, WebSocket, EventSource, XMLHttpRequest, sendBeacon or importScripts, @import, or data:, javascript:, ftp: or ws: schemes)";
@@ -351,7 +441,7 @@ fn lesson_rules() -> String {
     format!(
         "Generate a Motion HTML lesson with taught topic_ids. lesson_length (default medium): short 3 slides/2 questions, medium 5 slides/3 questions, long 8 slides/5 questions. Questions: question_id, topic_id, prompt, choices, answer_index, explanation. {LESSON_SHAPE}{regions}{timeline}",
         regions = crate::regions::shape(),
-        timeline = timeline::PROMPT
+        timeline = timeline::PROMPT,
     )
 }
 
@@ -488,6 +578,15 @@ pub fn compact_context(request: &serde_json::Value) -> String {
     v.to_string()
 }
 
+/// The Course lesson length a request carries, `medium` when empty or unknown.
+pub fn request_lesson_length(raw: &str) -> &'static str {
+    match raw {
+        "short" => "short",
+        "long" => "long",
+        _ => "medium",
+    }
+}
+
 /// The allowlisted lesson prompt context, with only recent history.
 pub fn lesson_context(
     request: &serde_json::Value,
@@ -501,15 +600,21 @@ pub fn lesson_context(
     })
 }
 
-/// Heuristic quality signals only; these never reject a generated lesson.
-pub fn quality_warnings(lesson: &serde_json::Value) -> Vec<&'static str> {
+/// Visible plain text extracted from Slide HTML (styles, scripts and tags stripped, whitespace collapsed).
+pub(crate) fn visible_text(html: &str) -> String {
     let style = Regex::new(r"(?is)<(?:style|script)\b[^>]*>.*?</(?:style|script)\s*>").unwrap();
     let tags = Regex::new(r"<[^>]*>").unwrap();
+    let stripped = style.replace_all(html, " ");
+    let visible = tags.replace_all(&stripped, " ");
+    visible.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Heuristic quality signals only; these never reject a generated lesson.
+pub fn quality_warnings(lesson: &serde_json::Value) -> Vec<&'static str> {
     let mut warnings = Vec::new();
     for slide in lesson["slides"].as_array().into_iter().flatten() {
         let html = slide["html"].as_str().unwrap_or_default();
-        let stripped = style.replace_all(html, " ");
-        let visible = tags.replace_all(&stripped, " ");
+        let visible = visible_text(html);
         let screen: Vec<String> = visible
             .split(|c: char| !c.is_alphanumeric())
             .filter(|s| !s.is_empty())
@@ -559,9 +664,296 @@ fn render_context_in<T: std::fmt::Debug + serde::Serialize>(
 /// Narration pace the lesson prompt asks for (`LESSON_SHAPE`), enforced by `prepare_lesson`.
 const MIN_MS_PER_WORD: u64 = 400;
 
+/// Decodes unambiguous, safety-neutral HTML entities in a single pass.
+/// Never decodes arbitrary numeric entities, never double-decodes `&amp;nbsp;`, and only decodes
+/// `&lt;` before whitespace/digits so it cannot synthesize an HTML tag.
+pub(crate) fn decode_html_entities(s: &str, allow_angle_brackets: bool) -> String {
+    if !s.contains('&') {
+        return s.to_owned();
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(amp) = rest.find('&') {
+        out.push_str(&rest[..amp]);
+        let after_amp = &rest[amp + 1..];
+        let Some(semi) = after_amp.bytes().take(12).position(|b| b == b';') else {
+            out.push('&');
+            rest = after_amp;
+            continue;
+        };
+        let entity = &after_amp[..semi];
+        let after_semi = &after_amp[semi + 1..];
+        let replacement = match entity.to_ascii_lowercase().as_str() {
+            "nbsp" | "#160" | "#xa0" | "ensp" | "emsp" | "thinsp" => Some(" "),
+            "gt" if allow_angle_brackets => Some(">"),
+            "lt" if allow_angle_brackets
+                && after_semi
+                    .as_bytes()
+                    .first()
+                    .is_some_and(|b| b.is_ascii_whitespace() || b.is_ascii_digit()) =>
+            {
+                Some("<")
+            }
+            "amp" => {
+                let starts_entity = after_semi.starts_with('#')
+                    || after_semi.find(';').is_some_and(|n| {
+                        n > 0 && after_semi[..n].bytes().all(|b| b.is_ascii_alphabetic())
+                    });
+                (!starts_entity).then_some("&")
+            }
+            "mdash" | "#8212" | "#x2014" => Some("—"),
+            "ndash" | "#8211" | "#x2013" => Some("–"),
+            "rsquo" | "#8217" | "#x2019" => Some("’"),
+            "lsquo" | "#8216" | "#x2018" => Some("‘"),
+            "rdquo" | "#8221" | "#x201d" => Some("”"),
+            "ldquo" | "#8220" | "#x201c" => Some("“"),
+            "hellip" | "#8230" | "#x2026" => Some("…"),
+            "bull" | "#8226" | "#x2022" => Some("•"),
+            "middot" | "#183" | "#xb7" => Some("·"),
+            "times" | "#215" | "#xd7" => Some("×"),
+            "divide" | "#247" | "#xf7" => Some("÷"),
+            "minus" | "#8722" | "#x2212" => Some("−"),
+            "plusmn" | "#177" | "#xb1" => Some("±"),
+            "deg" | "#176" | "#xb0" => Some("°"),
+            "rarr" | "#8594" | "#x2192" => Some("→"),
+            "larr" | "#8592" | "#x2190" => Some("←"),
+            "harr" | "#8596" | "#x2194" => Some("↔"),
+            "uarr" | "#8593" | "#x2191" => Some("↑"),
+            "darr" | "#8595" | "#x2193" => Some("↓"),
+            "le" | "#8804" | "#x2264" => Some("≤"),
+            "ge" | "#8805" | "#x2265" => Some("≥"),
+            "ne" | "#8800" | "#x2260" => Some("≠"),
+            "approx" | "#8776" | "#x2248" => Some("≈"),
+            "copy" | "#169" | "#xa9" => Some("©"),
+            "reg" | "#174" | "#xae" => Some("®"),
+            "trade" | "#8482" | "#x2122" => Some("™"),
+            "sup2" | "#178" | "#xb2" => Some("²"),
+            "sup3" | "#179" | "#xb3" => Some("³"),
+            "frac12" | "#189" | "#xbd" => Some("½"),
+            "frac14" | "#188" | "#xbc" => Some("¼"),
+            "frac34" | "#190" | "#xbe" => Some("¾"),
+            _ => None,
+        };
+        if let Some(ch) = replacement {
+            out.push_str(ch);
+            rest = after_semi;
+        } else {
+            out.push('&');
+            rest = after_amp;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn find_tag_end(bytes: &[u8], start: usize) -> Option<(usize, bool)> {
+    let mut quote: Option<u8> = None;
+    let mut last_non_ws = None;
+    let mut idx = start;
+    while idx < bytes.len() {
+        let b = bytes[idx];
+        match quote {
+            Some(q) if b == q => {
+                quote = None;
+                last_non_ws = Some(b);
+            }
+            Some(_) => {}
+            None if b == b'"' || b == b'\'' => {
+                quote = Some(b);
+                last_non_ws = Some(b);
+            }
+            None if b == b'>' => {
+                return Some((idx + 1, last_non_ws == Some(b'/')));
+            }
+            None => {
+                if !b.is_ascii_whitespace() {
+                    last_non_ws = Some(b);
+                }
+            }
+        }
+        idx += 1;
+    }
+    None
+}
+
+fn find_raw_text_end(html: &str, start: usize, tag_name: &str) -> usize {
+    let bytes = html.as_bytes();
+    let needle_len = tag_name.len();
+    let mut idx = start;
+    while idx + 2 + needle_len < bytes.len() {
+        if bytes[idx] == b'<'
+            && bytes[idx + 1] == b'/'
+            && bytes[idx + 2..idx + 2 + needle_len].eq_ignore_ascii_case(tag_name.as_bytes())
+        {
+            let after = bytes[idx + 2 + needle_len];
+            if after == b'>' || after == b'/' || after.is_ascii_whitespace() {
+                if let Some(gt) = bytes[idx + 2 + needle_len..]
+                    .iter()
+                    .position(|&b| b == b'>')
+                {
+                    return idx + 2 + needle_len + gt + 1;
+                }
+                return html.len();
+            }
+        }
+        idx += 1;
+    }
+    html.len()
+}
+
+fn parse_tag_name(after_open: &str) -> &str {
+    let end = after_open
+        .bytes()
+        .position(|b| !(b.is_ascii_alphanumeric() || b == b'-' || b == b':'))
+        .unwrap_or(after_open.len());
+    &after_open[..end]
+}
+
+fn skip_tag_kind(name: &str) -> Option<&'static str> {
+    if name.eq_ignore_ascii_case("code") {
+        Some("code")
+    } else if name.eq_ignore_ascii_case("pre") {
+        Some("pre")
+    } else if name.eq_ignore_ascii_case("script") {
+        Some("script")
+    } else if name.eq_ignore_ascii_case("style") {
+        Some("style")
+    } else {
+        None
+    }
+}
+
+fn replace_fetch_in_segment(text: &str, out: &mut String) {
+    static RE: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
+        Regex::new(r"(?i)\b(?:fetch|fetches|fetched|fetching)\b").unwrap()
+    });
+    let mut last = 0;
+    for m in RE.find_iter(text) {
+        out.push_str(&text[last..m.start()]);
+        let matched = m.as_str();
+        let (lower, title, upper) = match matched.to_ascii_lowercase().as_str() {
+            "fetch" => ("get", "Get", "GET"),
+            "fetches" => ("gets", "Gets", "GETS"),
+            "fetched" => ("got", "Got", "GOT"),
+            "fetching" => ("getting", "Getting", "GETTING"),
+            _ => {
+                out.push_str(matched);
+                last = m.end();
+                continue;
+            }
+        };
+        let replacement = if matched.bytes().all(|b| b.is_ascii_uppercase()) {
+            upper
+        } else if matched
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_uppercase)
+            && matched[1..].bytes().all(|b| b.is_ascii_lowercase())
+        {
+            title
+        } else {
+            lower
+        };
+        out.push_str(replacement);
+        last = m.end();
+    }
+    out.push_str(&text[last..]);
+}
+
+/// Rewrites whole-word `fetch` forms (`fetch`/`fetches`/`fetched`/`fetching`) to `get`/`gets`/`got`/`getting`
+/// in slide HTML text nodes only, preserving tags (including quoted `>`), comments, and content
+/// inside `<code>`, `<pre>`, `<script>`, and `<style>` elements (tracking nesting).
+fn rewrite_fetch_in_html(html: &str) -> String {
+    if !html
+        .as_bytes()
+        .windows(5)
+        .any(|w| w.eq_ignore_ascii_case(b"fetch"))
+    {
+        return html.to_owned();
+    }
+    let bytes = html.as_bytes();
+    let mut out = String::with_capacity(html.len());
+    let mut skip_stack: Vec<&'static str> = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'<' {
+            match bytes.get(i + 1) {
+                Some(b'!') => {
+                    let end = if html[i..].starts_with("<!--") {
+                        html[i + 4..]
+                            .find("-->")
+                            .map_or(html.len(), |p| i + 4 + p + 3)
+                    } else {
+                        find_tag_end(bytes, i + 2).map_or(html.len(), |(e, _)| e)
+                    };
+                    out.push_str(&html[i..end]);
+                    i = end;
+                    continue;
+                }
+                Some(b'/') => {
+                    let end = find_tag_end(bytes, i + 2).map_or(html.len(), |(e, _)| e);
+                    let name = parse_tag_name(&html[i + 2..end]);
+                    if let Some(tag) = skip_tag_kind(name)
+                        && let Some(pos) = skip_stack.iter().rposition(|t| *t == tag)
+                    {
+                        skip_stack.truncate(pos);
+                    }
+                    out.push_str(&html[i..end]);
+                    i = end;
+                    continue;
+                }
+                Some(b) if b.is_ascii_alphabetic() => {
+                    let Some((end, self_closing)) = find_tag_end(bytes, i + 1) else {
+                        out.push_str(&html[i..]);
+                        break;
+                    };
+                    let name = parse_tag_name(&html[i + 1..end]);
+                    out.push_str(&html[i..end]);
+                    i = end;
+                    if !self_closing {
+                        if name.eq_ignore_ascii_case("script") || name.eq_ignore_ascii_case("style")
+                        {
+                            let raw_end = find_raw_text_end(html, i, name);
+                            out.push_str(&html[i..raw_end]);
+                            i = raw_end;
+                        } else if let Some(tag) = skip_tag_kind(name) {
+                            skip_stack.push(tag);
+                        }
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        let mut j = if bytes[i] == b'<' { i + 1 } else { i };
+        while j < bytes.len() {
+            if bytes[j] == b'<'
+                && bytes
+                    .get(j + 1)
+                    .is_some_and(|b| b.is_ascii_alphabetic() || *b == b'/' || *b == b'!')
+            {
+                break;
+            }
+            j += 1;
+        }
+        let segment = &html[i..j];
+        if skip_stack.is_empty() {
+            replace_fetch_in_segment(segment, &mut out);
+        } else {
+            out.push_str(segment);
+        }
+        i = j;
+    }
+    out
+}
+
 /// Deterministic fix-up before acceptance: each slide's `duration_ms` is raised to 400 ms per
-/// narration word (at most the 60 s slide maximum); a variant whose choices repeat its source question in
-/// the same order is rotated with `reorder_choices` (the same rule the retry pool uses when it is
+/// narration word (at most the 60 s slide maximum); unambiguous HTML entities in `slide.html` are
+/// decoded to characters; whole-word `fetch`/`fetches`/`fetched`/`fetching` in `slide.html` text
+/// nodes (outside tags, comments, and `<code>`/`<pre>`/`<script>`/`<style>`) are rewritten to
+/// `get`/`gets`/`got`/`getting` preserving case shape; timeline steps whose `target` is not an
+/// element id in the slide are dropped; a variant whose choices repeat its source question in the
+/// same order is rotated with `reorder_choices` (the same rule the retry pool uses when it is
 /// exhausted), so the correct text and answer stay identical; a variant whose choices are a
 /// reordering of the source choices gets `answer_index` pointing at the source's correct text.
 /// Everything else is left for `validate_lesson`; `None` means nothing changed.
@@ -587,6 +979,34 @@ pub fn prepare_lesson(text: &str) -> Option<String> {
         .get_mut("slides")
         .and_then(serde_json::Value::as_array_mut);
     for slide in slides.into_iter().flatten() {
+        if let Some(html) = slide.get("html").and_then(serde_json::Value::as_str) {
+            let decoded = decode_html_entities(html, true);
+            let rewritten = rewrite_fetch_in_html(&decoded);
+            if rewritten != html {
+                slide["html"] = serde_json::Value::String(rewritten);
+                changed = true;
+            }
+        }
+        // A step aimed at an id the slide lacks animates nothing: drop it instead of spending a
+        // repair turn. Every other step check stays with `timeline::steps`.
+        if slide
+            .get("timeline")
+            .is_some_and(serde_json::Value::is_array)
+        {
+            let ids = timeline::element_ids(slide["html"].as_str().unwrap_or_default());
+            if let Some(steps) = slide
+                .get_mut("timeline")
+                .and_then(serde_json::Value::as_array_mut)
+            {
+                let before = steps.len();
+                steps.retain(|step| {
+                    step.get("target")
+                        .and_then(serde_json::Value::as_str)
+                        .is_none_or(|target| ids.contains(target))
+                });
+                changed |= steps.len() != before;
+            }
+        }
         let words = slide["narration"]
             .as_str()
             .map_or(0, |n| n.split_whitespace().count() as u64);
@@ -656,7 +1076,7 @@ pub fn prepare_lesson(text: &str) -> Option<String> {
     changed.then(|| v.to_string())
 }
 
-/// Production acceptance of one generated lesson, with the reason quoted in the one repair.
+/// Production acceptance of one generated lesson, with all validation failures quoted in the one repair.
 pub fn check_generated(
     text: &str,
     instructions: &[crate::steering::Instruction],
@@ -666,41 +1086,30 @@ pub fn check_generated(
         return Err(format!("the lesson was rejected as {code}"));
     }
     let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
-    validate_lesson(&v).map_err(|e| {
-        let e = e.to_string();
-        if e.contains("obfuscation") {
-            let found = v["slides"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .find_map(|s| crate::slide::dangerous_match(s["html"].as_str().unwrap_or_default()))
-                .map(|m| format!(", found {m:?}"))
-                .unwrap_or_default();
-            format!("{e}{found}{SLIDE_HINT}")
-        } else if e.contains("external URL") || e.contains("invalid URL") {
-            let found = v["slides"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .find_map(|s| crate::slide::url_match(s["html"].as_str().unwrap_or_default()))
-                .map(|m| format!(", found {m:?}"))
-                .unwrap_or_default();
-            format!("{e}{found} (slide html references no URL: draw figures as inline SVG, write text inline)")
-        } else if e.contains("narration length") {
-            format!(
-                "{e} (set each slide's duration_ms to at least 400 times its narration word count)"
-            )
-        } else if e.contains("semantically equal") {
-            format!("{e} (reuse the source question's exact correct choice text in each variant)")
-        } else {
-            e
-        }
-    })?;
-    crate::regions::validate_lesson(&v)?;
-    if !cast.is_empty() {
-        crate::characters::validate_lesson_segments(&v, cast).map_err(|e| e.to_string())?;
+    let mut errors = validate_lesson_errors(&v, true);
+    if let Err(e) = crate::regions::validate_lesson(&v) {
+        errors.push(e);
     }
-    Ok(())
+    if !cast.is_empty()
+        && let Err(e) = crate::characters::validate_lesson_segments(&v, cast)
+    {
+        errors.push(e.to_string());
+    }
+    if errors.is_empty() {
+        return Ok(());
+    }
+    let mut joined = String::new();
+    for (i, err) in errors.iter().enumerate() {
+        if i > 0 {
+            if joined.len() + err.len() > 2800 {
+                joined.push_str(&format!(" (+ {} more errors)", errors.len() - i));
+                break;
+            }
+            joined.push_str("; ");
+        }
+        joined.push_str(err);
+    }
+    Err(joined)
 }
 
 pub fn validate_history(history: &[String]) -> Result<()> {
@@ -759,4 +1168,5 @@ pub fn validate_exhausted_fallback_variant(
 #[cfg(test)]
 pub mod tests;
 
+pub mod interactions;
 pub mod retry;

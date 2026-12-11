@@ -128,6 +128,7 @@ var piiRules = []piiRule{
 	{"marketplace_listings", "search", `''::tsvector`},
 	{"marketplace_listings", "tags", `'{}'`},
 	{"marketplace_listings", "title", redacted},
+	{"outline_drafts", "clarifications", emptyArr},
 	{"outline_drafts", "confirmed", `NULL`},
 	{"outline_drafts", "history", emptyArr},
 	{"outline_drafts", "outline", emptyArr},
@@ -152,6 +153,7 @@ var piiRules = []piiRule{
 	{"lesson_teach_backs", "messages", emptyArr},
 	{"lesson_teach_backs", "response", `jsonb_build_object('turn',turn)`},
 	{"review_sessions", "questions", emptyArr},
+	{"lesson_interaction_answers", "answer_text", "NULL"},
 }
 
 // purgedTables hold credentials, one-time secrets or raw provider payloads.
@@ -175,7 +177,7 @@ character_create_jobs.operation character_screenings.verdict copy_generation_con
 character_versions.compile_sha256 character_suppressions.snapshot_id character_suppressions.reason_code shared_character_assets.object_key
 quick_notes.format_grant course_invite_deliveries.channel course_invites.cancel_reason course_invites.method
 course_copies.content_hash course_copies.source course_copies.example_slug course_enrollments.level_override shared_asset_retention.prefix course_object_purges.prefix
-course_lesson_stubs.reused_from_snapshot courses.visibility marketplace_listings.category marketplace_listings.language
+course_lesson_stubs.reused_from_snapshot courses.visibility courses.lesson_length marketplace_listings.category marketplace_listings.language
 credit_check_ins.time_zone
 credit_allocations.bucket credit_allocations.component credit_allocations.grant_date credit_artifacts.component
 credit_checkout_orders.billing_period credit_checkout_orders.platform credit_checkout_orders.return_to
@@ -188,7 +190,7 @@ eval_operational_aggregates.task eval_reports.dataset_revision eval_reports.prom
 friend_requests.method guided_chat_drafts.script_id guided_chat_drafts.step_id gamification_config.goal_options gamification_config.league_tiers
 learner_profiles.welcome_state learner_profiles.tour_state learner_profiles.appearance learner_profiles.haptics learner_profiles.level learner_profiles.motion learner_profiles.narration_voice narration_assets.settings_fingerprint slide_narrations.settings_fingerprint slide_narrations.speaker_key slide_narrations.segment_slide_id slide_narrations.actual_voice_key slide_narrations.voice_config_version slide_narrations.voice_fallback_reason learner_profiles.reminder_time learner_profiles.mascot
 learner_social_settings.course_invites_from learner_social_settings.request_policy
-lesson_test_variant_snapshots.reason lesson_test_variant_snapshots.variant_of lesson_questions.variant_of lesson_test_answers.confidence outline_proposals.decision review_answers.confidence
+lesson_interaction_answers.input lesson_interaction_answers.grades lesson_test_variant_snapshots.reason lesson_test_variant_snapshots.variant_of lesson_questions.variant_of lesson_test_answers.confidence outline_proposals.decision review_answers.confidence
 pricing_audit.action pricing_audit.change_class pricing_audit.diff_summary pricing_audit.override_reason pricing_audit.reason
 pricing_drafts.change_class pricing_drafts.config pricing_drafts.created_by pricing_drafts.reviewed_by pricing_quote_policies.policy
 pricing_quotes.snapshot pricing_verification_evidence.evidence pricing_version_cancellations.cancelled_by pricing_version_cancellations.reason

@@ -58,12 +58,12 @@ The source list came from a research pass that did not open the primary papers, 
 
 - `lesson_plans`: jsonb column on Lesson stubs, written once by the planner, immutable. Course data: backups, export and erasure as today.
 - `courses.lesson_length` enum, default `medium`.
-- Draft `clarifications`: up to 3 `{question_id, answer}` on the outline draft. Same retention as the draft (30 days idle).
+- Draft `clarifications`: up to 3 `{question_id, question, answer}` values on the outline draft. They expire with the brief 30 days after creation, are included in recovery copies and are cleared from a `course_creations.request` when creation reaches `enrolled` or `failed`.
 - Test sessions record review questions with `kind = review`.
 
 ## 4. Analytics (PostHog, ids and enums only)
 
-- `outline_clarify_shown` {question_count}, `outline_clarify_answered` {question_id, skipped}
+- `outline_clarify_shown` {question_count}, `outline_clarify_answered` {skipped}
 - `lesson_length_changed` {course_id, from, to}
 - `lesson_estimate_shown` {course_id, lesson_length, credits, surface}
 - `review_question_answered` {lesson_id, source_lesson_id, correct}
@@ -72,3 +72,5 @@ The source list came from a research pass that did not open the primary papers, 
 ## 5. Rollout
 
 Each piece ships behind a flag: `course_plan`, `outline_clarify`, `lesson_length`, `review_questions`. The plan and teaching core ship together after the eval gate passes on the live golden set.
+
+When `LESSON_LENGTH_ENABLED=false`, new Courses, lesson estimates and lesson-content quotes/prepares use `medium`; existing Course rows are not rewritten. Accepted quotes that bind a length keep those terms when prepared and in queued generation jobs. A legacy quote without a bound length is checked against the effective Course length again before the worker calls the Engine; if its quoted price no longer covers that length, generation fails before reserving Credits. New Course copies default to `medium`; copying the source Course's length is outside LQ-3. Older app builds that create a course-less quote while per-length prices differ can receive `409 stale quote` when preparing a Lesson for a Course with another effective length.

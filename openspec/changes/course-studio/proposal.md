@@ -26,6 +26,7 @@ A cheap model (GLM 5.3 flash, ADR 0030) writes each Slide as freehand Motion HTM
 - `studio-steering`: scoped Steering agent, future lessons only, diff preview, accept then rebuild.
 - `studio-quality-rollout`: judge, human checklist, flag and A/B, switch criteria, screenshot judge, golden set v1.
 - `studio-visual-toolkit`: data-only visual tool families, Style Packs, `.drawio` export, third-party licence check (M8).
+- `studio-fun-kit`: ungraded practice widgets in Slides (ADR 0032), cast roles bound to the Learner's Characters, dialogue bubbles, and the fun and interactive authoring contract for the cheap model (M1b, M2).
 
 ### Modified Capabilities
 

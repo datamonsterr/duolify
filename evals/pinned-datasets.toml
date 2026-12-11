@@ -34,3 +34,7 @@
 "d7d5b4d85890bef9c0f61dace7a2ec8a60ecc7d4" = "71db95c441084527da39675a220f9c6b9004eb28e3a6c3867f3553f3b2231743"
 # Combines both: the 205 rows of d7d5b4d8, then the 18 CB19 rows of ad1eb42d (223 cases).
 "7856072910c989095766377eafdeff12afafb4f5" = "66434ce54d2fc90b592a828611d52f6888ab9eece630875f774eb07fa78dcd8a"
+# Adds 36 KR-2 cases (33 free_text_grade + 3 lesson_interactions card-pass cases); the first 205 rows are unchanged.
+"c27b6e45370bcdb286066bd5e472b222b4bf7219" = "add11ae2647610452e72cbe924dcef2606a91b655876cc7008ac0fe78e36f4ea"
+# LQ-4: adds five course_preview clarify rows to the current 241-row main set; branch lq4-clarify-5c5a1630.
+"00bf216924a8d605d7d23206cb63a7891d240ae5" = "5c5a16308b82dfdee0b35287c629e60785217c001a5457f45f83e15cafe5b2e3"

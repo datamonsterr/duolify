@@ -92,6 +92,11 @@
       "en": "en",
       "ar": "ar",
       "arFile": "src/features/design/localization/messages.ar.ts"
+    },
+    {
+      "file": "src/features/lessontest/messages.ts",
+      "en": "lessonTestEn",
+      "ar": "lessonTestAr"
     }
   ],
   "sourceIgnore": [
@@ -102,7 +107,8 @@
     "src/features/courses/builder/messages.ts",
     "src/features/courses/builder/plan-card-messages.ts",
     "src/features/courses/builder/plan_card_fixtures.ts",
-    "src/features/design/localization/messages.ar.ts"
+    "src/features/design/localization/messages.ar.ts",
+    "src/features/lessontest/messages.ts"
   ],
   "screens": [
     {

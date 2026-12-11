@@ -17,8 +17,8 @@ use wiremock::{
     Mock, MockServer, Request as Received, Respond, ResponseTemplate, matchers::method,
 };
 
-const REV: &str = "7856072910c989095766377eafdeff12afafb4f5";
-const SHA: &str = "66434ce54d2fc90b592a828611d52f6888ab9eece630875f774eb07fa78dcd8a";
+const REV: &str = "00bf216924a8d605d7d23206cb63a7891d240ae5";
+const SHA: &str = "5c5a16308b82dfdee0b35287c629e60785217c001a5457f45f83e15cafe5b2e3";
 const SCREENS: [&str; 4] = [
     "steer_screen",
     "character_screen",
@@ -377,6 +377,28 @@ async fn no_evidence_closes_learner_generation_rpcs_on_the_live_route() {
         .await
         .unwrap_err();
     assert_typed(&setup, "promotion_evidence_missing", "setup_chat");
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn free_text_grading_needs_its_own_task_evidence_not_tutor_chat() {
+    // Tutor evidence alone must not open the paid KR-2 grader (ADR: each RPC gates on its task).
+    let (svc, server) = live(Gate::for_tasks(&["tutor_chat"]), false).await;
+    let status = svc
+        .grade_free_text(Request::new(pb::GradeFreeTextRequest {
+            kind: pb::InteractionKind::ExplainWhy as i32,
+            prompt: "Why?".into(),
+            key_ideas: vec![pb::KeyIdea {
+                id: "k1".into(),
+                text: "idea".into(),
+            }],
+            answer: "because".into(),
+            limits: Some(limits()),
+            ..Default::default()
+        }))
+        .await
+        .unwrap_err();
+    assert_typed(&status, "promotion_task_not_passed", "free_text_grade");
     assert!(server.received_requests().await.unwrap().is_empty());
 }
 

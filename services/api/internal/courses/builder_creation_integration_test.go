@@ -31,6 +31,8 @@ type scriptedLessons struct {
 	fail   bool
 	onCall func()
 	limits []*enginev1.UsageLimits
+	// lengths records each request's lesson length (LQ-3).
+	lengths []string
 }
 
 func (e *scriptedLessons) GenerateLesson(ctx context.Context, r *enginev1.GenerateLessonRequest) (*enginev1.Lesson, []*enginev1.Usage, error) {
@@ -38,6 +40,7 @@ func (e *scriptedLessons) GenerateLesson(ctx context.Context, r *enginev1.Genera
 	e.calls++
 	hook, fail := e.onCall, e.fail
 	e.limits = append(e.limits, r.GetLimits())
+	e.lengths = append(e.lengths, r.GetLessonLength())
 	e.mu.Unlock()
 	if hook != nil {
 		hook()
@@ -282,6 +285,16 @@ func TestBuilderCreateOnceAndResumePreview(t *testing.T) {
 		count(`SELECT count(*) FROM course_lesson_stubs WHERE learner_id=$1::uuid AND status<>'locked'`, learner) != 0 ||
 		count(`SELECT count(*) FROM course_enrollments WHERE learner_id=$1::uuid`, learner) != 1 {
 		t.Fatal("creation touched credits, started lesson jobs or left stubs unlocked")
+	}
+	// LQ-3: the brief's 5-minute answer seeds a short Course, and Lesson 1 is written at that length.
+	var courseLength string
+	if err := pool.QueryRow(t.Context(), `SELECT lesson_length FROM courses WHERE learner_id=$1::uuid`, learner).Scan(&courseLength); err != nil || courseLength != "short" {
+		t.Fatalf("builder Course lesson length: %q %v", courseLength, err)
+	}
+	for _, length := range lessons.lengths {
+		if length != "short" {
+			t.Fatalf("preview request lesson length: %v", lessons.lengths)
+		}
 	}
 	if lim := lessons.limits[0]; lim.GetMaxCostNanos() == 0 || lim.GetInputTokens() == 0 || lim.GetMaxAttempts() == 0 || lim.GetProvider() != "" {
 		t.Fatalf("free preview limits: %+v", lim)

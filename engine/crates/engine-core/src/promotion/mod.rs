@@ -35,7 +35,7 @@ const GOLDEN: &str = include_str!("../../../../../evals/datasets/duolify-golden/
 /// promote. Update the revision when the golden copy is re-pinned.
 const PINNED_GOLDEN: &[(&str, &str, &str)] = &[(
     "datamonsterr/duolify-golden",
-    "7856072910c989095766377eafdeff12afafb4f5",
+    "00bf216924a8d605d7d23206cb63a7891d240ae5",
     GOLDEN,
 )];
 
@@ -88,10 +88,11 @@ pub const CANONICAL_TASKS: [&str; 6] = [
 /// Every launch AI feature's task: the engine-server `GATED` tasks plus `lesson_narration`.
 /// The ready pipeline fails when committed evidence does not promote all of them
 /// (`duolify-eval evidence --require-launch`); engine-server tests keep the lists in step.
-pub const LAUNCH_TASKS: [&str; 20] = [
+pub const LAUNCH_TASKS: [&str; 22] = [
     "course_preview",
     "course_outline",
     "lesson_slides",
+    "lesson_interactions",
     "lesson_test",
     "tutor_chat",
     "note_enrich",
@@ -111,6 +112,7 @@ pub const LAUNCH_TASKS: [&str; 20] = [
     "character_spec",
     "lesson_narration",
     "transcribe",
+    "free_text_grade",
 ];
 
 /// Launch tasks that are not LLM text tasks (ADR 0030): `transcribe` (OpenRouter ASR) and
@@ -708,6 +710,10 @@ pub const SOURCES: &[(&str, &str)] = &[
         include_str!("../chat/mod.rs"),
     ),
     (
+        "engine-core/src/chat/grade.rs",
+        include_str!("../chat/grade.rs"),
+    ),
+    (
         "engine-core/src/chat/guard.rs",
         include_str!("../chat/guard.rs"),
     ),
@@ -738,6 +744,10 @@ pub const SOURCES: &[(&str, &str)] = &[
     (
         "engine-core/src/lessontest/mod.rs",
         include_str!("../lessontest/mod.rs"),
+    ),
+    (
+        "engine-core/src/lessontest/interactions.rs",
+        include_str!("../lessontest/interactions.rs"),
     ),
     (
         "engine-core/src/lessontest/retry.rs",

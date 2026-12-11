@@ -23,6 +23,10 @@ func TestLoad(t *testing.T) {
 		{"tracer kill switch", "LESSON_TEST_TRACER_ENABLED", "false", ""},
 		{"bad review flag", "REVIEW_QUESTIONS_ENABLED", "bogus", "REVIEW_QUESTIONS_ENABLED"},
 		{"review kill switch", "REVIEW_QUESTIONS_ENABLED", "false", ""},
+		{"bad lesson length flag", "LESSON_LENGTH_ENABLED", "bogus", "LESSON_LENGTH_ENABLED"},
+		{"lesson length kill switch", "LESSON_LENGTH_ENABLED", "false", ""},
+		{"bad outline clarify flag", "OUTLINE_CLARIFY_ENABLED", "bogus", "OUTLINE_CLARIFY_ENABLED"},
+		{"outline clarify kill switch", "OUTLINE_CLARIFY_ENABLED", "false", ""},
 		{"bad chat edge flag", "CHAT_EDGE_ENABLED", "bogus", "CHAT_EDGE_ENABLED"},
 		{"missing chat edge secret", "CHAT_EDGE_ENABLED", "true", "EDGE_SERVICE_SECRET"},
 		{"tls engine", "ENGINE_ADDR", "https://engine:50051", ""},
@@ -59,6 +63,9 @@ func TestLoad(t *testing.T) {
 			if wantReview := tt.key != "REVIEW_QUESTIONS_ENABLED" || tt.value != "false"; cfg.ReviewQuestionsEnabled != wantReview {
 				t.Fatalf("ReviewQuestionsEnabled=%v want %v", cfg.ReviewQuestionsEnabled, wantReview)
 			}
+			if wantClarify := tt.key != "OUTLINE_CLARIFY_ENABLED" || tt.value != "false"; cfg.OutlineClarifyEnabled != wantClarify {
+				t.Fatalf("OutlineClarifyEnabled=%v want %v", cfg.OutlineClarifyEnabled, wantClarify)
+			}
 			if tt.key == "LESSON_TEST_TRACER_ENABLED" && tt.value == "true" && !cfg.LessonTestTracerEnabled {
 				t.Fatal("lesson test tracer enabled ignored")
 			}
@@ -70,6 +77,12 @@ func TestLoad(t *testing.T) {
 			}
 			if tt.name == "defaults" && cfg.ChatEdgeEnabled {
 				t.Fatal("chat edge must default to disabled")
+			}
+			if tt.name == "defaults" && !cfg.LessonLengthEnabled {
+				t.Fatal("lesson length must default to enabled")
+			}
+			if tt.name == "lesson length kill switch" && cfg.LessonLengthEnabled {
+				t.Fatal("LESSON_LENGTH_ENABLED=false must disable the lesson length control")
 			}
 			if tt.name == "tracer kill switch" && cfg.LessonTestTracerEnabled {
 				t.Fatal("LESSON_TEST_TRACER_ENABLED=false must disable the lesson test")

@@ -72,7 +72,7 @@ fn shipped_course_preview_is_routed() {
 fn routed_preview_keeps_the_system_prefix_stable_and_learner_data_in_user() {
     let lib = routed_eval_library();
     let ids = preview_skill_ids(&brief());
-    assert_eq!(ids, ["depth_and_scope", "code_course"]);
+    assert_eq!(ids, ["outline_clarify", "depth_and_scope", "code_course"]);
     let a =
         routed_preview_prompt_in(&lib, &brief(), serde_json::json!({"locale":"en"}), &ids).unwrap();
     let other = Brief {
@@ -97,11 +97,17 @@ fn preview_rules_use_whole_words() {
             ..Default::default()
         })
     };
-    assert_eq!(ids("Algebra and fractions"), ["maths_course"]);
-    assert_eq!(ids("Learn Rust"), ["code_course"]);
-    assert!(ids("Trust and teamwork").is_empty());
-    assert_eq!(ids("IELTS speaking"), ["language_course"]);
-    assert!(ids("Astronomy").is_empty());
+    assert_eq!(
+        ids("Algebra and fractions"),
+        ["outline_clarify", "maths_course"]
+    );
+    assert_eq!(ids("Learn Rust"), ["outline_clarify", "code_course"]);
+    assert_eq!(ids("Trust and teamwork"), ["outline_clarify"]);
+    assert_eq!(
+        ids("IELTS speaking"),
+        ["outline_clarify", "language_course"]
+    );
+    assert_eq!(ids("Astronomy"), ["outline_clarify"]);
 }
 
 #[test]
@@ -125,4 +131,70 @@ fn outline_tasks_split_instructions_from_data() {
     let r = routed_replan_prompt_in(&lib, &units(), &["l1".into()]).unwrap();
     assert!(r.system.starts_with(REPLAN_CORE) && r.system.contains("Skill merge_vs_replace"));
     assert!(r.user.contains("protected_lesson_ids") && !r.user.contains("Echo every protected"));
+}
+
+#[test]
+fn outline_clarify_is_a_small_default_on_skill_with_one_example() {
+    let lib = bundled();
+    let skill = lib
+        .task("course_preview")
+        .unwrap()
+        .skills
+        .get("outline_clarify")
+        .expect("outline_clarify is declared");
+    assert!(skill.default, "on by default");
+    assert!(skill.tokens <= 150, "at most 150 tokens");
+    assert_eq!(skill.body.matches("Example").count(), 1, "one example");
+    assert!(skill.body.contains("clarifying_questions"));
+    // Every preview carries it, so the rule routes it even for a brief with no other skill.
+    let p = routed_preview_prompt(&Brief::default(), serde_json::json!({})).unwrap();
+    assert!(p.system.contains("Skill outline_clarify"));
+    assert!(!p.user.contains("Skill outline_clarify"));
+    // The always-on core states the output field; the skill only decides when to ask.
+    assert!(PREVIEW_CORE.contains("clarifying_questions"));
+}
+
+#[test]
+fn outline_clarify_never_crowds_out_the_other_preview_skills() {
+    let b = Brief {
+        topic: "Python algebra".into(),
+        level: "beginner".into(),
+        ..Default::default()
+    };
+    let p = routed_preview_prompt(&b, serde_json::json!({})).unwrap();
+    for id in [
+        "outline_clarify",
+        "depth_and_scope",
+        "maths_course",
+        "code_course",
+    ] {
+        assert!(p.system.contains(&format!("Skill {id}")), "{id}");
+    }
+}
+
+#[test]
+fn the_shipped_preview_plan_carries_outline_clarify_and_counts_it() {
+    let finance = Brief {
+        topic: "Personal finance".into(),
+        goal: "understand money better".into(),
+        ..Default::default()
+    };
+    let plan = plan_preview(&finance, serde_json::json!({"locale":"en"})).unwrap();
+    assert_eq!(plan.mode, "routed");
+    assert_eq!(plan.skills, 1);
+    assert!(
+        plan.system
+            .as_deref()
+            .unwrap()
+            .contains("Skill outline_clarify")
+    );
+    let python = Brief {
+        topic: "Python programming".into(),
+        goal: "get better at it".into(),
+        ..Default::default()
+    };
+    assert_eq!(
+        plan_preview(&python, serde_json::json!({})).unwrap().skills,
+        2
+    );
 }

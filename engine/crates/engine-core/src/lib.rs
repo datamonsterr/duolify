@@ -107,6 +107,8 @@ pub struct Route {
     /// Send this attempt to the provider directly, bypassing an AI Gateway: the bounded caller
     /// sets it on the attempt after a gateway-side failure. Ignored without a gateway.
     pub direct: bool,
+    /// Sampling temperature for this call; `None` keeps the provider default.
+    pub temperature: Option<f32>,
 }
 
 /// Why a gateway leg failed before any output, so the next bounded attempt may go direct.
@@ -212,6 +214,7 @@ impl Model {
             system: None,
             stream_output_tokens: None,
             direct: false,
+            temperature: None,
         }
     }
     /// One bounded attempt: exactly one model request, no provider-side chain, so the bounded
@@ -238,6 +241,7 @@ impl Model {
             system: None,
             stream_output_tokens: None,
             direct: false,
+            temperature: None,
         }
     }
 }
@@ -551,6 +555,10 @@ impl LlmProvider for MockProvider {
         let data = serde_json::from_str::<serde_json::Value>(input).ok();
         let text = if let Some(answer) = chat::teach_back::mock_answer(input) {
             answer
+        } else if let Some(answer) = chat::grade::mock_answer(input) {
+            answer
+        } else if let Some(answer) = lessontest::interactions::mock_answer(input) {
+            answer
         } else if data.as_ref().is_some_and(|v| v["task"] == "steer_screen") {
             let value = data.as_ref().unwrap();
             let text = value["text"].as_str().unwrap_or_default().to_lowercase();
@@ -640,6 +648,8 @@ impl LlmProvider for MockProvider {
             .to_string()
         } else if data.as_ref().is_some_and(|v| v["task"] == "course_plan") {
             courses::builder_plan::mock_plan(data.as_ref().unwrap())
+        } else if let Some(preview) = data.as_ref().filter(|v| v["task"] == "course_preview") {
+            courses::mock_preview(&preview["brief"])
         } else if data.as_ref().is_some_and(|v| v["task"] == "course_outline") {
             let units = &data.as_ref().unwrap()["outline"];
             let mut plans = Vec::new();
@@ -668,10 +678,16 @@ impl LlmProvider for MockProvider {
             .is_some_and(|v| v["task"] == "outline_chat_change")
         {
             let data: serde_json::Value = serde_json::from_str(input)?;
-            let operation = if let Some(id) = data["outline"][0]["id"].as_str() {
-                serde_json::json!({"kind":"retitled","id":id,"title":"Suggested outline"})
+            let request = data["request"].as_str().unwrap_or_default();
+            let focus = if request.to_lowercase().contains("everyday examples") {
+                "Everyday examples"
             } else {
-                serde_json::json!({"kind":"added","id":"mock-unit","title":"Suggested outline","position":0})
+                "Suggested outline"
+            };
+            let operation = if let Some(id) = data["outline"][0]["id"].as_str() {
+                serde_json::json!({"kind":"retitled","id":id,"title":focus})
+            } else {
+                serde_json::json!({"kind":"added","id":"mock-unit","title":focus,"position":0})
             };
             serde_json::json!({"operations":[operation]}).to_string()
         } else if input.contains("course_brief_chat") {

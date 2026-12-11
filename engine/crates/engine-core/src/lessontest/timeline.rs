@@ -61,29 +61,49 @@ pub fn schema() -> Value {
     }})
 }
 
-/// Checks generated markup and builds the steps before a Lesson can be accepted or projected.
-pub fn steps(slide: &Value) -> Result<Vec<Step>> {
-    let html = Html::parse_fragment(slide["html"].as_str().unwrap_or_default());
-    let elements = html.tree.root().descendants().filter_map(ElementRef::wrap);
-    let mut ids = HashSet::new();
-    for element in elements {
-        if element.value().name() == "script"
-            || element
-                .value()
-                .attrs()
-                .any(|(name, _)| name.starts_with("on"))
-        {
-            bail!("generated slide HTML must be script-free");
-        }
-        if let Some(id) = element.attr("id")
-            && !element
+/// Element `id`s a timeline step may target: every id outside `<template>`.
+fn collect_ids(html: &Html) -> HashSet<&str> {
+    html.tree
+        .root()
+        .descendants()
+        .filter_map(ElementRef::wrap)
+        .filter(|element| {
+            !element
                 .ancestors()
                 .filter_map(ElementRef::wrap)
                 .any(|ancestor| ancestor.value().name() == "template")
-        {
-            ids.insert(id);
-        }
+        })
+        .filter_map(|element| element.attr("id"))
+        .collect()
+}
+
+/// Element `id`s in a slide's HTML that a timeline step may target (see `collect_ids`).
+pub(crate) fn element_ids(html: &str) -> HashSet<String> {
+    collect_ids(&Html::parse_fragment(html))
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Checks generated markup and builds the steps before a Lesson can be accepted or projected.
+pub fn steps(slide: &Value) -> Result<Vec<Step>> {
+    let html = Html::parse_fragment(slide["html"].as_str().unwrap_or_default());
+    if html
+        .tree
+        .root()
+        .descendants()
+        .filter_map(ElementRef::wrap)
+        .any(|element| {
+            element.value().name() == "script"
+                || element
+                    .value()
+                    .attrs()
+                    .any(|(name, _)| name.starts_with("on"))
+        })
+    {
+        bail!("generated slide HTML must be script-free");
     }
+    let ids = collect_ids(&html);
     let Some(value) = slide.get("timeline") else {
         return Ok(Vec::new());
     };
@@ -99,28 +119,59 @@ pub fn steps(slide: &Value) -> Result<Vec<Step>> {
         .unwrap_or_default()
         .split_whitespace()
         .count();
-    raw.iter()
-        .enumerate()
-        .map(|(index, item)| {
-            let step: Step = serde_json::from_value(item.clone())
-                .map_err(|err| anyhow::anyhow!("timeline step {index}: {err}"))?;
-            if step.target.is_empty() || !ids.contains(step.target.as_str()) {
-                bail!("timeline step {index}: target must be an element id in this slide");
+    let available_ids = || {
+        let mut sorted: Vec<&str> = ids.iter().copied().collect();
+        sorted.sort_unstable();
+        sorted
+    };
+    let mut steps = Vec::with_capacity(raw.len());
+    let mut errors = Vec::new();
+    for (index, item) in raw.iter().enumerate() {
+        let step: Step = match serde_json::from_value(item.clone()) {
+            Ok(step) => step,
+            Err(err) => {
+                errors.push(format!("timeline step {index}: {err}"));
+                continue;
             }
-            if !(MIN_DUR..=MAX_DUR).contains(&step.dur) {
-                bail!("timeline step {index}: dur must be {MIN_DUR} to {MAX_DUR} ms");
+        };
+        let mut step_ok = true;
+        if step.target.is_empty() || !ids.contains(step.target.as_str()) {
+            errors.push(format!(
+                "timeline step {index}: target {:?} must be an element id in this slide (available ids: {:?})",
+                step.target,
+                available_ids()
+            ));
+            step_ok = false;
+        }
+        if !(MIN_DUR..=MAX_DUR).contains(&step.dur) {
+            errors.push(format!(
+                "timeline step {index}: dur {} must be {MIN_DUR} to {MAX_DUR} ms",
+                step.dur
+            ));
+            step_ok = false;
+        }
+        match step.at {
+            At::Milliseconds(ms) if duration.is_none_or(|duration| u64::from(ms) > duration) => {
+                errors.push(format!(
+                    "timeline step {index}: at {ms} must be within duration_ms ({})",
+                    duration.unwrap_or(0)
+                ));
+                step_ok = false;
             }
-            match step.at {
-                At::Milliseconds(ms)
-                    if duration.is_none_or(|duration| u64::from(ms) > duration) =>
-                {
-                    bail!("timeline step {index}: at must be within duration_ms");
-                }
-                At::Cue { cue } if cue as usize >= words => {
-                    bail!("timeline step {index}: cue must be a zero-based narration word index");
-                }
-                _ => Ok(step),
+            At::Cue { cue } if cue as usize >= words => {
+                errors.push(format!(
+                    "timeline step {index}: cue {cue} must be a zero-based narration word index (narration has {words} words)"
+                ));
+                step_ok = false;
             }
-        })
-        .collect()
+            _ => {}
+        }
+        if step_ok {
+            steps.push(step);
+        }
+    }
+    if !errors.is_empty() {
+        bail!("{}", errors.join("; "));
+    }
+    Ok(steps)
 }

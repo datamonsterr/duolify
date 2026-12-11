@@ -1,3 +1,4 @@
+import { notifyNarrationChanged } from "../courses/lessonLength";
 import { setAutoSend } from "../voice/autosend";
 import { requestReplay } from "../onboarding/handoff";
 import { navigateTo } from "../../lib/navigation";
@@ -167,6 +168,7 @@ export function Settings() {
       const result = await profileApi.saveSettings(fields);
       setSaved(result);
       setDraft(result);
+      if (saved.narration !== result.narration) notifyNarrationChanged();
       setAnalyticsOptOut(optedOut);
       if (!optedOut) setAnalyticsConsent(true);
       setFeedbackSettings({

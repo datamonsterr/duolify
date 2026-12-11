@@ -67,6 +67,42 @@ async fn mock_mode_accepts_the_live_route_quote() {
 }
 
 #[tokio::test]
+async fn routed_mock_preview_clarifies_missing_focus() {
+    let svc = service(
+        engine_providers::router_with("mock", &engine_core::LlmConfig::openrouter()).unwrap(),
+    );
+    for (topic, goal, should_ask) in [
+        ("teach me cooking", "", true),
+        ("Python programming", "", true),
+        ("Personal finance", "", true),
+        ("Italian", "Order a meal and ask for directions", false),
+    ] {
+        let mut request = preview(HY4);
+        let brief = request.get_mut().brief.as_mut().unwrap();
+        brief.topic = topic.into();
+        brief.goal = goal.into();
+        let response = svc.preview_course(request).await.unwrap().into_inner();
+        assert!(!response.unavailable, "{topic}");
+        assert_eq!(response.sample_outline.unwrap().title, topic);
+        assert_eq!(
+            !response.clarifying_questions.is_empty(),
+            should_ask,
+            "{topic}"
+        );
+        assert!(response.clarifying_questions.len() <= 3);
+        for question in response.clarifying_questions {
+            assert!((2..=4).contains(&question.options.len()));
+            if topic != "teach me cooking" {
+                let copy = format!("{} {}", question.text, question.options.join(" "));
+                for term in ["cook", "baking", "kitchen", "dish"] {
+                    assert!(!copy.to_lowercase().contains(term), "{topic}: {copy}");
+                }
+            }
+        }
+    }
+}
+
+#[tokio::test]
 async fn unknown_model_is_refused_in_mock_and_live_mode() {
     let mut live = service(live());
     live.promotion = Arc::new(engine_core::promotion::Gate::for_tasks(&["course_preview"]));

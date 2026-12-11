@@ -131,7 +131,7 @@ func (s *Service) ServeCoursesListHTTP(w http.ResponseWriter, r *http.Request) {
 // the non-archived units and the lessons of that unit; current is null when no lesson is current.
 const courseSummariesSQL = `
 	WITH mine AS (
-		SELECT c.id, c.title, c.description, COALESCE(e.level_override, '') AS level_override, e.last_active_at, e.created_at
+		SELECT c.id, c.title, c.description, c.lesson_length, COALESCE(e.level_override, '') AS level_override, e.last_active_at, e.created_at
 		FROM courses c JOIN course_enrollments e ON e.course_id=c.id
 		WHERE e.learner_id=$1::uuid AND c.deleted_at IS NULL
 	), ranked_units AS (
@@ -153,6 +153,7 @@ const courseSummariesSQL = `
 			'title', m.title,
 			'description', m.description,
 			'level_override', m.level_override,
+			'lesson_length', m.lesson_length,
 			'pinned_version', (SELECT cc.version FROM course_copies cc WHERE cc.copy_course_id=m.id),
 			'example_slug', (SELECT cc.example_slug FROM course_copies cc WHERE cc.copy_course_id=m.id),
 			'moderation_blocked', EXISTS(SELECT 1 FROM course_copies bc WHERE bc.copy_course_id=m.id AND bc.blocked_at IS NOT NULL),

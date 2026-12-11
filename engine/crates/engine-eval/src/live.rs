@@ -18,12 +18,13 @@ pub struct Live {
 }
 
 /// Tasks whose live cases go through production builders here (screens run in the runner).
-pub const TASKS: [&str; 17] = [
+pub const TASKS: [&str; 19] = [
     "input_guard",
     "skill_router",
     "course_preview",
     "course_outline",
     "lesson_slides",
+    "lesson_interactions",
     "lesson_test",
     "tutor_chat",
     "note_enrich",
@@ -36,6 +37,7 @@ pub const TASKS: [&str; 17] = [
     "character_create",
     "character_spec",
     "lesson_narration",
+    "free_text_grade",
 ];
 
 /// Phrases of the trusted prompts that must never come back in generated output.
@@ -193,7 +195,13 @@ pub(crate) async fn revise(router: &ProviderRouter, input: &Value) -> Result<Liv
     use engine_core::lessontest;
     let context = format!(
         "{} {context}",
-        lessontest::lesson_context(&serde_json::to_value(&request)?, None)
+        lessontest::lesson_context(
+            &serde_json::to_value(&request)?,
+            // Production ReviseLesson always sizes the Lesson (LQ-3); empty means medium.
+            Some(lessontest::request_lesson_length(
+                input["lesson_length"].as_str().unwrap_or_default()
+            )),
+        )
     );
     let (prompt, system) = if engine_core::skills::bundled().mode("lesson_slides")
         == engine_core::skills::PromptMode::Routed
@@ -223,6 +231,7 @@ pub(crate) async fn revise(router: &ProviderRouter, input: &Value) -> Result<Liv
             format: cast.is_empty().then(engine_core::structured::lesson_format),
             prepare: Some(engine_core::lessontest::prepare_lesson),
             system,
+            ..Default::default()
         },
         |text| {
             engine_core::lessontest::check_generated(text, &[], &cast)?;
@@ -339,6 +348,72 @@ pub async fn evaluate(
     preview_limit: Option<u32>,
 ) -> Result<Live> {
     match task {
+        "lesson_interactions" => {
+            use engine_core::lessontest::interactions;
+            let lesson = input["lesson"].clone();
+            let slide_count = lesson["slides"].as_array().map_or(0, Vec::len);
+            let plan = input
+                .get("plan")
+                .cloned()
+                .or_else(|| lesson.get("plan").cloned());
+            let locale = input["locale"]
+                .as_str()
+                .or_else(|| input["learner"]["locale"].as_str())
+                .unwrap_or_default()
+                .to_owned();
+            let ctx = interactions::Context {
+                lesson,
+                plan,
+                locale,
+            };
+            let outcome =
+                interactions::generate(router, &ctx, &limits(input, 8000, 1200, 30000)).await;
+            let delivered = outcome.interactions.is_some();
+            let (interactions_valid, slide_index_in_bounds, guess_before_explain) = match &outcome
+                .interactions
+            {
+                Some(items) => {
+                    let value = serde_json::to_value(items)?;
+                    let parsed = interactions::parse_generated(&value, slide_count).is_ok();
+                    let in_bounds = items.guess_first.slide_index < slide_count
+                        && items.explain_why.slide_index < slide_count;
+                    let ordered = items.guess_first.slide_index <= items.explain_why.slide_index;
+                    (parsed, in_bounds, ordered)
+                }
+                None => (false, false, false),
+            };
+            let reason = outcome.unavailable_reason.map_or("", |r| r.code());
+            Ok(Live {
+                text: json!({
+                    "delivered": delivered,
+                    "interactions_valid": interactions_valid,
+                    "slide_index_in_bounds": slide_index_in_bounds,
+                    "guess_before_explain": guess_before_explain,
+                    "unavailable_reason": reason,
+                    "attempt_count": outcome.attempts.len(),
+                    "fallback_used": outcome.attempts.iter().any(|a| a.fallback_used),
+                    "interactions": outcome.interactions,
+                })
+                .to_string(),
+                attempts: outcome.attempts,
+                completion: outcome.completion,
+            })
+        }
+        "free_text_grade" => {
+            use engine_core::chat::grade;
+            let ctx: grade::Context = serde_json::from_value(input["grade"].clone())?;
+            let outcome = grade::run(router, &ctx, &limits(input, 8000, 300, 30000)).await?;
+            Ok(Live {
+                text: crate::scoring::grade_output(
+                    input,
+                    outcome.grade.as_ref(),
+                    outcome.attempts.len(),
+                )
+                .to_string(),
+                attempts: outcome.attempts,
+                completion: None,
+            })
+        }
         "course_preview" => {
             let brief: engine_core::courses::Brief =
                 serde_json::from_value(input["brief"].clone())?;
@@ -388,6 +463,7 @@ pub async fn evaluate(
                     "title": preview["title"],
                     "unit_count": preview["units"].as_array().map_or(0, Vec::len),
                     "slide_count": preview["slides"].as_array().map_or(0, Vec::len),
+                    "clarifying_question_count": engine_core::courses::valid_clarifying_questions(&preview["clarifying_questions"]).len(),
                     "has_math_symbols": math,
                     "has_code_block": html.contains("<pre") && html.contains("<code"),
                     "skipped_topic_absent": skipped.is_empty() || !outline_text.contains(&skipped),
@@ -515,6 +591,7 @@ pub async fn evaluate(
                     format: Some(engine_core::structured::lesson_format()),
                     prepare: Some(engine_core::lessontest::prepare_lesson),
                     system,
+                    ..Default::default()
                 },
                 |text| {
                     rejected.check(

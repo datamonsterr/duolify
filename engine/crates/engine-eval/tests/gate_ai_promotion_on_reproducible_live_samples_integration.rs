@@ -695,7 +695,7 @@ fn zai_case(id: &str, task: &str) -> engine_eval::CaseResult {
 /// Makes `report` cover every case of the pinned golden revision exactly once: one passing Z.ai
 /// case per LLM case and one recorded skip per evidence-exempt case, with matching aggregates.
 fn cover_pinned_set(report: &mut EvalReport) {
-    const REV: &str = "7856072910c989095766377eafdeff12afafb4f5";
+    const REV: &str = "00bf216924a8d605d7d23206cb63a7891d240ae5";
     report.dataset = "datamonsterr/duolify-golden".into();
     report.dataset_revision = REV.into();
     report.results.clear();

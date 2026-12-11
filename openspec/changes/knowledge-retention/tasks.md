@@ -9,11 +9,11 @@ Each group is one ticket and one PR. TDD order: e2e, integration, unit, code. De
 
 ## 2. Interaction cards and grader (proto, engine, api, client; KR-2)
 
-- [ ] 2.1 E2E: Guess first, Explain why (text and voice), Free recall, Skip, grader failure, offline.
-- [ ] 2.2 Proto Lesson `interactions`; engine generation in the lesson core; `GradeFreeText` RPC with strict schema and repair.
-- [ ] 2.3 API grade endpoint: platform-paid, 3 per Lesson, 30 per day, free-text retention of 30 days; checkpoint wiring in the manifest.
-- [ ] 2.4 Client cards at checkpoints, outside the frame; voice input reuse.
-- [ ] 2.5 Grader golden rows (ai-reliability delta); analytics.
+- [x] 2.1 E2E: Guess first, Explain why (text and voice), Free recall, Skip, grader failure, offline.
+- [x] 2.2 Proto Lesson `interactions` and `interactions_unavailable_reason`; post-acceptance `lesson_interactions` pass (platform-absorbed, fails open to no cards — inline generation dropped `lesson_slides` live pass rate from 13/13 to 12–15/16); `GradeFreeText` RPC with strict schema and repair.
+- [x] 2.3 API grade endpoint: platform-paid, 3 per Lesson, 30 per day, free-text retention of 30 days; checkpoint wiring in the manifest.
+- [x] 2.4 Client cards at checkpoints, outside the frame; voice input reuse.
+- [x] 2.5 Grader golden rows (ai-reliability delta); analytics.
 
 ## 3. Confidence tap, topic schedule and daily Review (api, client; KR-3)
 
@@ -28,7 +28,7 @@ Each group is one ticket and one PR. TDD order: e2e, integration, unit, code. De
 - [x] 4.2 Engine tutor policy, deterministic answer check, one regeneration within the quote, checked hint template and style-only Teach it back persona (#454).
 - [x] 4.3 The API sends unanswered test and retry question IDs and correct choice text on the private Engine hop (#454). Review coverage remains part of the Review implementation.
 - [x] 4.4 Lesson-end Teach it back entry, text-free analytics and seven critical repository mock eval cases (#454).
-- [ ] 4.5 Publish the seven KR-4 cases to the pinned Hugging Face dataset when write access is available.
+- [x] 4.5 Publish the seven KR-4 cases to the pinned Hugging Face dataset when write access is available. Published as `kr-4-recorded.jsonl` on the `datamonsterr/duolify-golden` main branch (commit a8498df); they are recorded mock cases that `engine:eval` runs from `evals/fixtures/golden.sample.jsonl`, so they stay out of the live `golden.jsonl` pin.
 
 ## 5. Teaching core additions (engine; KR-5)
 
