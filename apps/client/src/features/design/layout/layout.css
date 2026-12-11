@@ -1,0 +1,198 @@
+.layout-stack,
+.layout-cluster {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.layout-stack {
+  flex-direction: column;
+}
+
+.layout-cluster {
+  flex-wrap: wrap;
+}
+
+.layout-gap-1 {
+  gap: var(--space-1);
+}
+
+.layout-gap-2 {
+  gap: var(--space-2);
+}
+
+.layout-gap-3 {
+  gap: var(--space-3);
+}
+
+.layout-gap-4 {
+  gap: var(--space-4);
+}
+
+.layout-gap-5 {
+  gap: var(--space-5);
+}
+
+.layout-gap-6 {
+  gap: var(--space-6);
+}
+
+.layout-gap-8 {
+  gap: var(--space-8);
+}
+
+.layout-gap-10 {
+  gap: var(--space-10);
+}
+
+.layout-gap-12 {
+  gap: var(--space-12);
+}
+
+.layout-gap-16 {
+  gap: var(--space-16);
+}
+
+.layout-justify-start {
+  justify-content: flex-start;
+}
+
+.layout-justify-center {
+  justify-content: center;
+}
+
+.layout-justify-end {
+  justify-content: flex-end;
+}
+
+.layout-justify-between {
+  justify-content: space-between;
+}
+
+.layout-align-start {
+  align-items: flex-start;
+}
+
+.layout-align-center {
+  align-items: center;
+}
+
+.layout-align-end {
+  align-items: flex-end;
+}
+
+.layout-align-baseline {
+  align-items: baseline;
+}
+
+.layout-align-stretch {
+  align-items: stretch;
+}
+
+.layout-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.layout-action-bar > *,
+.layout-action-bar__menu > *,
+.layout-page-header__controls > * {
+  min-inline-size: var(--size-target);
+  min-block-size: var(--size-target);
+  max-inline-size: 100%;
+}
+
+:is(.layout-action-bar, .layout-action-bar__menu, .layout-page-header__controls)
+  > :is(button, a),
+.layout-action-bar__overflow > summary {
+  overflow-wrap: break-word;
+}
+
+:is(.layout-action-bar, .layout-action-bar__menu, .layout-page-header__controls)
+  > :is(button, a)
+  > span,
+.layout-action-bar__overflow > summary {
+  min-inline-size: 0;
+}
+
+.layout-action-bar__overflow > summary {
+  min-block-size: var(--size-target);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.layout-action-bar__overflow > summary:focus-visible {
+  outline: var(--size-focus-width) solid var(--focus);
+  outline-offset: var(--size-focus-offset);
+}
+
+.layout-action-bar__menu {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+}
+
+.layout-action-bar__menu > a {
+  display: flex;
+  align-items: center;
+  padding-inline: var(--space-3);
+}
+
+/* Give plain labels a text box that can wrap within the control's padding. */
+:is(.layout-action-bar, .layout-action-bar__menu, .layout-page-header__controls)
+  > :is(button, a):not(:has(> *)) {
+  display: block;
+  align-content: center;
+}
+
+.layout-page-header__row {
+  display: grid;
+  /* Keep space for the title when action labels run long. */
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.layout-page-header__eyebrow,
+.layout-page-header__title,
+.layout-page-header__description {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.layout-page-header__eyebrow {
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-strong);
+}
+
+.layout-page-header__title {
+  margin: 0;
+  line-height: var(--leading-heading);
+  font-weight: var(--weight-heavy);
+}
+
+.layout-page-header__description {
+  margin: 0;
+}
+
+/* Matches --breakpoint-md in the design theme. Native media queries use its value. */
+@media (width < 48rem) {
+  .layout-action-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .layout-page-header__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

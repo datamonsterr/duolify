@@ -1,4 +1,6 @@
 import { ActionFooter } from "../design/sheet/ActionFooter";
+import { Button } from "../design/Button";
+import { ActionBar } from "../design/layout";
 import { useEffect, useRef, useState } from "react";
 import { ResponsivePanel } from "../shell/AdaptiveLayouts";
 import { trackGuidedUi, trackVoice } from "../../lib/analytics";
@@ -342,23 +344,21 @@ export function QuickNotePanel({
               <b>Offline variant · saved on this device</b>
               <p>It will sync once you're online. Not backed up yet.</p>
             </div>
-            <div className="quick-note-actions">
-              <button
-                type="button"
-                className="duo-button secondary"
-                onClick={handleManualSync}
-                disabled={isSyncing}
-              >
-                {isSyncing ? "Syncing…" : "Sync now"}
-              </button>
-              <button
-                type="button"
-                className="duo-button primary"
-                onClick={onClose}
-              >
-                Back to lesson
-              </button>
-            </div>
+            <ActionBar
+              className="quick-note-actions"
+              primary={<Button onClick={onClose}>Back to lesson</Button>}
+              secondary={[
+                <button
+                  key="sync"
+                  type="button"
+                  className="duo-button secondary"
+                  onClick={handleManualSync}
+                  disabled={isSyncing}
+                >
+                  {isSyncing ? "Syncing…" : "Sync now"}
+                </button>,
+              ]}
+            />
           </div>
         )}
 
@@ -382,18 +382,19 @@ export function QuickNotePanel({
                 daily reset.
               </p>
             </div>
-            <div className="quick-note-actions">
-              <AppLink href="/notes" className="duo-button secondary">
-                Open notes
-              </AppLink>
-              <button
-                type="button"
-                className="duo-button primary"
-                onClick={onClose}
-              >
-                Back to lesson
-              </button>
-            </div>
+            <ActionBar
+              className="quick-note-actions"
+              primary={<Button onClick={onClose}>Back to lesson</Button>}
+              secondary={[
+                <AppLink
+                  key="notes"
+                  href="/notes"
+                  className="duo-button secondary"
+                >
+                  Open notes
+                </AppLink>,
+              ]}
+            />
           </div>
         )}
       </div>

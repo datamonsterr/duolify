@@ -1,6 +1,16 @@
 // Testable human-factors rules (openspec simplify-ux-gestures-hotkeys, "Human-factors rules").
 import { iconOnlyAllowlist } from "./Icon";
 
+/** A layout has at most one primary Button or explicitly marked primary control. */
+export function atMostOnePrimary(container: ParentNode): boolean {
+  const controls = container.querySelectorAll(
+    'button.duo-button.primary, [data-action-level="primary"]',
+  );
+  return (
+    [...controls].filter((control) => !control.closest("[hidden]")).length <= 1
+  );
+}
+
 /** Hick's law: count controls marked with `data-action-level` in a view. */
 export function countActionLevels(root: ParentNode) {
   const count = (level: string) =>

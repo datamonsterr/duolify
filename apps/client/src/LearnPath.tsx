@@ -1,4 +1,5 @@
 import { Icon } from "./features/design/Icon";
+import { Cluster } from "./features/design/layout";
 import { closeOnEscape } from "./features/hotkeys/escape";
 import { CourseUpdate } from "./features/sharing/CourseUpdate";
 import { MissingLessons } from "./features/sharing/MissingLessons";
@@ -304,12 +305,12 @@ export function LearnPath({ courseId }: { courseId: string }) {
           </h1>
           <p dir="auto">{course.description}</p>
         </div>
-        <div className="course-head-actions">
+        <Cluster className="course-head-actions" gap={3}>
           <Suspense fallback={null}>
             <TutorChat courseId={courseId} />
           </Suspense>
           <CourseMenu items={menuItems} />
-        </div>
+        </Cluster>
       </div>
       <CopyOriginNotice origin={course.copy_origin} />
       <CourseModerationBanner courseId={courseId} />

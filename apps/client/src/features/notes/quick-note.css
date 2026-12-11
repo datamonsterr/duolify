@@ -83,10 +83,9 @@
   background: var(--credit-bg);
   color: var(--credit);
 }
-.quick-note-actions {
-  display: flex;
-  gap: var(--space-3);
-}
-.quick-note-actions > * {
-  flex: 1;
+/* Matches --breakpoint-md. Equal-width pair on desktop; ActionBar stacks on phones. */
+@media (width >= 48rem) {
+  .quick-note-actions > * {
+    flex: 1;
+  }
 }
