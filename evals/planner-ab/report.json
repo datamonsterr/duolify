@@ -1,0 +1,444 @@
+{
+  "generated_at_millis": 1796845685178,
+  "dataset": "datamonsterr/duolify-golden",
+  "dataset_revision": "feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48",
+  "dataset_sha256": "b95632d9d179442bd6dd312b6502c4b742a3341bf4932c44b9f7295f74450991",
+  "judge_model": "",
+  "judge_blocker": "Anthropic API refused the judge model claude-haiku-5-5: HTTP 400 Bad Request: Your credit balance is too low to access the Anthropic API. Please go to Plans & B",
+  "tolerance": 0.05,
+  "cases": [
+    "live-outline-spanish-a2",
+    "live-outline-plan-python-lists",
+    "live-outline-plan-algebra-equations",
+    "live-outline-plan-photosynthesis",
+    "live-outline-plan-french-revolution",
+    "live-outline-plan-personal-budget",
+    "live-outline-plan-french-a1",
+    "live-outline-plan-english-for-work-vi",
+    "live-outline-plan-german-cases",
+    "live-outline-plan-chemical-bonds",
+    "live-outline-plan-knife-skills"
+  ],
+  "results": [
+    {
+      "candidate": {
+        "id": "zai/glm-5.3-flash@low",
+        "provider": "zai",
+        "model": "glm-5.3-flash",
+        "reasoning_effort": "low"
+      },
+      "cases": 11,
+      "delivered": 11,
+      "eligible_cases": 11,
+      "judge_failed": false,
+      "rubric": "static",
+      "score": 0.9772727272727273,
+      "per_criterion": {
+        "S1": 0.9090909090909091,
+        "S2": 1.0,
+        "S3": 1.0,
+        "S4": 1.0
+      },
+      "total_cost_usd": 0.005595749999999999,
+      "unknown_usage_attempts": 0,
+      "unmeasured_by_kind": {},
+      "mean_cost_usd": 0.0005087045454545454,
+      "judge_cost_usd": 0.0,
+      "outcomes": [
+        {
+          "case_id": "live-outline-spanish-a2",
+          "delivered": true,
+          "output_tokens": 1391,
+          "latency_ms": 21764,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-python-lists",
+          "delivered": true,
+          "output_tokens": 749,
+          "latency_ms": 10998,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-algebra-equations",
+          "delivered": true,
+          "output_tokens": 961,
+          "latency_ms": 12720,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-photosynthesis",
+          "delivered": true,
+          "output_tokens": 912,
+          "latency_ms": 13826,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-french-revolution",
+          "delivered": true,
+          "output_tokens": 817,
+          "latency_ms": 13174,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-personal-budget",
+          "delivered": true,
+          "output_tokens": 941,
+          "latency_ms": 14053,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-french-a1",
+          "delivered": true,
+          "output_tokens": 607,
+          "latency_ms": 9772,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-english-for-work-vi",
+          "delivered": true,
+          "output_tokens": 988,
+          "latency_ms": 16048,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-german-cases",
+          "delivered": true,
+          "output_tokens": 689,
+          "latency_ms": 10197,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-chemical-bonds",
+          "delivered": true,
+          "output_tokens": 843,
+          "latency_ms": 12216,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-knife-skills",
+          "delivered": true,
+          "output_tokens": 831,
+          "latency_ms": 12703,
+          "error_codes": []
+        }
+      ],
+      "untested": null
+    },
+    {
+      "candidate": {
+        "id": "zai/glm-5.3-flash@high",
+        "provider": "zai",
+        "model": "glm-5.3-flash",
+        "reasoning_effort": "high"
+      },
+      "cases": 11,
+      "delivered": 11,
+      "eligible_cases": 11,
+      "judge_failed": false,
+      "rubric": "static",
+      "score": 1.0,
+      "per_criterion": {
+        "S1": 1.0,
+        "S2": 1.0,
+        "S3": 1.0,
+        "S4": 1.0
+      },
+      "total_cost_usd": 0.04181325,
+      "unknown_usage_attempts": 1,
+      "unmeasured_by_kind": {
+        "timeout": 1
+      },
+      "mean_cost_usd": 0.0038012045454545455,
+      "judge_cost_usd": 0.0,
+      "outcomes": [
+        {
+          "case_id": "live-outline-spanish-a2",
+          "delivered": true,
+          "output_tokens": 1542,
+          "latency_ms": 55515,
+          "error_codes": [
+            "timeout"
+          ]
+        },
+        {
+          "case_id": "live-outline-plan-python-lists",
+          "delivered": true,
+          "output_tokens": 1042,
+          "latency_ms": 15195,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-algebra-equations",
+          "delivered": true,
+          "output_tokens": 1012,
+          "latency_ms": 14462,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-photosynthesis",
+          "delivered": true,
+          "output_tokens": 921,
+          "latency_ms": 13991,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-french-revolution",
+          "delivered": true,
+          "output_tokens": 1241,
+          "latency_ms": 20567,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-personal-budget",
+          "delivered": true,
+          "output_tokens": 1156,
+          "latency_ms": 16707,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-french-a1",
+          "delivered": true,
+          "output_tokens": 921,
+          "latency_ms": 13740,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-english-for-work-vi",
+          "delivered": true,
+          "output_tokens": 952,
+          "latency_ms": 17297,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-german-cases",
+          "delivered": true,
+          "output_tokens": 1361,
+          "latency_ms": 18297,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-chemical-bonds",
+          "delivered": true,
+          "output_tokens": 1060,
+          "latency_ms": 14678,
+          "error_codes": []
+        },
+        {
+          "case_id": "live-outline-plan-knife-skills",
+          "delivered": true,
+          "output_tokens": 956,
+          "latency_ms": 17196,
+          "error_codes": []
+        }
+      ],
+      "untested": null
+    },
+    {
+      "candidate": {
+        "id": "zai/glm-5.3-flash@max",
+        "provider": "zai",
+        "model": "glm-5.3-flash",
+        "reasoning_effort": "max"
+      },
+      "cases": 11,
+      "delivered": 1,
+      "eligible_cases": 11,
+      "judge_failed": false,
+      "rubric": "static",
+      "score": 0.09090909090909091,
+      "per_criterion": {
+        "S1": 0.09090909090909091,
+        "S2": 0.09090909090909091,
+        "S3": 0.09090909090909091,
+        "S4": 0.09090909090909091
+      },
+      "total_cost_usd": 0.7361892500000002,
+      "unknown_usage_attempts": 21,
+      "unmeasured_by_kind": {
+        "timeout": 21
+      },
+      "mean_cost_usd": 0.06692629545454548,
+      "judge_cost_usd": 0.0,
+      "outcomes": [
+        {
+          "case_id": "live-outline-spanish-a2",
+          "delivered": false,
+          "output_tokens": 0,
+          "latency_ms": 60001,
+          "error_codes": [
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "case_id": "live-outline-plan-python-lists",
+          "delivered": false,
+          "output_tokens": 0,
+          "latency_ms": 60001,
+          "error_codes": [
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "case_id": "live-outline-plan-algebra-equations",
+          "delivered": true,
+          "output_tokens": 2242,
+          "latency_ms": 57864,
+          "error_codes": [
+            "timeout"
+          ]
+        },
+        {
+          "case_id": "live-outline-plan-photosynthesis",
+          "delivered": false,
+          "output_tokens": 0,
+          "latency_ms": 60000,
+          "error_codes": [
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "case_id": "live-outline-plan-french-revolution",
+          "delivered": false,
+          "output_tokens": 0,
+          "latency_ms": 60000,
+          "error_codes": [
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "case_id": "live-outline-plan-personal-budget",
+          "delivered": false,
+          "output_tokens": 0,
+          "latency_ms": 60006,
+          "error_codes": [
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "case_id": "live-outline-plan-french-a1",
+          "delivered": false,
+          "output_tokens": 0,
+          "latency_ms": 60000,
+          "error_codes": [
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "case_id": "live-outline-plan-english-for-work-vi",
+          "delivered": false,
+          "output_tokens": 0,
+          "latency_ms": 60003,
+          "error_codes": [
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "case_id": "live-outline-plan-german-cases",
+          "delivered": false,
+          "output_tokens": 0,
+          "latency_ms": 60003,
+          "error_codes": [
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "case_id": "live-outline-plan-chemical-bonds",
+          "delivered": false,
+          "output_tokens": 0,
+          "latency_ms": 60000,
+          "error_codes": [
+            "timeout",
+            "timeout"
+          ]
+        },
+        {
+          "case_id": "live-outline-plan-knife-skills",
+          "delivered": false,
+          "output_tokens": 0,
+          "latency_ms": 60001,
+          "error_codes": [
+            "timeout",
+            "timeout"
+          ]
+        }
+      ],
+      "untested": null
+    },
+    {
+      "candidate": {
+        "id": "openrouter/anthropic/claude-sonnet-5.5@medium",
+        "provider": "openrouter",
+        "model": "anthropic/claude-sonnet-5.5",
+        "reasoning_effort": "medium"
+      },
+      "cases": 0,
+      "delivered": 0,
+      "eligible_cases": 0,
+      "judge_failed": false,
+      "rubric": "",
+      "score": 0.0,
+      "per_criterion": {},
+      "total_cost_usd": 0.0,
+      "unknown_usage_attempts": 0,
+      "unmeasured_by_kind": {},
+      "mean_cost_usd": 0.0,
+      "judge_cost_usd": 0.0,
+      "outcomes": [],
+      "untested": "OPENROUTER_API_KEY missing or empty"
+    },
+    {
+      "candidate": {
+        "id": "openrouter/anthropic/claude-haiku-5.5@medium",
+        "provider": "openrouter",
+        "model": "anthropic/claude-haiku-5.5",
+        "reasoning_effort": "medium"
+      },
+      "cases": 0,
+      "delivered": 0,
+      "eligible_cases": 0,
+      "judge_failed": false,
+      "rubric": "",
+      "score": 0.0,
+      "per_criterion": {},
+      "total_cost_usd": 0.0,
+      "unknown_usage_attempts": 0,
+      "unmeasured_by_kind": {},
+      "mean_cost_usd": 0.0,
+      "judge_cost_usd": 0.0,
+      "outcomes": [],
+      "untested": "OPENROUTER_API_KEY missing or empty"
+    },
+    {
+      "candidate": {
+        "id": "openrouter/tencent/hy4-flash@medium",
+        "provider": "openrouter",
+        "model": "tencent/hy4-flash",
+        "reasoning_effort": "medium"
+      },
+      "cases": 0,
+      "delivered": 0,
+      "eligible_cases": 0,
+      "judge_failed": false,
+      "rubric": "",
+      "score": 0.0,
+      "per_criterion": {},
+      "total_cost_usd": 0.0,
+      "unknown_usage_attempts": 0,
+      "unmeasured_by_kind": {},
+      "mean_cost_usd": 0.0,
+      "judge_cost_usd": 0.0,
+      "outcomes": [],
+      "untested": "OPENROUTER_API_KEY missing or empty"
+    }
+  ],
+  "selected": "zai/glm-5.3-flash@low"
+}

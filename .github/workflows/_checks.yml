@@ -931,7 +931,7 @@ jobs:
           exit 1
       - name: mise run engine:eval-live
         run: mise run engine:eval-live
-        timeout-minutes: 30  # sequential live run: ~20 min for 205 cases (KR-1); KR-2 adds 36
+        timeout-minutes: 30  # bounded concurrency for the 280-case golden set (KR-1, KR-2, LQ-4, LQ-6)
         env:
           LLM_PROVIDER: zai
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}

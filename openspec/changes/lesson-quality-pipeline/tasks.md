@@ -47,5 +47,6 @@ Each group is one ticket and one PR. TDD order inside each: e2e, integration, un
 
 - [x] 6.1 Judge rubric R1 to R10 in `engine-eval` (one binary call per criterion, evidence quote, family check), thresholds in `evals/thresholds.toml`.
 - [x] 6.2 Calibration anchors: authored example Lessons plus degraded copies; kappa report.
-- [ ] 6.3 Planner A/B (D2) on live outline cases; record the evidence and set the `course_plan` route.
-- [ ] 6.4 Golden rows (ai-reliability delta) in the Hugging Face dataset; bump `evals/pinned-datasets.toml`; live `mise run engine:eval` passes; re-score the audit's "Generated" column on live samples.
+- [x] 6.3 Planner A/B (D2) on live outline cases; record the evidence and set the `course_plan` route. Done on the reachable Z.ai candidates only (`engine:planner-ab`, evidence in `evals/planner-ab/`): the Anthropic judge is blocked (billing), so scores are the deterministic checks S1 to S4 and the selection (`glm-5.3-flash` at low reasoning, which is the route already configured) is provisional. See 6.5.
+- [ ] 6.4 Golden rows and live quality re-score: evidence must be regenerated on final combined pin `feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48`; controller re-ticks after live evidence lands. The 5 clarifying-question preview cases wait for `outline_clarify` (4.2).
+- [ ] 6.5 With a funded Anthropic key (or OpenRouter credits), re-run `mise run engine:planner-ab` and `mise run engine:quality-sample`, commit the judged reports, re-score R2 and R4 to R8, and run the OpenRouter D2 candidates; only then is D2 satisfied.

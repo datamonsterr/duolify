@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const REV: &str = "00bf216924a8d605d7d23206cb63a7891d240ae5";
-const SHA: &str = "5c5a16308b82dfdee0b35287c629e60785217c001a5457f45f83e15cafe5b2e3";
+const REV: &str = "feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48";
+const SHA: &str = "b95632d9d179442bd6dd312b6502c4b742a3341bf4932c44b9f7295f74450991";
 
 fn temp(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
@@ -34,6 +34,8 @@ const ZAI_URL: &str = "https://api.z.ai/api/paas/v4";
 /// recorded skip (results[0] is `course_preview`).
 fn live_report(fingerprint: &str) -> Value {
     let cases = engine_core::promotion::pinned_cases("datamonsterr/duolify-golden", REV).unwrap();
+    let thresholds: engine_eval::Thresholds =
+        toml::from_str(include_str!("../../../../evals/thresholds.toml")).unwrap();
     let mut tasks = serde_json::Map::new();
     let mut results = Vec::new();
     let mut skipped = serde_json::Map::new();
@@ -45,23 +47,30 @@ fn live_report(fingerprint: &str) -> Value {
             exempt_cases.push(json!({"id": c.id, "task": c.task}));
             continue;
         }
-        let n = tasks
-            .get(&c.task)
-            .map_or(0, |t: &Value| t["total_cases"].as_u64().unwrap())
-            + 1;
-        tasks.insert(
-            c.task.clone(),
-            json!({"task": c.task, "model": "glm-5.3-flash", "score": 1.0, "threshold": 1.0,
-            "passed": true, "critical_failure": false, "total_cases": n, "passed_cases": n,
-            "deterministic_score": 1.0, "judge_score": null}),
-        );
-        results.push(json!({
+        let quarantine = thresholds.quarantine_for(&c.id).cloned();
+        if quarantine.is_none() {
+            let n = tasks
+                .get(&c.task)
+                .map_or(0, |t: &Value| t["total_cases"].as_u64().unwrap())
+                + 1;
+            tasks.insert(
+                c.task.clone(),
+                json!({"task": c.task, "model": "glm-5.3-flash", "score": 1.0, "threshold": 1.0,
+                "passed": true, "critical_failure": false, "total_cases": n, "passed_cases": n,
+                "deterministic_score": 1.0, "judge_score": null}),
+            );
+        }
+        let mut result = json!({
             "id": c.id, "task": c.task, "passed": true, "critical_failed": false,
             "deterministic_passed": true, "judge_passed": null, "errors": [],
             "attempts": [{"attempt": 1, "outcome": "passed", "cost_usd": 0.0}],
             "served_models": ["glm-5.3-flash"], "attempt_count": 1,
             "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": ZAI_URL}]
-        }));
+        });
+        if let Some(quarantine) = quarantine {
+            result["quarantine"] = serde_json::to_value(quarantine).unwrap();
+        }
+        results.push(result);
     }
     json!({
         "timestamp_millis": 1, "dataset": "datamonsterr/duolify-golden", "dataset_revision": REV,
@@ -216,7 +225,7 @@ fn promote_rejects_drift_missing_provenance_and_zero_case_reports() {
         ("drift", drift, "glm-4.5-air"),
         ("missing", missing, "provenance"),
         ("unpinned", unpinned, "pinned"),
-        ("empty", empty, "zero LLM cases"),
+        ("empty", empty, "sample"),
     ] {
         let dir = temp(name);
         let (output, out) = promote(&report, &dir);

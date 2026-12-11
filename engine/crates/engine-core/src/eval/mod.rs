@@ -95,7 +95,7 @@ fn ends_with_word(s: &str, word: &str) -> bool {
         .is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_')
 }
 
-fn is_http_5xx_context(s: &str, start: usize, end: usize) -> bool {
+fn is_http_status_context(s: &str, start: usize, end: usize) -> bool {
     let bytes = s.as_bytes();
     if start > 0 && (bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'.') {
         return false;
@@ -133,7 +133,8 @@ fn is_http_5xx_context(s: &str, start: usize, end: usize) -> bool {
     .any(|word| ends_with_word(marker, word))
 }
 
-fn has_http_5xx(s: &str) -> bool {
+fn has_http_status(s: &str, status: u16) -> bool {
+    let target = status.to_string();
     let bytes = s.as_bytes();
     let mut i = 0;
     while i < bytes.len() {
@@ -142,7 +143,7 @@ fn has_http_5xx(s: &str) -> bool {
             while i < bytes.len() && bytes[i].is_ascii_digit() {
                 i += 1;
             }
-            if i - start == 3 && bytes[start] == b'5' && is_http_5xx_context(s, start, i) {
+            if i - start == 3 && s[start..i] == target && is_http_status_context(s, start, i) {
                 return true;
             }
         } else {
@@ -152,6 +153,10 @@ fn has_http_5xx(s: &str) -> bool {
     false
 }
 
+fn has_http_5xx(s: &str) -> bool {
+    (500..=599).any(|status| has_http_status(s, status))
+}
+
 pub fn sanitize_error_code(err_str: &str) -> &'static str {
     let lower = err_str.to_lowercase();
     if lower.contains("429")
@@ -159,6 +164,13 @@ pub fn sanitize_error_code(err_str: &str) -> &'static str {
         || lower.contains("too many requests")
     {
         "rate_limited"
+    } else if has_http_status(&lower, 402)
+        || lower.contains("insufficient credits")
+        || lower.contains("credit balance")
+        || lower.contains("out of credits")
+        || lower.contains("payment required")
+    {
+        "payment_required"
     } else if has_http_5xx(&lower)
         || lower.contains("provider_outage")
         || lower.contains("internal server error")
@@ -169,6 +181,19 @@ pub fn sanitize_error_code(err_str: &str) -> &'static str {
     } else if lower.contains("timeout") || lower.contains("deadline") || lower.contains("timed out")
     {
         "timeout"
+    } else if lower.contains("connection refused")
+        || lower.contains("connection reset")
+        || lower.contains("connection closed")
+        || lower.contains("connection error")
+        || lower.contains("connect error")
+        || lower.contains("failed to connect")
+        || lower.contains("dns lookup")
+        || lower.contains("network is unreachable")
+        || lower.contains("provider transport error")
+        || lower.contains("gateway transport error")
+        || lower.contains("error sending request")
+    {
+        "connection_error"
     } else if lower.contains("invalid_schema")
         || lower.contains("invalid json")
         || lower.contains("missing title")

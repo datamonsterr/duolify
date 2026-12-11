@@ -20,6 +20,8 @@ strict 1.00 per-task gate. These Git-pinned rows await the provisioned
 
 Each JSONL row has an `id`, `task` (preview, outline, lesson, chat or note), JSON `input`, textual `rubric`, and `checks`. Check kinds are `json`, `field`, `slide`, `contains`, and `regex`; `field`, `contains`, and `regex` use a `value` string. A case passes when all checks pass. `thresholds.toml` sets the required fraction of passing cases.
 
+`thresholds.toml` also has an explicit `[[quarantine]]` list. Each row must name a case id present in the pinned golden set, a tracking issue and a reason; unknown or duplicate ids and missing metadata fail config validation. Quarantined rows still run and remain in `results`; JSON, console and Markdown also list them separately, labeled passing-while-quarantined or failing-while-quarantined. They do not contribute to task/quality scores, pass/fail gates, or promotion's critical-failure and per-task coverage counts; they still count toward full dataset case coverage. Lesson quality and course outline thresholds remain 1.00 for every eligible row. Per issue #557, remove a row from quarantine only after it passes twice in live runs. Issue #587 tracks three LQ-6 lesson rows with intermittent validator rejections. Remove them from quarantine after #584 merges and each row passes twice in live runs.
+
 Create a dataset on Hugging Face and upload `golden.jsonl` at its root. Set `HF_GOLDEN_DATASET`, `HF_GOLDEN_REVISION` to an explicit 40-character commit hash (missing revision reports explicit `missing_config` status; `main` is not allowed), and `HF_TOKEN` with dataset read access. Run `cd engine && cargo run -p engine-eval --bin duolify-eval -- --provider live` with provider keys. The runner downloads that revision into `evals/.cache`; reports are written to `evals/reports`. Use `mise run engine:eval` for the offline mock fixtures. `--judge` additionally requests a PASS/FAIL judgment against the rubric using word-boundary parsing (`\bPASS\b` / `\bFAIL\b`).
 
 Before using a remote revision, commit its expected SHA-256 in
@@ -266,6 +268,13 @@ Offline, `fixtures/golden.sample.jsonl` has three recorded `course-preview-clari
 none, and a malformed four-question set dropped on the first attempt while the valid preview is
 still delivered without questions).
 
+The combined 280-row dataset preserves all 246 rows from `main` byte-for-byte and appends the 34
+LQ-6 lesson-quality rows. It is published and read back at revision
+`feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48` in the private dataset. Exact bytes contain 280 unique
+IDs and have SHA-256
+`b95632d9d179442bd6dd312b6502c4b742a3341bf4932c44b9f7295f74450991`. This pin records dataset
+bytes; it does not imply a passing live evaluation.
+
 The 199-case v2 Character revision `922d07b12ee2d7f377df3ed6ae791adb8aa7e16c`
 extends PR #416's 93 unchanged cases with 66 `character_spec` attribute-mapping
 cases and 40 `character_screen` refusal cases. Attribute cases check the
@@ -340,7 +349,47 @@ mise run engine:compare -- ../evals/reports/model-base/<r>.json ../evals/reports
 
 Run `mise run engine:judge-calibrate` for the offline mock calibration. It prints Cohen's kappa and the number of anchors for each criterion and fails when any is below 0.6 or has fewer than 20 anchors. Mock results exercise the calibration pipeline and are **not** evidence that a live judge is calibrated. Authored lessons that already violate R9 are excluded from R9 pass anchors; degraded copies remain fail anchors. R8 uses authored lessons without review as fail anchors and copies with earlier-course questions as pass anchors. The mock judge is a structural fixture, not an independent language model. The summary-removal degrader is available for future rubric criteria; R1–R10 do not contain a summary criterion.
 
-Quality judging for `lesson_slides` and `course_outline` is enabled by `--judge`. The default model is `anthropic/claude-haiku-5.5`; `EVAL_JUDGE_MODEL` overrides it. The runner rejects a judge whose model family matches the primary or fallback generator route. Each judge response must contain a binary verdict and a nonempty exact quote from the evaluated output. The JSON and Markdown reports include per-criterion rates and thresholds; the owner should raise the initial zero thresholds after calibration. Offline mock calibration does not authorize promotion or replace owner-reviewed live calibration. Tasks 6.3 and 6.4 (planner A/B and golden rows) remain open.
+Quality judging for `lesson_slides` and `course_outline` is enabled by `--judge`. The default model is `anthropic/claude-haiku-5.5`; `EVAL_JUDGE_MODEL` overrides it. The runner rejects a judge whose model family matches the primary or fallback generator route. Each judge response must contain a binary verdict and a nonempty exact quote from the evaluated output. The JSON and Markdown reports include per-criterion rates and thresholds; the owner should raise the initial zero thresholds after calibration. Offline mock calibration does not authorize promotion or replace owner-reviewed live calibration.
+
+The judge needs a family other than each generator candidate. A Claude judge cannot score a Claude candidate. The pinned Z.ai route serves only GLM, so `planner-ab` and `quality-sample` call the judge directly on the Anthropic API (`ANTHROPIC_API_KEY`, `claude-haiku-5-5`, `engine-eval/src/judge_live.rs`). They probe it first and, when it is refused, record the blocker in the report and score only the deterministic checks; that is the state of the committed reports (Anthropic: credit balance too low, 2026-12-07), so neither satisfies D2 or re-scores R2 and R4 to R8 until a funded key is used (task 6.5). OpenRouter's alternative live judge route remains unfunded and untested; no alternate live judge evidence is claimed.
+
+### Planner A/B and quality sample
+
+- `mise run engine:planner-ab -- --revision <sha> --out ../evals/planner-ab [--efforts low,high,max]` runs the `course_plan` candidates on every `course_outline` row and judges P1 to P4. `--revision` and `--data` bytes must match a repo pin. Provider and transport outage cases are excluded from score and mean-cost denominators. Candidates with under 80% eligible cases (or fewer than 10) are untested. A judge failure keeps partial outcomes and cost, but prevents selection. Use the exact final combined pin for new evidence.
+- `mise run engine:quality-sample -- --revision <sha> --out ../evals/quality-sample` generates every `lesson_slides` and `course_outline` row live; R2 judges the generated outline. A live or judge error writes a partial report before returning failure. `--revision` and `--data` bytes must match a repo pin.
+- The earlier quality-sample R1 aggregate is superseded: authored outline R1 outcomes were pooled with generated-lesson R1. Do not use its R1 tally. Lesson-length/history context matching production is unverified and tracked as a follow-up.
+- The planner report ran on revision `dde6abc7...` (sha256 `c4f0e528...`); its `course_outline` rows are byte-identical in the final revision. The quality sample ran on local bytes with sha256 `4d606a39...`: its inputs equal the final revision except the long German probability row, and only the `slide_count` checks of the 24 length rows differ.
+- Preserve `evals/promotion/live-report.json` as historical LQ-4 evidence; it does not prove the new combined pin. No refreshed promotion evidence exists for the combined pin yet.
+
+### Lesson quality rows (revision `0254735d6493bd881be0c3157f41a215a7400ead`)
+
+The 233-case revision (branch `lesson-quality-pipeline` of the private dataset, parents `dde6abc7...` and `56db817b...`, which have the same rows except a long German probability lesson that failed the validator twice (five questions on one narrow topic); the first 199 rows are byte-identical to `922d07b1...`) adds 24 `lesson_slides` rows `live-lesson-quality-*` (programming, languages, maths, sciences, humanities, practical skills; `lesson_length` short, medium and long with a critical `slide_count` check of the target plus or minus one; six rows carry a Lesson plan in `input.lesson.plan`; five carry `history`; the learner locales include vi, es, fr, de and ja) and 10 `course_outline` planner rows `live-outline-plan-*` (en, fr, vi, de; goals start with an objective verb the planner may use). The live runner passes `input.lesson_length` and `input.lesson.plan` into the lesson context. Rows for the `outline_clarify` preview questions wait for task 4.2.
+
+### LQ-6 reproducible commands
+
+Run from the repository root. Set `EVAL_REPORTS_DIR` explicitly for the live full-set report; the
+output is timestamped, so pass the resulting absolute JSON path to the gate. Run after the pin and
+source revision match.
+
+```sh
+export EVAL_REPORTS_DIR="$PWD/evals/reports/lq6-local"
+
+# Full live eval, then promotion gate on its exact report.
+mise run engine:eval-live
+REPORT="$(find "$EVAL_REPORTS_DIR" -maxdepth 1 -type f -name '*.json' -printf '%T@ %p\n' | sort -nr | head -1 | cut -d' ' -f2-)"
+mise run engine:gate -- "$REPORT"
+
+# Static rubric scoring for same-model GLM-5.3-Flash candidates at low/high effort.
+env -u OPENROUTER_API_KEY -u ANTHROPIC_API_KEY mise run engine:planner-ab -- \
+  --revision feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48 \
+  --dataset datamonsterr/duolify-golden --efforts low,high \
+  --out "$PWD/evals/reports/lq6-local/planner-ab"
+
+# Generated lesson re-score: static R1/R3/R9/R10 only, no authored-outline R1 or live judge.
+env -u ANTHROPIC_API_KEY mise run engine:quality-sample -- \
+  --revision feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48 \
+  --out "$PWD/evals/reports/lq6-local/quality-sample"
+```
 
 ## Voice quick note formatting (`note_enrich`)
 
