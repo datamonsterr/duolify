@@ -1,7 +1,8 @@
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import { Button } from "../design/Button";
 import { ActionBar } from "../design/layout";
-import { useEffect, useRef, useState } from "react";
+import { closeWithSheetMotion } from "../design/sheet/sheetMotion";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ResponsivePanel } from "../shell/AdaptiveLayouts";
 import { trackGuidedUi, trackVoice } from "../../lib/analytics";
 import { anchorToWire, noteQueue, type QueuedNote } from "./note-queue";
@@ -248,6 +249,13 @@ export function QuickNotePanel({
     }
   };
 
+  function returnToLesson(event: MouseEvent<HTMLButtonElement>) {
+    closeWithSheetMotion(
+      event.currentTarget.closest<HTMLElement>("[data-sheet-open]"),
+      onClose,
+    );
+  }
+
   return (
     <ResponsivePanel
       title="Quick note"
@@ -346,7 +354,7 @@ export function QuickNotePanel({
             </div>
             <ActionBar
               className="quick-note-actions"
-              primary={<Button onClick={onClose}>Back to lesson</Button>}
+              primary={<Button onClick={returnToLesson}>Back to lesson</Button>}
               secondary={[
                 <button
                   key="sync"
@@ -384,7 +392,7 @@ export function QuickNotePanel({
             </div>
             <ActionBar
               className="quick-note-actions"
-              primary={<Button onClick={onClose}>Back to lesson</Button>}
+              primary={<Button onClick={returnToLesson}>Back to lesson</Button>}
               secondary={[
                 <AppLink
                   key="notes"

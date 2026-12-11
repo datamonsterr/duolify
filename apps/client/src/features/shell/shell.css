@@ -401,11 +401,6 @@ select:focus-visible {
     z-index: 2;
     display: flex;
     align-items: flex-end;
-    background: color-mix(
-      in srgb,
-      var(--canvas) calc(var(--opacity-overlay) * 100%),
-      transparent
-    );
   }
   .panel-step {
     position: fixed;

@@ -1,3 +1,4 @@
+import { ProgressFill } from "../../design/ProgressFill";
 import {
   useCallback,
   useEffect,
@@ -382,6 +383,7 @@ export default function ImmersiveLayer({
                 <div
                   className="imm-progress"
                   data-testid="immersive-progress"
+                  data-playing={view.playing ? "" : undefined}
                   role="progressbar"
                   aria-label="Lesson progress"
                   aria-valuemin={0}
@@ -403,21 +405,15 @@ export default function ImmersiveLayer({
                       }
                       style={{ flexGrow: Math.max(1, s.durationMs) }}
                     >
-                      <span
-                        style={{
-                          width: `${
-                            i < view.index
-                              ? 100
-                              : i === view.index
-                                ? Math.min(
-                                    100,
-                                    (view.timeMs /
-                                      Math.max(1, view.durationMs)) *
-                                      100,
-                                  )
-                                : 0
-                          }%`,
-                        }}
+                      <ProgressFill
+                        value={
+                          i < view.index
+                            ? 1
+                            : i === view.index
+                              ? view.timeMs / Math.max(1, view.durationMs)
+                              : 0
+                        }
+                        max={1}
                       />
                     </span>
                   ))}

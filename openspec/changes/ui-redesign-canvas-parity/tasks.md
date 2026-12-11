@@ -67,7 +67,7 @@
 - [ ] 10.7 Review follow-up F7: `LandingShell.tsx:11` own preferences provider replaced by one signed-out provider covering landing, sign-in chat and share preview; e2e picks Arabic on landing and asserts `dir=rtl` and Arabic copy on sign-in and share preview
 
 ## 11. UI-12 Motion (last)
-- [ ] 11.1 E2E: reduced motion (OS or setting, stricter wins) renders end states; no animation outside M1–M5
-- [ ] 11.2 Integration: M2 path node transition after finishing a lesson
-- [ ] 11.3 Unit: motion tokens resolve to `duration.none` under reduced motion
-- [ ] 11.4 Code: M1–M5 with transform and opacity only
+- [x] 11.1 E2E: reduced motion (OS or setting, stricter wins) renders end states; no animation outside M1–M5
+- [x] 11.2 Integration: M2 path node transition after finishing a lesson
+- [x] 11.3 Unit: motion tokens resolve to `duration.none` under reduced motion
+- [x] 11.4 Code: M1–M5 with transform and opacity only

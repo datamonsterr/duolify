@@ -320,10 +320,12 @@ html[data-imm-rotated="true"] .player.immersive .ui-toast-host {
   background: #aaa;
   overflow: hidden;
 }
-.imm-seg > span {
-  display: block;
-  block-size: 100%;
+.imm-seg .progress-fill {
   background: white;
+}
+/* During playback the fill already moves with the clock. */
+.imm-progress[data-playing] .progress-fill {
+  transition-duration: var(--duration-none);
 }
 .imm-time {
   margin-inline-start: var(--space-2);

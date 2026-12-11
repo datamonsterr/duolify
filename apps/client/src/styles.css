@@ -705,6 +705,66 @@ progress::-moz-progress-bar {
   border-color: var(--primary-edge);
   box-shadow: var(--elevation-press);
 }
+/* Complement the state text with the previous node surface as it fades away. */
+.node[data-path-motion] {
+  position: relative;
+  animation: path-node-arrive var(--duration-normal) var(--ease-standard);
+}
+.node[data-path-motion="done"]::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--primary);
+  content: "";
+  opacity: 0;
+  animation: path-previous-state var(--duration-normal) var(--ease-standard)
+    both;
+  pointer-events: none;
+}
+.node[data-path-motion="done"] > .nav-icon {
+  position: relative;
+  animation: path-new-icon var(--duration-normal) var(--ease-standard);
+}
+.node > .path-motion-lock {
+  display: none;
+}
+.node[data-path-motion="current"] > .path-motion-lock {
+  position: absolute;
+  display: block;
+  opacity: 0;
+  animation: path-previous-state var(--duration-normal) var(--ease-standard)
+    both;
+}
+.node[data-path-motion="current"] > .nav-icon:not(.path-motion-lock) {
+  animation: path-new-icon var(--duration-normal) var(--ease-standard);
+}
+.node[data-path-motion="current"] ~ .path-start {
+  animation: path-start-arrive var(--duration-normal) var(--ease-standard);
+}
+@keyframes path-node-arrive {
+  from {
+    transform: scale(0.94);
+  }
+}
+@keyframes path-previous-state {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes path-new-icon {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes path-start-arrive {
+  from {
+    transform: translate(
+      var(--path-start-x, 0px),
+      var(--path-start-y, calc(-1 * var(--space-4)))
+    );
+    opacity: 0;
+  }
+}
 .node.locked {
   color: var(--muted);
   background: var(--surface);
@@ -735,7 +795,7 @@ progress::-moz-progress-bar {
   background: var(--raised);
   overflow: hidden;
 }
-.progress span {
+.progress > span {
   display: block;
   block-size: 100%;
   background: var(--primary);

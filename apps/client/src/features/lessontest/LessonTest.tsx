@@ -1,5 +1,6 @@
 import { useHotkeys } from "../hotkeys/useHotkeys";
 import { shortcutAria } from "../hotkeys/registry";
+import { ProgressFill } from "../design/ProgressFill";
 import { invalidateCourseProgress } from "../../lib/courseQueries";
 import { useState, useEffect, useCallback, useId, useRef } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
@@ -639,12 +640,7 @@ export function LessonTest({
         aria-valuemax={totalTopics}
         aria-valuenow={resolvedTopics}
       >
-        <div
-          className="lt-progress-fill"
-          style={{
-            inlineSize: `${totalTopics > 0 ? (resolvedTopics / totalTopics) * 100 : 0}%`,
-          }}
-        />
+        <ProgressFill value={resolvedTopics} max={totalTopics} />
       </div>
 
       <div className="lt-meta">

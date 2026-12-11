@@ -12,6 +12,7 @@ import { trackGuidedUi, type GuidedSheetId } from "../../../lib/analytics";
 import "../chat/guided-chat.css";
 import { CloseButton } from "./CloseButton";
 import { ActionFooter } from "./ActionFooter";
+import { closeWithSheetMotion } from "./sheetMotion";
 
 export type SheetProps = {
   open: boolean;
@@ -85,6 +86,7 @@ export function Sheet({
         active.tagName !== "BUTTON"
       )
         editorFocus.current = active;
+      node.removeAttribute("data-sheet-closing");
       if (typeof node.close === "function" && node.open) node.close();
       else node.removeAttribute("open");
       if (returnTarget?.isConnected && !node.contains(returnTarget))
@@ -98,13 +100,13 @@ export function Sheet({
       surface: "sheet",
       controlId: "close",
     });
-    onClose();
+    closeWithSheetMotion(dialog.current, onClose);
   }
   return (
     <dialog
       ref={dialog}
       open={!modal && open ? true : undefined}
-      className={`guided-sheet ${modal ? "modal" : "docked"}`}
+      className={`guided-sheet ${modal ? "modal motion-dialog" : "docked"}`}
       role={modal ? "dialog" : "complementary"}
       aria-modal={modal ? true : undefined}
       aria-labelledby={titleId}

@@ -7,6 +7,7 @@ import { StatTile } from "../design/StatTile";
 import { useUiPreferences } from "../design/localization/Preferences";
 import { AppLink, navigateTo } from "../../lib/navigation";
 import { Mascot, type MascotAppearance } from "../../components/mascot";
+import { markPathCompletion } from "../path/completionMotion";
 import { TeachBack } from "./TeachBack";
 import type { LessonCastSnapshot } from "../characters/types";
 import "./messages";
@@ -41,6 +42,44 @@ function useAward(lessonId: string, enabled: boolean) {
     };
   }, [lessonId, enabled, revision]);
   return { award, failed, retry: () => setRevision((n) => n + 1) };
+}
+
+/** The CSS animation supplies the easing and elapsed fraction for the localized count. */
+function EarnedXp({ xp }: { xp: number }) {
+  const { t, reducedMotion } = useUiPreferences();
+  const label = t("lt.xp_value", { xp });
+  const ref = useRef<HTMLSpanElement>(null);
+  const [displayed, setDisplayed] = useState(0);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (reducedMotion || settled) return;
+    const animation = ref.current?.getAnimations?.()[0];
+    let frame: number;
+    function tick() {
+      const fraction = animation?.effect?.getComputedTiming().progress;
+      if (
+        !animation ||
+        animation.playState === "finished" ||
+        animation.playState === "idle"
+      ) {
+        setSettled(true);
+        return;
+      }
+      if (fraction !== null && fraction !== undefined)
+        setDisplayed(Math.round(xp * fraction));
+      frame = requestAnimationFrame(tick);
+    }
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [reducedMotion, settled, xp]);
+
+  if (reducedMotion || settled) return label;
+  return (
+    <span ref={ref} className="lt-xp-count">
+      <span className="sr-only">{label}</span>
+      <span aria-hidden="true">{t("lt.xp_value", { xp: displayed })}</span>
+    </span>
+  );
 }
 
 /** Current streak from the streak endpoint; null when it cannot be read (the tile is then left out). */
@@ -170,15 +209,22 @@ export function LessonFinish({
   const streak = useStreakDays(!review);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), []);
+  useEffect(() => {
+    const owner = session.current()?.id;
+    if (!review && owner)
+      markPathCompletion({ owner, courseId, done: lessonId, current: next.id });
+  }, [courseId, lessonId, next.id, review]);
   const pathHref = `/course/${courseId}`;
   const continueHref =
     next.id && next.status === "current" ? `/lesson/${next.id}` : pathHref;
 
-  const xpValue = award
-    ? t("lt.xp_value", { xp: award.xp })
-    : failed
-      ? "—"
-      : t("lt.checking");
+  const xpValue = award ? (
+    <EarnedXp key={award.xp} xp={award.xp} />
+  ) : failed ? (
+    "—"
+  ) : (
+    t("lt.checking")
+  );
   const tiles: ReactNode = review ? null : (
     <div
       className="lt-tiles"
