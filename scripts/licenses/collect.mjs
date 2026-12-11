@@ -35,6 +35,61 @@ export function readTexts(dir) {
   return { licenseTexts, notices };
 }
 
+/** Third-party assets compiled into learner Studio slides, tracked with their upstream metadata. */
+export function studioVendorEntries(root) {
+  const vendorRoot = join(root, "engine/studio/vendor");
+  if (!existsSync(vendorRoot)) return { entries: [], problems: [] };
+  const entries = [];
+  const problems = [];
+  for (const folder of readdirSync(vendorRoot).sort()) {
+    const dir = join(vendorRoot, folder);
+    if (!statSync(dir).isDirectory()) continue;
+    const metadataPath = join(dir, "vendor.json");
+    if (!existsSync(metadataPath)) {
+      problems.push(`engine/studio/vendor/${folder} is missing vendor.json`);
+      continue;
+    }
+    let meta;
+    try {
+      meta = JSON.parse(readFileSync(metadataPath, "utf8"));
+    } catch (error) {
+      problems.push(`engine/studio/vendor/${folder}/vendor.json is invalid JSON: ${error.message}`);
+      continue;
+    }
+    const required = ["name", "version", "license", "sourceUrl"];
+    const missing = required.filter((key) => typeof meta[key] !== "string" || !meta[key].trim());
+    if (meta.copyright === undefined || meta.copyright === null || meta.copyright === "" || (Array.isArray(meta.copyright) && meta.copyright.length === 0)) missing.push("copyright");
+    if (missing.length) {
+      problems.push(`engine/studio/vendor/${folder}/vendor.json is missing ${missing.join(", ")}`);
+      continue;
+    }
+    if (folder !== `${meta.name}-${meta.version}`) {
+      problems.push(`engine/studio/vendor/${folder} must match vendor.json name-version (${meta.name}-${meta.version})`);
+      continue;
+    }
+    if (!/^https:\/\//.test(meta.sourceUrl)) {
+      problems.push(`engine/studio/vendor/${folder}/vendor.json sourceUrl must be an https URL`);
+      continue;
+    }
+    const { licenseTexts, notices } = readTexts(dir);
+    if (!licenseTexts.length) {
+      problems.push(`engine/studio/vendor/${folder} is missing a LICENSE file`);
+      continue;
+    }
+    const copyright = Array.isArray(meta.copyright) ? meta.copyright : [meta.copyright];
+    if (!copyright.every((value) => typeof value === "string" && value.trim())) {
+      problems.push(`engine/studio/vendor/${folder}/vendor.json copyright must be a string or non-empty string array`);
+      continue;
+    }
+    entries.push({
+      ecosystem: "asset", area: "engine/studio", scope: "client", kind: "prod", source: meta.sourceUrl,
+      sourceUrl: meta.sourceUrl, name: meta.name, version: String(meta.version), license: meta.license,
+      licenseSource: "declared", copyright, licenseTexts, notices,
+    });
+  }
+  return { entries, problems };
+}
+
 // ---------- pnpm lockfile (no YAML dependency: the pieces we need have a fixed shape) ----------
 
 /** The workspace document of pnpm-lock.yaml (the last one; an earlier one holds pnpm's own tooling). */

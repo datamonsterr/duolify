@@ -26,7 +26,13 @@ The snapshot is derived from the lockfiles, not from what happens to be installe
 - **Go**: `go list -deps` for every `cmd/*` binary of `services/api` (linux/amd64), plus the binaries installed into images with `go install` (declared in `policy.goImages`, listed from the module's own `go.mod`; a Dockerfile `go install` that is not declared fails, and so does a pin that differs from `go.mod`). Each module records which binaries link it. Go has no SPDX metadata, so the licence is detected from the `LICENSE` text (`detectLicense`): the title of long licences and the grant sentence of short ones. A text that matches no licence or several (a GPL text carrying an MIT grant) is `NOASSERTION` and needs an override. The notices page shows the Go version from the `go` directive of `services/api/go.mod`; the standard library licence is committed as `licenses/go-standard-library.LICENSE`.
 - **Grammars**: derived from what is bundled. If `shiki`, `tm-grammars` or `@shikijs/langs` is a client dependency, every grammar it bundles is judged by its licence from `tm-grammars` (all of them for a bare `shiki` import or no import; only the named ones for `shiki/langs/<name>` imports). `.tmLanguage` files in the client must be declared in `licenses/grammars.json`. See below.
 
-Not covered: base images, system packages, fonts and assets that are not packages.
+Not covered: base images, system packages, and fonts/assets that are not packages, except for Studio assets vendored under `engine/studio/vendor/` as described below.
+
+## Studio vendor assets
+
+The checker also scans every directory under `engine/studio/vendor/`. Each `<name>-<version>/` directory needs a `vendor.json` with `name`, `version`, SPDX `license`, `sourceUrl` and `copyright`, plus a `LICENSE` file; any `NOTICE` text is included too. These entries are checked against the same allowlist and read directly during checks and notices generation, so missing metadata/licence files fail and page drift is caught without changing the package snapshot. Keep the metadata source URL and licence text with the vendored files.
+
+The compiler also embeds Nunito from `apps/client/src/assets/fonts/` (`nunito-latin-600-normal.woff2` and `nunito-latin-800-normal.woff2`). The font files and `OFL.txt` come from the [Nunito project](https://github.com/googlefonts/nunito) under SIL Open Font License 1.1. They are shared client assets, not files in `engine/studio/vendor/`.
 
 ## Policy (`licenses/policy.json`)
 

@@ -441,7 +441,7 @@ export function mergeInventory(inventory, policy) {
   );
 }
 
-const ECO = { npm: "npm", cargo: "Rust crate", go: "Go module" };
+const ECO = { npm: "npm", cargo: "Rust crate", go: "Go module", asset: "Studio asset" };
 
 function sourceLink(e) {
   const n = encodeURIComponent(e.name).replace(/%2F/g, "/");
@@ -492,7 +492,8 @@ export function renderNotices(inventory, policy, opts = {}) {
     .map(({ e, r, texts, standard, copyright }) => {
       const refs = [...new Set(texts.map(idOf))].map((n) => `<a href="#t${n}">text ${n}</a>`).join(", ");
       const lic = r.chosen && r.chosen !== r.raw ? `${esc(r.raw)} (used under ${esc(r.chosen)})` : esc(r.raw);
-      const src = needsSource(r) ? `<br>Source: <a href="${esc(sourceLink(e))}">${esc(sourceLink(e))}</a> (unmodified)` : "";
+      const sourceUrl = e.ecosystem === "asset" ? e.sourceUrl : needsSource(r) ? sourceLink(e) : null;
+      const src = sourceUrl ? `<br>Source: <a href="${esc(sourceUrl)}">${esc(sourceUrl)}</a>${needsSource(r) ? " (unmodified)" : ""}` : "";
       return `<tr><td>${esc(e.name)}</td><td>${esc(e.version)}</td><td>${esc(ECO[e.ecosystem] ?? e.ecosystem)}</td><td>${lic}${src}</td><td>${
         copyright.length ? copyright.map(esc).join("<br>") : "not stated"
       }</td><td>${refs}${standard ? " (standard SPDX text; the package ships no licence file)" : ""}</td></tr>`;
