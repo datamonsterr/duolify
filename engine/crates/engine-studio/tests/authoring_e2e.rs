@@ -62,9 +62,9 @@ async fn brief_to_valid_compiled_lesson_using_only_tools() {
         call(0,"course_style",json!({"running_joke":"The measuring spoon demands a promotion"})),
         call(1,"lesson_add",json!({})),
         call(2,"scene_add",json!({"key_point":1,"title":"Keep the ratio","body":"Double both parts to preserve the ratio.","callback":true})),
-        call(3,"element_set",json!({"scene":1,"element":{"kind":"dialogue","region":"guide","bubbles":[{"speaker":"host","pose":"talk","line":"The measuring spoon demands a promotion."},{"speaker":"sidekick","pose":"shrug","line":"It doubled the portions and put in for overtime."}]}})),
-        call(4,"element_set",json!({"scene":1,"element":{"kind":"tap_reveal","region":"main","cards":[{"front":"How do you double a ratio?","back":"Double both parts."}]}})),
-        call(5,"scene_add",json!({"key_point":1,"title":"Scale a recipe","body":"Two cups become four cups."})),
+        call(3,"element_set",json!({"scene":1,"element":{"kind":"dialogue","region":"main","bubbles":[{"speaker":"host","pose":"talk","line":"The measuring spoon demands a promotion."},{"speaker":"sidekick","pose":"shrug","line":"It doubled the portions and put in for overtime."}]}})),
+        call(4,"scene_add",json!({"key_point":1,"title":"Scale a recipe","body":"Two cups become four cups."})),
+        call(5,"element_set",json!({"scene":2,"element":{"kind":"tap_reveal","region":"main","cards":[{"front":"How do you double a ratio?","back":"Double both parts."}]}})),
         call(6,"scene_add",json!({"key_point":1,"title":"Check both amounts","body":"One spoon becomes two spoons."})),
         call(7,"scene_add",json!({"key_point":1,"title":"Same ratio","body":"Both amounts scaled by two.","checkpoint":"free_recall"})),
         call(8,"finish",json!({})),
@@ -132,7 +132,7 @@ async fn model_reads_the_error_path_and_corrects_it_before_finishing() {
         call(1, "scene_add", json!({"key_point":1,"title":"Ratio","layout":"invalid"})),
         call(2, "scene_add", json!({"key_point":1,"title":"Ratio","callback":true,"checkpoint":"free_recall"})),
         call(3, "course_style", json!({"running_joke":"The spoon demands overtime"})),
-        call(4, "element_set", json!({"scene":1,"element":{"kind":"dialogue","region":"guide","bubbles":[{"speaker":"host","pose":"talk","line":"The spoon demands overtime."},{"speaker":"sidekick","pose":"shrug","line":"It got a double shift."}]}})),
+        call(4, "element_set", json!({"scene":1,"element":{"kind":"dialogue","region":"main","bubbles":[{"speaker":"host","pose":"talk","line":"The spoon demands overtime."},{"speaker":"sidekick","pose":"shrug","line":"It got a double shift."}]}})),
         call(5, "finish", json!({})),
     ].into()));
     let brief = AuthoringBrief {
