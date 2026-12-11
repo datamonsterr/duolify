@@ -15,6 +15,7 @@ pub fn root() -> PathBuf {
     manifest_dir().join("../../..")
 }
 
+#[allow(dead_code)] // Not every test binary starts from the example Course.
 pub fn course() -> Value {
     serde_json::from_str(include_str!(
         "../../../../studio/fixtures/course/fixture.duo.json"
