@@ -45,9 +45,12 @@ export function InstructionPanel({
   courseId,
   service = instructionApi,
   guided = false,
+  onExecuting,
 }: {
   courseId: string;
   service?: InstructionService;
+  /** Reports a screening or delete request in flight, so the sheet can stay open meanwhile. */
+  onExecuting?: (executing: boolean) => void;
   /** Collect a new instruction as a guided chat instead of the form. */
   guided?: boolean;
 }) {
@@ -68,6 +71,8 @@ export function InstructionPanel({
   const [edit, setEdit] = useState<Draft | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const executing = busy || Boolean(edit?.busy) || deleting;
+  useEffect(() => onExecuting?.(executing), [executing, onExecuting]);
   const [deleteError, setDeleteError] = useState("");
   const [warnFork, setWarnFork] = useState(false);
   const [chatKey, setChatKey] = useState(0);
@@ -268,7 +273,7 @@ export function InstructionPanel({
     if (id) focusLater(`delete:${id}`);
   }
   function onKeyDown(e: React.KeyboardEvent) {
-    if (confirmId) {
+    if (confirmId && !deleting) {
       closeOnEscape(e, cancelConfirm);
     } else if (edit && !edit.busy) {
       closeOnEscape(e, () => closeEdit(edit.id));

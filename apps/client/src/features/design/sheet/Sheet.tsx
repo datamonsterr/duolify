@@ -24,6 +24,8 @@ export type SheetProps = {
   onPausePlayer?: () => void;
   modal?: boolean;
   returnFocusRef?: RefObject<HTMLButtonElement | null>;
+  /** False while a job is executing: Escape and the close button do nothing until it finishes. */
+  dismissible?: boolean;
 };
 const focusable =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
@@ -38,6 +40,7 @@ export function Sheet({
   onPausePlayer,
   modal = true,
   returnFocusRef,
+  dismissible = true,
 }: SheetProps) {
   const { t } = useUiPreferences();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -89,6 +92,7 @@ export function Sheet({
     };
   }, [open, modal, sheetId, returnFocusRef]);
   function close() {
+    if (!dismissible) return;
     trackGuidedUi({
       event: "ui_control_activated",
       surface: "sheet",
@@ -133,6 +137,7 @@ export function Sheet({
           <CloseButton
             onClick={close}
             label={t("common.close_named", { name: title })}
+            disabled={!dismissible}
           />
         )}
       </header>

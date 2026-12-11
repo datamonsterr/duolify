@@ -535,15 +535,6 @@
     "font-size: 1.125rem",
     "font-size: 1.5rem"
   ],
-  "src/features/steering/steering.css": [
-    "background: rgb(0 0 0 / 0.45)",
-    "border-radius: var(--radius-card, 16px)",
-    "border-radius: var(--radius-card, 16px)",
-    "border-radius: var(--radius-lg, 1rem)",
-    "border-radius: var(--radius-pill, 999px)",
-    "font-size: 0.9rem",
-    "font-size: 1rem"
-  ],
   "src/features/voice/voice.css": [
     "background: #2e7d32",
     "background: #c62828",
