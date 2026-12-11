@@ -59,7 +59,9 @@ it("refreshes Lesson estimates after the Learner saves a Narration change", asyn
   render(<Settings />);
 
   fireEvent.click(await screen.findByRole("checkbox", { name: "Narration" }));
-  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+  expect(profileApi.saveSettings).not.toHaveBeenCalled();
+  const audio = screen.getByRole("group", { name: "Lessons and audio" });
+  fireEvent.click(within(audio).getByRole("button", { name: "Save settings" }));
 
   await waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
   expect(profileApi.saveSettings).toHaveBeenCalledWith({ narration: false });

@@ -301,6 +301,7 @@ export const ar: Record<MessageId, Message> = {
   "settings.light": "فاتح",
   "settings.dark": "داكن",
   "settings.motion": "تقليل الحركة",
+  "settings.motion_hint": "يتجاوز إعداد جهازك.",
   "settings.reset": "إعادة ضبط التفضيلات",
   "settings.local": "تنطبق التفضيلات على هذه الجلسة.",
   "settings.error":

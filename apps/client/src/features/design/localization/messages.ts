@@ -316,6 +316,7 @@ export const en = {
   "settings.light": "Light",
   "settings.dark": "Dark",
   "settings.motion": "Reduce motion",
+  "settings.motion_hint": "Overrides your device setting.",
   "settings.reset": "Reset preferences",
   "settings.local": "Preferences apply to this session.",
   "settings.error":

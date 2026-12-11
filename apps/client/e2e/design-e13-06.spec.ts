@@ -157,8 +157,9 @@ for (const width of [1280, 360]) {
     await hapticsSelect.selectOption("on");
 
     // Save settings
+    // Each section renders its own Save row; only the open section has one.
     const saveButton = page.getByRole("button", { name: "Save settings" });
-    const saveNotice = page.locator('.action-dock [role="status"]');
+    const saveNotice = page.locator('.settings-save [role="status"]');
     await saveButton.click();
     await expect(saveNotice).toHaveText("Settings saved");
 
