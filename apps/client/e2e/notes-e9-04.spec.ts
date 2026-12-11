@@ -173,6 +173,9 @@ for (const width of [1280, 390]) {
     const deleteBtn = page.getByRole("menuitem", { name: "Delete" });
     await expect(deleteBtn).toBeVisible();
     await deleteBtn.click();
+    const deleteDialog = page.getByRole("dialog");
+    await expect(deleteDialog).toContainText("Delete this Quick note?");
+    await deleteDialog.getByRole("button", { name: "Delete note" }).click();
 
     if (width === 390) {
       // Mobile returns to list after delete
