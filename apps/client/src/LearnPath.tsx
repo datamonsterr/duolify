@@ -49,11 +49,6 @@ const BlockedCourseNotice = lazy(() =>
     default: m.BlockedCourseNotice,
   })),
 );
-const PreviewPublicationDraft = lazy(() =>
-  import("./features/sharing/PreviewPublicationDraft").then((m) => ({
-    default: m.PreviewPublicationDraft,
-  })),
-);
 const TutorChat = lazy(() =>
   import("./features/chat/TutorChat").then((m) => ({ default: m.TutorChat })),
 );
