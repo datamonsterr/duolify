@@ -600,3 +600,87 @@ fn slides_are_self_contained_and_use_theme_colors() {
         );
     }
 }
+
+/// Move the widget into another layout region.
+fn placed(name: &str, layout: &str, region: &str) -> Value {
+    let mut document = fixture(name);
+    document["style_locks"][0]["lock"]["layouts"] = json!([layout]);
+    document.pointer_mut(SCENE).unwrap()["layout"] = json!(layout);
+    let scene = document.pointer_mut(SCENE).unwrap();
+    scene["elements"][1]["region"] = json!(region);
+    scene["elements"][0]["region"] = json!("title");
+    document
+}
+
+fn too_small(document: &Value) -> bool {
+    errors(document).contains(&(
+        "layout.region_too_small".into(),
+        format!("{ELEMENT}/region"),
+    ))
+}
+
+#[test]
+fn widgets_scale_to_fit_a_smaller_region() {
+    for name in [
+        "diagram-flow",
+        "diagram-tree",
+        "diagram-cycle",
+        "diagram-venn",
+        "diagram-sequence",
+        "code",
+        "icon-set",
+        "callout",
+        "number-counter",
+        "progress",
+        "chart-pie",
+        "image",
+    ] {
+        let document = placed(name, "layout:two-column@1", "main");
+        assert_eq!(errors(&document), [], "{name}");
+        let (html, _) = page(&document);
+        assert!(html.contains("data-fit"), "{name}");
+        assert!(html.contains("cqh"), "{name}");
+    }
+}
+
+#[test]
+fn content_too_dense_for_its_region_is_rejected() {
+    let mut code = placed("code", "layout:split-compare@1", "left");
+    element(&mut code)["lines"] = json!(vec!["x = 1"; 18]);
+    element(&mut code)["focus"] = json!([]);
+    assert!(too_small(&code));
+    element(&mut code)["lines"] = json!(vec!["x = 1"; 6]);
+    assert!(!too_small(&code));
+
+    let mut flow = placed("diagram-flow", "layout:timeline-row@1", "step-1");
+    assert!(too_small(&flow));
+    flow = placed("diagram-flow", "layout:chart@1", "main");
+    assert!(!too_small(&flow));
+
+    // Narrow regions cannot hold a long code line.
+    let mut narrow = placed("code", "layout:character-dialogue@1", "caption");
+    element(&mut narrow)["lines"] = json!(["let total = price * quantity + tax;"]);
+    element(&mut narrow)["focus"] = json!([]);
+    assert!(too_small(&narrow));
+}
+
+#[test]
+fn tables_shrink_when_needed_and_are_rejected_when_unreadable() {
+    let mut table = fixture("diagram-flow");
+    table["style_locks"][0]["lock"]["widgets"] = json!(["widget:table@1"]);
+    let long = "Forty characters of text in one cell ok.";
+    *element(&mut table) = json!({
+        "kind": "table", "id": "visual", "region": "main", "preset": "widget:table@1",
+        "columns": ["Name", "Size", "Age"], "rows": [["Moss", "Small", "4"]],
+        "highlight": [], "reveal": "all",
+    });
+    assert_eq!(errors(&table), []);
+    assert!(
+        !page(&table).0.contains("data-fit"),
+        "a small table is unchanged"
+    );
+
+    element(&mut table)["columns"] = json!(vec![long; 6]);
+    element(&mut table)["rows"] = json!(vec![vec![long; 6]; 8]);
+    assert!(too_small(&table));
+}
