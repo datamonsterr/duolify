@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./accounts-fixture";
+import { chooseCourseAction } from "./course-menu";
 import { apiBase } from "./servers";
 
 const variants = [
@@ -297,7 +298,7 @@ for (const variant of captureDir
         });
       });
       await page.goto(`/course/${course_id}`);
-      await page.getByRole("button", { name: "Share course" }).click();
+      await chooseCourseAction(page, "Share course");
       const share = page.getByRole("dialog", { name: "Share course" });
       await expect(share).toBeVisible();
       if (before) {
