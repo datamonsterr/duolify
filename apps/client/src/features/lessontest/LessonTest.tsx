@@ -31,18 +31,6 @@ import {
 } from "../../components/mascot";
 import "./messages";
 
-const SR_ONLY: React.CSSProperties = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  padding: 0,
-  margin: "-1px",
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  clipPath: "inset(50%)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
 const reviewNoteId = "lt-review-note";
 
 export interface QuestionItem {
@@ -738,7 +726,7 @@ export function LessonTest({
           )}
 
           <fieldset className="lt-choices">
-            <legend style={SR_ONLY}>Question choices</legend>
+            <legend className="sr-only">Question choices</legend>
             {currentQuestion.choices.map((choice, idx) => {
               const isSelected = selectedChoice === idx;
               const isWrong = feedback && !feedback.correct && isSelected;

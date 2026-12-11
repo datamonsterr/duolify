@@ -1,4 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import type { QuickNoteItem } from "../src/features/notes/NotesPage";
 import { expect, test } from "./accounts-fixture";
 import { apiBase } from "./servers";
 import { chooseCourseAction } from "./course-menu";
@@ -25,7 +27,48 @@ test("settings checkboxes retain a usable label and native interaction", async (
   await expect(checkbox).toHaveCSS("outline-style", "solid");
 });
 
-// Quick notes are audited separately. Dynamic detail routes need populated fixtures.
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`Settings appearance rows and inline Save at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/settings#look");
+    await expect(
+      page.getByRole("heading", { name: "Settings", level: 1 }),
+    ).toBeVisible();
+    const look = page.locator('fieldset[data-section="look"]');
+    const theme = look.getByText("Appearance", { exact: true });
+    const language = look.locator("label", { hasText: /^Language$/ });
+    const modes = look.getByRole("radiogroup", { name: "Appearance" });
+    await expect(theme).toBeVisible();
+    await expect(modes.getByRole("radio")).toHaveCount(3);
+    const themeBounds = (await theme.boundingBox())!;
+    const languageBounds = (await language.boundingBox())!;
+    const modesBounds = (await modes.boundingBox())!;
+    expect(Math.abs(themeBounds.x - languageBounds.x)).toBeLessThan(1);
+    if (viewport.width >= 768) {
+      expect(modesBounds.x).toBeGreaterThan(themeBounds.x + themeBounds.width);
+      const tabTops = await page
+        .getByRole("navigation", { name: "Settings" })
+        .getByRole("link")
+        .evaluateAll((tabs) =>
+          tabs.map((tab) => tab.getBoundingClientRect().top),
+        );
+      expect(new Set(tabTops).size).toBe(1);
+    }
+    const save = look.getByRole("button", { name: "Save settings" });
+    await expect(save).toBeVisible();
+    const motion = look.getByRole("checkbox", { name: "Reduce motion" });
+    await motion.check();
+    await save.click();
+    await expect(page.getByText("Settings saved")).toBeVisible();
+  });
+}
+
+// Dynamic detail routes need populated fixtures.
 for (const path of [
   "/",
   "/courses",
@@ -62,6 +105,127 @@ for (const path of [
     expect(results.violations).toEqual([]);
   });
 }
+
+const contrastNote = {
+  id: "contrast-note",
+  action_key: "contrast-note",
+  source: "lesson",
+  slide_title: "Why the sky changes",
+  raw_text: "The stars appear to move as Earth rotates.",
+  status: "enriched",
+  summary: "Earth's rotation causes apparent movement in the night sky.",
+  tags: ["astronomy"],
+  links: ["https://example.test/astronomy"],
+  created_at: "2026-12-01T12:00:00Z",
+  updated_at: "2026-12-01T12:00:00Z",
+} satisfies QuickNoteItem;
+
+async function mockNotes(page: Page, notes: QuickNoteItem[]) {
+  await page.route("**/v1/notes", (route) =>
+    route.fulfill({ json: { notes } }),
+  );
+}
+
+async function expectDarkContrast(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withRules(["color-contrast"])
+    .analyze();
+  expect(violations).toEqual([]);
+}
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`dark contrast: Quick notes list and detail at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await mockNotes(page, [contrastNote]);
+    await page.goto("/notes");
+    const note = page.getByRole("button", { name: /The stars appear to move/ });
+    await expect(note).toBeVisible();
+    await expect(
+      page.getByRole("textbox", { name: "Search notes" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Not reviewed" }),
+    ).toBeVisible();
+    await expectDarkContrast(page);
+
+    await note.click();
+    await expect(
+      page.getByRole("button", { name: "Export Markdown" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Mark reviewed" }),
+    ).toBeVisible();
+    if (viewport.width === 390) {
+      await expect(
+        page.getByRole("button", { name: "Back to notes" }),
+      ).toBeVisible();
+    } else {
+      const main = page.getByRole("main");
+      const tops = await Promise.all(
+        ["Export Markdown", "More", "Mark reviewed"].map(
+          async (name) =>
+            (await main.getByRole("button", { name }).boundingBox())!.y,
+        ),
+      );
+      expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4);
+    }
+    await expectDarkContrast(page);
+
+    await page.getByRole("main").getByRole("button", { name: "More" }).click();
+    await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+    await expectDarkContrast(page);
+  });
+}
+
+test("dark contrast: empty Quick notes", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await mockNotes(page, []);
+  await page.goto("/notes");
+  await expect(
+    page.getByRole("heading", { name: "Keep an idea from your next lesson" }),
+  ).toBeVisible();
+  await expect(page.locator('main [data-icon="note"]')).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Buo", exact: true }),
+  ).toBeVisible();
+  await expectDarkContrast(page);
+});
+
+test("Arabic Quick notes fits a 390px viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/v1/me", (route) =>
+    route.fulfill({
+      json: {
+        id: "10000000-0000-4000-8000-000000000001",
+        locale: "ar",
+        time_zone: "UTC",
+        welcome_state: "completed",
+        tour_state: "completed",
+      },
+    }),
+  );
+  await mockNotes(page, [contrastNote]);
+  await page.goto("/notes");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(
+    page.getByRole("button", { name: /The stars appear to move/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Quick notes" }),
+  ).toBeInViewport();
+  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+});
 
 test("dark contrast: populated lesson and transcript", async ({
   page,

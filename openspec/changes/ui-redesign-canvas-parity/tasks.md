@@ -58,13 +58,13 @@
 - [x] 9.4 Code: streak, leagues, friends, profile, share views
 
 ## 10. UI-11 Dark mode and settings
-- [ ] 10.1 E2E: axe color-contrast passes in dark on every audited route, Quick notes included
-- [ ] 10.2 Integration: settings tabs (Appearance, Lessons & audio, Reminders, Privacy & social, Plan & account) autosave; `ui_appearance_changed` unchanged
-- [ ] 10.3 Unit: dark token mapping for fields and chips
-- [ ] 10.4 Code: dark fixes, Quick notes empty state with icon and Buo, settings layout
-- [ ] 10.5 Bug on main: `LessonTest.tsx:461` finish heading and "Back to your path" use mode tokens instead of inline `#2B2B2B` / white; `NotesPage.tsx` inline styles (about 40 raw hexes) move to token classes so note actions render on dark surfaces; axe in dark covers the finish screen and the note detail
-- [ ] 10.6 Review follow-ups F1, F2: `NotesPage.tsx:536` hidden label uses the clip-based visually-hidden class (no `left:-9999px`) so Arabic Notes is not blank at 390; Notes list themed from mode tokens in dark
-- [ ] 10.7 Review follow-up F7: `LandingShell.tsx:11` own preferences provider replaced by one signed-out provider covering landing, sign-in chat and share preview; e2e picks Arabic on landing and asserts `dir=rtl` and Arabic copy on sign-in and share preview
+- [x] 10.1 E2E: axe color-contrast passes in dark on every audited route, Quick notes included
+- [ ] 10.2 Integration (handed to Epic 3): settings tabs (Appearance, Lessons & audio, Reminders, Privacy & social, Plan & account) autosave with `ui_appearance_changed` unchanged
+- [x] 10.3 Unit: dark token mapping for fields and chips
+- [x] 10.4 Code: dark fixes, Quick notes empty state with icon and Buo, settings layout
+- [x] 10.5 Finish heading and secondary action use mode tokens. Notes styles use token classes. The dark axe scan covers the finish screen and note detail.
+- [x] 10.6 Review follow-ups F1, F2: Notes search uses the shared clip-based visually hidden class. The Notes list uses dark mode tokens. The Arabic Notes H1 stays in the viewport at 390px without horizontal scrolling.
+- [ ] 10.7 Review follow-up F7 (handed to Epic 3): one signed-out preferences provider covers landing, sign-in chat and share preview. E2E picks Arabic on landing and checks `dir=rtl` and Arabic copy on sign-in and share preview.
 
 ## 11. UI-12 Motion (last)
 - [x] 11.1 E2E: reduced motion (OS or setting, stricter wins) renders end states; no animation outside M1–M5

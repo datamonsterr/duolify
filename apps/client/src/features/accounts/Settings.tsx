@@ -211,20 +211,25 @@ export function Settings() {
   // Phones open one section from the list; larger screens always show one, "look" first.
   const current = mobile ? section : (section ?? "look");
   const shown = (id: SectionId) => current === id;
-  const inForm =
-    current === "look" ||
-    current === "audio" ||
-    current === "goals" ||
-    current === "privacy";
   const sectionTitle = (id: SectionId) => t(sectionLabels[id]);
   const bool =
     (key: keyof SettingsFields) => (event: ChangeEvent<HTMLInputElement>) =>
       update(key, event.target.checked);
 
+  const saveControls = (
+    <Cluster className="settings-save">
+      <Button type="submit" data-action-level="primary" pending={pending}>
+        {t("settings.save")}
+      </Button>
+      <span role="status">{notice}</span>
+    </Cluster>
+  );
+
   return (
     <section className="settings-page" aria-busy={pending}>
       <PageHeader
-        title={mobile && section ? sectionTitle(section) : t("settings.title")}
+        title={t("settings.title")}
+        description={mobile && section ? sectionTitle(section) : undefined}
         leading={
           mobile && section ? (
             <button
@@ -240,14 +245,13 @@ export function Settings() {
       />
       {!mobile && (
         <nav className="settings-tabs" aria-label={t("settings.title")}>
-          {sections.map(({ id, icon }) => (
+          {sections.map(({ id }) => (
             <a
               key={id}
               href={`#${id}`}
               aria-current={current === id ? "page" : undefined}
             >
-              <Icon name={icon} />
-              <span>{sectionTitle(id)}</span>
+              {sectionTitle(id)}
             </a>
           ))}
         </nav>
@@ -345,7 +349,6 @@ export function Settings() {
             <Button
               data-control="reset"
               variant="quiet"
-              className="settings-reset"
               onClick={() => {
                 reset();
                 update("locale", "en");
@@ -355,6 +358,7 @@ export function Settings() {
             >
               {t("settings.reset")}
             </Button>
+            {shown("look") && saveControls}
           </fieldset>
           <fieldset hidden={!shown("audio")} data-section="audio">
             <legend>{sectionTitle("audio")}</legend>
@@ -445,6 +449,7 @@ export function Settings() {
                 <option value="off">{t("settings.off")}</option>
               </select>
             </label>
+            {shown("audio") && saveControls}
           </fieldset>
           <fieldset hidden={!shown("goals")} data-section="goals">
             <legend>{sectionTitle("goals")}</legend>
@@ -533,6 +538,7 @@ export function Settings() {
                 </label>
               </>
             )}
+            {shown("goals") && saveControls}
           </fieldset>
           <fieldset hidden={!shown("privacy")} data-section="privacy">
             <legend>{t("settings.sec_privacy")}</legend>
@@ -544,18 +550,8 @@ export function Settings() {
               />
               {t("settings.analytics")}
             </label>
+            {shown("privacy") && saveControls}
           </fieldset>
-          <Cluster
-            gap={3}
-            justify="end"
-            className="action-dock"
-            hidden={mobile && !inForm}
-          >
-            <span role="status">{notice}</span>
-            <Button type="submit" data-action-level="primary" pending={pending}>
-              {t("settings.save")}
-            </Button>
-          </Cluster>
         </form>
       )}
       <div hidden={!shown("privacy")} data-section="privacy">

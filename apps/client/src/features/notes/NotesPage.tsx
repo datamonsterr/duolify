@@ -1,4 +1,6 @@
-import { PageHeader } from "../design/layout";
+import { ActionBar, Cluster, PageHeader, Stack } from "../design/layout";
+import { Button } from "../design/Button";
+import { Mascot } from "../../components/mascot";
 import { Icon } from "../design/Icon";
 import { useEffect, useState } from "react";
 import { session } from "../accounts/session";
@@ -12,6 +14,7 @@ import {
 import { AppLink } from "../../lib/navigation";
 import { FormattedNote } from "./FormattedNote";
 import { NoteAnchorLine, type NoteAnchorView } from "./NoteAnchorLine";
+import "./notes.css";
 
 export type QuickNoteItem = {
   id: string;
@@ -45,6 +48,18 @@ export type QuickNoteItem = {
   version?: number;
   created_at: string;
   updated_at: string;
+};
+
+const statusBadges: Record<
+  QuickNoteItem["status"],
+  { label: string; tone?: string }
+> = {
+  waiting_to_sync: { label: "Waiting to sync", tone: "warning" },
+  enrichment_pending: { label: "Enrichment pending", tone: "warning" },
+  enriching: { label: "Enriching...", tone: "info" },
+  enrichment_failed: { label: "Enrichment failed", tone: "danger" },
+  raw_only: { label: "Raw only" },
+  enriched: { label: "Enriched", tone: "credit" },
 };
 
 function generateNoteMarkdown(note: QuickNoteItem): string {
@@ -487,76 +502,27 @@ export function NotesPage() {
     setConflictState(null);
   };
 
-  return (
-    <div
-      className="notes-container"
-      style={{
-        display: "flex",
-        flexDirection: isMobile ? "column" : "row",
-        flex: 1,
-        minHeight: "100%",
-        width: "100%",
-      }}
-    >
-      {/* Sidebar List */}
-      {(!isMobile || !selectedNoteId) && (
-        <div
-          className="notes-sidebar"
-          style={{
-            width: "100%",
-            maxWidth: isMobile ? "100%" : "min(420px, 55%)",
-            borderRight: isMobile ? "none" : "2px solid #EFEFEF",
-            borderBottom: isMobile ? "2px solid #EFEFEF" : "none",
-            padding: isMobile ? "16px" : "var(--space-5)",
-            display: "flex",
-            flexDirection: "column",
-            gap: "12px",
-          }}
-        >
-          <PageHeader title="Quick notes" />
+  const reviewed = Boolean(selectedNote?.reviewed || selectedNote?.reviewed_at);
 
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              border: "2px solid #CFCFCF",
-              background: "#F7F7F7",
-              borderRadius: "14px",
-              padding: "9px 12px",
-            }}
-          >
-            <span style={{ position: "absolute", left: "-9999px" }}>
-              Search notes
-            </span>
+  return (
+    <div className="notes-container">
+      {(!isMobile || !selectedNoteId) && (
+        <Stack className="notes-sidebar">
+          <PageHeader title="Quick notes" />
+          <label>
+            <span className="sr-only">Search notes</span>
             <input
-              style={{
-                border: "none",
-                background: "none",
-                font: "inherit",
-                flex: 1,
-                outline: "none",
-              }}
+              className="notes-field"
               placeholder="Search your notes"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </label>
 
-          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+          <Cluster>
             <button
               type="button"
-              className="duo-button quiet"
-              style={{
-                borderRadius: "12px",
-                padding: "6px 12px",
-                fontWeight: 800,
-                fontSize: "13px",
-                border: "2px solid",
-                borderColor: !hasActiveFilters ? "#8CCBF7" : "#E0E0E0",
-                background: !hasActiveFilters ? "#DDF1FF" : "#fff",
-                color: !hasActiveFilters ? "#0D5592" : "#2B2B2B",
-              }}
+              className="notes-filter"
               aria-pressed={!hasActiveFilters}
               onClick={clearAllFilters}
             >
@@ -564,28 +530,15 @@ export function NotesPage() {
             </button>
             <button
               type="button"
-              className="duo-button quiet"
-              style={{
-                borderRadius: "12px",
-                padding: "6px 12px",
-                fontWeight: 800,
-                fontSize: "13px",
-                border: "2px solid",
-                borderColor: filterNotReviewed ? "#8CCBF7" : "#E0E0E0",
-                background: filterNotReviewed ? "#DDF1FF" : "#fff",
-                color: filterNotReviewed ? "#0D5592" : "#2B2B2B",
-              }}
+              className="notes-filter"
               aria-pressed={filterNotReviewed}
               onClick={() => setFilterNotReviewed(!filterNotReviewed)}
             >
               Not reviewed
             </button>
-          </div>
+          </Cluster>
 
-          <span
-            style={{ fontSize: "13px", fontWeight: 600, color: "#5E5E5E" }}
-            role="status"
-          >
+          <span className="notes-meta" role="status">
             {filteredNotes.length}{" "}
             {filteredNotes.length === 1 ? "note" : "notes"}
             {hasActiveFilters && (
@@ -593,14 +546,7 @@ export function NotesPage() {
                 {" · "}
                 <button
                   type="button"
-                  style={{
-                    background: "none",
-                    border: "none",
-                    padding: 0,
-                    color: "#1667AB",
-                    cursor: "pointer",
-                    fontWeight: 800,
-                  }}
+                  className="notes-text-button"
                   onClick={clearAllFilters}
                 >
                   Clear filters
@@ -609,159 +555,70 @@ export function NotesPage() {
             )}
           </span>
 
-          {/* Empty State when no notes at all */}
           {!loading && notes.length === 0 && (
-            <div
-              style={{
-                textAlign: "center",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: "12px",
-                padding: "40px 16px",
-              }}
-            >
-              <div
-                style={{
-                  width: "80px",
-                  height: "80px",
-                  borderRadius: "24px",
-                  background: "#DDF1FF",
-                  color: "#1677C9",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: "32px",
-                }}
-              >
+            <Stack className="notes-empty">
+              <span className="notes-empty-icon">
                 <Icon name="note" />
-              </div>
-              <h2
-                style={{
-                  fontSize: "20px",
-                  fontWeight: 900,
-                  color: "#2B2B2B",
-                  margin: 0,
-                }}
-              >
+              </span>
+              <h2 className="notes-empty-title">
                 Keep an idea from your next lesson
               </h2>
-              <p
-                style={{
-                  margin: 0,
-                  fontSize: "14px",
-                  color: "#555",
-                  lineHeight: 1.5,
-                }}
+              <Cluster
+                align="center"
+                justify="center"
+                className="notes-guide-line"
               >
-                Tap Quick note in any slide. Your words are saved even without
-                credits.
-              </p>
+                <Mascot state="idle" size={40} labelled />
+                <p>
+                  Tap Quick note in any slide. Your words are saved even without
+                  credits.
+                </p>
+              </Cluster>
               <AppLink
                 href="/courses"
-                className="duo-button primary"
-                style={{
-                  minHeight: "44px",
-                  padding: "0 20px",
-                  fontSize: "14px",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  textDecoration: "none",
-                }}
+                className="duo-button primary notes-button"
               >
                 Go to lesson
               </AppLink>
-            </div>
+            </Stack>
           )}
 
-          {/* No results when filters active */}
           {!loading && notes.length > 0 && filteredNotes.length === 0 && (
-            <div
-              style={{
-                padding: "24px 16px",
-                textAlign: "center",
-                display: "flex",
-                flexDirection: "column",
-                gap: "8px",
-              }}
-            >
-              <b style={{ color: "#2B2B2B", fontSize: "15px" }}>
-                No notes match
-              </b>
-              <span style={{ fontSize: "13px", color: "#5E5E5E" }}>
+            <Stack className="notes-empty" gap={2}>
+              <b>No notes match</b>
+              <span className="notes-meta">
                 0 notes match{" "}
                 {searchQuery ? `“${searchQuery}”` : "the selected filters"} ·{" "}
                 <button
                   type="button"
-                  style={{
-                    background: "none",
-                    border: "none",
-                    padding: 0,
-                    color: "#1667AB",
-                    cursor: "pointer",
-                    fontWeight: 800,
-                  }}
+                  className="notes-text-button"
                   onClick={clearAllFilters}
                 >
                   Clear filters to see more notes
                 </button>
               </span>
-            </div>
+            </Stack>
           )}
 
-          {/* Note Cards List */}
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "8px",
-              overflowY: "auto",
-            }}
-          >
+          <Stack gap={2} className="notes-list">
             {filteredNotes.map((note) => {
-              const isSelected = selectedNote?.id === note.id;
               const isReviewed = Boolean(note.reviewed || note.reviewed_at);
+              const status = statusBadges[note.status];
               return (
                 <button
                   key={note.id}
                   type="button"
+                  className="notes-list-entry"
+                  data-selected={selectedNote?.id === note.id || undefined}
                   aria-label={`${note.slide_title && note.slide_title.trim() ? `${note.slide_title}: ` : ""}${note.raw_text}`}
                   onClick={() => {
                     setSelectedNoteId(note.id);
                     setIsEditing(false);
                     setConflictState(null);
                   }}
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "6px",
-                    padding: "12px 14px",
-                    borderRadius: "18px",
-                    border: "2px solid",
-                    borderColor: isSelected ? "#8CCBF7" : "#E3E3E3",
-                    backgroundColor: isSelected ? "#F4FAFF" : "#fff",
-                    borderBottomWidth: "5px",
-                    textAlign: "left",
-                    cursor: "pointer",
-                  }}
                 >
-                  <b
-                    style={{
-                      fontSize: "15px",
-                      fontWeight: 900,
-                      color: "#2B2B2B",
-                    }}
-                  >
-                    {note.raw_text}
-                  </b>
-                  <span
-                    style={{
-                      fontSize: "13px",
-                      fontWeight: 600,
-                      color: "#5E5E5E",
-                    }}
-                  >
+                  <b>{note.raw_text}</b>
+                  <span className="notes-meta">
                     {note.slide_title && note.slide_title.trim()
                       ? note.slide_title
                       : note.source === "chat"
@@ -770,726 +627,304 @@ export function NotesPage() {
                           : "From tutor chat"
                         : "From lesson"}
                   </span>
-                  <div
-                    style={{
-                      display: "flex",
-                      gap: "6px",
-                      flexWrap: "wrap",
-                      marginTop: "4px",
-                    }}
-                  >
-                    {note.status === "waiting_to_sync" ? (
-                      <span
-                        style={{
-                          padding: "3px 8px",
-                          borderRadius: "12px",
-                          fontWeight: 800,
-                          fontSize: "11px",
-                          background: "#FFF1D1",
-                          color: "#704400",
-                        }}
-                      >
-                        Waiting to sync
-                      </span>
-                    ) : note.status === "enrichment_pending" ? (
-                      <span
-                        style={{
-                          padding: "3px 8px",
-                          borderRadius: "12px",
-                          fontWeight: 800,
-                          fontSize: "11px",
-                          background: "#FFF1D1",
-                          color: "#704400",
-                        }}
-                      >
-                        Enrichment pending
-                      </span>
-                    ) : note.status === "enriching" ? (
-                      <span
-                        style={{
-                          padding: "3px 8px",
-                          borderRadius: "12px",
-                          fontWeight: 800,
-                          fontSize: "11px",
-                          background: "#E0F2FE",
-                          color: "#0369A1",
-                        }}
-                      >
-                        Enriching...
-                      </span>
-                    ) : note.status === "enrichment_failed" ? (
-                      <span
-                        style={{
-                          padding: "3px 8px",
-                          borderRadius: "12px",
-                          fontWeight: 800,
-                          fontSize: "11px",
-                          background: "#FEE2E2",
-                          color: "#B91C1C",
-                        }}
-                      >
-                        Enrichment failed
-                      </span>
-                    ) : note.status === "raw_only" ? (
-                      <span
-                        style={{
-                          padding: "3px 8px",
-                          borderRadius: "12px",
-                          fontWeight: 800,
-                          fontSize: "11px",
-                          background: "#F1F1F1",
-                          color: "#555",
-                        }}
-                      >
-                        Raw only
-                      </span>
-                    ) : note.status === "enriched" ? (
-                      <span
-                        style={{
-                          padding: "3px 8px",
-                          borderRadius: "12px",
-                          fontWeight: 800,
-                          fontSize: "11px",
-                          background: "#F0E7FF",
-                          color: "#5B2BB5",
-                        }}
-                      >
-                        Enriched
-                      </span>
-                    ) : null}
+                  <Cluster gap={1}>
+                    <span className="notes-badge" data-tone={status.tone}>
+                      {status.label}
+                    </span>
                     <span
-                      style={{
-                        padding: "3px 8px",
-                        borderRadius: "12px",
-                        fontWeight: 800,
-                        fontSize: "11px",
-                        background: isReviewed ? "#E3F8D3" : "#F1F1F1",
-                        color: isReviewed ? "#1E6E0C" : "#444",
-                      }}
+                      className="notes-badge"
+                      data-tone={isReviewed ? "success" : undefined}
                     >
                       {isReviewed ? "Reviewed" : "Not reviewed"}
                     </span>
-                  </div>
+                  </Cluster>
                 </button>
               );
             })}
-          </div>
-        </div>
+          </Stack>
+        </Stack>
       )}
 
-      {/* Detail View */}
       {(!isMobile || selectedNoteId) && (
-        <div
-          className="notes-detail"
-          style={{
-            flex: 1,
-            padding: isMobile ? "16px" : "var(--space-6)",
-            display: "flex",
-            flexDirection: "column",
-            gap: "16px",
-            minWidth: 0,
-          }}
-        >
+        <Stack gap={4} className="notes-detail">
           {isMobile && selectedNoteId && (
-            <button
-              type="button"
-              className="duo-button quiet"
-              onClick={() => {
-                setSelectedNoteId(null);
-                setIsEditing(false);
-                setConflictState(null);
-              }}
-              style={{
-                alignSelf: "flex-start",
-                padding: "6px 12px",
-                borderRadius: "12px",
-                fontWeight: 800,
-                fontSize: "13px",
-                border: "2px solid #E0E0E0",
-                background: "#fff",
-                color: "#2B2B2B",
-                cursor: "pointer",
-                marginBottom: "4px",
-              }}
-            >
-              ← Back to notes
-            </button>
+            <Cluster>
+              <button
+                type="button"
+                className="duo-button secondary notes-button"
+                onClick={() => {
+                  setSelectedNoteId(null);
+                  setIsEditing(false);
+                  setConflictState(null);
+                }}
+              >
+                <Icon name="back" className="notes-back-icon" /> Back to notes
+              </button>
+            </Cluster>
           )}
 
           {selectedNote ? (
             <>
-              {/* Conflict banner */}
               {conflictState && (
-                <div
-                  style={{
-                    background: "#FFF1D1",
-                    border: "2px solid #F6D884",
-                    borderRadius: "18px",
-                    padding: "16px 18px",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "12px",
-                  }}
-                  role="alert"
-                >
+                <Stack className="notes-box notes-conflict" role="alert">
                   <div>
-                    <b
-                      style={{
-                        fontSize: "15px",
-                        fontWeight: 900,
-                        color: "#704400",
-                        display: "block",
-                        marginBottom: "4px",
-                      }}
-                    >
-                      This note changed on another device
-                    </b>
-                    <p
-                      style={{ margin: 0, fontSize: "13px", color: "#704400" }}
-                    >
+                    <b>This note changed on another device</b>
+                    <p>
                       Pick which version to keep. Nothing is lost until you
                       choose.
                     </p>
                   </div>
 
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "8px",
-                    }}
-                  >
-                    <label
-                      style={{
-                        display: "flex",
-                        alignItems: "flex-start",
-                        gap: "10px",
-                        background: "#fff",
-                        border: "2px solid",
-                        borderColor:
-                          conflictChoice === "local" ? "#8CCBF7" : "#E3E3E3",
-                        borderRadius: "14px",
-                        padding: "10px 12px",
-                        cursor: "pointer",
-                      }}
-                    >
+                  <Stack gap={2}>
+                    <label className="notes-conflict-choice">
                       <input
                         type="radio"
                         name="conflict_resolution"
                         checked={conflictChoice === "local"}
                         onChange={() => setConflictChoice("local")}
-                        style={{ marginTop: "3px" }}
                       />
-                      <div>
-                        <b style={{ fontSize: "14px", color: "#2B2B2B" }}>
-                          This device
-                        </b>
-                        <p
-                          style={{
-                            margin: "4px 0 0",
-                            fontSize: "13px",
-                            color: "#555",
-                            whiteSpace: "pre-wrap",
-                          }}
-                        >
+                      <span>
+                        <b>This device</b>
+                        <span className="notes-conflict-text">
                           {conflictState.localText}
-                        </p>
-                      </div>
+                        </span>
+                      </span>
                     </label>
-
-                    <label
-                      style={{
-                        display: "flex",
-                        alignItems: "flex-start",
-                        gap: "10px",
-                        background: "#fff",
-                        border: "2px solid",
-                        borderColor:
-                          conflictChoice === "remote" ? "#8CCBF7" : "#E3E3E3",
-                        borderRadius: "14px",
-                        padding: "10px 12px",
-                        cursor: "pointer",
-                      }}
-                    >
+                    <label className="notes-conflict-choice">
                       <input
                         type="radio"
                         name="conflict_resolution"
                         checked={conflictChoice === "remote"}
                         onChange={() => setConflictChoice("remote")}
-                        style={{ marginTop: "3px" }}
                       />
-                      <div>
-                        <b style={{ fontSize: "14px", color: "#2B2B2B" }}>
-                          Other device
-                        </b>
-                        <p
-                          style={{
-                            margin: "4px 0 0",
-                            fontSize: "13px",
-                            color: "#555",
-                            whiteSpace: "pre-wrap",
-                          }}
-                        >
+                      <span>
+                        <b>Other device</b>
+                        <span className="notes-conflict-text">
                           {conflictState.remoteNote.raw_text}
-                        </p>
-                      </div>
+                        </span>
+                      </span>
                     </label>
-                  </div>
+                  </Stack>
 
-                  <button
-                    type="button"
-                    className="duo-button primary"
-                    onClick={handleResolveConflict}
-                    disabled={savingEdit}
-                    style={{
-                      alignSelf: "flex-start",
-                      padding: "8px 18px",
-                      borderRadius: "12px",
-                      fontWeight: 800,
-                      fontSize: "13px",
-                      background: "#58CC02",
-                      color: "#fff",
-                      border: "none",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Keep selected
-                  </button>
-                </div>
+                  <Cluster>
+                    <button
+                      type="button"
+                      className="duo-button primary notes-button"
+                      onClick={handleResolveConflict}
+                      disabled={savingEdit}
+                    >
+                      Keep selected
+                    </button>
+                  </Cluster>
+                </Stack>
               )}
 
-              {/* Original note card */}
               <FormattedNote
                 note={selectedNote}
                 showOriginal={showOriginal}
                 onToggle={() => setShowOriginal((v) => !v)}
               />
-              <div
-                className="note-card"
-                style={
-                  selectedNote.formatted_body && !showOriginal && !isEditing
-                    ? { display: "none" }
-                    : undefined
-                }
-              >
-                <div style={{ display: "flex", alignItems: "center" }}>
-                  <b
-                    style={{
-                      flex: 1,
-                      fontSize: "16px",
-                      color: "var(--text)",
-                    }}
-                  >
-                    Your original note
-                  </b>
-                  {!isEditing && (
-                    <button
-                      type="button"
-                      className="duo-button quiet"
-                      onClick={handleStartEdit}
-                      aria-label="Edit"
-                      style={{
-                        background: "none",
-                        border: "none",
-                        color: "var(--info)",
-                        fontWeight: 900,
-                        fontSize: "13px",
-                        cursor: "pointer",
-                        padding: "4px 8px",
-                      }}
-                    >
-                      Edit
-                    </button>
+              {(!selectedNote.formatted_body || showOriginal || isEditing) && (
+                <div className="note-card">
+                  <Cluster justify="between">
+                    <b>Your original note</b>
+                    {!isEditing && (
+                      <button
+                        type="button"
+                        className="duo-button secondary notes-button"
+                        onClick={handleStartEdit}
+                      >
+                        Edit
+                      </button>
+                    )}
+                  </Cluster>
+
+                  {isEditing ? (
+                    <Stack gap={2}>
+                      <textarea
+                        className="notes-field"
+                        aria-label="Edit note text"
+                        value={editText}
+                        onChange={(e) => setEditText(e.target.value)}
+                        maxLength={2000}
+                        rows={5}
+                      />
+                      <Cluster justify="between">
+                        <span className="notes-meta">
+                          {editText.length} / 2,000
+                        </span>
+                        {editError && (
+                          <span className="notes-error">{editError}</span>
+                        )}
+                      </Cluster>
+                      <Cluster>
+                        <button
+                          type="button"
+                          className="duo-button primary notes-button"
+                          disabled={savingEdit}
+                          onClick={handleSaveEdit}
+                        >
+                          {savingEdit ? "Saving..." : "Save changes"}
+                        </button>
+                        <button
+                          type="button"
+                          className="duo-button secondary notes-button"
+                          disabled={savingEdit}
+                          onClick={handleCancelEdit}
+                        >
+                          Cancel
+                        </button>
+                      </Cluster>
+                    </Stack>
+                  ) : (
+                    <>
+                      <p className="notes-raw">{selectedNote.raw_text}</p>
+                      <span className="notes-source">
+                        From:{" "}
+                        {selectedNote.slide_title &&
+                        selectedNote.slide_title.trim()
+                          ? selectedNote.slide_title
+                          : selectedNote.source === "chat"
+                            ? selectedNote.chat_source?.state === "unavailable"
+                              ? "Tutor chat · source unavailable"
+                              : "Tutor chat"
+                            : "Lesson"}
+                      </span>
+                      {selectedNote.anchor && (
+                        <NoteAnchorLine
+                          anchor={selectedNote.anchor}
+                          courseId={selectedNote.course_id}
+                          lessonId={selectedNote.lesson_id}
+                          slideId={selectedNote.slide_id}
+                          slideTitle={selectedNote.slide_title}
+                        />
+                      )}
+                    </>
                   )}
                 </div>
+              )}
 
-                {isEditing ? (
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "10px",
-                    }}
-                  >
-                    <textarea
-                      aria-label="Edit note text"
-                      value={editText}
-                      onChange={(e) => setEditText(e.target.value)}
-                      maxLength={2000}
-                      rows={5}
-                      style={{
-                        width: "100%",
-                        padding: "10px 12px",
-                        borderRadius: "12px",
-                        border: "2px solid #CFCFCF",
-                        fontFamily: "inherit",
-                        fontSize: "15px",
-                        lineHeight: 1.5,
-                        resize: "vertical",
-                        boxSizing: "border-box",
-                      }}
-                    />
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                      }}
-                    >
-                      <span style={{ fontSize: "12px", color: "var(--muted)" }}>
-                        {editText.length} / 2,000
-                      </span>
-                      {editError && (
-                        <span
-                          style={{
-                            fontSize: "13px",
-                            color: "#B91C1C",
-                            fontWeight: 700,
-                          }}
-                        >
-                          {editError}
-                        </span>
-                      )}
-                    </div>
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      <button
-                        type="button"
-                        className="duo-button primary"
-                        disabled={savingEdit}
-                        onClick={handleSaveEdit}
-                        style={{
-                          padding: "8px 16px",
-                          borderRadius: "12px",
-                          fontWeight: 800,
-                          fontSize: "13px",
-                          background: "#58CC02",
-                          color: "#fff",
-                          border: "none",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {savingEdit ? "Saving..." : "Save changes"}
-                      </button>
-                      <button
-                        type="button"
-                        className="duo-button quiet"
-                        disabled={savingEdit}
-                        onClick={handleCancelEdit}
-                        style={{
-                          padding: "8px 16px",
-                          borderRadius: "12px",
-                          fontWeight: 800,
-                          fontSize: "13px",
-                          background: "#fff",
-                          color: "#2B2B2B",
-                          border: "2px solid #E0E0E0",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <p
-                      style={{
-                        margin: 0,
-                        fontSize: "15px",
-                        lineHeight: 1.5,
-                        color: "var(--text)",
-                        whiteSpace: "pre-wrap",
-                      }}
-                    >
-                      {selectedNote.raw_text}
-                    </p>
-                    <span
-                      style={{
-                        fontSize: "13px",
-                        fontWeight: 800,
-                        color: "var(--info)",
-                      }}
-                    >
-                      From:{" "}
-                      {selectedNote.slide_title &&
-                      selectedNote.slide_title.trim()
-                        ? selectedNote.slide_title
-                        : selectedNote.source === "chat"
-                          ? selectedNote.chat_source?.state === "unavailable"
-                            ? "Tutor chat · source unavailable"
-                            : "Tutor chat"
-                          : "Lesson"}
-                    </span>
-                    {selectedNote.anchor && (
-                      <NoteAnchorLine
-                        anchor={selectedNote.anchor}
-                        courseId={selectedNote.course_id}
-                        lessonId={selectedNote.lesson_id}
-                        slideId={selectedNote.slide_id}
-                        slideTitle={selectedNote.slide_title}
-                      />
-                    )}
-                  </>
-                )}
-              </div>
-
-              {/* AI additions card: not shown for a note that finished enriching with nothing to add (a formatted Voice note). */}
+              {/* Formatted Voice notes can finish enriching without extra content. */}
               {!(
                 selectedNote.status === "enriched" &&
                 !selectedNote.summary &&
                 !selectedNote.tags?.length &&
                 !selectedNote.links?.length
               ) && (
-                <div
-                  style={{
-                    background: "#FBF8FF",
-                    border: "2px solid #DCC9FB",
-                    borderRadius: "18px",
-                    padding: "18px 20px",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "10px",
-                  }}
-                >
-                  <b style={{ color: "#5B2BB5", fontSize: "16px" }}>
-                    AI additions
-                  </b>
+                <Stack className="notes-box notes-enrichment">
+                  <b>AI additions</b>
                   {selectedNote.status === "enrichment_failed" ? (
-                    <div
-                      style={{
-                        background: "#FFF4F2",
-                        border: "2px solid #FCDAD7",
-                        borderRadius: "14px",
-                        padding: "14px 16px",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "10px",
-                      }}
-                    >
-                      <p
-                        style={{
-                          margin: 0,
-                          fontWeight: 700,
-                          fontSize: "14px",
-                          color: "#D32F2F",
-                          lineHeight: 1.4,
-                        }}
-                      >
+                    <Stack gap={2} className="notes-box notes-enrichment-error">
+                      <p>
                         Couldn't add the AI summary. Your note is safe. No
                         credits were charged.
                       </p>
-                      <button
-                        type="button"
-                        className="duo-button primary"
-                        disabled={retryingId === selectedNote.id}
-                        onClick={() =>
-                          void handleRetryEnrichment(selectedNote.id)
-                        }
-                        style={{
-                          alignSelf: "flex-start",
-                          padding: "8px 16px",
-                          fontSize: "13px",
-                          fontWeight: 800,
-                          borderRadius: "12px",
-                          border: "none",
-                          background: "#58CC02",
-                          color: "#fff",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {
-                          retryingId === selectedNote.id
-                            ? "Retrying..."
-                            : "Retry enrichment · 2 credits" /* @noncommercial-number */
-                        }
-                      </button>
-                    </div>
+                      <Cluster>
+                        <button
+                          type="button"
+                          className="duo-button secondary notes-button"
+                          disabled={retryingId === selectedNote.id}
+                          onClick={() =>
+                            void handleRetryEnrichment(selectedNote.id)
+                          }
+                        >
+                          {
+                            retryingId === selectedNote.id
+                              ? "Retrying..."
+                              : "Retry enrichment · 2 credits" /* @noncommercial-number */
+                          }
+                        </button>
+                      </Cluster>
+                    </Stack>
                   ) : selectedNote.summary ? (
                     <>
-                      <p
-                        style={{
-                          margin: 0,
-                          fontSize: "14px",
-                          lineHeight: 1.5,
-                          color: "#2B2B2B",
-                        }}
-                      >
+                      <p>
                         <b>Summary:</b> {selectedNote.summary}
                       </p>
-                      {selectedNote.tags && selectedNote.tags.length > 0 && (
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: "6px",
-                            flexWrap: "wrap",
-                          }}
-                        >
+                      {!!selectedNote.tags?.length && (
+                        <Cluster>
                           {selectedNote.tags.map((tag) => (
                             <button
                               key={tag}
                               type="button"
+                              className="notes-filter"
                               onClick={() => setSelectedTag(tag)}
-                              style={{
-                                padding: "3px 8px",
-                                borderRadius: "12px",
-                                fontSize: "12px",
-                                fontWeight: 800,
-                                background: "#F1F1F1",
-                                color: "#444",
-                                border: "none",
-                                cursor: "pointer",
-                              }}
                             >
                               #{tag}
                             </button>
                           ))}
-                        </div>
+                        </Cluster>
                       )}
-                      {selectedNote.links && selectedNote.links.length > 0 && (
-                        <div
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "6px",
-                            marginTop: "6px",
-                          }}
-                        >
-                          <span
-                            style={{
-                              fontSize: "13px",
-                              fontWeight: 800,
-                              color: "#5B2BB5",
-                            }}
-                          >
-                            Related:
-                          </span>
-                          <div
-                            style={{
-                              display: "flex",
-                              gap: "8px",
-                              flexWrap: "wrap",
-                            }}
-                          >
+                      {!!selectedNote.links?.length && (
+                        <Stack gap={1}>
+                          <b className="notes-meta">Related:</b>
+                          <Cluster>
                             {selectedNote.links.map((link) => (
                               <AppLink
                                 key={link}
                                 href="/courses"
-                                style={{
-                                  padding: "4px 10px",
-                                  borderRadius: "10px",
-                                  fontSize: "12px",
-                                  fontWeight: 700,
-                                  background: "#EBF5FF",
-                                  color: "#1667AB",
-                                  textDecoration: "none",
-                                }}
+                                className="notes-badge"
+                                data-tone="info"
                               >
                                 Lesson {link}
                               </AppLink>
                             ))}
-                          </div>
-                        </div>
+                          </Cluster>
+                        </Stack>
                       )}
                     </>
                   ) : selectedNote.status === "enriching" ? (
-                    <p
-                      style={{ margin: 0, fontSize: "14px", color: "#0369A1" }}
-                    >
-                      Enriching note with AI summary and tags...
-                    </p>
+                    <p>Enriching note with AI summary and tags...</p>
                   ) : selectedNote.status === "raw_only" ? (
-                    <p style={{ margin: 0, fontSize: "14px", color: "#555" }}>
-                      Raw note saved without AI enrichment.
-                    </p>
+                    <p>Raw note saved without AI enrichment.</p>
                   ) : (
-                    <p
-                      style={{ margin: 0, fontSize: "14px", color: "#704400" }}
-                    >
+                    <p>
                       Enrichment pending. The AI summary and tags appear here
                       once enriched.
                     </p>
                   )}
-                </div>
+                </Stack>
               )}
 
-              {/* Action buttons */}
-              <div
-                style={{
-                  display: "flex",
-                  gap: "10px",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                }}
-              >
-                <button
-                  type="button"
-                  className="duo-button primary"
-                  onClick={() => void handleMarkReviewed(selectedNote.id)}
-                  style={{
-                    padding: "10px 18px",
-                    borderRadius: "14px",
-                    fontWeight: 900,
-                    fontSize: "14px",
-                    background:
-                      selectedNote.reviewed || selectedNote.reviewed_at
-                        ? "#E3F8D3"
-                        : "#1F7A0D",
-                    color:
-                      selectedNote.reviewed || selectedNote.reviewed_at
-                        ? "#1E6E0C"
-                        : "#fff",
-                    border: "none",
-                    cursor: "pointer",
-                  }}
-                >
-                  {selectedNote.reviewed || selectedNote.reviewed_at
-                    ? "Reviewed"
-                    : "Mark reviewed"}
-                </button>
-
-                <button
-                  type="button"
-                  className="duo-button quiet"
-                  onClick={() => void handleExportMarkdown(selectedNote)}
-                  style={{
-                    padding: "10px 18px",
-                    borderRadius: "14px",
-                    fontWeight: 800,
-                    fontSize: "14px",
-                    background: "#fff",
-                    color: "#1667AB",
-                    border: "2px solid #D3D3D3",
-                    cursor: "pointer",
-                  }}
-                >
-                  Export Markdown
-                </button>
-
-                <button
-                  type="button"
-                  className="duo-button quiet"
-                  onClick={() => void handleDeleteNote(selectedNote.id)}
-                  style={{
-                    padding: "10px 18px",
-                    borderRadius: "14px",
-                    fontWeight: 800,
-                    fontSize: "14px",
-                    background: "#fff",
-                    color: "#B3261E",
-                    border: "2px solid #D3D3D3",
-                    cursor: "pointer",
-                  }}
-                >
-                  Delete
-                </button>
-              </div>
+              <ActionBar
+                primary={
+                  reviewed ? undefined : (
+                    <Button
+                      className="notes-button"
+                      onClick={() => void handleMarkReviewed(selectedNote.id)}
+                    >
+                      Mark reviewed
+                    </Button>
+                  )
+                }
+                secondary={[
+                  <Button
+                    key="export"
+                    variant="secondary"
+                    className="notes-button"
+                    onClick={() => void handleExportMarkdown(selectedNote)}
+                  >
+                    Export Markdown
+                  </Button>,
+                ]}
+                overflow={[
+                  <button
+                    key="delete"
+                    type="button"
+                    className="notes-delete"
+                    onClick={() => void handleDeleteNote(selectedNote.id)}
+                  >
+                    Delete
+                  </button>,
+                ]}
+              />
             </>
           ) : (
-            <div style={{ color: "#5E5E5E", fontSize: "15px" }}>
-              Select a note to view its details.
-            </div>
+            notes.length > 0 && (
+              <p className="notes-meta">Select a note to view its details.</p>
+            )
           )}
-        </div>
+        </Stack>
       )}
     </div>
   );

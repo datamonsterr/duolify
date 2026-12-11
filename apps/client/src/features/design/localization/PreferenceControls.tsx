@@ -26,6 +26,8 @@ export function PreferenceControls({
 }) {
   const languageId = useId();
   const appearanceId = useId();
+  const motionId = useId();
+  const motionHintId = useId();
   const { preferences, update, reset, retry, saveError, t } =
     useUiPreferences();
   const selected = value ?? preferences;
@@ -34,44 +36,50 @@ export function PreferenceControls({
   return (
     <section className="preference-controls" aria-label={t("settings.title")}>
       {segmentedAppearance && (
-        <div
-          className="preference-segmented"
-          role="radiogroup"
-          aria-label={t("settings.appearance")}
-          data-control="appearance"
-          onKeyDown={(event) => {
-            const keys = ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"];
-            if (!keys.includes(event.key)) return;
-            event.preventDefault();
-            const forward =
-              event.key === "ArrowDown" ||
-              event.key ===
-                (document.dir === "rtl" ? "ArrowLeft" : "ArrowRight");
-            const at = modes.indexOf(selected.appearance);
-            const next =
-              modes[(at + (forward ? 1 : -1) + modes.length) % modes.length];
-            change({ appearance: next });
-            requestAnimationFrame(() =>
-              event.currentTarget
-                .querySelector<HTMLElement>('[aria-checked="true"]')
-                ?.focus(),
-            );
-          }}
-        >
-          {modes.map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              role="radio"
-              aria-checked={selected.appearance === mode}
-              tabIndex={selected.appearance === mode ? 0 : -1}
-              onClick={() => change({ appearance: mode })}
-            >
-              <Icon name={modeIcons[mode]} />
-              {t(`settings.${mode}`)}
-            </button>
-          ))}
-        </div>
+        <>
+          <span className="preference-theme-label" id={appearanceId}>
+            {t("settings.appearance")}
+          </span>
+          <div
+            className="preference-segmented"
+            role="radiogroup"
+            aria-labelledby={appearanceId}
+            data-control="appearance"
+            onKeyDown={(event) => {
+              const keys = ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"];
+              if (!keys.includes(event.key)) return;
+              event.preventDefault();
+              const forward =
+                event.key === "ArrowDown" ||
+                event.key ===
+                  (document.dir === "rtl" ? "ArrowLeft" : "ArrowRight");
+              const at = modes.indexOf(selected.appearance);
+              const next =
+                modes[(at + (forward ? 1 : -1) + modes.length) % modes.length];
+              change({ appearance: next });
+              const group = event.currentTarget;
+              requestAnimationFrame(() =>
+                group
+                  .querySelector<HTMLElement>('[aria-checked="true"]')
+                  ?.focus(),
+              );
+            }}
+          >
+            {modes.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                role="radio"
+                aria-checked={selected.appearance === mode}
+                tabIndex={selected.appearance === mode ? 0 : -1}
+                onClick={() => change({ appearance: mode })}
+              >
+                <Icon name={modeIcons[mode]} />
+                {t(`settings.${mode}`)}
+              </button>
+            ))}
+          </div>
+        </>
       )}
       <div className="preference-select">
         <label htmlFor={languageId}>{t("settings.language")}</label>
@@ -114,11 +122,20 @@ export function PreferenceControls({
       <label className="preference-motion">
         <input
           data-control="motion"
+          aria-labelledby={motionId}
+          aria-describedby={segmentedAppearance ? motionHintId : undefined}
           type="checkbox"
           checked={selected.reduceMotion}
           onChange={(event) => change({ reduceMotion: event.target.checked })}
         />
-        {t("settings.motion")}
+        <span className="preference-motion-label">
+          <span id={motionId}>{t("settings.motion")}</span>
+          {segmentedAppearance && (
+            <span className="preference-motion-hint" id={motionHintId}>
+              {t("settings.motion_hint")}
+            </span>
+          )}
+        </span>
       </label>
       {!hideReset && (!persisted || onReset) && (
         <Button data-control="reset" variant="quiet" onClick={onReset ?? reset}>

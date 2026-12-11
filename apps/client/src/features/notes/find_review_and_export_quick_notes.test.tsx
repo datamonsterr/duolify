@@ -216,8 +216,12 @@ describe("find_review_and_export_quick_notes", () => {
       });
     });
 
-    // Delete note
-    const deleteBtn = screen.getByRole("button", { name: /Delete/i });
+    // A reviewed note has no primary action; Delete sits in the More menu.
+    expect(
+      screen.queryByRole("button", { name: /^(Mark reviewed|Reviewed)$/ }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const deleteBtn = screen.getByRole("menuitem", { name: "Delete" });
     fireEvent.click(deleteBtn);
 
     await waitFor(() => {

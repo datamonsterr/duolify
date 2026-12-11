@@ -52,7 +52,7 @@ describe("Non-gating review questions", () => {
     expect(document.getElementById(noteId)?.textContent).toBe(
       en["lt.review_note"],
     );
-    expect(document.querySelector("legend")?.style.left).not.toBe("-9999px");
+    expect(document.querySelector("legend")).toHaveClass("sr-only");
     expect(screen.queryByText(/Retry variant/)).toBeNull();
 
     fireEvent.click(screen.getByLabelText("Clouds"));

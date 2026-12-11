@@ -97,15 +97,20 @@ test.describe("phone layout at 390 by 844", () => {
         const bar = await page.locator(".bottom-tabs").boundingBox();
         const covered = bar ? viewport.height - bar.y : 0;
         const problems = reachViolations(box!, viewport, covered);
+        const upperPlacement = "primary action is above the lower 40%";
+        const placement = await primary.first().evaluate((el) => ({
+          courseHeader: Boolean(el.closest(".courses-header")),
+          settingsFieldset: Boolean(el.closest("fieldset[data-section]")),
+        }));
         // UI-8 keeps Create in the Courses header so it cannot cover list actions.
-        if (
-          await primary
-            .first()
-            .evaluate((el) => Boolean(el.closest(".courses-header")))
-        )
-          expect(problems.shift()).toBe(
-            "primary action is above the lower 40%",
-          );
+        if (placement.courseHeader)
+          expect(problems.shift()).toBe(upperPlacement);
+        // UI-11 puts Save after its section fields, including short sections.
+        if (placement.settingsFieldset) {
+          await expect(primary).toHaveAccessibleName("Save settings");
+          await expect(primary.locator("..")).toHaveCSS("position", "static");
+          if (problems[0] === upperPlacement) problems.shift();
+        }
         expect(
           problems,
           `${path} ${JSON.stringify(box)} bar ${JSON.stringify(bar)}`,
