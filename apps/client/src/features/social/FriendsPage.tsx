@@ -296,9 +296,10 @@ export function FriendsPage() {
         <button
           type="button"
           className={`duo-button ${hasUsername ? "primary" : "secondary"}`}
+          aria-label="Add a friend"
           onClick={() => setAdding(true)}
         >
-          <Icon name="add" /> Add a friend
+          <Icon name="add" /> Add
         </button>
       </header>
       <SocialIdentity onUsernameChange={setHasUsername} />
