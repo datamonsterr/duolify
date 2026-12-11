@@ -1,4 +1,5 @@
-import { Cluster, PageHeader, Stack } from "../design/layout";
+import { ActionBar, Cluster, PageHeader, Stack } from "../design/layout";
+import { Button } from "../design/Button";
 import { Mascot } from "../../components/mascot";
 import { Icon } from "../design/Icon";
 import { useEffect, useState } from "react";
@@ -885,29 +886,38 @@ export function NotesPage() {
                 </Stack>
               )}
 
-              <Cluster>
-                <button
-                  type="button"
-                  className="duo-button secondary notes-button"
-                  onClick={() => void handleMarkReviewed(selectedNote.id)}
-                >
-                  {reviewed ? "Reviewed" : "Mark reviewed"}
-                </button>
-                <button
-                  type="button"
-                  className="duo-button secondary notes-button"
-                  onClick={() => void handleExportMarkdown(selectedNote)}
-                >
-                  Export Markdown
-                </button>
-                <button
-                  type="button"
-                  className="duo-button secondary notes-button notes-delete"
-                  onClick={() => void handleDeleteNote(selectedNote.id)}
-                >
-                  Delete
-                </button>
-              </Cluster>
+              <ActionBar
+                primary={
+                  reviewed ? undefined : (
+                    <Button
+                      className="notes-button"
+                      onClick={() => void handleMarkReviewed(selectedNote.id)}
+                    >
+                      Mark reviewed
+                    </Button>
+                  )
+                }
+                secondary={[
+                  <Button
+                    key="export"
+                    variant="secondary"
+                    className="notes-button"
+                    onClick={() => void handleExportMarkdown(selectedNote)}
+                  >
+                    Export Markdown
+                  </Button>,
+                ]}
+                overflow={[
+                  <button
+                    key="delete"
+                    type="button"
+                    className="notes-delete"
+                    onClick={() => void handleDeleteNote(selectedNote.id)}
+                  >
+                    Delete
+                  </button>,
+                ]}
+              />
             </>
           ) : (
             notes.length > 0 && (

@@ -6,7 +6,7 @@
 }
 
 .notes-sidebar {
-  inline-size: min(26.25rem, 55%);
+  inline-size: min(26.25rem, 50%);
   min-inline-size: 0;
   padding: var(--space-5);
   border-inline-end: 2px solid var(--border-decorative);
@@ -15,7 +15,9 @@
 .notes-detail {
   flex: 1;
   min-inline-size: 0;
-  padding: var(--space-6);
+  /* The shell pads the outer edge; keep room for the action row. */
+  padding-block: var(--space-6);
+  padding-inline: var(--space-4) 0;
 }
 
 @media (width < 48rem) {
@@ -280,7 +282,7 @@ textarea.notes-field {
   box-shadow: none;
 }
 
-.duo-button.notes-delete {
+.overflow-menu-list > .overflow-menu-item.notes-delete {
   color: var(--danger);
 }
 

@@ -123,6 +123,34 @@ describe("ActionBar", () => {
     expect(atMostOnePrimary(bar)).toBe(true);
   });
 
+  it("renders secondaries and overflow without a primary and without warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(
+      <ActionBar
+        aria-label="Note actions"
+        secondary={[
+          <Button key="export" variant="secondary">
+            Export
+          </Button>,
+        ]}
+        overflow={[
+          <button key="delete" type="button">
+            Delete
+          </button>,
+        ]}
+      />,
+    );
+    const bar = screen.getByRole("group", { name: "Note actions" });
+    expect(bar.querySelector(".duo-button.primary")).toBeNull();
+    expect(
+      within(bar)
+        .getAllByRole("button")
+        .map((button) => button.textContent || button.ariaLabel),
+    ).toEqual(["Export", "More"]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it("discloses excess secondaries and explicit overflow in order", () => {
     const archive = vi.fn();
     render(

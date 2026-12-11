@@ -158,12 +158,27 @@ for (const viewport of [
     await expect(
       page.getByRole("button", { name: "Export Markdown" }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Delete" })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Mark reviewed" }),
+    ).toBeVisible();
     if (viewport.width === 390) {
       await expect(
         page.getByRole("button", { name: "Back to notes" }),
       ).toBeVisible();
+    } else {
+      const main = page.getByRole("main");
+      const tops = await Promise.all(
+        ["Export Markdown", "More", "Mark reviewed"].map(
+          async (name) =>
+            (await main.getByRole("button", { name }).boundingBox())!.y,
+        ),
+      );
+      expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4);
     }
+    await expectDarkContrast(page);
+
+    await page.getByRole("main").getByRole("button", { name: "More" }).click();
+    await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
     await expectDarkContrast(page);
   });
 }

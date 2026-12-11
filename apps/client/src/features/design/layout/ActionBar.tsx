@@ -20,7 +20,8 @@ export type ActionBarProps = Omit<
   HTMLAttributes<HTMLDivElement>,
   "children"
 > & {
-  primary: PrimaryButton;
+  /** Omit when the current state has no next step to push. */
+  primary?: PrimaryButton;
   secondary?: readonly ReactElement<HTMLAttributes<HTMLElement>>[];
   overflow?: readonly ReactElement<HTMLAttributes<HTMLElement>>[];
   overflowLabel?: string;
@@ -41,10 +42,11 @@ export function ActionBar({
     if (!import.meta.env.DEV) return;
 
     if (
-      !isValidElement(primary) ||
-      primary.type !== Button ||
-      (primary.props.variant !== undefined &&
-        primary.props.variant !== "primary")
+      primary !== undefined &&
+      (!isValidElement(primary) ||
+        primary.type !== Button ||
+        (primary.props.variant !== undefined &&
+          primary.props.variant !== "primary"))
     ) {
       console.warn("ActionBar expects one primary Button in its primary slot.");
     }

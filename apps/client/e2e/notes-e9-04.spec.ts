@@ -169,7 +169,8 @@ for (const width of [1280, 390]) {
     ).toBeVisible();
 
     // 6. Delete note
-    const deleteBtn = page.getByRole("button", { name: /^Delete$/i });
+    await page.getByRole("main").getByRole("button", { name: "More" }).click();
+    const deleteBtn = page.getByRole("menuitem", { name: "Delete" });
     await expect(deleteBtn).toBeVisible();
     await deleteBtn.click();
 
