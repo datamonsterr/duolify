@@ -1,4 +1,11 @@
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import {
   UiPreferencesProvider,
@@ -43,6 +50,7 @@ import {
 } from "./features/shell/RouteBoundary";
 import { AppLink } from "./lib/navigation";
 import { ReviewEntry } from "./features/review/ReviewEntry";
+import { VisitorPreferences } from "./features/landing/VisitorPreferences";
 // Route chunks load on navigation (or link hover).
 const LearnPath = lazyRouteComponent(() => import("./LearnPath"), "LearnPath");
 const SignIn = lazyRouteComponent(
@@ -170,10 +178,24 @@ function AccountShell() {
     sidebarLocale.current()?.locale ?? resolveLocale(session.current()?.locale);
   return (
     <UiPreferencesProvider initialPreferences={{ locale }}>
+      <AccountLocaleSync />
       <MascotSync />
       <AppShell notice={<DailyCheckIn />} />
     </UiPreferencesProvider>
   );
+}
+function AccountLocaleSync() {
+  const { preferences, update } = useUiPreferences();
+  useSyncExternalStore(session.subscribe, session.snapshot);
+  const sessionLocale = resolveLocale(session.current()?.locale);
+  const previousSessionLocale = useRef(sessionLocale);
+  useEffect(() => {
+    if (previousSessionLocale.current === sessionLocale) return;
+    previousSessionLocale.current = sessionLocale;
+    const locale = sidebarLocale.current()?.locale ?? sessionLocale;
+    if (preferences.locale !== locale) update({ locale });
+  }, [preferences.locale, sessionLocale, update]);
+  return null;
 }
 // Signed-out web visitors see the landing at `/`. Native builds and signed-in Learners do not.
 function LandingGate({ children }: { children: ReactNode }) {
@@ -187,7 +209,13 @@ function LandingGate({ children }: { children: ReactNode }) {
         () => setOut(false),
       );
   }, [out]);
-  return out ? <SignIn landing /> : out === false ? <>{children}</> : null;
+  return out ? (
+    <VisitorPreferences>
+      <SignIn landing />
+    </VisitorPreferences>
+  ) : out === false ? (
+    <>{children}</>
+  ) : null;
 }
 function AuthenticatedShell() {
   const path = useLocation({ select: (location) => location.pathname });
@@ -197,7 +225,11 @@ function AuthenticatedShell() {
     path === "/sso-bridge" ||
     /^\/c\/[A-Za-z0-9_-]+$/.test(path)
   )
-    return <Outlet />;
+    return (
+      <VisitorPreferences>
+        <Outlet />
+      </VisitorPreferences>
+    );
   const guarded = (
     <RouteGuard path={path}>
       <AccountShell />

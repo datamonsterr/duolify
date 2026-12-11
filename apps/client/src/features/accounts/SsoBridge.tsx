@@ -3,6 +3,8 @@ import { Button } from "../design/Button";
 import { Brand } from "../design/brand/Brand";
 import { authRequest, safeReturnTo, session } from "./session";
 import type { Tokens } from "./secure-store";
+import { profileApi } from "./learner-context";
+import { handoffVisitorLocale } from "../landing/VisitorPreferences";
 import {
   SSO_REDIRECT_URI,
   loadSSOConfig,
@@ -115,6 +117,9 @@ export function SsoBridge() {
         redirect_uri: SSO_REDIRECT_URI,
       });
       await session.accept(tokens);
+      await handoffVisitorLocale(session.current()?.locale, (locale) =>
+        profileApi.saveSettings({ locale }),
+      );
       location.assign(safeReturnTo(pending.returnTo));
     } catch (cause) {
       setStage("error");

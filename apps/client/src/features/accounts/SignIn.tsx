@@ -38,6 +38,8 @@ const GuidedSignIn = lazy(() =>
   import("./GuidedSignIn").then((m) => ({ default: m.GuidedSignIn })),
 );
 import { guidedEnabled } from "../guided-chat/flags";
+import { profileApi } from "./learner-context";
+import { handoffVisitorLocale } from "../landing/VisitorPreferences";
 
 const Landing = lazy(() =>
   import("../landing/LandingShell").then((m) => ({ default: m.LandingShell })),
@@ -214,6 +216,9 @@ export function SignIn({
     });
     setAnalyticsOptOut(optOut);
     await session.accept(tokens);
+    await handoffVisitorLocale(session.current()?.locale, (locale) =>
+      profileApi.saveSettings({ locale }),
+    );
     trackAuthScreen("sign_in");
     trackSignIn();
     if (onSignedIn) onSignedIn(destination);
@@ -264,6 +269,9 @@ export function SignIn({
       });
       setAnalyticsOptOut(optOut);
       await session.accept(tokens);
+      await handoffVisitorLocale(session.current()?.locale, (locale) =>
+        profileApi.saveSettings({ locale }),
+      );
       trackAuthScreen("sign_in");
       if (onSignedIn) onSignedIn(destination);
       else location.assign(destination);

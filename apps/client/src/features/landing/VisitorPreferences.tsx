@@ -5,7 +5,7 @@ import {
 } from "../design/localization/Preferences";
 import { resolveLocale } from "../design/localization/messages";
 
-/** Signed-out visitor preferences (landing, shared course preview): browser language, then the visitor's own choice. */
+/** Signed-out visitor preferences shared by landing, sign-in and share preview. */
 export function VisitorPreferences({ children }: { children: ReactNode }) {
   return (
     <UiPreferencesProvider
@@ -41,3 +41,23 @@ const landingPreferences: PreferenceAdapter = {
     }
   },
 };
+
+/** Save the visitor's locale for a new account whose locale is still the default. */
+export async function handoffVisitorLocale(
+  accountLocale: string | undefined,
+  saveLocale: (locale: "en" | "ar") => Promise<unknown>,
+) {
+  const visitor = landingPreferences.load() as { locale?: unknown } | null;
+  const locale = visitor?.locale === "ar" ? "ar" : "en";
+  const accountIsDefault = !accountLocale || /^en(?:-|$)/i.test(accountLocale);
+  if (!accountIsDefault || locale !== "ar") {
+    landingPreferences.clear();
+    return;
+  }
+  try {
+    await saveLocale(locale);
+    landingPreferences.clear();
+  } catch {
+    // Sign-in must continue; keep the choice for a later retry.
+  }
+}

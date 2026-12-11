@@ -64,7 +64,7 @@
 - [x] 10.4 Code: dark fixes, Quick notes empty state with icon and Buo, settings layout
 - [x] 10.5 Finish heading and secondary action use mode tokens. Notes styles use token classes. The dark axe scan covers the finish screen and note detail.
 - [x] 10.6 Review follow-ups F1, F2: Notes search uses the shared clip-based visually hidden class. The Notes list uses dark mode tokens. The Arabic Notes H1 stays in the viewport at 390px without horizontal scrolling.
-- [ ] 10.7 Review follow-up F7 (handed to Epic 3): one signed-out preferences provider covers landing, sign-in chat and share preview. E2E picks Arabic on landing and checks `dir=rtl` and Arabic copy on sign-in and share preview.
+- [x] 10.7 Review follow-up F7 (handed to Epic 3): one signed-out preferences provider covers landing, sign-in chat and share preview. E2E picks Arabic on landing and checks `dir=rtl` and Arabic copy on sign-in and share preview.
 
 ## 11. UI-12 Motion (last)
 - [x] 11.1 E2E: reduced motion (OS or setting, stricter wins) renders end states; no animation outside M1–M5
