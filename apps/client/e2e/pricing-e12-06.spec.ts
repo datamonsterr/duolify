@@ -49,7 +49,7 @@ for (const width of [1280, 390]) {
     });
 
     await page.goto("/credits");
-    await page.getByRole("button", { name: "Costs" }).click();
+    await page.getByRole("tab", { name: "Costs" }).click();
     await page.getByRole("button", { name: "Get action quote" }).click();
     const details = page.locator(".quote-panel details");
     await expect(details).toHaveJSProperty("open", false);
@@ -64,10 +64,12 @@ for (const width of [1280, 390]) {
     ).toBeVisible();
 
     activeVersion = "schedule-after";
-    await page.getByRole("button", { name: "Refresh prices" }).click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Refresh prices" }).click();
     await expect(page.getByText("20 credits", { exact: true })).toBeVisible();
     activeVersion = "rollback-higher";
-    await page.getByRole("button", { name: "Refresh prices" }).click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Refresh prices" }).click();
     await expect(page.getByText("25 credits", { exact: true })).toBeVisible();
     await expect(
       details.getByText("schedule-before", { exact: true }),

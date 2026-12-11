@@ -45,7 +45,7 @@ async function setup(
 
   // Buys the 400-credit pack through the real UI and fulfils it; returns a notifier.
   const buyPack = async () => {
-    await page.getByRole("button", { name: "Shop" }).click();
+    await page.getByRole("tab", { name: "Shop" }).click();
     await page.getByRole("radio", { name: /Try/ }).check();
     const buyButton = page.getByRole("button", { name: "Preview checkout" });
     if (width >= 768) {
@@ -186,12 +186,15 @@ for (const width of widths) {
     await expect(page.getByLabel("Daily free credits")).toBeVisible();
     await expectNoPrivateDetails(page);
 
-    // Keyboard: Tab reaches the credit-options control with a visible focus ring, Enter opens the shop.
-    const options = page.getByRole("button", { name: "Shop", exact: true });
+    // Tab enters at Wallet. The arrow key selects Shop and keeps focus in the tablist.
+    const wallet = page.getByRole("tab", { name: "Wallet", exact: true });
+    const options = page.getByRole("tab", { name: "Shop", exact: true });
     for (let i = 0; i < 30; i++) {
       await page.keyboard.press("Tab");
-      if (await options.evaluate((el) => el === document.activeElement)) break;
+      if (await wallet.evaluate((el) => el === document.activeElement)) break;
     }
+    await expect(wallet).toBeFocused();
+    await page.keyboard.press("ArrowRight");
     await expect(options).toBeFocused();
     expect(
       await options.evaluate((el) => {
@@ -199,9 +202,7 @@ for (const width of widths) {
         return cs.outlineStyle !== "none" || cs.boxShadow !== "none";
       }),
     ).toBe(true);
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: "Shop" })).toBeVisible();
-    await page.getByRole("button", { name: "Shop" }).click();
+    await expect(options).toHaveAttribute("aria-selected", "true");
     await expect(
       page.getByText(/paid ai features are paused pending resolution/i),
     ).toBeVisible();

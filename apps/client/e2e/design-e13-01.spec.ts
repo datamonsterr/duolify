@@ -118,14 +118,16 @@ for (const width of [1280, 320]) {
       "Could not load courses",
     );
     state = "empty";
-    await page.getByRole("button", { name: "Retry" }).click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Retry" }).click();
     await expect(
       page.getByRole("heading", {
         name: "What would you like to keep learning?",
       }),
     ).toBeVisible();
     state = "ready";
-    await page.getByRole("button", { name: "Refresh courses" }).click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Refresh courses" }).click();
     await expect(page.getByRole("article")).toHaveCount(2);
     await page
       .getByRole("searchbox", { name: "Search courses" })
@@ -152,7 +154,8 @@ for (const width of [1280, 320]) {
         ],
       }),
     );
-    await page.getByRole("button", { name: "Refresh courses" }).click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Refresh courses" }).click();
     await expect(page.getByRole("article")).toHaveCount(1);
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "200%";
@@ -162,7 +165,8 @@ for (const width of [1280, 320]) {
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
-    const refresh = page.getByRole("button", { name: "Refresh courses" });
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    const refresh = page.getByRole("menuitem", { name: "Refresh courses" });
     await refresh.focus();
     await page.keyboard.down("Space");
     await expect(refresh).toHaveCSS("transform", "none");
@@ -246,8 +250,11 @@ test.describe("mobile touch and preferences", () => {
     const main = await page.getByRole("main").boundingBox();
     expect(nav!.y).toBeGreaterThanOrEqual(main!.y + main!.height);
     hold = true;
-    await page.getByRole("button", { name: "Refresh courses" }).tap();
-    const preparing = page.getByRole("button", { name: "Refresh courses" });
+    const more = page.getByRole("button", { name: "More", exact: true });
+    await more.tap();
+    await page.getByRole("menuitem", { name: "Refresh courses" }).tap();
+    await more.tap();
+    const preparing = page.getByRole("menuitem", { name: "Refresh courses" });
     await expect(preparing).toBeDisabled();
     await expect(preparing).toHaveAttribute("aria-busy", "true");
     await expect(preparing).toHaveCSS("background-color", "rgb(221, 241, 255)");
@@ -255,8 +262,9 @@ test.describe("mobile touch and preferences", () => {
     hold = false;
     release();
     await expect(
-      page.getByRole("button", { name: "Refresh courses" }),
+      page.getByRole("menuitem", { name: "Refresh courses" }),
     ).toBeEnabled();
+    await page.keyboard.press("Escape");
     await page.getByRole("searchbox").fill("Plant");
     await page.evaluate(() => {
       document.documentElement.dataset.theme = "dark";

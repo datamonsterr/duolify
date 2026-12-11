@@ -1,3 +1,4 @@
+import { PageHeader } from "../design/layout";
 import { Icon } from "../design/Icon";
 import { useEffect, useState, useMemo } from "react";
 import { session } from "../accounts/session";
@@ -259,25 +260,10 @@ export function BookmarksPage() {
       className="bookmarks-page"
       style={{ padding: "24px 16px", maxWidth: 800, margin: "0 auto" }}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          marginBottom: 16,
-        }}
-      >
-        <h1
-          style={{
-            margin: 0,
-            fontSize: 28,
-            fontWeight: 900,
-            color: "var(--text)",
-          }}
-        >
-          Bookmarks
-        </h1>
-      </div>
+      <PageHeader
+        title="Bookmarks"
+        style={{ marginBlockEnd: "var(--space-4)" }}
+      />
 
       {/* Filter chips per canvas S21/S22 */}
       <div

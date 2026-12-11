@@ -468,16 +468,6 @@
   max-width: none;
   gap: var(--space-4);
 }
-.friends-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.friends-heading h1 {
-  margin: 0;
-}
 .friends-page > .social-card {
   padding: 0;
   border: 0;
@@ -583,9 +573,6 @@
   color: var(--streak);
 }
 @media (width < 48rem) {
-  .friends-heading .duo-button {
-    width: 100%;
-  }
 }
 .friend-streak-head .stat-icon {
   width: 1em;

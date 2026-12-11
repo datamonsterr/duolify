@@ -123,7 +123,7 @@ test.describe("E7-01 Read an auditable credit wallet", () => {
       await expect(
         page.getByRole("button", { name: "View credit options" }),
       ).toHaveCount(0);
-      const viewOptionsBtn = page.getByRole("button", {
+      const viewOptionsBtn = page.getByRole("tab", {
         name: "Shop",
         exact: true,
       });
@@ -140,7 +140,7 @@ test.describe("E7-01 Read an auditable credit wallet", () => {
       await expect(page.getByText("Credit packs")).toBeVisible();
 
       // Navigate back to wallet
-      await page.getByRole("button", { name: "Wallet", exact: true }).click();
+      await page.getByRole("tab", { name: "Wallet", exact: true }).click();
       await expect(
         page.getByRole("main").getByText("212", { exact: true }),
       ).toBeVisible();
@@ -175,8 +175,9 @@ test.describe("E7-01 Read an auditable credit wallet", () => {
     await expect(
       page.getByText("Your notes and lessons stay available"),
     ).toBeVisible();
+    await page.getByRole("button", { name: "More", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Wait for daily reset" }),
+      page.getByRole("menuitem", { name: "Wait for daily reset" }),
     ).toBeVisible();
   });
 

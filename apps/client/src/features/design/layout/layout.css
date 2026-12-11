@@ -98,57 +98,22 @@
 }
 
 .layout-action-bar > *,
-.layout-action-bar__menu > *,
 .layout-page-header__controls > * {
   min-inline-size: var(--size-target);
   min-block-size: var(--size-target);
   max-inline-size: 100%;
 }
 
-:is(.layout-action-bar, .layout-action-bar__menu, .layout-page-header__controls)
-  > :is(button, a),
-.layout-action-bar__overflow > summary {
+:is(.layout-action-bar, .layout-page-header__controls) > :is(button, a) {
   overflow-wrap: break-word;
 }
 
-:is(.layout-action-bar, .layout-action-bar__menu, .layout-page-header__controls)
-  > :is(button, a)
-  > span,
-.layout-action-bar__overflow > summary {
+:is(.layout-action-bar, .layout-page-header__controls) > :is(button, a) > span {
   min-inline-size: 0;
 }
 
-.layout-action-bar__overflow > summary {
-  min-block-size: var(--size-target);
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--raised);
-  color: var(--text);
-  cursor: pointer;
-}
-
-.layout-action-bar__overflow > summary:focus-visible {
-  outline: var(--size-focus-width) solid var(--focus);
-  outline-offset: var(--size-focus-offset);
-}
-
-.layout-action-bar__menu {
-  display: grid;
-  gap: var(--space-2);
-  margin-block-start: var(--space-2);
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--raised);
-}
-
-.layout-action-bar__menu > a {
-  display: flex;
-  align-items: center;
-  padding-inline: var(--space-3);
-}
-
 /* Give plain labels a text box that can wrap within the control's padding. */
-:is(.layout-action-bar, .layout-action-bar__menu, .layout-page-header__controls)
+:is(.layout-action-bar, .layout-page-header__controls)
   > :is(button, a):not(:has(> *)) {
   display: block;
   align-content: center;
@@ -160,6 +125,16 @@
   grid-template-columns: minmax(0, 1fr) fit-content(50%);
   align-items: start;
   gap: var(--space-3);
+}
+
+.layout-page-header__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.layout-page-header__heading:only-child {
+  grid-column: 1 / -1;
 }
 
 .layout-page-header__eyebrow,

@@ -120,7 +120,7 @@ it("keeps pricing selection while formatting API prices and dates in the chosen 
     </QueryClientProvider>,
   );
   await screen.findByText(/daily free credits/);
-  fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Shop" }));
   const offer = screen.getAllByRole("radio")[0];
   fireEvent.click(offer);
   fireEvent.change(screen.getByLabelText("Language", { exact: true }), {

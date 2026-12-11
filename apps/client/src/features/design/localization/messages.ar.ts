@@ -40,6 +40,9 @@ export const ar: Record<MessageId, Message> = {
   "checkin.source": "رصيد تسجيل الحضور",
   "pricing.details": "تفاصيل الأسعار",
   "wallet.check_in": "رصيد تسجيل الحضور",
+  "wallet.get_credits": "احصل على رصيد",
+  "wallet.refresh_prices": "حدّث الأسعار",
+  "wallet.wait_for_reset": "انتظر تجديد الرصيد اليومي",
   "wallet.held": {
     zero: "{count} محجوز",
     one: "{count} محجوز",

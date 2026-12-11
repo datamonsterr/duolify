@@ -3,6 +3,9 @@
   width: 100%;
   color: var(--text);
 }
+.xp-page > .layout-page-header {
+  margin-block-end: var(--space-4);
+}
 .xp-goal,
 .xp-completion {
   display: flex;
@@ -491,6 +494,9 @@
   font-size: var(--font-size-caption);
 }
 .streak-links a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--size-target);
   color: var(--info);
 }
 .league-week {

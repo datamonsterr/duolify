@@ -46,7 +46,7 @@ describe("server pricing", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading prices");
     expect(await screen.findByText("46 daily free credits")).toBeVisible();
     expect(screen.getByText("No wallet activity yet.")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Costs" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Costs" }));
     expect(screen.getByText("190 credits")).toBeVisible();
   });
   it("offers retry after failure without a hardcoded fallback catalogue", async () => {
@@ -69,7 +69,7 @@ describe("server pricing", () => {
     });
     view();
     await screen.findByText("46 daily free credits");
-    fireEvent.click(screen.getByRole("button", { name: "Costs" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Costs" }));
     expect(screen.getByText("191 credits")).toBeVisible();
   });
   it("emits exposure through the rendered surface and never includes private content", async () => {
@@ -86,9 +86,9 @@ describe("server pricing", () => {
     });
     view();
     await screen.findByText("46 daily free credits");
-    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
-    fireEvent.click(screen.getByRole("button", { name: "Wallet" }));
-    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Shop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Wallet" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Shop" }));
     expect(posthog.capture).toHaveBeenCalledTimes(1);
     const properties = vi.mocked(posthog.capture).mock.calls[0][1];
     expect(Object.keys(properties ?? {}).sort()).toEqual([

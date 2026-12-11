@@ -1,14 +1,9 @@
 // Stage contract: a framed Slide is scaled uniformly to its 16:9 stage, never clipped.
-import { copyFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
 import { test, expect, resetTokens } from "./accounts-fixture";
 import { apiBase } from "./servers";
 
 resetTokens();
 test.afterEach(() => resetTokens());
-const SHOTS =
-  "/home/dat/.cache/tmp/claude-1000/-home-dat-dev-duolify/3c11ae02-db6a-44d9-9754-88e15e8d834c/scratchpad/immersive-shots";
-
 for (const width of [390, 844, 1280]) {
   test(`framed Slide keeps 16:9 and fits its frame at ${width}px`, async ({
     page,
@@ -20,6 +15,11 @@ for (const width of [390, 844, 1280]) {
     await page.waitForTimeout(400);
     const stage = (await page.locator(".stage-frame").boundingBox())!;
     const box = (await frame.boundingBox())!;
+    const content = (await page.locator(".player-top").boundingBox())!;
+    const previous = (await page.locator(".player-prev").boundingBox())!;
+    const next = (await page.locator(".player-next").boundingBox())!;
+    expect(previous.x).toBeCloseTo(content.x, 0);
+    expect(next.x + next.width).toBeCloseTo(content.x + content.width, 0);
     expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
     // the whole Slide is inside the stage: letterboxed, not clipped
     expect(box.x).toBeGreaterThanOrEqual(stage.x - 1);
@@ -27,14 +27,7 @@ for (const width of [390, 844, 1280]) {
     expect(box.x + box.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
     expect(box.y + box.height).toBeLessThanOrEqual(stage.y + stage.height + 1);
     expect(stage.width).toBeLessThanOrEqual(width);
-    const file = info.outputPath(`framed-${width}.png`);
-    await page.screenshot({ path: file });
-    try {
-      mkdirSync(SHOTS, { recursive: true });
-      copyFileSync(file, join(SHOTS, `framed-after-${width}.png`));
-    } catch {
-      /* owner copy is best effort */
-    }
+    await page.screenshot({ path: info.outputPath(`framed-${width}.png`) });
   });
 }
 
@@ -79,12 +72,7 @@ test("authored example lesson is not clipped at 390px (JavaScript Essentials, le
     }));
   expect(content.scrollHeight).toBeLessThanOrEqual(721);
   expect(content.scrollWidth).toBeLessThanOrEqual(1281);
-  const file = info.outputPath("javascript-lesson-1-390.png");
-  await page.screenshot({ path: file });
-  try {
-    mkdirSync(SHOTS, { recursive: true });
-    copyFileSync(file, join(SHOTS, "javascript-lesson-1-390-after.png"));
-  } catch {
-    /* owner copy is best effort */
-  }
+  await page.screenshot({
+    path: info.outputPath("javascript-lesson-1-390.png"),
+  });
 });
