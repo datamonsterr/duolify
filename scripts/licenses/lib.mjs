@@ -91,6 +91,11 @@ export function validatePolicy(policy) {
   };
   need(policy.overrides, "overrides", ["ecosystem", "name", "version", "license", "reason", "reviewed"]);
   need(policy.clientExceptions, "clientExceptions", ["ecosystem", "name", "version", "license", "reason", "reviewed"]);
+  for (const [i, o] of (policy.overrides ?? []).entries()) {
+    if (o.internalOnly && !(o.binaries ?? []).length) {
+      errors.push(`overrides[${i}] (${o.name}): internalOnly needs "binaries"`);
+    }
+  }
   return errors;
 }
 
@@ -189,6 +194,19 @@ export function evaluateEntry(entry, policy) {
   if (excErr) return fail(raw, excErr);
   if (idsOf(node).some((id) => UNKNOWN.has(id.toUpperCase()))) {
     return fail(raw, failureReason(raw, node, policy, entry.scope));
+  }
+
+  // Copyleft accepted for named internal binaries only (never distributed).
+  if (override?.internalOnly) {
+    const leaked = (entry.binaries ?? []).filter((b) => !override.binaries.includes(b));
+    if (!(entry.binaries ?? []).length || leaked.length) {
+      return fail(raw, `internal-only override for ${entry.name}@${entry.version} leaks into: ${leaked.join(", ") || "(unknown binaries)"}`);
+    }
+    return { ok: true, chosen: raw, raw, overridden: true, internal: true, reason: override.reason };
+  }
+  if (override?.binaries?.length) {
+    const leaked = (entry.binaries ?? []).filter((b) => !override.binaries.includes(b));
+    if (leaked.length) return fail(raw, `override for ${entry.name}@${entry.version} is scoped to ${override.binaries.join(", ")} but it also reaches: ${leaked.join(", ")}`);
   }
 
   // Build tooling in devDependencies is not distributed; weak copyleft there is tolerated when policy says so.
@@ -403,11 +421,12 @@ const normText = (s) => s.replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").repla
 
 const identity = (e) => [e.ecosystem, e.name, e.version, e.source ?? ""].join("\0");
 
-/** Merge entries of one package from the same source seen in several areas. */
-export function mergeInventory(inventory) {
+/** Merge entries of one package from the same source seen in several areas. Internal tools are not listed. */
+export function mergeInventory(inventory, policy) {
   const byKey = new Map();
   for (const e of inventory) {
     if (e.kind === "dev") continue; // build tooling that is not copied into the product
+    if (policy && evaluateEntry(e, policy).internal) continue; // internal ops tools are never distributed
     const prev = byKey.get(identity(e));
     if (!prev) byKey.set(identity(e), { ...e });
     else if (e.scope === "client") prev.scope = "client";
@@ -438,7 +457,7 @@ function sourceLink(e) {
  */
 export function renderNotices(inventory, policy, opts = {}) {
   const canonicalTexts = opts.texts ?? {};
-  const entries = mergeInventory(inventory).map((e) => {
+  const entries = mergeInventory(inventory, policy).map((e) => {
     const r = evaluateEntry(e, policy);
     let texts = (e.licenseTexts ?? []).map((t) => normText(t.text)).filter(Boolean);
     let standard = false;
