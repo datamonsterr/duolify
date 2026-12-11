@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Unit tests for deploy.sh's argument validation (digest pinning). Nothing is started: every case
-# either fails validation or stops at DEPLOY_VALIDATE_ONLY=1 before touching Docker or the env file.
+# Test deploy.sh's argument validation, preflight and rollout without starting containers.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 failures=0
@@ -75,6 +74,7 @@ cp "$here/../observability/alerts.yml" "$tmp/vm/observability/"
 cp "$here/.env.prod.example" "$tmp/vm/deploy/.env"
 sed -i -e 's#^BACKUP_AGE_RECIPIENT=.*#BACKUP_AGE_RECIPIENT=age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p#' \
   -e 's#^S3_ACCESS_KEY_ID=.*#S3_ACCESS_KEY_ID=app-key-id#' -e 's#^BACKUP_S3_ACCESS_KEY_ID=.*#BACKUP_S3_ACCESS_KEY_ID=app-key-id#' \
+  -e 's#^ZAI_API_KEY=.*#ZAI_API_KEY=#' \
   -e 's#=GENERATED$#=0123456789abcdef#' -e 's#ACCOUNT_ID#abc123#g' "$tmp/vm/deploy/.env"
 real_docker=$(command -v docker)
 cat >"$tmp/vm/bin/docker" <<STUB
@@ -91,8 +91,15 @@ out=$(PATH="$tmp/vm/bin:$PATH" bash "$tmp/vm/deploy/deploy.sh" sha-abcdef1 "${go
 if ((rc == 1)) && grep -q 'separate credentials' <<<"$out" && grep -q 'nothing was pulled' <<<"$out" && [[ ! -s $tmp/vm/calls ]]; then
   printf 'ok   a bad .env stops the deploy before any pull or migrate\n'
 else printf 'FAIL bad .env did not stop the deploy early (rc=%s):\n%s\n%s\n' "$rc" "$out" "$(cat "$tmp/vm/calls" 2>/dev/null)"; failures=$((failures + 1)); fi
-# With a valid .env the plan passes and the deploy goes on to the pull (which this stub fails).
+# The selected live provider's key must also be present before any pull.
 sed -i 's#^BACKUP_S3_ACCESS_KEY_ID=.*#BACKUP_S3_ACCESS_KEY_ID=backup-key-id#' "$tmp/vm/deploy/.env"
+rc=0
+out=$(PATH="$tmp/vm/bin:$PATH" bash "$tmp/vm/deploy/deploy.sh" sha-abcdef1 "${good[@]}" 2>&1 </dev/null) || rc=$?
+if ((rc == 1)) && grep -q 'ZAI_API_KEY' <<<"$out" && grep -q 'nothing was pulled' <<<"$out" && [[ ! -s $tmp/vm/calls ]]; then
+  printf 'ok   a missing live text provider key stops the deploy before any pull or migrate\n'
+else printf 'FAIL missing provider key (rc=%s):\n%s\n' "$rc" "$out"; failures=$((failures + 1)); fi
+# With a valid .env the plan passes and the deploy goes on to the pull (which this stub fails).
+sed -i 's#^ZAI_API_KEY=.*#ZAI_API_KEY=test-zai-key#' "$tmp/vm/deploy/.env"
 rc=0
 out=$(PATH="$tmp/vm/bin:$PATH" bash "$tmp/vm/deploy/deploy.sh" sha-abcdef1 "${good[@]}" 2>&1 </dev/null) || rc=$?
 if ((rc != 0)) && grep -q 'deploy-plan: ok' <<<"$out" && grep -q ' pull ' "$tmp/vm/calls" 2>/dev/null; then
@@ -131,6 +138,12 @@ st=$FAKE_STATE
 echo "$*" >>"$st/calls"
 . "$(dirname "$0")/../lib.sh"
 case $1 in
+  logs)
+    id=$4
+    [[ $* == "logs --tail 50 $id" && -f $st/c/$id ]] || exit 1
+    echo "logs $id" >>"$st/events"
+    if [[ $id == "${FAKE_LOGS_FAIL:-}" ]]; then echo "logs unavailable for $id" >&2; exit 1; fi
+    echo "startup error from $id" >&2 ;;
   stop) echo "stop ${*: -1}" >>"$st/events" ;;
   rm) for a in "${@:2}"; do [[ $a == -* ]] || { echo "rm $a" >>"$st/events"; rm -f "$st/c/$a"; }; done ;;
   compose)
@@ -192,9 +205,11 @@ check() { # NAME condition-result
 
 # Leftover crash loops from earlier failed deploys: api-1..3 restart forever, api-4/5 are healthy, and the
 # data services (one of them in an error state) must never be touched.
-fake_deploy "api:restarting:1: api:restarting:1: api:restarting:1: api:running:0:healthy api:running:0:healthy postgres:running:0:healthy redis:running:0:healthy walship:exited:1: prometheus:running:0:healthy"
+FAKE_LOGS_FAIL=api-2 fake_deploy "api:restarting:1: api:restarting:1: api:restarting:1: api:running:0:healthy api:running:0:healthy postgres:running:0:healthy redis:running:0:healthy walship:exited:1: prometheus:running:0:healthy"
 ev=$(events)
 check "leftover crash-looping api containers do not fail the next deploy" "$((rc == 0))"
+check "the deploy prints a broken container's logs before removing it" "$(grep -Eq '^[[:space:]]+startup error from api-1$' <<<"$out" && [[ $ev == *$'logs api-1\nrm api-1'* ]] && echo 1 || echo 0)"
+check "failed log retrieval still allows removal and deploy" "$(grep -q 'logs unavailable for api-2' <<<"$out" && [[ $ev == *$'logs api-2\nrm api-2'* ]] && ((rc == 0)) && echo 1 || echo 0)"
 check "leftover crash-looping api containers are removed before health is judged" "$([[ -f $fake/state/c/api-1 || -f $fake/state/c/api-2 || -f $fake/state/c/api-3 ]] && echo 0 || echo 1)"
 check "after the deploy two healthy api containers serve" "$(($(healthy_api) == 2))"
 check "worker and proxy are started after the api converged" "$(grep -q '^up worker$' <<<"$ev" && grep -q '^up proxy$' <<<"$ev" && echo 1 || echo 0)"
@@ -206,6 +221,7 @@ check "no volume is removed (docker rm never gets -v/--volumes)" "$(grep -E '^(r
 NEW_API_BAD=1 fake_deploy "api:running:0:healthy api:running:0:healthy postgres:running:0:healthy"
 ev=$(events)
 check "a failed rollout fails the deploy" "$((rc != 0))"
+check "API rollback prints logs before removing the new unhealthy container" "$(grep -Eq '^[[:space:]]+startup error from api-3$' <<<"$out" && [[ $ev == *$'logs api-3\nrm api-3'* ]] && echo 1 || echo 0)"
 check "a failed rollout removes the new unhealthy container" "$([[ -f $fake/state/c/api-3 ]] && echo 0 || echo 1)"
 check "a failed rollout leaves the previous healthy generation serving" "$(($(healthy_api) == 2))"
 check "a failed rollout never stops an old container" "$(grep -q '^stop ' <<<"$ev" && echo 0 || echo 1)"

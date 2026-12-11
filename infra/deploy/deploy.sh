@@ -76,6 +76,10 @@ setenv BACKUP_INIT_IMAGE "${pinned[backup-init]}"
 
 # Containers of the stack as "<id>|<service>|<state>|<exit code>|<health>" (ids are short).
 stack_containers() { compose ps --all --format '{{.ID}}|{{.Service}}|{{.State}}|{{.ExitCode}}|{{.Health}}' 2>/dev/null || true; }
+show_container_logs() {
+  say "last 50 log lines from container $1"
+  docker logs --tail 50 "$1" 2>&1 | sed 's/^/    /' || true
+}
 # Only these services may be removed here; never a data service.
 removable=' api worker engine proxy '
 remove_broken() {
@@ -83,6 +87,7 @@ remove_broken() {
   while IFS='|' read -r id svc state code health; do
     [[ $removable == *" $svc "* ]] || continue
     if [[ $state == restarting || $state == dead || ($state == exited && $code != 0) || $health == unhealthy ]]; then
+      show_container_logs "$id"
       say "removing broken $svc container $id (state $state, exit $code, health ${health:-none})"
       docker rm --force "$id" >/dev/null 2>&1 || true # no -v: volumes stay
     fi
@@ -97,6 +102,7 @@ rollback_api() {
     for o in "${old[@]}"; do [[ $o == "$id"* || $id == "$o"* ]] && known=1; done
     ((known)) && continue
     [[ $health == healthy ]] && continue
+    show_container_logs "$id"
     say "rolling back: removing new api container $id (state $state, health ${health:-none})"
     docker rm --force "$id" >/dev/null 2>&1 || true
   done < <(stack_containers)
