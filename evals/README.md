@@ -46,7 +46,20 @@ It is false for custom files, offline fixtures, missing configuration/secrets an
 legacy reports without the field. Promotion requires it to be true; rejected
 remote downloads produce no passing report and never populate the cache.
 
-Live evaluation budget sums provider-reported usage (primary and judge) using the configured price table in `engine/config/prices.toml` (overridable via `EVAL_PRICES_CONFIG`), failing closed with a critical failure if usage is unavailable. Spend is bounded by `--budget <USD>` or `EVAL_BUDGET_USD=USD`; execution halts immediately upon reaching the budget.
+Live evaluations run up to four cases per batch by default. Set `--concurrency N` or
+`EVAL_CONCURRENCY=N` to a positive integer. The flag takes precedence, and `1` runs
+cases sequentially. The runner writes one final progress line per evaluated case to
+stderr with its task, ID, outcome, number of gate attempts and elapsed seconds.
+The report keeps the selected case order. Offline mock evaluations run sequentially.
+
+Live evaluation budget sums provider-reported usage (primary and judge) using the
+configured price table in `engine/config/prices.toml` (overridable via `EVAL_PRICES_CONFIG`),
+failing closed with a critical failure if usage is unavailable. Set the cap with
+`--budget <USD>` or `EVAL_BUDGET_USD=USD`. The runner charges each batch in case order
+and stops admitting new work as soon as the cap is reached. It finishes and charges the
+already-admitted cases. The overshoot is at most the total cost of that one batch (up to
+`N` case evaluations, including provider attempts and judge calls). The retry pass shares
+the same budget and does not start if the first pass reaches it.
 
 Live evaluations accept `--limit <N>` or `EVAL_SAMPLE_LIMIT=N` to run a small sample. The command-line flag takes precedence over the environment variable. When a limit is set, cases are task-stratified using deterministic round-robin selection ordered by case `id` within each task, while still strictly enforcing minimum per-task coverage for every required canonical task. An unset limit or `0` runs all cases; values larger than the dataset also run all cases. In ready pipeline mode (`--mode ready`), missing credentials report an explicit missing-secret status and keep the `ci-ok` CI aggregate passing while keeping feature activation disabled without fabricating a pass.
 
@@ -73,10 +86,10 @@ model-backed RPC needs its task to pass in that report:
 The report is accepted only when it is a live run (`provider = live`, `status = passed`, no
 critical failure, inside budget) on a 40-character revision whose bytes match the pin in
 `pinned-datasets.toml` (`dataset_sha256`), every canonical task passes, and its `fingerprint`
-equals the running build's: a SHA-256 over `engine/config/models.toml`, `evals/thresholds.toml`
-and every engine-core and engine-providers source that shapes a model call (listed in
-`promotion::SOURCES`; a test keeps the list complete). Changing a route, a threshold, a prompt,
-a validator or the provider client therefore makes the evidence stale. The report must also be
+equals the running build's SHA-256 over `engine/config/models.toml`, `evals/thresholds.toml`
+and the engine-core, engine-providers and engine-eval sources listed in
+`promotion::SOURCES`. Changing a route, threshold, prompt, validator, provider client or
+fingerprinted eval runner makes the evidence stale. The report must also be
 pinned to the configured LLM route (`llm_route`: the `LLM_PROVIDER` provider, its endpoint
 `LLM_BASE_URL` and its text models, `LLM_MODEL`, default Z.ai `glm-5.3-flash`), evaluate at least
 one LLM case, and record the `provenance` (provider, `base_url` and served model) of every attempt

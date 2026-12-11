@@ -1,6 +1,6 @@
 use anyhow::{Context, Result, bail};
 use engine_eval::{
-    Case, EvalReport, Runner, TaskRegistry, Thresholds, budget_from_args,
+    Case, EvalReport, Runner, TaskRegistry, Thresholds, budget_from_args, concurrency_from_args,
     emit_ai_cost_budget_alert, emit_eval_run_completed, fetch_dataset_with_mirror,
     generate_json_report, generate_markdown_report, is_pinned_commit, mode_from_args,
     sample_limit_from_args, select_cases,
@@ -128,6 +128,8 @@ async fn main() -> Result<()> {
 
     let limit = sample_limit_from_args(&args, std::env::var("EVAL_SAMPLE_LIMIT").ok().as_deref())?;
     let budget = budget_from_args(&args, std::env::var("EVAL_BUDGET_USD").ok().as_deref())?;
+    let concurrency =
+        concurrency_from_args(&args, std::env::var("EVAL_CONCURRENCY").ok().as_deref())?;
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../evals");
     if custom_reports.is_none() {
         let default_reports = root.join("reports");
@@ -421,6 +423,7 @@ async fn main() -> Result<()> {
     runner.dataset_sha256 = dataset_sha256;
     runner.prompt_revision = prompt_rev;
     runner.budget_usd = budget;
+    runner.concurrency = concurrency;
     runner.dataset_cases = Some(total);
     // Owner decision 2026-11-24: live runs re-run each failed case once. Offline stays single-shot.
     runner.retry_failed = provider != "mock";
@@ -836,5 +839,21 @@ lesson_test = 1.00
         let args_mode_draft = vec!["bin".into(), "--mode".into(), "draft".into()];
         let (mode_d, _) = mode_from_args(&args_mode_draft);
         assert_eq!(mode_d.as_deref(), Some("draft"));
+    }
+
+    #[test]
+    fn concurrency_argument_overrides_environment_and_requires_a_positive_integer() {
+        let no_args = ["bin".into()];
+        assert_eq!(concurrency_from_args(&no_args, None).unwrap().get(), 4);
+        assert_eq!(concurrency_from_args(&no_args, Some("3")).unwrap().get(), 3);
+
+        let sequential = ["bin".into(), "--concurrency".into(), "1".into()];
+        assert_eq!(
+            concurrency_from_args(&sequential, Some("8")).unwrap().get(),
+            1
+        );
+        assert!(concurrency_from_args(&sequential[..2], None).is_err());
+        assert!(concurrency_from_args(&no_args, Some("0")).is_err());
+        assert!(concurrency_from_args(&no_args, Some("invalid")).is_err());
     }
 }
