@@ -265,7 +265,8 @@ describe("install_approved_identity_and_optional_feedback integration", () => {
         haptics: "system" as const,
       };
 
-      let patchReceived: Record<string, unknown> | null = null;
+      const patches: Record<string, unknown>[] = [];
+      let stored = savedProfile as Record<string, unknown>;
 
       server.use(
         http.get("*/v1/me/settings", () => HttpResponse.json(savedProfile)),
@@ -273,12 +274,13 @@ describe("install_approved_identity_and_optional_feedback integration", () => {
           const body = (await request.json()) as {
             fields: Record<string, unknown>;
           };
-          patchReceived = body.fields;
-          return HttpResponse.json({ ...savedProfile, ...body.fields });
+          patches.push(body.fields);
+          stored = { ...stored, ...body.fields };
+          return HttpResponse.json(stored);
         }),
       );
 
-      render(<Settings />);
+      render(<Settings section="appearance" />);
 
       await screen.findByRole("heading", { name: "Settings" });
 
@@ -295,18 +297,12 @@ describe("install_approved_identity_and_optional_feedback integration", () => {
 
       fireEvent.change(hapticsSelect, { target: { value: "on" } });
 
-      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
-
+      // Each control saves itself.
       await waitFor(() => {
-        expect(patchReceived).toEqual(
-          expect.objectContaining({
-            ui_sounds: true,
-            haptics: "on",
-          }),
-        );
+        expect(patches).toEqual([{ ui_sounds: true }, { haptics: "on" }]);
       });
 
-      expect(await screen.findByText("Settings saved")).toBeInTheDocument();
+      expect(await screen.findByText("Saved")).toBeInTheDocument();
 
       // Check analytics events
       expect(telemetry.capture).toHaveBeenCalledWith(
@@ -343,7 +339,7 @@ describe("install_approved_identity_and_optional_feedback integration", () => {
         ),
       );
 
-      render(<Settings />);
+      render(<Settings section="appearance" />);
       await screen.findByRole("heading", { name: "Settings" });
 
       const soundsCheckbox = await screen.findByLabelText("UI sounds", {
@@ -351,8 +347,6 @@ describe("install_approved_identity_and_optional_feedback integration", () => {
       });
       fireEvent.click(soundsCheckbox);
       expect(soundsCheckbox).toBeChecked();
-
-      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
 
       await waitFor(() => {
         expect(

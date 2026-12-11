@@ -59,7 +59,7 @@
 
 ## 10. UI-11 Dark mode and settings
 - [x] 10.1 E2E: axe color-contrast passes in dark on every audited route, Quick notes included
-- [ ] 10.2 Integration (handed to Epic 3): settings tabs (Appearance, Lessons & audio, Reminders, Privacy & social, Plan & account) autosave with `ui_appearance_changed` unchanged
+- [x] 10.2 Integration (done in `ux-information-architecture` 3.2): settings sections autosave with `ui_appearance_changed` unchanged
 - [x] 10.3 Unit: dark token mapping for fields and chips
 - [x] 10.4 Code: dark fixes, Quick notes empty state with icon and Buo, settings layout
 - [x] 10.5 Finish heading and secondary action use mode tokens. Notes styles use token classes. The dark axe scan covers the finish screen and note detail.

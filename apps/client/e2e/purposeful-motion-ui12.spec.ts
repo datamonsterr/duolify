@@ -171,15 +171,15 @@ for (const source of ["system", "learner"] as const) {
       reducedMotion: source === "system" ? "reduce" : "no-preference",
     });
     if (source === "learner") {
-      await page.goto("/settings#look");
+      await page.goto("/settings/appearance");
       await page
         .getByRole("checkbox", { name: "Reduce motion", exact: true })
         .check();
-      await page.getByRole("button", { name: "Save settings" }).click();
       await expect(page.locator("html")).toHaveAttribute(
         "data-motion",
         "reduce",
       );
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     }
     await page.goto(`/lesson/${lessonId}/test`);
     await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce");

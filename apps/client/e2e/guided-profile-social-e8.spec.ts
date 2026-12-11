@@ -72,9 +72,11 @@ for (const [width, height, scheme] of [
     });
 
     test("daily goal and reminder clock as a chat", async ({ page }) => {
-      await page.goto("/settings#goals");
+      await page.goto("/settings/learning");
       // The old fields are gone behind the flag; one chat replaces them.
-      await expect(page.getByLabel("Daily minutes")).toHaveCount(0);
+      await expect(
+        page.getByRole("spinbutton", { name: "Daily minutes" }),
+      ).toHaveCount(0);
       await page
         .getByRole("button", { name: "Daily goal", exact: true })
         .click();

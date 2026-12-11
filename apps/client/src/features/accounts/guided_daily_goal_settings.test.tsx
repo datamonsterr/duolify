@@ -9,6 +9,7 @@ vi.mock("../../lib/analytics", () => ({
   trackPrivacyControl: vi.fn(),
   trackPreference: vi.fn(),
   trackGuidedChatEvent: vi.fn(),
+  trackSettingsSectionViewed: vi.fn(),
 }));
 vi.mock("./learner-context", async (load) => {
   const actual = await load<typeof import("./learner-context")>();
@@ -32,13 +33,12 @@ const settings = {
 };
 beforeEach(() => {
   localStorage.clear();
-  window.location.hash = "#goals";
   vi.clearAllMocks();
   vi.mocked(profileApi.readSettings).mockResolvedValue(settings);
 });
 
 it("daily goal and reminder open as a chat dialog when the flag is on", async () => {
-  render(<Settings />);
+  render(<Settings section="learning" />);
   await screen.findByRole("heading", { name: "Settings" });
   expect(screen.queryByLabelText("Daily XP goal")).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: /^Daily goal$/ }));
@@ -48,7 +48,7 @@ it("daily goal and reminder open as a chat dialog when the flag is on", async ()
 
 it("keeps the old fields behind the flag for rollback", async () => {
   localStorage.setItem("duolify.guided.rest", "off");
-  render(<Settings />);
+  render(<Settings section="learning" />);
   expect(await screen.findByLabelText("Daily XP goal")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Daily goal" })).toBeNull();
 });

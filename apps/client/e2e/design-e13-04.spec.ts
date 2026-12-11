@@ -313,7 +313,7 @@ for (const locale of ["en", "ar"])
     page,
   }) => {
     await seedLocalizedAccount(page, locale);
-    await page.goto("/settings#account");
+    await page.goto("/settings/account");
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     const link = page.getByRole("link", {
       name: locale === "ar" ? "إدارة الجلسات" : "Manage sessions",

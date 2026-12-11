@@ -1,15 +1,15 @@
-import { Cluster, PageHeader } from "../design/layout";
+import { PageHeader } from "../design/layout";
 import { notifyNarrationChanged } from "../courses/lessonLength";
 import { setAutoSend } from "../voice/autosend";
 import { requestReplay } from "../onboarding/handoff";
-import { navigateTo } from "../../lib/navigation";
-import { session } from "./session";
+import { AppLink, navigateTo } from "../../lib/navigation";
+import { appVersion } from "../../lib/client-build";
 import {
   lazy,
   Suspense,
   useEffect,
+  useRef,
   useState,
-  useSyncExternalStore,
   type ChangeEvent,
 } from "react";
 import { guidedEnabled } from "../guided-chat/flags";
@@ -17,6 +17,9 @@ import {
   setAnalyticsConsent,
   trackAppearanceChanged,
   trackPreference,
+  trackSettingChanged,
+  trackSettingSaveFailed,
+  trackSettingsSectionViewed,
 } from "../../lib/analytics";
 import { Button } from "../design/Button";
 import { Icon, type IconName } from "../design/Icon";
@@ -25,9 +28,9 @@ import { shortcutMessage } from "../hotkeys/messages";
 import { useMobileLayout } from "../shell/useAdaptiveLayout";
 import { Feedback } from "../design/chat/Feedback";
 import { YourGuide } from "./YourGuide";
-import { PreferenceControls } from "../design/localization/PreferenceControls";
-import { resolveLocale } from "../design/localization/messages";
+import { resolveLocale, type MessageId } from "../design/localization/messages";
 import { useUiPreferences } from "../design/localization/Preferences";
+import { Segmented } from "../design/localization/Segmented";
 import { PrivacySettings } from "../social/PrivacySettings";
 import { SocialIdentity } from "../social/SocialIdentity";
 import { AccountPrivacy } from "./AccountPrivacy";
@@ -35,11 +38,19 @@ import {
   emptySettings,
   profileApi,
   type LearnerSettings,
-  type SettingsFields,
 } from "./learner-context";
+import {
+  markSectionEntry,
+  sectionIds,
+  sectionOf,
+  settingNames,
+  takeSectionEntry,
+  type SectionId,
+  type SettingName,
+} from "./settings-sections";
 import { sidebarLocale } from "./sidebar-locale";
 import { setFeedbackSettings } from "../design/feedback/feedbackBridge";
-import { analyticsOptOut, setAnalyticsOptOut } from "./session";
+import { analyticsOptOut, session, setAnalyticsOptOut } from "./session";
 import { applyPlaybackSettings } from "../lesson-player/immersive/settings";
 import "./settings.css";
 
@@ -47,26 +58,25 @@ const GuidedDailyGoalRow = lazy(() =>
   import("./GuidedDailyGoal").then((m) => ({ default: m.GuidedDailyGoalRow })),
 );
 
-const settingNames: (keyof SettingsFields)[] = [
-  "analytics_opt_out",
-  "appearance",
-  "motion",
-  "narration",
-  "narration_speed",
-  "captions",
-  "text_size",
-  "ui_sounds",
-  "haptics",
-  "locale",
-  "time_zone",
-  "daily_minutes",
-  "daily_xp",
-  "reminder_enabled",
-  "reminder_time",
-  "fullscreen_on_rotate",
-  "autoplay",
-  "auto_send_after_dictation",
-];
+/** Text and number fields save this long after the last keystroke, or on blur. */
+const typingDelay = 600;
+
+const sectionMeta: Record<SectionId, { label: MessageId; icon: IconName }> = {
+  account: { label: "settings.sec_account", icon: "profile" },
+  learning: { label: "settings.sec_learning", icon: "goal" },
+  appearance: { label: "settings.sec_appearance", icon: "look" },
+  notifications: { label: "settings.sec_notifications", icon: "flag" },
+  privacy: { label: "settings.sec_privacy", icon: "lock" },
+  billing: { label: "settings.sec_billing", icon: "gem" },
+  about: { label: "settings.sec_about", icon: "info" },
+};
+
+const themes = [
+  { value: "system", icon: "theme" },
+  { value: "light", icon: "sun" },
+  { value: "dark", icon: "moon" },
+] as const;
+const languages = ["en", "ar"] as const;
 
 function applyVisualPreferences(settings: LearnerSettings) {
   const root = document.documentElement;
@@ -75,10 +85,66 @@ function applyVisualPreferences(settings: LearnerSettings) {
   root.style.fontSize = `${settings.text_size * 100}%`;
 }
 
-export function Settings() {
-  const { t, preferences, update: updateUi, reset } = useUiPreferences();
-  // Saving the account's language and appearance applies them to the app, not only this form.
-  const applyToApp = (settings: LearnerSettings) => {
+/**
+ * Loads the account settings and saves each change by itself. The draft keeps what the Learner
+ * chose, also when its write fails, so Retry can send it again.
+ */
+function useAutosavedSettings() {
+  const { t, preferences, update: updateUi } = useUiPreferences();
+  // Saves finish later, so they read the newest preferences, not the ones of their render.
+  const ui = useRef({ preferences, updateUi });
+  useEffect(() => {
+    ui.current = { preferences, updateUi };
+  });
+  const [saved, setSaved] = useState<LearnerSettings | null>(null);
+  const [draft, setDraft] = useState<LearnerSettings>(emptySettings);
+  const savedRef = useRef<LearnerSettings>(emptySettings());
+  const draftRef = useRef<LearnerSettings>(emptySettings());
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [done, setDone] = useState<Partial<Record<SectionId, boolean>>>({});
+  const [failed, setFailed] = useState<SettingName[]>([]);
+  const [writing, setWriting] = useState(0);
+  /** Fields whose newest choice the server has not confirmed, with the edit number. */
+  const unconfirmed = useRef(new Map<SettingName, number>());
+  const edits = useRef(0);
+  const timers = useRef(new Map<SettingName, number>());
+  // Writes go in the order the Learner made them.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  useEffect(() => {
+    let active = true;
+    void profileApi
+      .readSettings()
+      .then((value) => {
+        if (!active) return;
+        const optedOut = value.analytics_opt_out || analyticsOptOut();
+        const current = { ...value, analytics_opt_out: optedOut };
+        savedRef.current = value;
+        draftRef.current = current;
+        setSaved(value);
+        setDraft(current);
+        setAnalyticsOptOut(optedOut);
+        setAnalyticsConsent(!optedOut);
+        setFeedbackSettings({
+          ui_sounds: value.ui_sounds,
+          haptics: value.haptics,
+        });
+        applyVisualPreferences(value);
+        applyPlaybackSettings(value);
+      })
+      .catch(() => {
+        if (active) setLoadError(t("settings.read_error"));
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only on retry, not on language change
+  }, [attempt]);
+
+  // Saving the account's language and appearance applies them to the app, not only this screen.
+  function applyToApp(settings: LearnerSettings) {
+    const current = ui.current.preferences;
     const next = {
       locale:
         sidebarLocale.current()?.locale ??
@@ -87,156 +153,617 @@ export function Settings() {
       reduceMotion: settings.motion === "reduce",
     };
     if (
-      next.locale !== preferences.locale ||
-      next.appearance !== preferences.appearance ||
-      next.reduceMotion !== preferences.reduceMotion
+      next.locale !== current.locale ||
+      next.appearance !== current.appearance ||
+      next.reduceMotion !== current.reduceMotion
     )
-      updateUi(next);
-  };
-  const [saved, setSaved] = useState<LearnerSettings | null>(null);
-  const [draft, setDraft] = useState<LearnerSettings>(emptySettings);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [attempt, setAttempt] = useState(0);
-  const guidedGoal = guidedEnabled("rest");
-
-  useEffect(() => {
-    let active = true;
-    void profileApi
-      .readSettings()
-      .then((value) => {
-        if (active) {
-          const optedOut = value.analytics_opt_out || analyticsOptOut();
-          const current = { ...value, analytics_opt_out: optedOut };
-          setSaved(value);
-          setDraft(current);
-          setAnalyticsOptOut(optedOut);
-          setAnalyticsConsent(!optedOut);
-          setFeedbackSettings({
-            ui_sounds: value.ui_sounds,
-            haptics: value.haptics,
-          });
-          applyVisualPreferences(value);
-          applyPlaybackSettings(value);
-        }
-      })
-      .catch(() => {
-        if (active) setError(t("settings.read_error"));
-      });
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only on retry, not on language change
-  }, [attempt]);
-
-  const update = <K extends keyof LearnerSettings>(
-    key: K,
-    value: LearnerSettings[K],
-  ) => {
-    setDraft((current) => ({ ...current, [key]: value }));
-    setNotice("");
-  };
-
-  // Theme applies and saves on tap; the rest of the form waits for Save.
-  function chooseAppearance(appearance: LearnerSettings["appearance"]) {
-    update("appearance", appearance);
-    updateUi({ appearance });
-    if (!saved) return;
-    void profileApi
-      .saveSettings({ appearance })
-      .then((result) => {
-        setSaved(result);
-        if (!draft.analytics_opt_out) trackAppearanceChanged(appearance);
-      })
-      .catch(() => setError(t("settings.save_error")));
+      ui.current.updateUi(next);
   }
 
-  async function commit() {
-    if (pending || !saved) return;
-    const optedOut = draft.analytics_opt_out;
-    if (optedOut) {
-      setAnalyticsOptOut(true);
-      setAnalyticsConsent(false);
-    }
-    setPending(true);
-    setError("");
-    try {
-      const fields = Object.fromEntries(
-        settingNames
-          .filter((key) => saved[key] !== draft[key])
-          .map((key) => [key, draft[key]]),
-      ) as Partial<SettingsFields>;
-      const result = await profileApi.saveSettings(fields);
-      setSaved(result);
-      setDraft(result);
-      if (saved.narration !== result.narration) notifyNarrationChanged();
-      setAnalyticsOptOut(optedOut);
-      if (!optedOut) setAnalyticsConsent(true);
-      setFeedbackSettings({
-        ui_sounds: result.ui_sounds,
-        haptics: result.haptics,
-      });
-      if (!optedOut && saved.appearance !== result.appearance)
+  /** The server's answer is in: apply it, keeping choices that are still on their way. */
+  function applySaved(result: LearnerSettings) {
+    const previous = savedRef.current;
+    savedRef.current = result;
+    setSaved(result);
+    const effective: LearnerSettings = { ...result };
+    for (const field of unconfirmed.current.keys())
+      Object.assign(effective, { [field]: draftRef.current[field] });
+    if (previous.narration !== result.narration) notifyNarrationChanged();
+    setFeedbackSettings({
+      ui_sounds: effective.ui_sounds,
+      haptics: effective.haptics,
+    });
+    if (!draftRef.current.analytics_opt_out) {
+      if (previous.appearance !== result.appearance)
         trackAppearanceChanged(result.appearance);
-      if (!optedOut && saved.ui_sounds !== result.ui_sounds)
-        trackPreference("ui_sounds");
-      if (!optedOut && saved.haptics !== result.haptics)
-        trackPreference("haptics");
-      applyVisualPreferences(result);
-      applyPlaybackSettings(result);
-      applyToApp(result);
-      setNotice(t("settings.saved"));
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : t("settings.save_error"),
-      );
-      if (!optedOut && saved.analytics_opt_out) setAnalyticsConsent(false);
-    } finally {
-      setPending(false);
+      if (previous.ui_sounds !== result.ui_sounds) trackPreference("ui_sounds");
+      if (previous.haptics !== result.haptics) trackPreference("haptics");
     }
+    applyVisualPreferences(effective);
+    applyPlaybackSettings(effective);
+    applyToApp(effective);
   }
 
-  function changeAnalytics(enabled: boolean) {
-    const optedOut = !enabled;
-    update("analytics_opt_out", optedOut);
-    if (optedOut) {
+  function write(field: SettingName): Promise<LearnerSettings | undefined> {
+    const value = draftRef.current[field];
+    if (field === "locale") {
+      // The same path as the sidebar menu, so the account locale sync does not revert it.
+      const locale = resolveLocale(String(value));
+      const chosen = sidebarLocale.choose(locale);
+      if (chosen)
+        return chosen.then((result) => {
+          if (result === null) throw new Error("locale not saved");
+          return result;
+        });
+      return profileApi.saveSettings({ locale });
+    }
+    const result = queue.current
+      .catch(() => {})
+      .then(() => profileApi.saveSettings({ [field]: value }));
+    queue.current = result;
+    return result;
+  }
+
+  function send(field: SettingName) {
+    window.clearTimeout(timers.current.get(field));
+    timers.current.delete(field);
+    const edit = unconfirmed.current.get(field);
+    const value = draftRef.current[field];
+    const section = sectionOf(field);
+    const isNewest = () => unconfirmed.current.get(field) === edit;
+    setWriting((count) => count + 1);
+    const settle = () => setWriting((count) => count - 1);
+    void write(field).then(
+      (result) => {
+        settle();
+        // Undefined: a newer language choice replaced this one.
+        if (!result) return;
+        const newest = isNewest();
+        if (newest) {
+          unconfirmed.current.delete(field);
+          draftRef.current = { ...draftRef.current, [field]: result[field] };
+          setDraft(draftRef.current);
+          if (field === "analytics_opt_out") {
+            setAnalyticsOptOut(value === true);
+            if (value === false) setAnalyticsConsent(true);
+          }
+        }
+        applySaved(result);
+        if (!newest) return;
+        setDone((current) => ({ ...current, [section]: true }));
+        // Turning analytics off sends nothing about itself.
+        if (!draftRef.current.analytics_opt_out)
+          trackSettingChanged(field, section);
+      },
+      () => {
+        settle();
+        if (!isNewest()) return;
+        setFailed((current) => [...current.filter((f) => f !== field), field]);
+        if (field === "analytics_opt_out" && value === false)
+          setAnalyticsConsent(false);
+        else if (!draftRef.current.analytics_opt_out)
+          trackSettingSaveFailed(field, section);
+      },
+    );
+  }
+
+  function change<K extends SettingName>(
+    field: K,
+    value: LearnerSettings[K],
+    { typed = false } = {},
+  ) {
+    draftRef.current = { ...draftRef.current, [field]: value };
+    setDraft(draftRef.current);
+    unconfirmed.current.set(field, ++edits.current);
+    setDone((current) => ({ ...current, [sectionOf(field)]: false }));
+    setFailed((current) => current.filter((f) => f !== field));
+    // Opting out applies before any request leaves.
+    if (field === "analytics_opt_out" && value === true) {
       setAnalyticsOptOut(true);
       setAnalyticsConsent(false);
     }
+    if (field === "auto_send_after_dictation") setAutoSend(value === true);
+    if (field === "appearance")
+      updateUi({ appearance: value as LearnerSettings["appearance"] });
+    if (field === "locale") updateUi({ locale: resolveLocale(String(value)) });
+    window.clearTimeout(timers.current.get(field));
+    if (typed)
+      timers.current.set(
+        field,
+        window.setTimeout(() => latestSend.current(field), typingDelay),
+      );
+    else send(field);
   }
 
-  const mobile = useMobileLayout();
-  const section = useSettingsSection();
-  // Phones open one section from the list; larger screens always show one, "look" first.
-  const current = mobile ? section : (section ?? "look");
-  const shown = (id: SectionId) => current === id;
-  const sectionTitle = (id: SectionId) => t(sectionLabels[id]);
-  const bool =
-    (key: keyof SettingsFields) => (event: ChangeEvent<HTMLInputElement>) =>
-      update(key, event.target.checked);
+  /** Blur: send a typed change now instead of waiting for the delay. */
+  function flush(field: SettingName) {
+    if (timers.current.has(field)) latestSend.current(field);
+  }
 
-  const saveControls = (
-    <Cluster className="settings-save">
-      <Button type="submit" data-action-level="primary" pending={pending}>
-        {t("settings.save")}
-      </Button>
-      <span role="status">{notice}</span>
-    </Cluster>
+  const latestSend = useRef(send);
+  useEffect(() => {
+    latestSend.current = send;
+  });
+  useEffect(() => {
+    const waiting = timers.current;
+    // Leaving Settings sends what is still waiting.
+    return () => {
+      for (const field of [...waiting.keys()]) latestSend.current(field);
+    };
+  }, []);
+
+  /** The guided daily goal chat saved these fields itself. */
+  function adopt(fields: Partial<LearnerSettings>) {
+    const changed = settingNames.filter(
+      (name) => name in fields && fields[name] !== savedRef.current[name],
+    );
+    savedRef.current = { ...savedRef.current, ...fields };
+    draftRef.current = { ...draftRef.current, ...fields };
+    setSaved(savedRef.current);
+    setDraft(draftRef.current);
+    if (!draftRef.current.analytics_opt_out)
+      for (const name of changed) trackSettingChanged(name, sectionOf(name));
+  }
+
+  return {
+    saved,
+    draft,
+    loadError,
+    busy: (saved === null && loadError === "") || writing > 0,
+    reload() {
+      setLoadError("");
+      setAttempt((value) => value + 1);
+    },
+    change,
+    flush,
+    adopt,
+    isDone: (section: SectionId) => done[section] === true,
+    failedIn: (section: SectionId) =>
+      failed.filter((field) => sectionOf(field) === section),
+    retry(section: SectionId) {
+      for (const field of failed.filter((f) => sectionOf(f) === section)) {
+        setFailed((current) => current.filter((f) => f !== field));
+        send(field);
+      }
+    },
+  };
+}
+
+type Autosave = ReturnType<typeof useAutosavedSettings>;
+
+function Toggle({
+  settings,
+  field,
+  label,
+  checked,
+  onToggle,
+  testId,
+}: {
+  settings: Autosave;
+  field: SettingName;
+  label: string;
+  checked: boolean;
+  /** For fields whose stored value is not the checkbox state. */
+  onToggle?: (checked: boolean) => void;
+  testId?: string;
+}) {
+  return (
+    <label data-setting={field}>
+      <input
+        type="checkbox"
+        data-testid={testId}
+        checked={checked}
+        onChange={(event) =>
+          onToggle
+            ? onToggle(event.target.checked)
+            : settings.change(field, event.target.checked)
+        }
+      />
+      {label}
+    </label>
   );
+}
+
+function LearningFields({ settings }: { settings: Autosave }) {
+  const { t, preferences } = useUiPreferences();
+  const { draft, change, flush } = settings;
+  const guidedGoal = guidedEnabled("rest");
+  const number =
+    (field: "daily_xp" | "daily_minutes") =>
+    (event: ChangeEvent<HTMLInputElement>) =>
+      change(
+        field,
+        event.target.value === "" ? null : Number(event.target.value),
+        { typed: true },
+      );
+  return (
+    <>
+      <div className="settings-segmented" data-setting="locale">
+        <Segmented
+          label={t("settings.language")}
+          options={languages.map((value) => ({
+            value,
+            label: t(`lang.${value}`),
+            lang: value,
+          }))}
+          value={preferences.locale === "ar" ? "ar" : "en"}
+          onChange={(value) => change("locale", value)}
+        />
+      </div>
+      <label data-setting="time_zone">
+        {t("settings.time_zone")}
+        <input
+          aria-label={t("settings.time_zone")}
+          value={draft.time_zone}
+          onChange={(event) =>
+            change("time_zone", event.target.value, { typed: true })
+          }
+          onBlur={() => flush("time_zone")}
+        />
+      </label>
+      {guidedGoal ? (
+        <Suspense fallback={null}>
+          <GuidedDailyGoalRow
+            settings={draft}
+            onMinutes={(minutes) => change("daily_minutes", minutes)}
+            onSaved={settings.adopt}
+          />
+        </Suspense>
+      ) : (
+        <>
+          <label data-setting="daily_xp">
+            {t("settings.daily_xp")}
+            <input
+              aria-label={t("settings.daily_xp")}
+              type="number"
+              min="1"
+              max="10000"
+              value={draft.daily_xp ?? ""}
+              onChange={number("daily_xp")}
+              onBlur={() => flush("daily_xp")}
+            />
+          </label>
+          <label data-setting="daily_minutes">
+            {t("settings.daily_minutes")}
+            <input
+              aria-label={t("settings.daily_minutes")}
+              type="number"
+              min="1"
+              max="1440"
+              value={draft.daily_minutes ?? ""}
+              onChange={number("daily_minutes")}
+              onBlur={() => flush("daily_minutes")}
+            />
+          </label>
+        </>
+      )}
+      <Toggle
+        settings={settings}
+        field="narration"
+        label={t("settings.narration")}
+        checked={draft.narration}
+      />
+      <label data-setting="narration_speed">
+        {t("settings.speed")}
+        <select
+          value={draft.narration_speed}
+          onChange={(event) =>
+            change("narration_speed", Number(event.target.value))
+          }
+        >
+          {[0.75, 1, 1.25, 1.5, 1.75].map((speed) => (
+            <option key={speed} value={speed}>
+              {speed}×
+            </option>
+          ))}
+        </select>
+      </label>
+      <Toggle
+        settings={settings}
+        field="captions"
+        label={t("settings.captions")}
+        checked={draft.captions}
+      />
+      <Toggle
+        settings={settings}
+        field="autoplay"
+        label={t("settings.autoplay")}
+        checked={draft.autoplay}
+      />
+      <Toggle
+        settings={settings}
+        field="auto_send_after_dictation"
+        label={t("voice.auto_send")}
+        checked={draft.auto_send_after_dictation}
+        testId="setting-auto-send"
+      />
+      <Toggle
+        settings={settings}
+        field="fullscreen_on_rotate"
+        label={t("settings.rotate_full")}
+        checked={draft.fullscreen_on_rotate}
+      />
+    </>
+  );
+}
+
+function AppearanceFields({ settings }: { settings: Autosave }) {
+  const { t } = useUiPreferences();
+  const { draft, change } = settings;
+  return (
+    <>
+      <div className="settings-segmented" data-setting="appearance">
+        <Segmented
+          label={t("settings.appearance")}
+          options={themes.map(({ value, icon }) => ({
+            value,
+            icon,
+            label: t(`settings.${value}`),
+          }))}
+          value={draft.appearance}
+          onChange={(value) => change("appearance", value)}
+        />
+      </div>
+      <label className="preference-motion" data-setting="motion">
+        <input
+          type="checkbox"
+          aria-labelledby="settings-motion"
+          aria-describedby="settings-motion-hint"
+          checked={draft.motion === "reduce"}
+          onChange={(event) =>
+            change("motion", event.target.checked ? "reduce" : "system")
+          }
+        />
+        <span className="preference-motion-label">
+          <span id="settings-motion">{t("settings.motion")}</span>
+          <span className="preference-motion-hint" id="settings-motion-hint">
+            {t("settings.motion_hint")}
+          </span>
+        </span>
+      </label>
+      <label data-setting="text_size">
+        {t("settings.text_size")}
+        <select
+          value={draft.text_size}
+          onChange={(event) => change("text_size", Number(event.target.value))}
+        >
+          {[0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5].map((size) => (
+            <option key={size} value={size}>
+              {Math.round(size * 100)}%
+            </option>
+          ))}
+        </select>
+      </label>
+      <Toggle
+        settings={settings}
+        field="ui_sounds"
+        label={t("settings.ui_sounds")}
+        checked={draft.ui_sounds}
+      />
+      <label data-setting="haptics">
+        {t("settings.haptics")}
+        <select
+          aria-label={t("settings.haptics")}
+          value={draft.haptics}
+          onChange={(event) =>
+            change("haptics", event.target.value as LearnerSettings["haptics"])
+          }
+        >
+          <option value="system">{t("settings.system")}</option>
+          <option value="on">{t("settings.on")}</option>
+          <option value="off">{t("settings.off")}</option>
+        </select>
+      </label>
+      <Button
+        data-control="reset"
+        variant="quiet"
+        onClick={() => {
+          trackPreference("reset");
+          change("appearance", "system");
+          change("motion", "system");
+        }}
+      >
+        {t("settings.reset")}
+      </Button>
+    </>
+  );
+}
+
+function NotificationFields({ settings }: { settings: Autosave }) {
+  const { t } = useUiPreferences();
+  const { draft, change, flush } = settings;
+  return (
+    <>
+      <Toggle
+        settings={settings}
+        field="reminder_enabled"
+        label={t("settings.reminders")}
+        checked={draft.reminder_enabled ?? false}
+      />
+      <label data-setting="reminder_time">
+        {t("settings.reminder_time")}
+        <input
+          aria-label={t("settings.reminder_time")}
+          type="time"
+          value={draft.reminder_time}
+          onChange={(event) =>
+            change("reminder_time", event.target.value, { typed: true })
+          }
+          onBlur={() => flush("reminder_time")}
+        />
+      </label>
+    </>
+  );
+}
+
+/** The saved status and the recoverable error of one section. */
+function SectionStatus({
+  settings,
+  section,
+}: {
+  settings: Autosave;
+  section: SectionId;
+}) {
+  const { t } = useUiPreferences();
+  return (
+    <>
+      <p role="status" className="settings-status">
+        {settings.isDone(section) ? t("settings.saved") : ""}
+      </p>
+      {settings.failedIn(section).length > 0 && (
+        <div className="settings-error">
+          <Feedback tone="danger" title={t("settings.save_error")} blocking />
+          <Button variant="secondary" onClick={() => settings.retry(section)}>
+            {t("settings.retry_load")}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function PageLink({ href, label }: { href: string; label: string }) {
+  return (
+    <AppLink className="settings-row" href={href}>
+      <span>{label}</span>
+      <Icon name="chevron" className="settings-chevron" />
+    </AppLink>
+  );
+}
+
+function SectionBody({ id, settings }: { id: SectionId; settings: Autosave }) {
+  const { t, preferences } = useUiPreferences();
+  const fields = (children: React.ReactNode) =>
+    settings.saved && (
+      <fieldset data-section={id}>
+        <legend>{t(sectionMeta[id].label)}</legend>
+        {children}
+      </fieldset>
+    );
+  switch (id) {
+    case "account":
+      return (
+        <>
+          <SocialIdentity compact />
+          <PageLink href="/settings/sessions" label={t("settings.sessions")} />
+        </>
+      );
+    case "learning":
+      return (
+        <>
+          {fields(<LearningFields settings={settings} />)}
+          <PageLink
+            href="/settings/characters"
+            label={t("settings.characters")}
+          />
+          <details>
+            <summary>{t("mascot.guide")}</summary>
+            <YourGuide />
+          </details>
+        </>
+      );
+    case "appearance":
+      return fields(<AppearanceFields settings={settings} />);
+    case "notifications":
+      return fields(<NotificationFields settings={settings} />);
+    case "privacy":
+      return (
+        <>
+          {fields(
+            <Toggle
+              settings={settings}
+              field="analytics_opt_out"
+              label={t("settings.analytics")}
+              checked={!settings.draft.analytics_opt_out}
+              onToggle={(on) => settings.change("analytics_opt_out", !on)}
+            />,
+          )}
+          <PrivacySettings />
+          <AccountPrivacy />
+        </>
+      );
+    case "billing":
+      return (
+        <>
+          <PageLink href="/credits" label={t("settings.wallet")} />
+          <PageLink href="/credits/billing" label={t("settings.billing")} />
+        </>
+      );
+    case "about":
+      return (
+        <>
+          <p>{t("settings.version", { version: appVersion })}</p>
+          <Button
+            data-control="shortcuts"
+            variant="quiet"
+            onClick={openShortcutHelp}
+          >
+            {shortcutMessage(preferences.locale, "show_help")}
+          </Button>
+          <Button
+            variant="quiet"
+            onClick={() => {
+              requestReplay(session.current()?.id ?? "");
+              navigateTo("/");
+            }}
+          >
+            {t("onboarding.replay")}
+          </Button>
+          <a className="shell-link" href="/open-source-notices.html">
+            {t("settings.notices")}
+          </a>
+        </>
+      );
+  }
+}
+
+/** `section` comes from `/settings/$section`; without it phones show the list of sections. */
+export function Settings({ section }: { section?: SectionId }) {
+  const { t } = useUiPreferences();
+  const settings = useAutosavedSettings();
+  const mobile = useMobileLayout();
+  const current = mobile ? section : (section ?? "account");
+  // Back goes through history only when the list is what the Learner came from.
+  const fromList = useRef(false);
+  const viewed = useRef<SectionId | undefined>(undefined);
+  // Wait for the account's consent before reporting a view.
+  const known = settings.saved !== null || settings.loadError !== "";
+  useEffect(() => {
+    if (!known || viewed.current === current) return;
+    viewed.current = current;
+    const entry = takeSectionEntry();
+    if (current)
+      // Desktop `/settings` opens the first tab.
+      trackSettingsSectionViewed(
+        current,
+        entry ?? (section ? "deep_link" : "tab"),
+      );
+  }, [current, section, known]);
+
+  const link = (id: SectionId, entry: "list" | "tab") => ({
+    href: `/settings/${id}`,
+    onClick: () => {
+      markSectionEntry(entry);
+      fromList.current = entry === "list";
+    },
+  });
 
   return (
-    <section className="settings-page" aria-busy={pending}>
+    <section className="settings-page" aria-busy={settings.busy}>
       <PageHeader
         title={t("settings.title")}
-        description={mobile && section ? sectionTitle(section) : undefined}
+        description={
+          mobile && section ? t(sectionMeta[section].label) : undefined
+        }
         leading={
           mobile && section ? (
             <button
               type="button"
               className="settings-back"
               aria-label={t("settings.back")}
-              onClick={() => history.back()}
+              onClick={() =>
+                fromList.current ? history.back() : navigateTo("/settings")
+              }
             >
               <Icon name="back" />
             </button>
@@ -245,368 +772,49 @@ export function Settings() {
       />
       {!mobile && (
         <nav className="settings-tabs" aria-label={t("settings.title")}>
-          {sections.map(({ id }) => (
-            <a
+          {sectionIds.map((id) => (
+            <AppLink
               key={id}
-              href={`#${id}`}
+              {...link(id, "tab")}
               aria-current={current === id ? "page" : undefined}
             >
-              {sectionTitle(id)}
-            </a>
+              {t(sectionMeta[id].label)}
+            </AppLink>
           ))}
         </nav>
-      )}
-      {!saved && !error && <p role="status">{t("settings.loading")}</p>}
-      {error && (
-        <>
-          <Feedback tone="danger" title={error} blocking />
-          {!saved && (
-            <Button
-              onClick={() => {
-                setError("");
-                setAttempt((value) => value + 1);
-              }}
-            >
-              {t("settings.retry_load")}
-            </Button>
-          )}
-        </>
       )}
       {mobile && !section && (
         <nav className="settings-hub" aria-label={t("settings.title")}>
           <ul>
-            {sections.map(({ id, icon }) => (
+            {sectionIds.map((id) => (
               <li key={id}>
-                <a href={`#${id}`} className="settings-row">
-                  <Icon name={icon} accent="secondary" />
-                  <span>{sectionTitle(id)}</span>
+                <AppLink {...link(id, "list")} className="settings-row">
+                  <Icon name={sectionMeta[id].icon} accent="secondary" />
+                  <span>{t(sectionMeta[id].label)}</span>
                   <Icon name="chevron" className="settings-chevron" />
-                </a>
+                </AppLink>
               </li>
             ))}
           </ul>
-          <Button
-            variant="quiet"
-            onClick={() => {
-              requestReplay(session.current()?.id ?? "");
-              navigateTo("/");
-            }}
-          >
-            {t("onboarding.replay")}
-          </Button>
         </nav>
       )}
-      {saved && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void commit();
-          }}
-        >
-          <fieldset hidden={!shown("look")} data-section="look">
-            <legend>{sectionTitle("look")}</legend>
-            <PreferenceControls
-              hideReset
-              segmentedAppearance
-              value={{
-                locale: resolveLocale(draft.locale),
-                appearance: draft.appearance,
-                reduceMotion: draft.motion === "reduce",
-              }}
-              onChange={(patch) => {
-                if (patch.locale) update("locale", patch.locale);
-                if (patch.appearance) chooseAppearance(patch.appearance);
-                if (patch.reduceMotion !== undefined)
-                  update("motion", patch.reduceMotion ? "reduce" : "system");
-              }}
-            />
-            <label>
-              {t("settings.text_size")}
-              <select
-                value={draft.text_size}
-                onChange={(event) =>
-                  update("text_size", Number(event.target.value))
-                }
-              >
-                {[0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5].map((size) => (
-                  <option key={size} value={size}>
-                    {Math.round(size * 100)}%
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button
-              data-control="shortcuts"
-              variant="quiet"
-              onClick={openShortcutHelp}
-            >
-              {shortcutMessage(resolveLocale(draft.locale), "show_help")}
-            </Button>
-            <details>
-              <summary>{t("mascot.guide")}</summary>
-              <YourGuide />
-            </details>
-            <Button
-              data-control="reset"
-              variant="quiet"
-              onClick={() => {
-                reset();
-                update("locale", "en");
-                update("appearance", "system");
-                update("motion", "system");
-              }}
-            >
-              {t("settings.reset")}
-            </Button>
-            {shown("look") && saveControls}
-          </fieldset>
-          <fieldset hidden={!shown("audio")} data-section="audio">
-            <legend>{sectionTitle("audio")}</legend>
-            <label>
-              <input
-                type="checkbox"
-                checked={draft.narration}
-                onChange={bool("narration")}
-              />
-              {t("settings.narration")}
-            </label>
-            <label>
-              {t("settings.speed")}
-              <select
-                value={draft.narration_speed}
-                onChange={(event) =>
-                  update("narration_speed", Number(event.target.value))
-                }
-              >
-                {[0.75, 1, 1.25, 1.5, 1.75].map((speed) => (
-                  <option key={speed} value={speed}>
-                    {speed}×
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={draft.captions}
-                onChange={bool("captions")}
-              />
-              {t("settings.captions")}
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={draft.autoplay}
-                onChange={bool("autoplay")}
-              />
-              {t("settings.autoplay")}
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                data-testid="setting-auto-send"
-                checked={draft.auto_send_after_dictation}
-                onChange={(event) => {
-                  update("auto_send_after_dictation", event.target.checked);
-                  setAutoSend(event.target.checked);
-                }}
-              />
-              {t("voice.auto_send")}
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={draft.fullscreen_on_rotate}
-                onChange={bool("fullscreen_on_rotate")}
-              />
-              {t("settings.rotate_full")}
-            </label>
-            <label htmlFor="settings-ui-sounds">
-              <input
-                id="settings-ui-sounds"
-                aria-label={t("settings.ui_sounds")}
-                type="checkbox"
-                checked={draft.ui_sounds}
-                onChange={bool("ui_sounds")}
-              />
-              {t("settings.ui_sounds")}
-            </label>
-            <label htmlFor="settings-haptics">
-              {t("settings.haptics")}
-              <select
-                id="settings-haptics"
-                aria-label={t("settings.haptics")}
-                value={draft.haptics}
-                onChange={(event) =>
-                  update(
-                    "haptics",
-                    event.target.value as LearnerSettings["haptics"],
-                  )
-                }
-              >
-                <option value="system">{t("settings.system")}</option>
-                <option value="on">{t("settings.on")}</option>
-                <option value="off">{t("settings.off")}</option>
-              </select>
-            </label>
-            {shown("audio") && saveControls}
-          </fieldset>
-          <fieldset hidden={!shown("goals")} data-section="goals">
-            <legend>{sectionTitle("goals")}</legend>
-            <label>
-              {t("settings.locale")}
-              <input
-                aria-label={t("settings.locale")}
-                value={draft.locale}
-                onChange={(event) => update("locale", event.target.value)}
-              />
-            </label>
-            <label>
-              {t("settings.time_zone")}
-              <input
-                aria-label={t("settings.time_zone")}
-                value={draft.time_zone}
-                onChange={(event) => update("time_zone", event.target.value)}
-              />
-            </label>
-            {guidedGoal ? (
-              <Suspense fallback={null}>
-                <GuidedDailyGoalRow
-                  settings={draft}
-                  onSaved={(fields) => {
-                    setSaved((s) => (s ? { ...s, ...fields } : s));
-                    setDraft((d) => ({ ...d, ...fields }));
-                  }}
-                />
-              </Suspense>
-            ) : (
-              <>
-                <label>
-                  {t("settings.daily_xp")}
-                  <input
-                    aria-label={t("settings.daily_xp")}
-                    type="number"
-                    min="1"
-                    max="10000"
-                    value={draft.daily_xp ?? ""}
-                    onChange={(event) =>
-                      update(
-                        "daily_xp",
-                        event.target.value === ""
-                          ? null
-                          : Number(event.target.value),
-                      )
-                    }
-                  />
-                </label>
-                <label>
-                  {t("settings.daily_minutes")}
-                  <input
-                    aria-label={t("settings.daily_minutes")}
-                    type="number"
-                    min="1"
-                    max="1440"
-                    value={draft.daily_minutes ?? ""}
-                    onChange={(event) =>
-                      update(
-                        "daily_minutes",
-                        event.target.value === ""
-                          ? null
-                          : Number(event.target.value),
-                      )
-                    }
-                  />
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={draft.reminder_enabled ?? false}
-                    onChange={bool("reminder_enabled")}
-                  />
-                  {t("settings.reminders")}
-                </label>
-                <label>
-                  {t("settings.reminder_time")}
-                  <input
-                    aria-label={t("settings.reminder_time")}
-                    type="time"
-                    value={draft.reminder_time}
-                    onChange={(event) =>
-                      update("reminder_time", event.target.value)
-                    }
-                  />
-                </label>
-              </>
-            )}
-            {shown("goals") && saveControls}
-          </fieldset>
-          <fieldset hidden={!shown("privacy")} data-section="privacy">
-            <legend>{t("settings.sec_privacy")}</legend>
-            <label>
-              <input
-                type="checkbox"
-                checked={!draft.analytics_opt_out}
-                onChange={(event) => changeAnalytics(event.target.checked)}
-              />
-              {t("settings.analytics")}
-            </label>
-            {shown("privacy") && saveControls}
-          </fieldset>
-        </form>
+      {current && (
+        <div className="settings-section" key={current}>
+          {!settings.saved && !settings.loadError && (
+            <p role="status">{t("settings.loading")}</p>
+          )}
+          {settings.loadError && (
+            <>
+              <Feedback tone="danger" title={settings.loadError} blocking />
+              <Button onClick={settings.reload}>
+                {t("settings.retry_load")}
+              </Button>
+            </>
+          )}
+          <SectionBody id={current} settings={settings} />
+          <SectionStatus settings={settings} section={current} />
+        </div>
       )}
-      <div hidden={!shown("privacy")} data-section="privacy">
-        <PrivacySettings />
-        <AccountPrivacy />
-      </div>
-      <div hidden={!shown("account")} data-section="account">
-        <SocialIdentity compact />
-        <a className="shell-link" href="/settings/sessions">
-          {t("settings.sessions")}
-        </a>
-        <a className="shell-link" href="/settings/characters">
-          {t("settings.characters")}
-        </a>
-        {!mobile && (
-          <Button
-            variant="quiet"
-            onClick={() => {
-              requestReplay(session.current()?.id ?? "");
-              navigateTo("/");
-            }}
-          >
-            {t("onboarding.replay")}
-          </Button>
-        )}
-      </div>
     </section>
   );
-}
-
-type SectionId = "look" | "audio" | "goals" | "privacy" | "account";
-const sectionLabels = {
-  look: "settings.sec_look",
-  audio: "settings.sec_audio",
-  goals: "settings.sec_goals",
-  privacy: "settings.sec_privacy",
-  account: "settings.sec_account",
-} as const;
-const sections: { id: SectionId; icon: IconName }[] = [
-  { id: "look", icon: "look" },
-  { id: "audio", icon: "audio" },
-  { id: "goals", icon: "goal" },
-  { id: "privacy", icon: "lock" },
-  { id: "account", icon: "profile" },
-];
-const ids = sections.map((s) => s.id) as string[];
-const readSection = () => {
-  const id = window.location.hash.slice(1);
-  return ids.includes(id) ? (id as SectionId) : null;
-};
-function subscribeHash(callback: () => void) {
-  window.addEventListener("hashchange", callback);
-  return () => window.removeEventListener("hashchange", callback);
-}
-// The open section lives in the URL hash so the system back gesture closes it.
-function useSettingsSection() {
-  return useSyncExternalStore(subscribeHash, readSection, () => null);
 }

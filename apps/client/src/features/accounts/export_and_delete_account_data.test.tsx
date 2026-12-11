@@ -9,6 +9,7 @@ const analytics = vi.hoisted(() => ({
   setAnalyticsConsent: vi.fn(),
   trackAppearanceChanged: vi.fn(),
   trackPrivacyControl: vi.fn(),
+  trackSettingsSectionViewed: vi.fn(),
 }));
 vi.mock("../../lib/analytics", () => analytics);
 vi.mock("./learner-context", async (load) => {
@@ -32,7 +33,6 @@ const profile = {
 beforeEach(() => {
   // The old dialogs stay one release behind the flag; these tests cover them.
   localStorage.setItem("duolify.guided.rest", "off");
-  window.location.hash = "#privacy";
   vi.clearAllMocks();
   vi.mocked(profileApi.readSettings).mockResolvedValue(profile);
   vi.mocked(profileApi.saveSettings).mockResolvedValue(profile);
@@ -46,7 +46,7 @@ beforeEach(() => {
 });
 
 it("downloads encrypted export data through the privacy control", async () => {
-  render(<Settings />);
+  render(<Settings section="privacy" />);
   await screen.findByRole("heading", { name: "Settings" });
   fireEvent.click(screen.getByRole("button", { name: "Export data" }));
   expect(await screen.findByLabelText("Export passphrase")).toBeVisible();
@@ -61,7 +61,7 @@ it("downloads encrypted export data through the privacy control", async () => {
 });
 
 it("requires explicit deletion confirmation and calls the deletion request", async () => {
-  render(<Settings />);
+  render(<Settings section="privacy" />);
   await screen.findByRole("heading", { name: "Settings" });
   fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
   expect(
@@ -82,7 +82,7 @@ it("requires explicit deletion confirmation and calls the deletion request", asy
 });
 
 it("cancels export and deletion dialogs without calling mutations", async () => {
-  render(<Settings />);
+  render(<Settings section="privacy" />);
   await screen.findByRole("heading", { name: "Settings" });
 
   fireEvent.click(screen.getByRole("button", { name: "Export data" }));
@@ -128,7 +128,7 @@ it.each(["export", "delete"])(
     vi.mocked(profileApi.deleteAccount).mockRejectedValue(
       new AuthError("Verify your identity.", 403, { code: "reauth_required" }),
     );
-    render(<Settings />);
+    render(<Settings section="privacy" />);
     await screen.findByRole("heading", { name: "Settings" });
     fireEvent.click(
       screen.getByRole("button", {

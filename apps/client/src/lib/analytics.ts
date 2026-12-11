@@ -9,6 +9,14 @@ import {
   type NavigationSurface,
   type ScreenId,
 } from "../features/shell/navigation";
+import {
+  isSectionId,
+  sectionEntries,
+  settingNames,
+  type SectionEntry,
+  type SectionId,
+  type SettingName,
+} from "../features/accounts/settings-sections";
 const key = import.meta.env.VITE_POSTHOG_KEY;
 type Identity = {
   learnerId: string;
@@ -674,6 +682,47 @@ function trackSettings(
   } catch {
     /* Preference changes never depend on telemetry. */
   }
+}
+// openspec ux-information-architecture, "Navigation and settings events": names only,
+// never a setting's value.
+function trackSettingsScreen(
+  event: "settings_section_viewed" | "setting_changed" | "setting_save_failed",
+  properties:
+    | { section: SectionId; entry: SectionEntry }
+    | { setting_id: SettingName; section: SectionId },
+) {
+  if (!identity || identity.optedOut || !uuid.test(identity.learnerId)) return;
+  if (!isSectionId(properties.section)) return;
+  try {
+    if (posthog.has_opted_out_capturing()) return;
+    posthog.capture(event, {
+      ...properties,
+      distinct_id: identity.learnerId,
+      platform: identity.platform,
+      app_version: identity.appVersion ?? appVersion,
+      source: "client",
+    });
+  } catch {
+    /* Settings never depend on telemetry. */
+  }
+}
+export function trackSettingsSectionViewed(
+  section: SectionId,
+  entry: SectionEntry,
+) {
+  if (!sectionEntries.includes(entry)) return;
+  trackSettingsScreen("settings_section_viewed", { section, entry });
+}
+export function trackSettingChanged(setting: SettingName, section: SectionId) {
+  if (!settingNames.includes(setting)) return;
+  trackSettingsScreen("setting_changed", { setting_id: setting, section });
+}
+export function trackSettingSaveFailed(
+  setting: SettingName,
+  section: SectionId,
+) {
+  if (!settingNames.includes(setting)) return;
+  trackSettingsScreen("setting_save_failed", { setting_id: setting, section });
 }
 export function trackAppearance(mode: "system" | "light" | "dark") {
   if (!["system", "light", "dark"].includes(mode)) return;

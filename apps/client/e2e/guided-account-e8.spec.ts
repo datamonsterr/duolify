@@ -13,7 +13,7 @@ for (const [width, height] of [
     page,
   }, info) => {
     await page.setViewportSize({ width, height });
-    await page.goto("/settings#privacy");
+    await page.goto("/settings/privacy");
     await page.getByRole("button", { name: "Export data" }).click();
     const dialog = page.getByRole("dialog", { name: "Export data" });
     const pass = dialog.getByLabel("Export passphrase");
@@ -54,7 +54,7 @@ test("failed deletion waits for an explicit retry", async ({ page }) => {
     requests++;
     await route.fulfill({ status: 500, json: { error: "unavailable" } });
   });
-  await page.goto("/settings#privacy");
+  await page.goto("/settings/privacy");
   await page.getByRole("button", { name: "Delete account" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete account" });
   await dialog.getByRole("button", { name: "Delete forever" }).click();
@@ -70,7 +70,7 @@ test("failed deletion waits for an explicit retry", async ({ page }) => {
 test("export dialog contains Tab, closes on Escape and returns focus", async ({
   page,
 }) => {
-  await page.goto("/settings#privacy");
+  await page.goto("/settings/privacy");
   const opener = page.getByRole("button", { name: "Export data" });
   await opener.click();
   const dialog = page.getByRole("dialog", { name: "Export data" });
