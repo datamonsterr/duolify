@@ -33,6 +33,21 @@ for (const width of [1280, 390]) {
     await page.goto(`/lesson/${lesson_id}`);
     await expect(page.getByText("Slide 1 of 3")).toBeVisible();
     await expect(page.getByText("Available offline")).toBeVisible();
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    // The lesson UI can be ready before the service worker finishes caching the
+    // route chunks needed to reopen it after a full offline reload.
+    await page.waitForFunction(async () => {
+      const urls: string[] = [];
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name);
+        urls.push(...(await cache.keys()).map((request) => request.url));
+      }
+      return ["LessonPlayer", "LessonTest", "Courses"].every((chunk) =>
+        urls.some((url) => new RegExp(`/${chunk}-[^/]+\\.js$`).test(url)),
+      );
+    });
 
     // 2. Go offline
     await context.setOffline(true);
