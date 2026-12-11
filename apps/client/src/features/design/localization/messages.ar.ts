@@ -19,6 +19,12 @@ export const ar: Record<MessageId, Message> = {
   "share.check_first": "فحص أمان سريع أولًا.",
   "turnstile.retry": "إعادة فحص الأمان",
   "pricing.version": "إصدار التسعير",
+  "billing.title": "إدارة الفوترة مع Stripe",
+  "billing.test_only":
+    "هذه فوترة تجريبية فقط. لن يتم إنشاء اشتراك أو دفع أو إلغاء أو تغيير للخطة فعليًا.",
+  "billing.live_status":
+    "ستتوفر إدارة فوترة Stripe المباشرة بعد إعداد الدفع والموافقة عليه. ستظل الأرصدة الصادرة متاحة بعد الإلغاء. تسري تغييرات الخطة عند التجديد.",
+  "billing.return_wallet": "العودة إلى محفظتك",
   "pricing.effective": "تاريخ السريان",
   "pricing.original_terms": "الشروط الأصلية ·",
   "pricing.quote_ceiling": {
@@ -783,6 +789,12 @@ export const ar: Record<MessageId, Message> = {
   "notes.show_original": "عرض الأصل",
   "notes.hide_original": "إخفاء الأصل",
   "notes.formatted_note": "ملاحظة منسّقة",
+  "notes.delete": "حذف",
+  "notes.delete_confirm_title": "هل تريد حذف هذه الملاحظة السريعة؟",
+  "notes.delete_confirm_body":
+    "سيتم حذف هذه الملاحظة. لا يمكن التراجع عن هذا الإجراء.",
+  "notes.delete_confirm": "حذف الملاحظة",
+  "notes.cancel": "إلغاء",
   "imm.offline": "غير متصل. تم الاحتفاظ بسؤالك.",
   "imm.credits": "الأرصدة غير كافية.",
   "imm.failed": "لا إجابة. لم يتم الخصم. أعد المحاولة.",

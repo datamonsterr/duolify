@@ -62,6 +62,12 @@ export const en = {
   "share.check_first": "A quick security check first.",
   "turnstile.retry": "Try security check again",
   "pricing.version": "Pricing version",
+  "billing.title": "Manage billing with Stripe",
+  "billing.test_only":
+    "Test billing only. No real subscription, payment, cancellation or plan change is made.",
+  "billing.live_status":
+    "Live Stripe billing management becomes available after payment setup and approval. Issued credits remain available after cancellation. Plan changes apply at renewal.",
+  "billing.return_wallet": "Return to your wallet",
   "pricing.effective": "Effective",
   "pricing.original_terms": "Original terms ·",
   "pricing.quote_ceiling": {
@@ -791,6 +797,12 @@ export const en = {
   "notes.show_original": "Show original",
   "notes.hide_original": "Hide original",
   "notes.formatted_note": "Formatted note",
+  "notes.delete": "Delete",
+  "notes.delete_confirm_title": "Delete this Quick note?",
+  "notes.delete_confirm_body":
+    "This note will be deleted. This action cannot be undone.",
+  "notes.delete_confirm": "Delete note",
+  "notes.cancel": "Cancel",
   "imm.offline": "Offline. Your question is kept.",
   "imm.credits": "Not enough Credits.",
   "imm.failed": "No answer. Nothing charged. Retry.",

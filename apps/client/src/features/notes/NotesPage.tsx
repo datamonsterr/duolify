@@ -13,6 +13,9 @@ import {
   trackQuickNoteReviewed,
 } from "../../lib/analytics";
 import { AppLink } from "../../lib/navigation";
+import { ModalDialog } from "../design/sheet/ModalDialog";
+import { ActionFooter } from "../design/sheet/ActionFooter";
+import { useUiPreferences } from "../design/localization/Preferences";
 import { FormattedNote } from "./FormattedNote";
 import { NoteAnchorLine, type NoteAnchorView } from "./NoteAnchorLine";
 import "./notes.css";
@@ -101,6 +104,7 @@ function downloadMarkdownFile(filename: string, content: string) {
 }
 
 export function NotesPage() {
+  const { t } = useUiPreferences();
   const isMobile = useMobileLayout();
   const [notes, setNotes] = useState<QuickNoteItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -109,6 +113,9 @@ export function NotesPage() {
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [deleteConfirmNoteId, setDeleteConfirmNoteId] = useState<string | null>(
+    null,
+  );
   const [retryingId, setRetryingId] = useState<string | null>(null);
 
   // Edit and revision concurrency states
@@ -914,12 +921,45 @@ export function NotesPage() {
                     key="delete"
                     type="button"
                     className="notes-delete"
-                    onClick={() => void handleDeleteNote(selectedNote.id)}
+                    onClick={() => setDeleteConfirmNoteId(selectedNote.id)}
                   >
-                    Delete
+                    {t("notes.delete")}
                   </button>,
                 ]}
               />
+              {deleteConfirmNoteId === selectedNote.id && (
+                <ModalDialog
+                  onClose={() => setDeleteConfirmNoteId(null)}
+                  aria-labelledby="note-delete-title"
+                  aria-describedby="note-delete-description"
+                >
+                  <h3 id="note-delete-title">
+                    {t("notes.delete_confirm_title")}
+                  </h3>
+                  <p id="note-delete-description">
+                    {t("notes.delete_confirm_body")}
+                  </p>
+                  <ActionFooter>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setDeleteConfirmNoteId(null)}
+                    >
+                      {t("notes.cancel")}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      onClick={async () => {
+                        await handleDeleteNote(selectedNote.id);
+                        setDeleteConfirmNoteId(null);
+                      }}
+                    >
+                      {t("notes.delete_confirm")}
+                    </button>
+                  </ActionFooter>
+                </ModalDialog>
+              )}
             </>
           ) : (
             notes.length > 0 && (

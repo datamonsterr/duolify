@@ -56,6 +56,7 @@ import {
 import { AppLink } from "./lib/navigation";
 import { ReviewEntry } from "./features/review/ReviewEntry";
 import { VisitorPreferences } from "./features/landing/VisitorPreferences";
+import { PageHeader } from "./features/design/layout";
 // Route chunks load on navigation (or link hover).
 const LearnPath = lazyRouteComponent(() => import("./LearnPath"), "LearnPath");
 const SignIn = lazyRouteComponent(
@@ -470,24 +471,21 @@ const credits = createRoute({
   path: "/credits",
   component: PricingView,
 });
+function BillingPage() {
+  const { t } = useUiPreferences();
+  return (
+    <section className="pricing">
+      <PageHeader title={t("billing.title")} />
+      <p>{t("billing.test_only")}</p>
+      <p>{t("billing.live_status")}</p>
+      <AppLink href="/credits">{t("billing.return_wallet")}</AppLink>
+    </section>
+  );
+}
 const billing = createRoute({
   getParentRoute: () => root,
   path: "/credits/billing",
-  component: () => (
-    <section className="pricing">
-      <h1>Manage billing with Stripe</h1>
-      <p>
-        Test billing only. No real subscription, payment, cancellation or plan
-        change is made.
-      </p>
-      <p>
-        Live Stripe billing management becomes available after payment setup and
-        approval. Issued credits remain available after cancellation. Plan
-        changes apply at renewal.
-      </p>
-      <AppLink href="/credits">Return to your wallet</AppLink>
-    </section>
-  ),
+  component: BillingPage,
 });
 const more = createRoute({
   getParentRoute: () => root,

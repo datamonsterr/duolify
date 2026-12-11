@@ -189,8 +189,10 @@
   margin-block-end: var(--space-4);
 }
 .guided-sheet-close {
-  min-inline-size: var(--size-touch, 2.75rem);
-  min-block-size: var(--size-touch, 2.75rem);
+  /* Dialog entrance scales the whole sheet by up to 3%, so preserve the
+     44 px touch target while that animation is running. */
+  min-inline-size: 46px;
+  min-block-size: 46px;
   border: 2px solid var(--line);
   border-radius: var(--radius-md, 0.75rem);
   background: var(--surface);
