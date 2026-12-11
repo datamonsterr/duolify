@@ -10,6 +10,7 @@ import { AppLink } from "../../lib/navigation";
 import { ExampleCourses } from "./ExampleCourses";
 import { Mascot } from "../../components/mascot";
 import { StatIcon } from "./StatIcon";
+import { OverflowMenu, PageHeader } from "./layout";
 import { useUiPreferences } from "./localization/Preferences";
 
 function subscribeOnline(notify: () => void) {
@@ -60,77 +61,77 @@ export function Courses({
   };
   const enrolled = data?.length ?? 0;
   const empty = tab === "mine" && data?.length === 0;
+  const refresh = isError ? t("courses.retry") : t("courses.refresh");
   return (
     <section aria-labelledby="courses-heading" className="courses-page">
-      <header className="courses-header">
-        <h1 id="courses-heading" className="courses-title">
-          {t("nav.courses")}
-        </h1>
-        <AppLink
-          className="duo-button primary"
-          data-action-level="primary"
-          href="/courses/create"
-        >
-          {t("courses.create")}
-        </AppLink>
-      </header>
+      <PageHeader
+        className="courses-header"
+        title={t("nav.courses")}
+        headingProps={{ id: "courses-heading" }}
+        action={
+          <AppLink
+            className="duo-button primary"
+            data-action-level="primary"
+            href="/courses/create"
+          >
+            {t("courses.create")}
+          </AppLink>
+        }
+        overflow={
+          <OverflowMenu
+            items={[
+              <button
+                key="refresh"
+                type="button"
+                aria-busy={(isFetching && !!data) || undefined}
+                aria-disabled={!online || isFetching || undefined}
+                onClick={() => {
+                  trackControl(isError ? "retry_courses" : "refresh_courses");
+                  void refetch();
+                }}
+              >
+                <StatIcon name="refresh" /> {refresh}
+              </button>,
+            ]}
+          />
+        }
+      />
       <div
-        className="courses-toolbar"
-        role="toolbar"
-        aria-label={t("nav.courses")}
+        className="course-tabs"
+        role="tablist"
+        aria-label={t("courses.collections")}
       >
-        <div
-          className="course-tabs"
-          role="tablist"
-          aria-label={t("courses.collections")}
-        >
-          {(["mine", "discover"] as const).map((item) => (
-            <button
-              className={`course-tab${tab === item ? " selected" : ""}`}
-              type="button"
-              role="tab"
-              id={`${panelId}-${item}`}
-              key={item}
-              aria-controls={panelId}
-              aria-selected={tab === item}
-              tabIndex={tab === item ? 0 : -1}
-              onClick={() => setTab(item)}
-              onKeyDown={(event) => {
-                const target =
-                  event.key === "Home"
-                    ? "mine"
-                    : event.key === "End"
-                      ? "discover"
-                      : ["ArrowLeft", "ArrowRight"].includes(event.key)
-                        ? item === "mine"
-                          ? "discover"
-                          : "mine"
-                        : undefined;
-                if (!target) return;
-                event.preventDefault();
-                setTab(target);
-                document.getElementById(`${panelId}-${target}`)?.focus();
-              }}
-            >
-              {t(item === "mine" ? "courses.mine_tab" : "courses.discover_tab")}
-            </button>
-          ))}
-        </div>
-        <div className="courses-tools">
+        {(["mine", "discover"] as const).map((item) => (
           <button
+            className={`course-tab${tab === item ? " selected" : ""}`}
             type="button"
-            className="courses-icon-button"
-            aria-label={isError ? t("courses.retry") : t("courses.refresh")}
-            aria-busy={(isFetching && !!data) || undefined}
-            disabled={!online || isFetching}
-            onClick={() => {
-              trackControl(isError ? "retry_courses" : "refresh_courses");
-              void refetch();
+            role="tab"
+            id={`${panelId}-${item}`}
+            key={item}
+            aria-controls={panelId}
+            aria-selected={tab === item}
+            tabIndex={tab === item ? 0 : -1}
+            onClick={() => setTab(item)}
+            onKeyDown={(event) => {
+              const target =
+                event.key === "Home"
+                  ? "mine"
+                  : event.key === "End"
+                    ? "discover"
+                    : ["ArrowLeft", "ArrowRight"].includes(event.key)
+                      ? item === "mine"
+                        ? "discover"
+                        : "mine"
+                      : undefined;
+              if (!target) return;
+              event.preventDefault();
+              setTab(target);
+              document.getElementById(`${panelId}-${target}`)?.focus();
             }}
           >
-            <StatIcon name="refresh" />
+            {t(item === "mine" ? "courses.mine_tab" : "courses.discover_tab")}
           </button>
-        </div>
+        ))}
       </div>
       <div role="tabpanel" id={panelId} aria-labelledby={`${panelId}-${tab}`}>
         {tab === "mine" && !empty && (

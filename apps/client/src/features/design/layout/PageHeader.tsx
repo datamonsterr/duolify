@@ -1,4 +1,9 @@
-import type { HTMLAttributes, ReactElement, ReactNode } from "react";
+import type {
+  ComponentPropsWithRef,
+  HTMLAttributes,
+  ReactElement,
+  ReactNode,
+} from "react";
 import { Cluster } from "./Cluster";
 import { Stack } from "./Stack";
 
@@ -8,8 +13,10 @@ export type PageHeaderProps = Omit<
 > & {
   title: ReactNode;
   level?: 1 | 2 | 3 | 4 | 5 | 6;
+  headingProps?: Pick<ComponentPropsWithRef<"h1">, "id" | "ref" | "tabIndex">;
   eyebrow?: ReactNode;
   description?: ReactNode;
+  leading?: ReactElement;
   action?: ReactElement;
   overflow?: ReactElement;
 };
@@ -17,8 +24,10 @@ export type PageHeaderProps = Omit<
 export function PageHeader({
   title,
   level = 1,
+  headingProps,
   eyebrow,
   description,
+  leading,
   action,
   overflow,
   className = "",
@@ -36,12 +45,17 @@ export function PageHeader({
         <div className="layout-page-header__eyebrow">{eyebrow}</div>
       )}
       <div className="layout-page-header__row">
-        <Stack gap={2}>
-          <Heading className="layout-page-header__title">{title}</Heading>
-          {description != null && (
-            <p className="layout-page-header__description">{description}</p>
-          )}
-        </Stack>
+        <div className="layout-page-header__heading">
+          {leading}
+          <Stack gap={2}>
+            <Heading {...headingProps} className="layout-page-header__title">
+              {title}
+            </Heading>
+            {description != null && (
+              <p className="layout-page-header__description">{description}</p>
+            )}
+          </Stack>
+        </div>
         {(action || overflow) && (
           <Cluster className="layout-page-header__controls" align="start">
             {action}

@@ -1,5 +1,5 @@
-// Owner feedback 2026-11-23 (openspec simplify-ux-gestures-hotkeys): the courses toolbar is one
-// row that leads to the list, and credits buttons size to content. API-free: every /v1 call is mocked.
+// Course collections and Credits tabs each stay on one row with whole labels.
+// API-free: every /v1 call is mocked.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./native-store-fixture";
 
@@ -90,23 +90,19 @@ for (const { name, width, height } of viewports) {
   test.describe(`${name} ${width} by ${height}`, () => {
     test.use({ viewport: { width, height } });
 
-    test("courses toolbar is one row and the first course is in view", async ({
+    test("course tabs stay on one row and the first course is in view", async ({
       page,
     }) => {
       await seed(page, [course("a"), course("b")]);
       await page.goto("/courses");
-      const toolbar = page.getByRole("toolbar", { name: "Courses" });
-      await expect(toolbar).toBeVisible();
-      const centers = await toolbar.locator("button, a").evaluateAll((nodes) =>
-        nodes
-          .filter((n) => (n as HTMLElement).offsetParent !== null)
-          .map((n) => {
-            const r = n.getBoundingClientRect();
-            return Math.round(r.top + r.height / 2);
-          }),
+      const tabs = page.getByRole("tablist").getByRole("tab");
+      await expect(tabs).toHaveCount(2);
+      const centers = await tabs.evaluateAll((nodes) =>
+        nodes.map((tab) => {
+          const rect = tab.getBoundingClientRect();
+          return Math.round(rect.top + rect.height / 2);
+        }),
       );
-      // Stats live in the shell header now, not as toolbar chips.
-      expect(centers.length).toBeGreaterThanOrEqual(3);
       expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(
         2,
       );
@@ -117,14 +113,14 @@ for (const { name, width, height } of viewports) {
       expect(box.y + box.height).toBeLessThanOrEqual(height);
     });
 
-    test("streak and credits show once: support rail from 1200, header below, never toolbar chips", async ({
+    test("streak and credits show once in the support rail or shell header", async ({
       page,
     }) => {
       await seed(page, [course("a")]);
       await page.goto("/courses");
-      const toolbar = page.getByRole("toolbar", { name: "Courses" });
-      await expect(toolbar).toBeVisible();
-      const chips = toolbar.getByRole("link", { name: /streak|credits/i });
+      const header = page.locator(".courses-header");
+      await expect(header).toBeVisible();
+      const chips = header.getByRole("link", { name: /streak|credits/i });
       await expect(chips).toHaveCount(0);
       const stats = page.getByRole("group", { name: "Your progress" });
       await expect(stats.getByRole("link", { name: /streak/i })).toBeVisible();
@@ -183,22 +179,32 @@ for (const { name, width, height } of viewports) {
         expect(r.h, r.text).toBeLessThan(64);
         if (width >= 768) expect(r.w, r.text).toBeLessThan(main.width * 0.6);
       }
-      if (width >= 768) {
-        const nav = page.getByRole("navigation", { name: "Credit views" });
-        const tops = await nav
-          .locator("button")
-          .evaluateAll((n) =>
-            n.map((b) => Math.round(b.getBoundingClientRect().top)),
-          );
-        expect(new Set(tops).size).toBe(1);
-        // Refresh joins the same row instead of leading a row of its own.
-        const refresh = page.getByRole("button", { name: "Refresh prices" });
-        const r = (await refresh.boundingBox())!;
-        const t0 = (await nav.locator("button").first().boundingBox())!;
-        expect(
-          Math.abs(r.y + r.height / 2 - (t0.y + t0.height / 2)),
-        ).toBeLessThan(8);
+      const tabs = page
+        .getByRole("tablist", { name: "Credit views" })
+        .getByRole("tab");
+      const tops = await tabs.evaluateAll((nodes) =>
+        nodes.map((tab) => Math.round(tab.getBoundingClientRect().top)),
+      );
+      expect(new Set(tops).size).toBe(1);
+      await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+      await tabs.first().press("ArrowRight");
+      await expect(tabs.nth(1)).toBeFocused();
+      await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+
+      const more = page
+        .locator(".pricing-header")
+        .getByRole("button", { name: "More", exact: true });
+      await more.press("Enter");
+      const refresh = page.getByRole("menuitem", { name: "Refresh prices" });
+      await expect(refresh).toBeFocused();
+      if (width < 768) {
+        const sheet = await page
+          .getByRole("dialog", { name: "More" })
+          .boundingBox();
+        expect(sheet!.y + sheet!.height).toBe(page.viewportSize()!.height);
       }
+      await refresh.press("Escape");
+      await expect(more).toBeFocused();
     });
   });
 }

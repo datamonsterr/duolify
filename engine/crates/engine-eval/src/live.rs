@@ -208,19 +208,19 @@ fn lesson_plan(value: &Value) -> Option<engine_proto::LessonPlan> {
     })
 }
 
-/// Use the production lesson context builder for length-bearing golden rows.
 fn lesson_context_text(
     input: &Value,
     context: &engine_proto::GenerateLessonRequest,
 ) -> Result<String> {
-    match input["lesson_length"].as_str() {
-        Some(length) => Ok(engine_core::lessontest::lesson_context(
-            &serde_json::to_value(context)?,
-            Some(length),
-        )
-        .to_string()),
-        None => Ok(engine_core::lessontest::render_context(context)),
-    }
+    use engine_core::lessontest::{lesson_context, request_lesson_length};
+
+    Ok(lesson_context(
+        &serde_json::to_value(context)?,
+        Some(request_lesson_length(
+            input["lesson_length"].as_str().unwrap_or(""),
+        )),
+    )
+    .to_string())
 }
 
 pub async fn evaluate(
@@ -403,7 +403,7 @@ pub async fn evaluate(
         }
         "lesson_slides" => {
             use engine_proto as pb;
-            // The same request data the API sends; Debug-rendered exactly like the server does.
+            // The same request data the API sends.
             let context = pb::GenerateLessonRequest {
                 outline: Some(serde_json::from_value::<Outline>(input["outline"].clone())?.into()),
                 lesson: Some(pb::LessonRef {
@@ -1299,6 +1299,38 @@ impl From<Outline> for engine_proto::CourseOutline {
 }
 
 #[cfg(test)]
+mod lesson_context_tests {
+    use super::*;
+    use engine_core::lessontest::{lesson_context, request_lesson_length};
+
+    #[test]
+    fn lesson_rows_match_generate_lesson_context() {
+        let cases = [
+            ("missing length", json!({}), ""),
+            ("unknown length", json!({"lesson_length": "epic"}), "epic"),
+            (
+                "long history",
+                json!({"history": ["one", "two", "three", "four", "five", "six", "seven"]}),
+                "",
+            ),
+        ];
+        for (name, input, raw_length) in cases {
+            let mut request = engine_proto::GenerateLessonRequest {
+                history: serde_json::from_value(input["history"].clone()).unwrap_or_default(),
+                ..Default::default()
+            };
+            let live = lesson_context_text(&input, &request).unwrap();
+            request.lesson_length = raw_length.into();
+            let production = lesson_context(
+                &serde_json::to_value(&request).unwrap(),
+                Some(request_lesson_length(&request.lesson_length)),
+            );
+            assert_eq!(live, production.to_string(), "{name}");
+        }
+    }
+}
+
+#[cfg(test)]
 mod pricing_cap_tests {
     use super::*;
     use wiremock::{
@@ -1453,7 +1485,15 @@ mod lesson_row_tests {
         assert!(lesson_plan(&Value::Null).is_none());
         let context = engine_proto::GenerateLessonRequest::default();
         let plain = lesson_context_text(&json!({}), &context).unwrap();
-        assert_eq!(plain, engine_core::lessontest::render_context(&context));
+        // A row without a length gets production's default (#556).
+        assert_eq!(
+            plain,
+            engine_core::lessontest::lesson_context(
+                &serde_json::to_value(&context).unwrap(),
+                Some("medium")
+            )
+            .to_string()
+        );
         let short = lesson_context_text(&json!({"lesson_length": "short"}), &context).unwrap();
         assert_eq!(
             short,

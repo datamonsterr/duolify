@@ -1,3 +1,4 @@
+import { PageHeader } from "../design/layout";
 import { notifyNarrationChanged } from "../courses/lessonLength";
 import { setAutoSend } from "../voice/autosend";
 import { requestReplay } from "../onboarding/handoff";
@@ -71,8 +72,6 @@ function applyVisualPreferences(settings: LearnerSettings) {
   const root = document.documentElement;
   if (settings.appearance === "system") root.removeAttribute("data-theme");
   else root.dataset.theme = settings.appearance;
-  if (settings.motion === "system") root.removeAttribute("data-motion");
-  else root.dataset.motion = settings.motion;
   root.style.fontSize = `${settings.text_size * 100}%`;
 }
 
@@ -224,21 +223,21 @@ export function Settings() {
 
   return (
     <section className="settings-page" aria-busy={pending}>
-      <header className="settings-head">
-        {mobile && section && (
-          <button
-            type="button"
-            className="settings-back"
-            aria-label={t("settings.back")}
-            onClick={() => history.back()}
-          >
-            <Icon name="back" />
-          </button>
-        )}
-        <h1 className={mobile ? undefined : "sr-only"}>
-          {mobile && section ? sectionTitle(section) : t("settings.title")}
-        </h1>
-      </header>
+      <PageHeader
+        title={mobile && section ? sectionTitle(section) : t("settings.title")}
+        leading={
+          mobile && section ? (
+            <button
+              type="button"
+              className="settings-back"
+              aria-label={t("settings.back")}
+              onClick={() => history.back()}
+            >
+              <Icon name="back" />
+            </button>
+          ) : undefined
+        }
+      />
       {!mobile && (
         <nav className="settings-tabs" aria-label={t("settings.title")}>
           {sections.map(({ id, icon }) => (

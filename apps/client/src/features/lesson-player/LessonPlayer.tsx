@@ -7,6 +7,7 @@ import { PlayerOverflow } from "./PlayerOverflow";
 import { courseTreeQuery } from "../path/courseTreeQuery";
 import type { CourseSummary } from "../../lib/api";
 import { PlayerCompanion } from "../../components/mascot";
+import { ProgressFill } from "../design/ProgressFill";
 import { invalidateCourseProgress } from "../../lib/courseQueries";
 import { NarrationControl } from "../narration/NarrationControl";
 import { SegmentNarration } from "../narration/SegmentNarration";
@@ -433,7 +434,7 @@ function TracerLessonPlayer({
         aria-valuemax={slides.length}
         aria-valuenow={index + 1}
       >
-        <span style={{ width: `${((index + 1) / slides.length) * 100}%` }} />
+        <ProgressFill value={index + 1} max={slides.length} />
       </div>
       <p>
         Slide {index + 1} of {slides.length}

@@ -1,5 +1,7 @@
+import { PageHeader } from "../design/layout";
 import { useEffect, useId, useState } from "react";
 import { session } from "../accounts/session";
+import { ProgressFill } from "../design/ProgressFill";
 import { StreakPanel } from "./Streak";
 import "./gamification.css";
 
@@ -91,11 +93,7 @@ export function DailyGoal({
             aria-valuenow={Math.min(progress.daily_xp, progress.daily_goal)}
             className="xp-bar"
           >
-            <span
-              style={{
-                width: `${Math.min(100, (progress.daily_xp / progress.daily_goal) * 100)}%`,
-              }}
-            />
+            <ProgressFill value={progress.daily_xp} max={progress.daily_goal} />
           </div>
           <p aria-live={compact ? "off" : "polite"}>
             {progress.daily_xp} / {progress.daily_goal} XP today
@@ -203,7 +201,7 @@ export function CompletionXP({
 export function ProgressPage() {
   return (
     <div className="xp-page">
-      <h1>Streak</h1>
+      <PageHeader title="Streak" />
       <StreakPanel />
       <DailyGoal editable />
     </div>

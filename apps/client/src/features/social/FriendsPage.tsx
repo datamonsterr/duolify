@@ -1,3 +1,4 @@
+import { PageHeader } from "../design/layout";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { session } from "../accounts/session";
@@ -291,17 +292,20 @@ export function FriendsPage() {
 
   return (
     <section className="social-page friends-page">
-      <header className="friends-heading">
-        <h1 tabIndex={-1}>Friends</h1>
-        <button
-          type="button"
-          className={`duo-button ${hasUsername ? "primary" : "secondary"}`}
-          aria-label="Add a friend"
-          onClick={() => setAdding(true)}
-        >
-          <Icon name="add" /> Add
-        </button>
-      </header>
+      <PageHeader
+        title="Friends"
+        headingProps={{ tabIndex: -1 }}
+        action={
+          <button
+            type="button"
+            className={`duo-button ${hasUsername ? "primary" : "secondary"}`}
+            aria-label="Add a friend"
+            onClick={() => setAdding(true)}
+          >
+            <Icon name="add" /> Add
+          </button>
+        }
+      />
       <SocialIdentity onUsernameChange={setHasUsername} />
       {adding && (
         <AddFriend

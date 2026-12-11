@@ -80,6 +80,9 @@ export const en = {
   "checkin.source": "Check-in Credits",
   "pricing.details": "Pricing details",
   "wallet.check_in": "Check-in credits",
+  "wallet.get_credits": "Get credits",
+  "wallet.refresh_prices": "Refresh prices",
+  "wallet.wait_for_reset": "Wait for daily reset",
   "wallet.held": { one: "{count} held", other: "{count} held" },
   "wallet.daily_label": {
     one: "{count} daily free credit",

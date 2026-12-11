@@ -1,6 +1,7 @@
 import { Icon } from "../design/Icon";
+import { closeWithSheetMotion } from "../design/sheet/sheetMotion";
 import { closeOnEscape, useEscapeLayer } from "../hotkeys/escape";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
 import { useMobileLayout } from "./useAdaptiveLayout";
 
 /** The lesson player keeps a docked side panel only from 75rem. */
@@ -28,9 +29,14 @@ export function ResponsivePanel({
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
   const close = useRef(onClose);
+  const isSheet = mobile && mobilePresentation === "sheet";
+  const requestClose = useCallback(() => {
+    if (isSheet) closeWithSheetMotion(panel.current, () => close.current());
+    else close.current();
+  }, [isSheet]);
   useEscapeLayer(
     mobile ? "sheet" : "side_panel",
-    open ? onClose : undefined,
+    open ? requestClose : undefined,
     undefined,
     () => panel.current,
   );
@@ -88,7 +94,7 @@ export function ResponsivePanel({
           ? event.target.closest("dialog[open]")
           : null;
       if (nested && nested !== node && node.contains(nested)) return;
-      if (closeOnEscape(event, close.current)) return;
+      if (closeOnEscape(event, requestClose)) return;
       if (event.key === "Tab") {
         const items = controls(),
           first = items[0],
@@ -111,12 +117,13 @@ export function ResponsivePanel({
     document.addEventListener("focusin", contain);
     node.addEventListener("keydown", keyboard);
     return () => {
+      node.removeAttribute("data-sheet-closing");
       document.removeEventListener("focusin", contain);
       node.removeEventListener("keydown", keyboard);
       for (const item of inert)
         if (!item.wasInert) item.node.removeAttribute("inert");
     };
-  }, [open, mobile, mobilePresentation]);
+  }, [open, mobile, requestClose]);
   return (
     <div
       className={`panel-host panel-${mobilePresentation}`}
@@ -127,14 +134,15 @@ export function ResponsivePanel({
           mobile &&
           mobilePresentation === "sheet"
         )
-          onClose();
+          requestClose();
       }}
     >
       <div
         ref={panel}
-        className="adaptive-panel"
-        role={mobile && mobilePresentation === "sheet" ? "dialog" : "region"}
-        aria-modal={mobile && mobilePresentation === "sheet" ? true : undefined}
+        className={isSheet ? "adaptive-panel motion-dialog" : "adaptive-panel"}
+        data-sheet-open={isSheet && open ? "" : undefined}
+        role={isSheet ? "dialog" : "region"}
+        aria-modal={isSheet ? true : undefined}
         aria-labelledby={id}
         tabIndex={-1}
       >
@@ -142,7 +150,7 @@ export function ResponsivePanel({
           <h2 id={id}>{title}</h2>
           <button
             className="duo-button quiet panel-close"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label={`Close ${title}`}
             title={`Close ${title}`}
           >

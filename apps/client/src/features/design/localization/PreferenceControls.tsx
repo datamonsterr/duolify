@@ -2,7 +2,6 @@ import { useId } from "react";
 import { useUiPreferences, type Preferences } from "./Preferences";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
-import "./preferences.css";
 
 const modes = ["system", "light", "dark"] as const;
 const modeIcons = { system: "theme", light: "sun", dark: "moon" } as const;

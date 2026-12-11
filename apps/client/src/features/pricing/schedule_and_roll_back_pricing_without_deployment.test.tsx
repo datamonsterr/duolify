@@ -53,7 +53,7 @@ it("shows the scheduled catalogue after a flip while accepted quote terms stay i
       <PricingView />
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Costs" }));
+  fireEvent.click(await screen.findByRole("tab", { name: "Costs" }));
   fireEvent.click(screen.getByRole("button", { name: "Get action quote" }));
   const quote = within(screen.getByRole("region", { name: "Action quote" }));
   const version = await quote.findByText("schedule-before", {
@@ -65,9 +65,11 @@ it("shows the scheduled catalogue after a flip while accepted quote terms stay i
   fireEvent.click(screen.getByRole("button", { name: "Accept quote terms" }));
   expect(await screen.findByText(/^Terms accepted\.$/)).toBeVisible();
 
-  fireEvent.click(screen.getByRole("button", { name: "Refresh prices" }));
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Refresh prices" }));
   expect(await screen.findByText("20 credits", { exact: true })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Refresh prices" }));
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Refresh prices" }));
   expect(await screen.findByText("25 credits", { exact: true })).toBeVisible();
   expect(version).toBeVisible();
 });

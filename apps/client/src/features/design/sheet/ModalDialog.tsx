@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { FooterSlotProvider } from "./FooterSlot";
 import "./modal-dialog.css";
+import { closeWithSheetMotion } from "./sheetMotion";
 
 const focusable =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
@@ -57,23 +58,26 @@ export function ModalDialog({
       else fallback.current?.()?.focus();
     };
   }, []);
+  function requestClose() {
+    closeWithSheetMotion(ref.current, () => close.current());
+  }
   return (
     <dialog
       ref={ref}
       {...aria}
       aria-modal="true"
-      className={`modal-dialog ${className}`.trim()}
+      className={`modal-dialog motion-dialog ${className}`.trim()}
       onCancel={(event) => {
         event.preventDefault();
-        close.current();
+        requestClose();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) close.current();
+        if (event.target === event.currentTarget) requestClose();
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
-          close.current();
+          requestClose();
         } else if (event.key === "Tab") {
           const nodes = [
             ...(ref.current?.querySelectorAll<HTMLElement>(focusable) ?? []),

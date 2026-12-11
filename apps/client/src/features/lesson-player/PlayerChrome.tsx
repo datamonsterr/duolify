@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Icon } from "../design/Icon";
+import { ProgressFill } from "../design/ProgressFill";
 import "./player-shell.css";
 
 /**
@@ -57,7 +58,7 @@ export function PlayerHeader({
           aria-valuemax={max}
           aria-valuenow={value}
         >
-          <span style={{ width: `${(value / Math.max(1, max)) * 100}%` }} />
+          <ProgressFill value={value} max={max} />
         </div>
         <p className="player-count">{countText}</p>
       </div>
@@ -71,5 +72,9 @@ export function PlayerHeader({
  * (`.player-next`) and full width on phones.
  */
 export function PlayerFooter({ children }: { children: ReactNode }) {
-  return <footer className="player-footer">{children}</footer>;
+  return (
+    <footer className="player-footer">
+      <div className="player-footer__controls">{children}</div>
+    </footer>
+  );
 }

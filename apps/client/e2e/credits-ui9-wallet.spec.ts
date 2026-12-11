@@ -129,8 +129,8 @@ for (const width of [1280, 390]) {
 
     // Segmented control stays on one row.
     const tabs = page
-      .getByRole("navigation", { name: "Credit views" })
-      .getByRole("button");
+      .getByRole("tablist", { name: "Credit views" })
+      .getByRole("tab");
     await expect(tabs).toHaveCount(3);
     const tops = await tabs.evaluateAll((els) =>
       els.map((e) => Math.round(e.getBoundingClientRect().top)),
@@ -178,7 +178,7 @@ test("E22 UI-9 shop: plain panel and expanded pricing details, exposure event, d
     .getByText(/^Resets \d\d:\d\d /)
     .first()
     .innerText();
-  await page.getByRole("button", { name: "Shop" }).click();
+  await page.getByRole("tab", { name: "Shop" }).click();
   await expect(
     page.getByRole("heading", { name: "Make room for your next idea." }),
   ).toBeVisible();
@@ -248,7 +248,7 @@ test("E22 UI-9 Shop uses plain status while preview checkout is pending", async 
     await route.fulfill({ status: 503 });
   });
   await page.goto("/credits");
-  await page.getByRole("button", { name: "Shop" }).click();
+  await page.getByRole("tab", { name: "Shop" }).click();
   await page.getByRole("radio", { name: "Try" }).check();
   const preview = page.getByRole("button", { name: "Preview checkout" });
   await expect(preview).toBeEnabled();
@@ -270,7 +270,7 @@ test("E22 UI-9 each Shop offer group starts with closed pricing details", async 
   page,
 }) => {
   await page.goto("/credits");
-  await page.getByRole("button", { name: "Shop" }).click();
+  await page.getByRole("tab", { name: "Shop" }).click();
   const details = page.locator("fieldset.pricing-offers + details");
   const summary = details.getByText("Pricing details", { exact: true });
   await expect(details).not.toHaveAttribute("open", "");

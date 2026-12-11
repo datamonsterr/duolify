@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import "./preferences.css";
 import { trackAppearance, trackPreference } from "../../../lib/analytics";
 import {
   arabicLoaded,
@@ -66,6 +67,9 @@ const Context = createContext({
   theme: "light" as "light" | "dark",
   ...createFormatter("en"),
   update: (_value: Partial<Preferences>) => {
+    void _value;
+  },
+  restoreMotion: (_value: boolean) => {
     void _value;
   },
   reset: () => {},
@@ -156,6 +160,13 @@ export function UiPreferencesProvider({
     if (next.reduceMotion !== preferences.reduceMotion)
       trackPreference("motion");
   }
+  function restoreMotion(reduceMotion: boolean) {
+    setPreferences((current) =>
+      current.reduceMotion === reduceMotion
+        ? current
+        : { ...current, reduceMotion },
+    );
+  }
   function reset() {
     try {
       adapter?.clear();
@@ -176,6 +187,7 @@ export function UiPreferencesProvider({
         theme,
         ...createFormatter(locale),
         update,
+        restoreMotion,
         reset,
         retry: () => save(preferences),
         saveError,

@@ -1,3 +1,4 @@
+import { PageHeader } from "../design/layout";
 import { Icon } from "../design/Icon";
 import { useEffect, useState } from "react";
 import { session } from "../accounts/session";
@@ -503,25 +504,16 @@ export function NotesPage() {
           className="notes-sidebar"
           style={{
             width: "100%",
-            maxWidth: isMobile ? "100%" : "420px",
+            maxWidth: isMobile ? "100%" : "min(420px, 55%)",
             borderRight: isMobile ? "none" : "2px solid #EFEFEF",
             borderBottom: isMobile ? "2px solid #EFEFEF" : "none",
-            padding: isMobile ? "16px" : "24px",
+            padding: isMobile ? "16px" : "var(--space-5)",
             display: "flex",
             flexDirection: "column",
             gap: "12px",
           }}
         >
-          <h2
-            style={{
-              fontSize: "26px",
-              margin: 0,
-              fontWeight: 900,
-              color: "#2B2B2B",
-            }}
-          >
-            Quick notes
-          </h2>
+          <PageHeader title="Quick notes" />
 
           <label
             style={{
@@ -891,7 +883,7 @@ export function NotesPage() {
           className="notes-detail"
           style={{
             flex: 1,
-            padding: isMobile ? "16px" : "28px 36px",
+            padding: isMobile ? "16px" : "var(--space-6)",
             display: "flex",
             flexDirection: "column",
             gap: "16px",

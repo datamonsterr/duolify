@@ -1,0 +1,52 @@
+lockfileVersion: '9.0'
+
+importers:
+
+  .: {}
+
+  apps/client:
+    dependencies:
+      react:
+        specifier: 1.0.0
+        version: 1.0.0(scheduler@2.0.0)
+    devDependencies:
+      msw:
+        specifier: 3.0.0
+        version: 3.0.0
+      vitest:
+        specifier: 5.0.0
+        version: 5.0.0
+
+  edge:
+    dependencies:
+      react:
+        specifier: 1.0.0
+        version: 1.0.0(scheduler@2.0.0)
+    devDependencies:
+      vitest:
+        specifier: 5.0.0
+        version: 5.0.0
+
+packages:
+
+  react@1.0.0:
+    resolution: {integrity: sha512-r}
+
+snapshots:
+
+  react@1.0.0(scheduler@2.0.0):
+    dependencies:
+      scheduler: 2.0.0
+    optionalDependencies:
+      '@esbuild/win32-x64': 0.28.2
+
+  scheduler@2.0.0: {}
+
+  '@esbuild/win32-x64@0.28.2':
+    optional: true
+
+  msw@3.0.0: {}
+
+  vitest@5.0.0:
+    dependencies:
+      msw: 3.0.0

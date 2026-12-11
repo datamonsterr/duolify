@@ -46,7 +46,7 @@ for (const width of [1280, 390, 320]) {
     await expect(
       page.getByRole("button", { name: "See packs and plans" }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Shop" }).tap();
+    await page.getByRole("tab", { name: "Shop" }).tap();
     await expect(page.getByText("400 credits", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Plans", exact: true }).click();
     await expect(page.getByText("$9.99", { exact: true })).toBeVisible();
@@ -62,16 +62,16 @@ for (const width of [1280, 390, 320]) {
     await expect(unavailable).toHaveAccessibleDescription(
       "Purchases aren’t available yet.",
     );
-    await page.getByRole("button", { name: "Costs" }).click();
+    await page.getByRole("tab", { name: "Costs" }).click();
     await expect(page.getByText("190 credits", { exact: true })).toBeVisible();
     await expect(page.getByText(/140 content \+ 50 narration/)).toBeVisible();
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await expect(page.getByText("190 credits", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Costs" })).toHaveCSS(
+    await expect(page.getByRole("tab", { name: "Costs" })).toHaveCSS(
       "background-color",
       "rgb(28, 43, 49)",
     );
-    await expect(page.getByRole("button", { name: "Costs" })).toHaveCSS(
+    await expect(page.getByRole("tab", { name: "Costs" })).toHaveCSS(
       "color",
       "rgb(241, 247, 242)",
     );
@@ -80,7 +80,7 @@ for (const width of [1280, 390, 320]) {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await page.getByRole("button", { name: "Wallet", exact: true }).focus();
+    await page.getByRole("tab", { name: "Wallet", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(
       page.getByText("46 daily free credits", { exact: true }),
@@ -138,7 +138,7 @@ test("loading, stale offline version and long content remain readable", async ({
   await expect(
     page.getByText("46 daily free credits", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Shop" }).tap();
+  await page.getByRole("tab", { name: "Shop" }).tap();
   await page.getByRole("button", { name: "Plans", exact: true }).tap();
   await expect(
     page.getByText(/Offline library access and learning history export/),
@@ -158,7 +158,7 @@ test("loading, stale offline version and long content remain readable", async ({
     page.getByText(`Approved pricing · ${pricingVersion} ·`),
   ).toBeAttached();
   await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
-  await page.getByRole("button", { name: "Shop" }).tap();
+  await page.getByRole("tab", { name: "Shop" }).tap();
   await expect(
     page.getByRole("button", { name: "Checkout unavailable" }),
   ).toBeDisabled();

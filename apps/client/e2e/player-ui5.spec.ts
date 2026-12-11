@@ -148,8 +148,12 @@ for (const size of sizes) {
         );
         await expect(panel).toBeVisible();
         if (size.name === "phone") {
-          const box = (await panel.boundingBox())!;
-          expect(box.y + box.height).toBe(size.height);
+          await expect
+            .poll(async () => {
+              const box = await panel.boundingBox();
+              return box && box.y + box.height;
+            })
+            .toBe(size.height);
         }
       });
     }

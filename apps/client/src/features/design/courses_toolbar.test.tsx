@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
@@ -15,7 +15,7 @@ function setLayout(mobile: boolean) {
   }));
 }
 
-it("groups the actions in one named toolbar and labels search for screen readers only", async () => {
+it("keeps the course collections in a tablist and search accessible", async () => {
   setLayout(true);
   server.use(
     http.get("*/courses", () => HttpResponse.json([])),
@@ -26,14 +26,9 @@ it("groups the actions in one named toolbar and labels search for screen readers
       <Courses />
     </QueryClientProvider>,
   );
-  const toolbar = screen.getByRole("toolbar", { name: "Courses" });
-  expect(within(toolbar).getAllByRole("tab")).toHaveLength(2);
-  expect(
-    within(toolbar).getByRole("button", { name: "Refresh courses" }),
-  ).toBeInTheDocument();
-  // Streak and credits live in the shell header, never as a second pill here.
-  expect(within(toolbar).queryByRole("link", { name: /Credits/ })).toBeNull();
-  expect(within(toolbar).queryByRole("link", { name: /streak/i })).toBeNull();
+  expect(within(screen.getByRole("tablist")).getAllByRole("tab")).toHaveLength(
+    2,
+  );
   const search = screen.getByRole("searchbox", { name: "Search courses" });
   expect(search).toHaveAttribute("placeholder", "Search courses");
   expect(search.closest("label")).toBeNull();
@@ -44,7 +39,7 @@ it("groups the actions in one named toolbar and labels search for screen readers
   ).toBeVisible();
 });
 
-it("never shows streak and credits chips in the toolbar on desktop", async () => {
+it("puts refresh in the desktop header overflow", async () => {
   setLayout(false);
   server.use(
     http.get("*/courses", () => HttpResponse.json([])),
@@ -55,10 +50,17 @@ it("never shows streak and credits chips in the toolbar on desktop", async () =>
       <Courses />
     </QueryClientProvider>,
   );
-  const toolbar = screen.getByRole("toolbar", { name: "Courses" });
+  const header = screen
+    .getByRole("heading", { name: "Courses", level: 1 })
+    .closest("header")!;
+  await screen.findByRole("heading", {
+    name: "What would you like to keep learning?",
+  });
+  fireEvent.click(within(header).getByRole("button", { name: "More" }));
   expect(
-    within(toolbar).getByRole("button", { name: "Refresh courses" }),
-  ).toBeInTheDocument();
-  expect(within(toolbar).queryByRole("link", { name: /Credits/ })).toBeNull();
-  expect(within(toolbar).queryByRole("link", { name: /streak/i })).toBeNull();
+    within(header).getByRole("menuitem", { name: "Refresh courses" }),
+  ).toBeEnabled();
+  // Streak and credits live in the shell header.
+  expect(within(header).queryByRole("link", { name: /Credits/ })).toBeNull();
+  expect(within(header).queryByRole("link", { name: /streak/i })).toBeNull();
 });

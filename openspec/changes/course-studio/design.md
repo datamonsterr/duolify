@@ -103,6 +103,9 @@ Each item was checked against two sources:
 | JSXGraph (named in sources) | Dual licence | npm `jsxgraph` 1.14.4 `MIT OR LGPL-3.0-or-later` | Yes under MIT | MIT notice | Choose MIT explicitly |
 | GSAP (named in sources) | Standard "no charge" licence | npm `gsap` (own licence) | Not proposed | — | **Restrictive:** its licence limits use in tools that compete with Webflow. Not adopted |
 
+Owner decisions (2026-12-08), enforced by `mise run licenses:check` and recorded in `licenses/policy.json`:
+- **MPL-2.0 in the Tauri app: allowed for four unmodified crates only**, `selectors` 0.41.0, `cssparser` 0.38.0, `dtoa-short` 0.3.5 and `option-ext` 0.2.0, as version-bound client exceptions. The notices page links each to its exact source on docs.rs. The check fails if any MPL crate is patched or replaced (`[patch]`, `[replace]`), comes from a path or git source, or is vendored as a tracked crate; the same holds for MPL Go modules (`replace` directives, `vendor/`).
+
 None of the proposed stack requires disclosing Duolify source. Six items are flagged:
 - D2 and elkjs: weak copyleft, server side and unmodified only.
 - Shiki grammars: GPL-3.0 grammars excluded by an allowlist.

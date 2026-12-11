@@ -1,3 +1,4 @@
+import { PageHeader } from "../design/layout";
 import { useEffect, useState } from "react";
 import { session } from "../accounts/session";
 import { readLeagueCache, writeLeagueCache } from "./league-cache";
@@ -349,7 +350,7 @@ export function LeaguePanel() {
 export function LeaguePage() {
   return (
     <div className="xp-page">
-      <h1>Leagues</h1>
+      <PageHeader title="Leagues" />
       <LeaguePanel />
     </div>
   );

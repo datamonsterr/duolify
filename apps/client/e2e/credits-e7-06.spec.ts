@@ -33,7 +33,7 @@ for (const width of [1280, 390, 320]) {
       await request.get(`${apiBase}/v1/me/credits`, { headers: authHeaders })
     ).json();
     const catalogue = await (await request.get(`${apiBase}/v1/pricing`)).json();
-    await page.getByRole("button", { name: "Shop" }).click();
+    await page.getByRole("tab", { name: "Shop" }).click();
     await page.getByRole("radio", { name: /Try/ }).check();
     const buy = page.getByRole("button", { name: "Preview checkout" });
     await buy.focus();
@@ -104,7 +104,7 @@ for (const width of [1280, 390, 320]) {
       ),
     ).toBe(true);
     await page.getByRole("button", { name: "Return to saved work" }).click();
-    await expect(page.getByRole("button", { name: "Shop" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Shop" })).toBeVisible();
     const after = await (
       await request.get(`${apiBase}/v1/me/credits`, { headers: authHeaders })
     ).json();

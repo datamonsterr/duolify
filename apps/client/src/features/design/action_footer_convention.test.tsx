@@ -29,7 +29,7 @@ const hosts = [
   "design/sheet/ResponsivePanel.tsx",
   "design/sheet/ModalDialog.tsx",
   "sharing/ShareCourse.tsx",
-  "path/CourseMenu.tsx", // a menu of actions, no action row
+  "design/layout/OverflowMenu.tsx", // a menu of actions, no action row
   "design/chat/GuidedChatDemo.tsx",
 ];
 

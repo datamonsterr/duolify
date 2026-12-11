@@ -33,7 +33,7 @@ for (const width of [1280, 390, 320]) {
       });
     });
     await page.goto("/credits");
-    await page.getByRole("button", { name: "Costs" }).click();
+    await page.getByRole("tab", { name: "Costs" }).click();
     await page.getByRole("button", { name: "Get action quote" }).click();
     await expect(
       page.getByRole("heading", { name: "Review quote" }),
@@ -91,7 +91,7 @@ test("quote loading, offline retry, expired consent and fresh version", async ({
     });
   });
   await page.goto("/credits");
-  await page.getByRole("button", { name: "Costs" }).click();
+  await page.getByRole("tab", { name: "Costs" }).click();
   await expect(
     page.getByText("No quote yet. Request current terms to continue."),
   ).toBeVisible();
