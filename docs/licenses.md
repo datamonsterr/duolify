@@ -41,7 +41,7 @@ Not covered: base images, system packages, fonts and assets that are not package
     "reason": "no licence field; LICENSE file in the tarball is MIT", "reviewed": "2026-12-08" }
   ```
 
-  An override can never clear a declared GPL-family-only licence. An override with `binaries` is limited to those Go binaries, and with `internalOnly` it accepts a copyleft licence for them (madmin-go, `cmd/backup-init`); the check fails if the module reaches any other binary, and internal-only packages are not listed on the notices page.
+  An override can never clear a declared GPL-family-only licence.
 - `clientExceptions`: version-bound permission for a server-only licence in the client (the four Tauri MPL crates).
 - **MPL integrity**: for any MPL-2.0 package the check fails on `[patch]`/`[replace]` entries naming it in any Cargo manifest, on a path or git source, on a tracked `Cargo.toml` that is a copy of it, and on `replace` directives or a tracked `vendor/` for MPL Go modules. The notices page links MPL and EPL packages to their exact source.
 
@@ -57,4 +57,4 @@ Only MIT, BSD-2-Clause, BSD-3-Clause and Apache-2.0 grammars pass. GPL-3.0 gramm
 
 ## Notices page
 
-`apps/client/public/open-source-notices.html` (served at `/open-source-notices.html`) lists every shipped package with version, licence, copyright and the full licence text, plus Apache NOTICE files. It is sorted, has no timestamps or host paths, and is byte-identical for the same lockfiles on Linux. Packages whose tarball has no licence file are marked with a link to the standard SPDX terms. It is derived from the lockfiles, so it is the same on every host. Packages without a licence file use the vendored SPDX text from `licenses/texts/` plus the author from package metadata. Notices stay prod-only (plus `public/` assets); internal ops tools and dev tooling are not listed.
+`apps/client/public/open-source-notices.html` (served at `/open-source-notices.html`) lists every shipped package with version, licence, copyright and the full licence text, plus Apache NOTICE files. It is sorted, has no timestamps or host paths, and is byte-identical for the same lockfiles on Linux. Packages whose tarball has no licence file are marked with a link to the standard SPDX terms. It is derived from the lockfiles, so it is the same on every host. Packages without a licence file use the vendored SPDX text from `licenses/texts/` plus the author from package metadata. Notices stay prod-only (plus `public/` assets); dev tooling is not listed.

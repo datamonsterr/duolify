@@ -28,10 +28,6 @@ const entry = (license, scope = "client", extra = {}) => ({
 const crate = (name, version, license, extra = {}) =>
   entry(license, "server", { ecosystem: "cargo", area: "engine", name, version, source: REG, ...extra });
 const choose = (expr, scope = "client") => chooseLicense(parseExpression(normaliseExpression(expr, policy.aliases)), policy, scope);
-const madmin = (binaries) => ({
-  ecosystem: "go", area: "api", scope: "server", kind: "prod", source: "go", name: "github.com/minio/madmin-go/v3",
-  version: "v3.0.110", license: "AGPL-3.0", licenseSource: "detected", binaries, licenseTexts: [], notices: [],
-});
 const MIT_TEXT = "MIT License\n\nCopyright (c) 2020 Ada\n\nPermission is hereby granted, free of charge, to any person obtaining a copy";
 
 // ---------- SPDX ----------
@@ -119,24 +115,6 @@ test("pnpm style inference is not evidence: a package.json without a licence fie
   const e = entries.find((x) => x.name === "react");
   assert.equal(e.license, "NOASSERTION");
   assert.equal(evaluateEntry(e, policy).ok, false);
-});
-
-// ---------- owner decision 1a: madmin-go ----------
-
-test("madmin-go is accepted for backup-init only", () => {
-  const ok = evaluateEntry(madmin(["backup-init"]), policy);
-  assert.equal(ok.ok, true);
-  assert.equal(ok.internal, true);
-});
-
-test("fixture: madmin-go leaking into the API server graph fails the check", () => {
-  for (const leaked of [["api", "backup-init"], ["api"], ["backup-init", "age"], ["mockengine"]]) {
-    const { failed, text } = runCheck([madmin(leaked)], policy, realGrammars);
-    assert.equal(failed, 1, leaked.join());
-    assert.match(text, /leaks into|scoped to/);
-  }
-  assert.equal(runCheck([madmin(["backup-init"])], policy, realGrammars).failed, 0);
-  assert.equal(runCheck([{ ...madmin(["backup-init"]), version: "v3.0.111" }], policy, realGrammars).failed, 1, "bound to the version");
 });
 
 // ---------- owner decision 2a: MPL in the Tauri app ----------
@@ -356,14 +334,14 @@ test("notices page is deterministic, sorted by code point and carries licence te
 test("sorting is by code point, independent of locale", () => {
   assert.ok(cmp("Zebra", "apple") < 0);
   assert.ok(cmp("a", "b") < 0);
-  const rows = mergeInventory([entry("MIT", "client", { name: "b" }), entry("MIT", "client", { name: "Z" }), entry("MIT", "client", { name: "a" })], policy);
+  const rows = mergeInventory([entry("MIT", "client", { name: "b" }), entry("MIT", "client", { name: "Z" }), entry("MIT", "client", { name: "a" })]);
   assert.deepEqual(rows.map((e) => e.name), ["a", "b", "Z"]);
 });
 
 test("same name@version from different sources keeps its own NOTICE", () => {
   const a = entry("MIT", "server", { ecosystem: "cargo", name: "dup", source: REG, notices: [{ file: "NOTICE", text: "registry notice" }], licenseTexts: [{ file: "LICENSE", text: MIT_TEXT }] });
   const b = { ...a, source: "git+https://example.com/dup#abc", notices: [{ file: "NOTICE", text: "git notice" }] };
-  assert.equal(mergeInventory([a, b], policy).length, 2);
+  assert.equal(mergeInventory([a, b]).length, 2);
   const page = renderNotices([a, b], policy, { texts: CANON });
   assert.match(page, /registry notice/);
   assert.match(page, /git notice/);
@@ -378,15 +356,14 @@ test("notices: packages without a licence file use the vendored SPDX text, and g
   assert.throws(() => renderNotices([e], policy, { texts: {} }), /no canonical text licenses\/texts\/MIT\.txt/);
 });
 
-test("notices skip dev tools and internal ops tools, list public assets, and link MPL source", () => {
+test("notices skip dev tools, list public assets, and link MPL source", () => {
   const inv = [
     entry("MIT", "client", { name: "vitest", kind: "dev", licenseTexts: [{ file: "L", text: MIT_TEXT }] }),
     entry("MIT", "client", { name: "msw", kind: "public", licenseTexts: [{ file: "L", text: MIT_TEXT }] }),
-    madmin(["backup-init"]),
     crate("selectors", "0.41.0", "MPL-2.0", { scope: "client", licenseTexts: [{ file: "L", text: "Mozilla Public License Version 2.0" }] }),
   ];
   const page = renderNotices(inv, policy, { texts: CANON });
-  assert.doesNotMatch(page, /vitest|madmin/);
+  assert.doesNotMatch(page, /vitest/);
   assert.match(page, />msw</);
   assert.match(page, /https:\/\/docs\.rs\/crate\/selectors\/0\.41\.0\/source\//);
 });
