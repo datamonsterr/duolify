@@ -237,6 +237,38 @@ it("shows each field and the tour replay exactly once across the sections", asyn
   expect(replays).toBe(1);
 });
 
+it("marks the screen busy while settings load and while a save is in flight", async () => {
+  const view = render(<Settings section="notifications" />);
+  const page = view.container.querySelector(".settings-page")!;
+  expect(page).toHaveAttribute("aria-busy", "true");
+  const reminders = await screen.findByRole("checkbox", { name: "Reminders" });
+  expect(page).toHaveAttribute("aria-busy", "false");
+  let finish!: () => void;
+  vi.mocked(profileApi.saveSettings).mockImplementationOnce(
+    (fields) =>
+      new Promise((resolve) => {
+        finish = () => resolve({ ...profile, ...fields } as typeof profile);
+      }),
+  );
+  fireEvent.click(reminders);
+  expect(page).toHaveAttribute("aria-busy", "true");
+  await waitFor(() => expect(finish).toBeDefined());
+  await act(async () => finish());
+  expect(page).toHaveAttribute("aria-busy", "false");
+});
+
+it("is not busy once loading has failed", async () => {
+  vi.mocked(profileApi.readSettings).mockRejectedValueOnce(new Error("down"));
+  const view = render(<Settings section="notifications" />);
+  expect(
+    await screen.findByText("Could not read settings. Connect and retry."),
+  ).toBeVisible();
+  expect(view.container.querySelector(".settings-page")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+});
+
 it("links billing, about and the open-source notices", async () => {
   const billing = render(<Settings section="billing" />);
   expect(screen.getByRole("link", { name: "Credits wallet" })).toHaveAttribute(

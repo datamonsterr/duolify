@@ -104,6 +104,7 @@ function useAutosavedSettings() {
   const [attempt, setAttempt] = useState(0);
   const [done, setDone] = useState<Partial<Record<SectionId, boolean>>>({});
   const [failed, setFailed] = useState<SettingName[]>([]);
+  const [writing, setWriting] = useState(0);
   /** Fields whose newest choice the server has not confirmed, with the edit number. */
   const unconfirmed = useRef(new Map<SettingName, number>());
   const edits = useRef(0);
@@ -210,8 +211,11 @@ function useAutosavedSettings() {
     const value = draftRef.current[field];
     const section = sectionOf(field);
     const isNewest = () => unconfirmed.current.get(field) === edit;
+    setWriting((count) => count + 1);
+    const settle = () => setWriting((count) => count - 1);
     void write(field).then(
       (result) => {
+        settle();
         // Undefined: a newer language choice replaced this one.
         if (!result) return;
         const newest = isNewest();
@@ -232,6 +236,7 @@ function useAutosavedSettings() {
           trackSettingChanged(field, section);
       },
       () => {
+        settle();
         if (!isNewest()) return;
         setFailed((current) => [...current.filter((f) => f !== field), field]);
         if (field === "analytics_opt_out" && value === false)
@@ -304,6 +309,7 @@ function useAutosavedSettings() {
     saved,
     draft,
     loadError,
+    busy: (saved === null && loadError === "") || writing > 0,
     reload() {
       setLoadError("");
       setAttempt((value) => value + 1);
@@ -743,7 +749,7 @@ export function Settings({ section }: { section?: SectionId }) {
   });
 
   return (
-    <section className="settings-page">
+    <section className="settings-page" aria-busy={settings.busy}>
       <PageHeader
         title={t("settings.title")}
         description={
