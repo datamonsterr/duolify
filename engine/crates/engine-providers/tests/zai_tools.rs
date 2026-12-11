@@ -1,0 +1,57 @@
+use engine_core::{LlmProvider, Route};
+use engine_providers::HttpProvider;
+use serde_json::json;
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_json, header, method, path},
+};
+
+#[tokio::test]
+async fn zai_preserves_the_tool_turn_transcript_and_reports_usage() {
+    let server = MockServer::start().await;
+    let provider = HttpProvider::zai(
+        "test".into(),
+        format!("{}/chat/completions", server.uri()),
+        None,
+    );
+    let model = "glm-5.3-flash";
+    let route = Route {
+        model: model.into(),
+        reasoning: [(model.into(), "low".into())].into(),
+        ..Route::default()
+    };
+    let messages = [
+        json!({"role":"system","content":"Use the kit."}),
+        json!({"role":"user","content":"Ratios"}),
+        json!({"role":"assistant","content":null,"reasoning_content":"First create the Lesson.",
+            "tool_calls":[{"id":"add","type":"function","function":{"name":"lesson_add","arguments":"{}"}}]}),
+        json!({"role":"tool","tool_call_id":"add","content":"{\"ok\":true}"}),
+    ];
+    let tools = [
+        json!({"type":"function","function":{"name":"finish","description":"Finish the Lesson",
+        "parameters":{"type":"object","additionalProperties":false,"properties":{}}}}),
+    ];
+    let reply = json!({"role":"assistant","content":null,
+        "tool_calls":[{"id":"done","type":"function","function":{"name":"finish","arguments":"{}"}}]});
+    Mock::given(method("POST")).and(path("/chat/completions")).and(header("authorization","Bearer test"))
+        .and(body_json(json!({"model":model,"messages":messages,"tools":tools,"tool_choice":"auto",
+            "stream":false,"max_tokens":321,"reasoning_effort":"low"})))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "model":model,"choices":[{"message":reply}],
+            "usage":{"prompt_tokens":100,"completion_tokens":50,"prompt_tokens_details":{"cached_tokens":12}}
+        }))).expect(1).mount(&server).await;
+    let turn = provider
+        .complete_tools(&route, &messages, &tools, 321)
+        .await
+        .unwrap();
+    assert_eq!(turn.message, reply);
+    assert_eq!(
+        (
+            turn.usage.input_tokens,
+            turn.usage.cache_read_tokens,
+            turn.usage.output_tokens
+        ),
+        (88, 12, 50)
+    );
+    assert!(!turn.usage.usage_unavailable);
+}

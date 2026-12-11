@@ -1,4 +1,5 @@
 mod authoring;
+mod authoring_lint;
 mod cast;
 mod compile;
 mod document;
@@ -20,6 +21,7 @@ mod widgets;
 mod compile_tests;
 
 pub use authoring::*;
+pub use authoring_lint::authoring_text_lints;
 pub use cast::{CastCharacter, CastRole, StudioCast};
 pub use compile::*;
 pub use document::*;

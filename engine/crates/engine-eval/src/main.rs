@@ -313,8 +313,14 @@ async fn main() -> Result<()> {
             }
         } else if offline {
             let path = root.join("fixtures/golden.sample.jsonl");
-            let content = std::fs::read_to_string(&path)
+            let mut content = std::fs::read_to_string(&path)
                 .with_context(|| format!("failed to read sample fixtures at {:?}", path))?;
+            let studio = root.join("fixtures/studio-generation.jsonl");
+            content.push('\n');
+            content.push_str(
+                &std::fs::read_to_string(&studio)
+                    .with_context(|| format!("failed to read Studio fixtures at {:?}", studio))?,
+            );
             (
                 content,
                 "evals/fixtures/golden.sample.jsonl".to_string(),

@@ -3,6 +3,8 @@ minimum_score = 1.0
 preview_output_limit = 6000
 
 [tasks]
+studio_build = 1.0
+studio_selfcorrect = 1.0
 course_preview = 1.0
 course_outline = 1.0
 lesson_slides = 1.0
@@ -97,3 +99,14 @@ R10 = 0.0
 R11 = 0.0
 R12 = 0.0
 R13 = 0.0
+
+[studio]
+minimum_cases = 20
+schema_valid_first_pass = 0.95
+schema_valid_after_self_correct = 0.99
+fun_after_self_correct = 0.90
+recovery_rate = 0.90
+tool_calls_p95 = 60
+# Pilot targets, revisited at M6.
+latency_p50_ms = 120000
+max_usd_per_lesson = 0.02

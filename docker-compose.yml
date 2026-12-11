@@ -120,6 +120,7 @@ services:
     environment:
       ENGINE_ADDR_LISTEN: 0.0.0.0:50051
       ENGINE_PROVIDER_MODE: ${ENGINE_PROVIDER_MODE:-mock}
+      STUDIO_AUTHORING: ${STUDIO_AUTHORING:-false}
       LLM_PROVIDER: ${LLM_PROVIDER:-zai}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}

@@ -84,9 +84,13 @@ pub async fn author_lesson(
     if !finished {
         draft.fill();
     }
-    let compiled = match crate::compile(&json!(draft.document()), registry) {
-        Ok(compiled) => compiled,
-        Err(_) if !finished => {
+    let reported = crate::compile(&json!(draft.document()), registry);
+    let caps_ok = draft.document().lessons.last().is_some_and(|lesson| {
+        crate::authoring_text_lints(lesson, draft.document().lessons.len() - 1).is_empty()
+    });
+    let compiled = match reported {
+        Ok(compiled) if caps_ok => compiled,
+        _ if !finished => {
             // A compiler-only incompatibility in partial authored work can be replaced wholesale.
             draft = Draft::new(registry, brief);
             draft.fill();
@@ -94,6 +98,7 @@ pub async fn author_lesson(
                 .map_err(|e| anyhow::anyhow!("Studio layout default failed: {:?}", e.issues))?
         }
         Err(e) => anyhow::bail!("Studio compilation failed: {:?}", e.issues),
+        Ok(_) => anyhow::bail!("Studio authoring text caps exceeded"),
     };
     Ok(AuthoredLesson {
         document: draft.document().clone(),

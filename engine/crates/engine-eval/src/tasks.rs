@@ -44,6 +44,7 @@ pub fn model_route_for_task(task: &str) -> String {
         "steer_screen" => "steer_screen".into(),
         "steer_lesson" | "steer_injection" => "lesson".into(),
         "steer_replan" => "outline_replan".into(),
+        "studio_build" | "studio_selfcorrect" => "studio_build".into(),
         other => other.to_string(),
     }
 }
@@ -75,6 +76,8 @@ impl Default for TaskRegistry {
         registered_extensions.insert("free_text_grade".to_string());
         registered_extensions.insert("lesson_interactions".to_string());
         for task in [
+            "studio_build",
+            "studio_selfcorrect",
             "steer_screen",
             "steer_lesson",
             "steer_injection",

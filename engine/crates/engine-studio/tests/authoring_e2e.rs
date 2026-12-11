@@ -152,3 +152,27 @@ async fn model_reads_the_error_path_and_corrects_it_before_finishing() {
     assert!(!built.fallback_used);
     assert!(!built.valid_first_pass);
 }
+
+#[tokio::test]
+async fn provider_timeout_delivers_the_layout_default() {
+    let script = Script(Mutex::new(VecDeque::new()));
+    let brief = brief();
+    let budget = AuthoringBudget {
+        timeout: std::time::Duration::ZERO,
+        ..Default::default()
+    };
+    let built = author_lesson(
+        &script,
+        &Route::default(),
+        support::registry(),
+        &brief,
+        budget,
+    )
+    .await
+    .unwrap();
+    assert!(built.fallback_used);
+    assert_eq!(built.tool_calls, 0);
+    let lesson = &built.compiled.report.lessons[0];
+    assert_eq!(lesson.scene_count, 4);
+    assert!(lesson.widgets > 0 && lesson.dialogues > 0 && lesson.callbacks > 0);
+}

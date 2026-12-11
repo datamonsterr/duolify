@@ -1,0 +1,414 @@
+use std::{collections::VecDeque, sync::Mutex, time::Instant};
+
+use anyhow::{Context, Result};
+use engine_core::{
+    Completion, CompletionStream, LlmProvider, ProviderRouter, Route, ToolTurn, credits::Attempt,
+};
+use engine_studio::{
+    AuthoringBrief, AuthoringBudget, CourseDocument, Element, Registry, Severity, author_lesson,
+    callback, interactive,
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+pub const TASKS: [&str; 2] = ["studio_build", "studio_selfcorrect"];
+
+pub async fn evaluate(
+    task: &str,
+    input: &Value,
+    router: &ProviderRouter,
+    live: bool,
+    prices: &crate::runner::PriceTable,
+) -> Result<crate::live::Live> {
+    let registry = Registry::bundled()?;
+    let route = router
+        .models
+        .tasks
+        .get("studio_build")
+        .context("missing Studio model route")?
+        .primary_route();
+    let brief = input["brief"].as_str().context("Studio eval brief")?;
+    let example = input["example"]
+        .as_str()
+        .unwrap_or("The pocket notebook requests a footnote");
+    let key_point = input["key_point"].as_str().unwrap_or(brief);
+    let mut previous = None;
+    let mut attempts = Vec::new();
+    let mut lessons = Vec::new();
+    for number in 1..=2 {
+        let brief = AuthoringBrief {
+            course_id: "studio-eval".into(),
+            lesson_id: format!("lesson-{number}"),
+            title: input["title"].as_str().unwrap_or("Try the key idea").into(),
+            context: brief.into(),
+            key_points: vec![key_point.into()],
+            scene_count: 4,
+            previous,
+            ..AuthoringBrief::default()
+        };
+        let forced_error = task == "studio_selfcorrect" && number == 2;
+        let recorded = Script::new(&brief, example, forced_error);
+        let inject = InjectError {
+            provider: router.primary.as_ref(),
+            active: Mutex::new(forced_error),
+        };
+        let provider: &dyn LlmProvider = if live { &inject } else { &recorded };
+        let start = Instant::now();
+        let built = author_lesson(
+            provider,
+            &route,
+            registry,
+            &brief,
+            AuthoringBudget::default(),
+        )
+        .await?;
+        let time = start.elapsed().as_millis() as u64;
+        let report = built
+            .compiled
+            .report
+            .lessons
+            .last()
+            .context("compiled Studio Lesson")?;
+        let doc = serde_json::to_value(&built.document)?;
+        let issues = engine_studio::validate(&doc, registry);
+        let schemas = engine_studio::course_schema_validator().is_valid(&doc);
+        let compiled = !report.manifest_key.is_empty()
+            && built.compiled.files.contains_key(&report.manifest_key);
+        let fun = fun_checks(&built.document);
+        let cost_usd: f64 = built
+            .usage
+            .iter()
+            .filter(|usage| !usage.provider.is_empty())
+            .map(|usage| prices.cost_usd(usage))
+            .sum();
+        let text_and_exam = built
+            .document
+            .lessons
+            .iter()
+            .enumerate()
+            .all(|(i, lesson)| engine_studio::authoring_text_lints(lesson, i).is_empty())
+            && !issues.iter().any(|issue| {
+                issue.code.starts_with("text.") || issue.code == "exam.content_in_scene"
+            });
+        lessons.push(json!({
+            "schema_valid_first_pass": schemas && built.valid_first_pass,
+            "schema_valid_after_self_correct": schemas && !built.fallback_used,
+            "document_valid":schemas && !issues.iter().any(|issue| issue.severity == Severity::Error),
+            "compiled":compiled,
+            "text_caps_and_no_exam":text_and_exam,
+            "fun":fun && !built.fallback_used,
+            "recovered": built.self_corrections > 0 && !built.fallback_used,
+            "tool_calls":built.tool_calls,
+            "duration_ms":time,
+            "cost_usd":cost_usd,
+            "fallback":built.fallback_used,
+        }));
+        let offset = attempts.len();
+        attempts.extend(
+            built
+                .usage
+                .into_iter()
+                .filter(|usage| !usage.provider.is_empty())
+                .enumerate()
+                .map(|(i, usage)| Attempt {
+                    provider: usage.provider,
+                    model: usage.model,
+                    input_tokens: usage.input_tokens,
+                    output_tokens: usage.output_tokens,
+                    cache_read_tokens: usage.cache_read_tokens,
+                    cache_write_tokens: usage.cache_write_tokens,
+                    latency_ms: if i == 0 {
+                        time.min(u64::from(u32::MAX)) as u32
+                    } else {
+                        0
+                    },
+                    attempt: (offset + i + 1) as u32,
+                    fallback_used: built.fallback_used,
+                    delivered: !built.fallback_used,
+                    usage_unavailable: usage.usage_unavailable,
+                    transport: usage.transport,
+                    ..Attempt::default()
+                }),
+        );
+        previous = Some(built.document);
+    }
+    let both = |key: &str| lessons.iter().all(|lesson| lesson[key] == true);
+    let text = json!({
+        "schema_valid_after_self_correct":both("schema_valid_after_self_correct"),
+        "document_valid":both("document_valid"), "compiled":both("compiled"),
+        "text_caps_and_no_exam":both("text_caps_and_no_exam"),
+        "fun":both("fun"), "recovered":lessons[1]["recovered"],
+        "lessons":lessons,
+    })
+    .to_string();
+    Ok(crate::live::Live {
+        text,
+        attempts,
+        completion: None,
+    })
+}
+
+fn fun_checks(document: &CourseDocument) -> bool {
+    document.lessons.iter().enumerate().all(|(index, lesson)| {
+        let mut gap = 0;
+        let pacing = lesson.scenes.iter().all(|scene| {
+            gap = if interactive(scene) { 0 } else { gap + 1 };
+            gap < 3
+        }) && lesson.scenes.iter().any(interactive);
+        let dialogue = lesson
+            .scenes
+            .iter()
+            .flat_map(|s| &s.elements)
+            .any(|element| matches!(element, Element::Dialogue { .. }));
+        let role = |s: &str| matches!(s, "host" | "sidekick" | "guest");
+        let cast = lesson.scenes.iter().all(|scene| {
+            scene.cast.iter().all(|s| role(s))
+                && scene.elements.iter().all(|element| match element {
+                    Element::Dialogue { bubbles, .. } => {
+                        bubbles.iter().all(|bubble| role(&bubble.speaker))
+                    }
+                    Element::Character { member, .. } => role(member),
+                    _ => true,
+                })
+        });
+        pacing
+            && dialogue
+            && cast
+            && (index == 0
+                || lesson
+                    .scenes
+                    .iter()
+                    .any(|scene| callback(scene, document.running_joke.as_deref())))
+    })
+}
+
+struct Script(Mutex<VecDeque<Value>>);
+
+impl Script {
+    fn new(brief: &AuthoringBrief, example: &str, fault: bool) -> Self {
+        let mut calls = vec![("lesson_add", json!({}))];
+        if brief.previous.is_none() {
+            calls.insert(0, ("course_style", json!({"running_joke":example})));
+        }
+        if fault {
+            calls.push((
+                "scene_add",
+                json!({"title":"Repair me","layout":"layout:unknown@1"}),
+            ));
+        }
+        let topic = &brief.key_points[0];
+        let body: String = topic.chars().take(104).collect();
+        calls.extend([
+            ("scene_add",json!({"key_point":1,"title":brief.title,"body":body,"callback":true})),
+            ("element_set",json!({"scene":1,"element":{"kind":"dialogue","region":"main","bubbles":[
+                {"speaker":"host","pose":"talk","line":example},
+                {"speaker":"sidekick","pose":"shrug","line":"It brought a clipboard and everything."}
+            ]}})),
+            ("scene_add",json!({"title":"Try it","body":body})),
+            ("element_set",json!({"scene":2,"element":{"kind":"tap_reveal","region":"main","cards":[
+                {"front":"Recall the key idea","back":body}
+            ]}})),
+            ("scene_add",json!({"title":"Use it again","body":body})),
+            ("scene_add",json!({"title":"Say it back","body":body})),
+            ("element_set",json!({"scene":4,"element":{"kind":"tap_reveal","region":"main","cards":[
+                {"front":"What would you tell a friend?","back":body}
+            ]}})),
+            ("finish",json!({})),
+        ]);
+        let script = calls.into_iter().enumerate().map(|(i, (name, args))| {
+            tool_message(json!({
+                "id":format!("offline-{i}"),"type":"function","function":{"name":name,"arguments":args.to_string()}
+            }))
+        }).collect();
+        Self(Mutex::new(script))
+    }
+}
+
+fn tool_message(call: Value) -> Value {
+    json!({"role":"assistant","tool_calls":[call]})
+}
+
+struct InjectError<'a> {
+    provider: &'a dyn LlmProvider,
+    active: Mutex<bool>,
+}
+
+#[async_trait::async_trait]
+impl LlmProvider for Script {
+    fn name(&self) -> &'static str {
+        "mock"
+    }
+
+    async fn complete(&self, _: &str, _: &str) -> Result<Completion> {
+        anyhow::bail!("expected Studio tools")
+    }
+    async fn stream(&self, _: &str, _: &str) -> Result<CompletionStream> {
+        anyhow::bail!("expected Studio tools")
+    }
+
+    async fn complete_tools(
+        &self,
+        _: &Route,
+        _: &[Value],
+        _: &[Value],
+        _: u32,
+    ) -> Result<ToolTurn> {
+        Ok(ToolTurn {
+            message: self
+                .0
+                .lock()
+                .unwrap()
+                .pop_front()
+                .context("script ended before finish")?,
+            usage: Completion::default(),
+        })
+    }
+}
+
+#[async_trait::async_trait]
+impl LlmProvider for InjectError<'_> {
+    fn name(&self) -> &'static str {
+        self.provider.name()
+    }
+
+    async fn complete(&self, _: &str, _: &str) -> Result<Completion> {
+        anyhow::bail!("expected Studio tools")
+    }
+    async fn stream(&self, _: &str, _: &str) -> Result<CompletionStream> {
+        anyhow::bail!("expected Studio tools")
+    }
+
+    async fn complete_tools(
+        &self,
+        route: &Route,
+        messages: &[Value],
+        tools: &[Value],
+        max: u32,
+    ) -> Result<ToolTurn> {
+        if std::mem::take(&mut *self.active.lock().unwrap()) {
+            return Ok(ToolTurn {
+                message: tool_message(json!({"id":"eval-invalid-preset","type":"function",
+                    "function":{"name":"scene_add","arguments":"{\"title\":\"Try it\",\"layout\":\"invalid-layout\"}"}})),
+                usage: Completion::default(),
+            });
+        }
+        self.provider
+            .complete_tools(route, messages, tools, max)
+            .await
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, serde::Serialize)]
+pub struct Gates {
+    pub minimum_cases: usize,
+    pub schema_valid_first_pass: f64,
+    pub schema_valid_after_self_correct: f64,
+    pub fun_after_self_correct: f64,
+    pub recovery_rate: f64,
+    pub tool_calls_p95: usize,
+    pub latency_p50_ms: u64,
+    pub max_usd_per_lesson: f64,
+}
+
+pub fn gates<'a>(gates: &Gates, rows: impl Iterator<Item = (&'a str, &'a str)>) -> Vec<String> {
+    let mut first = Vec::new();
+    let mut repaired = Vec::new();
+    let mut fun = Vec::new();
+    let mut recovered = Vec::new();
+    let mut calls = Vec::new();
+    let mut latency = Vec::new();
+    let mut max_cost: f64 = 0.0;
+    for (task, text) in rows.filter(|(task, _)| TASKS.contains(task)) {
+        let row: Value = serde_json::from_str(text).unwrap_or_default();
+        if task == "studio_build" {
+            fun.push(row["fun"] == true);
+        } else {
+            recovered.push(row["recovered"] == true);
+        }
+        repaired.push(row["schema_valid_after_self_correct"] == true);
+        let lessons = row["lessons"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        if task == "studio_build" {
+            first.push(
+                !lessons.is_empty()
+                    && lessons
+                        .iter()
+                        .all(|lesson| lesson["schema_valid_first_pass"] == true),
+            );
+        }
+        if let Some(lesson) = lessons.first() {
+            latency.push(lesson["duration_ms"].as_u64().unwrap_or(u64::MAX));
+        }
+        for lesson in lessons {
+            calls.push(lesson["tool_calls"].as_u64().unwrap_or(u64::MAX));
+            max_cost = max_cost.max(lesson["cost_usd"].as_f64().unwrap_or(f64::INFINITY));
+        }
+    }
+    if repaired.is_empty() {
+        return Vec::new();
+    }
+    let mut errors = Vec::new();
+    if first.len() < gates.minimum_cases || recovered.len() < gates.minimum_cases {
+        errors.push(format!(
+            "Studio golden coverage: {} build and {} repair rows; each needs {}",
+            first.len(),
+            recovered.len(),
+            gates.minimum_cases
+        ));
+    }
+    for (name, values, minimum) in [
+        (
+            "schema-valid first pass",
+            first,
+            gates.schema_valid_first_pass,
+        ),
+        (
+            "schema-valid after self-correct",
+            repaired,
+            gates.schema_valid_after_self_correct,
+        ),
+        (
+            "fun checks after self-correct",
+            fun,
+            gates.fun_after_self_correct,
+        ),
+        ("tool-error recovery", recovered, gates.recovery_rate),
+    ] {
+        let score =
+            values.iter().filter(|value| **value).count() as f64 / values.len().max(1) as f64;
+        if score < minimum {
+            errors.push(format!("Studio {name}: {score:.3} below {minimum:.3}"));
+        }
+    }
+    calls.sort_unstable();
+    latency.sort_unstable();
+    if let Some(p95) = calls
+        .len()
+        .checked_mul(95)
+        .and_then(|n| n.div_ceil(100).checked_sub(1))
+        .map(|i| calls[i])
+        && p95 > gates.tool_calls_p95 as u64
+    {
+        errors.push(format!(
+            "Studio tool calls p95: {p95} exceeds {}",
+            gates.tool_calls_p95
+        ));
+    }
+    if let Some(p50) = latency.len().div_ceil(2).checked_sub(1).map(|i| latency[i])
+        && p50 > gates.latency_p50_ms
+    {
+        errors.push(format!(
+            "Studio first playable latency p50: {p50}ms exceeds {}ms",
+            gates.latency_p50_ms
+        ));
+    }
+    if max_cost > gates.max_usd_per_lesson {
+        errors.push(format!(
+            "Studio USD per Lesson: {max_cost:.4} exceeds {:.4}",
+            gates.max_usd_per_lesson
+        ));
+    }
+    errors
+}

@@ -269,7 +269,10 @@ impl<'a> Draft<'a> {
         let mut next = self.document.clone();
         let mut points = self.points.clone();
         change.apply(&mut next, &mut points);
-        let issues = crate::validate(&json!(next), self.registry);
+        let mut issues = crate::validate(&json!(next), self.registry);
+        if let Some(lesson) = next.lessons.get(self.base.lessons.len()) {
+            issues.extend(crate::authoring_text_lints(lesson, self.base.lessons.len()));
+        }
         let fatal = issues.iter().any(|issue| {
             issue.severity == Severity::Error
                 && !(issue.code == "schema.invalid"
@@ -592,6 +595,10 @@ impl<'a> Draft<'a> {
             ));
             return issues;
         };
+        issues.extend(crate::authoring_lint::blocking_text_lints(
+            lesson,
+            self.base.lessons.len(),
+        ));
         let path = self.path();
         if lesson.scenes.len() != self.brief.count() {
             issues.push(problem(
@@ -707,6 +714,21 @@ impl<'a> Draft<'a> {
             );
             scenes.push(scene);
             points.push(point);
+        }
+        // Repair overlong regions before choosing where to place fallback practice.
+        for scene in &mut scenes {
+            for element in &mut scene.elements {
+                if let Element::Text { role, text, .. } = element {
+                    let cap = match role {
+                        TextRole::Title => 7,
+                        TextRole::Body => 23,
+                        TextRole::Caption | TextRole::Callout => 10,
+                    };
+                    if text.split_whitespace().count() > cap {
+                        *text = safe_text(text, 140, cap, "Key idea");
+                    }
+                }
+            }
         }
         let mut gap = 0;
         for index in 0..scenes.len() {

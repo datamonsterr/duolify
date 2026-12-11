@@ -346,15 +346,28 @@ Quality judging for `lesson_slides` and `course_outline` is enabled by `--judge`
 
 `note_enrich` also formats a note: `title` (at most 80 characters) and `formatted_body` (at most 4000), using the optional `course_title`, `lesson_title`, `slide_title` and `dictated` inputs. Offline rows `voice-note-format-*` in `fixtures/golden.sample.jsonl` cover dictation repair with course terms, the note's own language, an injection inside the note, and an invalid title (the note is not delivered, so the API keeps the raw note). Live rows `live-voice-note-format-*` are in the pinned dataset revision above. The steering and transcription rows noted as gaps above stay as they are: the transcription rows already live in revision `d902ce8c…` and the steering rows are recorded mocks with no live form yet.
 
-## Course Studio generation briefs (M2)
+## Course Studio generation briefs (M2a)
 
-`fixtures/studio-generation.jsonl` holds 20 local `studio_build` briefs for #500,
-including repair and provider-timeout scenarios for the mocked agent. M2 will
-wire the Studio agent, run each brief and record schema validity for the first
-complete document and again after the bounded self-correct pass.
-`fixtures/studio-generation.thresholds.toml` requires at least 20 cases, at least
-95% schema-valid on first pass and at least 99% after self-correct. Compute rates
-over all briefs, counting a missing or invalid document as a failure. On these
-20 briefs that means at least 19 of 20 and 20 of 20, respectively.
-The briefs and thresholds are offline inputs for M2. The existing mock eval
-and pinned live dataset use their current files.
+`fixtures/studio-generation.jsonl` contains 20 briefs in the Hugging Face row
+format, each represented in `studio_build` and `studio_selfcorrect`. Each row
+builds two Lessons in one in-memory Course. Deterministic checks cover schema
+validity, compiler success, text caps, practice cadence, cast roles, banter,
+callbacks and exclusion of graded content. A rejected preset is injected in
+the second Lesson of repair rows. The default offline eval runs all 40 rows.
+
+The Studio section of `thresholds.toml` gates first-pass validity (95%),
+validity after self-correction (99%), fun checks (90%), recovery (90%) and
+p95 tool calls (60). The pilot also checks cost per Lesson (USD 0.02) and first
+playable Lesson median latency (120 seconds). On the live provider, estimated
+cost comes from measured usage and the configured eval price table.
+
+Run the Studio-only live eval from the repository root with `ZAI_API_KEY` set.
+It calls Z.ai and may incur charges:
+
+```bash
+CARGO_BUILD_JOBS=2 LLM_PROVIDER=zai LLM_MODEL=glm-5.3-flash LLM_REASONING_EFFORT=low mise exec -- cargo run --manifest-path engine/Cargo.toml -p engine-eval --bin duolify-eval -- --provider live --data evals/fixtures/studio-generation.jsonl --limit 0
+```
+
+The local fixture run evaluates the cheap model. For live promotion, include
+these rows in an owner-reviewed and pinned full golden dataset revision and
+refresh the embedded evidence with the established promotion procedure.

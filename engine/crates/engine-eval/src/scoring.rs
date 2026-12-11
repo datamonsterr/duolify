@@ -39,6 +39,8 @@ pub struct Thresholds {
     /// change makes committed evidence stale.
     #[serde(default)]
     pub preview_output_limit: Option<u32>,
+    #[serde(default)]
+    pub studio: Option<crate::studio::Gates>,
 }
 
 impl Default for Thresholds {
@@ -48,6 +50,7 @@ impl Default for Thresholds {
             tasks: HashMap::new(),
             quality: HashMap::new(),
             preview_output_limit: None,
+            studio: None,
         }
     }
 }
@@ -1418,6 +1421,7 @@ mod tests {
             tasks: HashMap::new(),
             quality: HashMap::new(),
             preview_output_limit: None,
+            studio: None,
         };
 
         // 3 cases: 2 pass, 1 fails a critical check

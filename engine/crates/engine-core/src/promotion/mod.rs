@@ -520,6 +520,50 @@ pub const SOURCES: &[(&str, &str)] = &[
         "engine-server/src/main.rs",
         include_str!("../../../engine-server/src/main.rs"),
     ),
+    (
+        "engine-server/src/studio.rs",
+        include_str!("../../../engine-server/src/studio.rs"),
+    ),
+    (
+        "engine-eval/src/studio.rs",
+        include_str!("../../../engine-eval/src/studio.rs"),
+    ),
+    (
+        "engine-studio/src/authoring_lint.rs",
+        include_str!("../../../engine-studio/src/authoring_lint.rs"),
+    ),
+    (
+        "engine-studio/src/authoring.rs",
+        include_str!("../../../engine-studio/src/authoring.rs"),
+    ),
+    (
+        "engine-studio/src/draft.rs",
+        include_str!("../../../engine-studio/src/draft.rs"),
+    ),
+    (
+        "engine-studio/src/tool_schema.rs",
+        include_str!("../../../engine-studio/src/tool_schema.rs"),
+    ),
+    (
+        "engine-studio/src/validate.rs",
+        include_str!("../../../engine-studio/src/validate.rs"),
+    ),
+    (
+        "engine-studio/src/compile.rs",
+        include_str!("../../../engine-studio/src/compile.rs"),
+    ),
+    (
+        "engine-studio/src/render.rs",
+        include_str!("../../../engine-studio/src/render.rs"),
+    ),
+    (
+        "engine-studio/src/registry.rs",
+        include_str!("../../../engine-studio/src/registry.rs"),
+    ),
+    (
+        "engine/studio/schema/course-v1.schema.json",
+        include_str!("../../../../studio/schema/course-v1.schema.json"),
+    ),
     // The eval semantics that decide what a passing live case means.
     (
         "engine-eval/src/live.rs",

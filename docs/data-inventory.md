@@ -10,6 +10,13 @@ with the pinned registry and compiler. Presets are versioned repository content.
 Course Studio M1a provides the compiler and local bundle format. Database,
 object-storage publication, backup, export and erasure wiring are pending.
 
+Course Studio M2a keeps draft `.duo` data and tool ops in Engine memory for the
+generation request. They expire when the request ends and add no backup,
+export or erasure storage. The published Slides and the separately metered
+Lesson test follow their existing lifecycle. Studio tool analytics carry tool
+names, status, closed reason codes, timings and Course and Lesson identifiers.
+M2b adds the durable op log and its backup, export and erasure integration.
+
 Practice widgets add no Learner-owned data. Answers and interactions stay in
 the open Slide's memory. Authored widget content follows the Course version's
 backup, export and erasure rules. The client sends
