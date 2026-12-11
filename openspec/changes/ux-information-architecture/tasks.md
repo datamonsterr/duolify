@@ -23,5 +23,5 @@
 - [x] 5.3 `/credits/billing` copy comes from the catalogues
 
 ## 6. Close-out
-- [ ] 6.1 Final PR carries the measured before/after click-depth table
+- [x] 6.1 Final PR carries the measured before/after click-depth table
 - [ ] 6.2 Sync specs and archive the change

@@ -10,7 +10,7 @@ Settings (`features/accounts/Settings.tsx`): tabs `look` (language, theme, reduc
 ## Click depth audit
 Counting rule: start on Home (`/`) with the shell loaded and the tour done. Count every pointer activation (click or tap) until the function's screen is shown, or for a setting until the new value is saved. A native select counts as 1. Typing does not count. "Desktop" is 1440 by 900 (sidebar and support rail), "phone" is 390 by 844 (bottom tabs).
 
-| Main function | Desktop before | Phone before | Desktop after | Phone after |
+| Main function | Desktop before | Phone before | Desktop after (measured) | Phone after (measured) |
 |---|---|---|---|---|
 | Start or continue a lesson | 1 (path node) | 1 | 1 | 1 |
 | Create a course | 2 (Courses, Create) | 2 | 2 | 2 |
@@ -25,17 +25,16 @@ Counting rule: start on Home (`/`) with the shell loaded and the tour done. Coun
 | Quick notes | 1 | 1 | 1 | 1 |
 | Bookmarks | 1 | 2 (More, Bookmarks) | 2 (Notes, Bookmarks) | 2 |
 | Settings | 1 | 2 (More, Settings) | 1 (sidebar gear) | 2 (Profile, Settings) |
-| Theme | 1 (sidebar tool) | 4 (More, Settings, Look, Dark) | 1 | 4 (Profile, Settings, Appearance, Dark) |
-| Language | 2 (sidebar menu) | 5 (More, Settings, Look, select, Save) | 2 | 4 (Profile, Settings, Learning, Arabic) |
-| Daily goal | 4 (Settings, Goals, field, Save) | 5 | 3 (Settings, Learning, goal) | 4 |
+| Theme | 1 (sidebar tool) | 4 (More, Settings, Look, Dark) | 1 (sidebar), 3 in Settings | 4 (Profile, Settings, Appearance, Dark) |
+| Language | 2 (sidebar menu) | 5 (More, Settings, Look, select, Save) | 2 (sidebar menu) | 4 (Profile, Settings, Learning, Arabic) |
+| Daily goal | 4 (Settings, Goals, field, Save) | 5 | 3 (Settings, Learning, preset) | 4 |
 | Reminders | 4 (Settings, Goals, toggle, Save) | 5 | 3 (Settings, Notifications, toggle) | 4 |
 | Narration | 4 (Settings, Audio, toggle, Save) | 5 | 3 (Settings, Learning, toggle) | 4 |
 | Analytics consent | 4 (Settings, Privacy, toggle, Save) | 5 | 3 | 4 |
-| Sessions | 3 (Settings, Account, Sessions) | 4 | 3 | 4 |
-| Export data | 3 (Settings, Privacy, Export) | 4 | 3 | 4 |
-| Manage billing | 2 (Credits, Manage) | 2 | 3 (Settings, Plan & billing, Manage) or 2 from the Credits chip | 2 from the Credits chip |
+| Sessions | 3 (Settings, Account, Sessions) | 4 | 2 | 4 |
+| Export data | 3 (Settings, Privacy, Export) | 4 | 2 | 3 |
 
-Before: 6 functions above 4 taps on a phone, 9 sidebar entries. After: none above 4, 5 primary destinations. The after column is the target the click-depth e2e asserts; the final PR replaces it with measured numbers.
+Before: 6 functions above 4 taps on a phone, 9 sidebar entries (11 with Marketplace and notices). After: none above 4, 5 primary destinations. The after columns are measured by `apps/client/e2e/click-depth.spec.ts`, which fails above 4 in the `client:e2e` CI shards. Manage billing is 2 from the Credits chip (Credits, Manage) and is not a gated case.
 
 ## Heuristic audit
 The Google "demolab" UI/UX skill was not found (Epic 2 searched). Like Epic 2, this audit uses the Google Labs stitch-skills taste-design rules and Nielsen's heuristics:
