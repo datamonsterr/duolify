@@ -125,15 +125,19 @@
   inset-inline: 0;
   inset-block-end: 0;
   z-index: 5;
+  padding-block: var(--space-3)
+    calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  background: var(--canvas);
+  border-block-start: 1px solid var(--border-decorative);
+}
+.player-footer__controls {
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
   box-sizing: border-box;
-  padding: var(--space-3)
-    max(var(--space-4), calc((100% - var(--size-focused)) / 2))
-    calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
-  background: var(--canvas);
-  border-block-start: 1px solid var(--border-decorative);
+  max-inline-size: var(--size-focused);
+  margin-inline: auto;
+  padding-inline: var(--app-main-inline-padding);
 }
 .player-next {
   margin-inline-start: auto;

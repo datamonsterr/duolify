@@ -248,7 +248,7 @@ describe("wallet in plain money language", () => {
     expect(
       container.querySelector(".pricing-seg[aria-label='Credit views']"),
     ).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Shop" }));
     await screen.findByRole("radio", { name: /Try/ });
     expect(
       container.querySelector(".pricing-seg[aria-label='Offer type']"),
@@ -263,7 +263,7 @@ describe("wallet in plain money language", () => {
       await screen.findByText("Check-in credits");
       const walletReset = screen.getAllByText(/^Resets \d\d:\d\d /)[0]
         .textContent as string;
-      fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Shop" }));
       await screen.findByRole("radio", { name: /Try/ });
       const panel = container.querySelector(".pricing-credit") as HTMLElement;
       expect(
@@ -289,7 +289,7 @@ describe("wallet in plain money language", () => {
   it("lists each offer's version in one closed disclosure directly under its offer cards", async () => {
     const { container } = view();
     await screen.findByText("Check-in credits");
-    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Shop" }));
     await screen.findByRole("radio", { name: /Try/ });
     const offers = container.querySelector(
       "fieldset.pricing-offers",
@@ -334,14 +334,14 @@ describe("wallet in plain money language", () => {
     const { container } = view();
     await screen.findByText("Daily check-in");
     expectNoDeny(container);
-    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Shop" }));
     await screen.findByRole("heading", {
       name: "Make room for your next idea.",
     });
     expectNoDeny(container);
     fireEvent.click(screen.getByRole("button", { name: "Plans" }));
     expectNoDeny(container);
-    fireEvent.click(screen.getByRole("button", { name: "Costs" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Costs" }));
     expectNoDeny(container);
   });
 
@@ -354,7 +354,7 @@ describe("wallet in plain money language", () => {
     expect(within(walletDetails).getByText("Pricing details")).toBeVisible();
     expect(walletDetails).not.toHaveAttribute("open");
     expect(walletDetails).toHaveTextContent(approved.version);
-    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Shop" }));
     await screen.findByRole("radio", { name: /Try/ });
     const shopDetails = container.querySelectorAll("details");
     expect(shopDetails.length).toBeGreaterThan(0);
@@ -368,7 +368,7 @@ describe("wallet in plain money language", () => {
   it("still emits pricing_version_exposed on the shop with the disclosure closed", async () => {
     view();
     await screen.findByText("Daily check-in");
-    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Shop" }));
     await screen.findByRole("radio", { name: /Try/ });
     expect(posthog.capture).toHaveBeenCalledWith(
       "pricing_version_exposed",
@@ -415,7 +415,7 @@ describe("wallet in plain money language", () => {
   it("keeps the live checkout button dashed with its reason", async () => {
     view();
     await screen.findByText("Daily check-in");
-    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Shop" }));
     const live = await screen.findByRole("button", {
       name: "Checkout unavailable",
     });

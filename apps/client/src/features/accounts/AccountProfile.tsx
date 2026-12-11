@@ -1,3 +1,4 @@
+import { PageHeader } from "../design/layout";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SetupProfile, exportLearnerProfile } from "./LearnerProfile";
@@ -90,7 +91,7 @@ export function AccountProfile() {
 
   return (
     <section className="profile-page" data-learner-id={learner?.id}>
-      <h1>{t("nav.profile")}</h1>
+      <PageHeader title={t("nav.profile")} />
       {learner ? (
         <>
           <header className="profile-identity">

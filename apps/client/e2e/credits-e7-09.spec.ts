@@ -25,7 +25,7 @@ for (const width of [1280, 390, 320]) {
       },
     );
     await page.goto("/credits");
-    await page.getByRole("button", { name: "Shop" }).click();
+    await page.getByRole("tab", { name: "Shop" }).click();
     await page.getByRole("button", { name: "Plans", exact: true }).click();
     await page.getByRole("radio", { name: "Monthly", exact: true }).check();
     const catalogue = await (await request.get(`${apiBase}/v1/pricing`)).json();

@@ -149,10 +149,10 @@ describe("ActionBar", () => {
       />,
     );
     const bar = screen.getByRole("group", { name: "Course actions" });
-    const summary = within(bar).getByText("More course actions");
-    const details = summary.closest("details");
-    expect(summary.tagName).toBe("SUMMARY");
-    expect(details).not.toHaveAttribute("open");
+    const trigger = within(bar).getByRole("button", {
+      name: "More course actions",
+    });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(
       within(bar).getByRole("button", { name: "Cancel" }).closest("details"),
     ).toBeNull();
@@ -163,19 +163,67 @@ describe("ActionBar", () => {
       screen.getByRole("button", { name: "Save" }),
     );
 
-    fireEvent.click(summary);
-    expect(details).toHaveAttribute("open");
-    const menu = within(bar).getByRole("group", {
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const menu = within(bar).getByRole("menu", {
       name: "More course actions",
     });
-    expect(summary).toHaveAttribute("aria-controls", menu.id);
+    expect(trigger).toHaveAttribute("aria-controls", menu.id);
     expect([...menu.children].map((control) => control.textContent)).toEqual([
       "Archive",
       "Help",
     ]);
-    fireEvent.click(within(menu).getByRole("button", { name: "Archive" }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Archive" }));
     expect(archive).toHaveBeenCalledOnce();
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
+
+  it.each([false, true])(
+    "supports arrow keys, Home, End and Escape with mobile=%s",
+    (mobile) => {
+      vi.stubGlobal("matchMedia", () => ({
+        matches: mobile,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      try {
+        render(
+          <ActionBar
+            primary={<Button>Save</Button>}
+            overflowLabel="More actions"
+            overflow={[
+              <Button key="archive" variant="quiet">
+                Archive
+              </Button>,
+              <a key="help" href="#help">
+                Help
+              </a>,
+            ]}
+          />,
+        );
+        const trigger = screen.getByRole("button", { name: "More actions" });
+        trigger.focus();
+        fireEvent.keyDown(trigger, { key: "ArrowDown" });
+        expect(!!screen.queryByRole("dialog")).toBe(mobile);
+        const [first, last] = screen.getAllByRole("menuitem");
+        expect(first).toHaveFocus();
+        fireEvent.keyDown(first, { key: "ArrowUp" });
+        expect(last).toHaveFocus();
+        fireEvent.keyDown(last, { key: "ArrowDown" });
+        expect(first).toHaveFocus();
+        fireEvent.keyDown(first, { key: "End" });
+        expect(last).toHaveFocus();
+        fireEvent.keyDown(last, { key: "Home" });
+        expect(first).toHaveFocus();
+        fireEvent.keyDown(first, { key: "Escape" });
+        expect(screen.queryByRole("menu")).toBeNull();
+        expect(trigger).toHaveFocus();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it("types the primary as a single element and warns for multiple primary controls", () => {
     expectTypeOf<React.JSX.Element[]>().not.toExtend<
@@ -273,8 +321,5 @@ it("keeps action labels such as Preferences at their natural word width", () => 
   const selectors = wrapRules.join(", ");
   expect(selectors).toContain("button");
   expect(selectors).toMatch(/\ba\b/);
-  expect(selectors).toContain("summary");
-  expect(css()).toMatch(
-    /> span,\s*\.layout-action-bar__overflow > summary\s*\{\s*min-inline-size:\s*0/,
-  );
+  expect(css()).toMatch(/> span\s*\{\s*min-inline-size:\s*0/);
 });

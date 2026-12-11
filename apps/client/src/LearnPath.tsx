@@ -28,6 +28,7 @@ import { CourseMenu, type CourseMenuItem } from "./features/path/CourseMenu";
 import { PathNode } from "./features/path/PathNode";
 import type { NodeProblem } from "./features/path/nodeState";
 import { courseTreeQuery } from "./features/path/courseTreeQuery";
+import "./features/path/path.css";
 
 // Below-the-fold panels load after the path itself, so the Learn home paints sooner.
 const SteerCourse = lazy(() =>

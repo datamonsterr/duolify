@@ -1,4 +1,4 @@
-/* E22 UI-3: course header, unit banner, C4 path nodes, N1 course menu. Tokens only. */
+/* E22 UI-3: course header, unit banner, C4 path nodes. Tokens only. */
 .course-head {
   display: flex;
   flex-wrap: wrap;
@@ -20,110 +20,6 @@
 .course-head-actions {
   /* Room for the pressed edge of the buttons. */
   padding-block-end: var(--size-press-depth);
-}
-
-/* N1 */
-.course-menu {
-  position: relative;
-}
-.course-menu-trigger {
-  display: inline-grid;
-  place-items: center;
-  min-inline-size: var(--size-target);
-  min-block-size: var(--size-target);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 var(--size-press-depth) 0 var(--line);
-  cursor: pointer;
-}
-.course-menu-trigger:hover {
-  background: var(--raised);
-}
-.course-menu-trigger[aria-expanded="true"] {
-  border-color: var(--secondary);
-  box-shadow: none;
-}
-.course-menu-popover {
-  position: absolute;
-  inset-block-start: calc(100% + var(--space-2));
-  inset-inline-end: 0;
-  z-index: 20;
-  inline-size: max-content;
-  min-inline-size: calc(var(--size-rail) - var(--space-4));
-  max-inline-size: min(var(--size-dialog), 90vw);
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: 0 var(--size-press-depth) 0 var(--line);
-}
-.course-menu-list {
-  display: grid;
-  gap: var(--space-1);
-}
-.course-menu-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-block-size: var(--size-target);
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-weight: var(--weight-strong);
-  text-align: start;
-  text-decoration: none;
-  cursor: pointer;
-}
-.course-menu-item:hover,
-.course-menu-item:focus-visible {
-  background: var(--raised);
-}
-.course-menu-item[aria-disabled="true"] {
-  color: var(--muted);
-  cursor: not-allowed;
-}
-.course-menu-item[aria-disabled="true"]:hover {
-  background: transparent;
-}
-.course-menu-item .nav-icon {
-  flex: none;
-}
-.course-menu-text {
-  display: grid;
-  flex: 1;
-  min-inline-size: 0;
-}
-.course-menu-text small,
-.course-menu-hint {
-  color: var(--muted);
-  font-size: var(--font-size-caption);
-  font-weight: var(--weight-regular);
-}
-.course-menu-sheet {
-  padding: var(--space-4);
-  border: 0;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--elevation-sheet);
-}
-.course-menu-sheet::backdrop {
-  background: color-mix(in srgb, var(--scrim) 40%, transparent);
-}
-.course-menu-sheet-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.course-menu-sheet-head h2 {
-  margin: 0;
-  font-size: var(--font-size-title);
 }
 
 /* Unit banner (primary surface) with outline chips. */
@@ -264,8 +160,7 @@ button.node:disabled {
   margin-block: var(--space-4);
 }
 @media (prefers-reduced-motion: reduce) {
-  .unit-chip,
-  .course-menu-item {
+  .unit-chip {
     transition: none;
   }
 }

@@ -14,8 +14,21 @@ export type WalletViewProps = {
   onLoadMore?: () => void;
   onWait?: () => void;
   hasMore?: boolean;
+  actionsInHeader?: boolean;
   trackView?: boolean;
 };
+
+export function offersDailyReset(wallet: WalletResponse) {
+  const suppressUpsell =
+    wallet.plan?.active &&
+    !wallet.unverified &&
+    wallet.plan.benefits.includes("No upsell banners");
+  return (
+    wallet.daily_free.available === 0 &&
+    wallet.daily_free.granted > 0 &&
+    !suppressUpsell
+  );
+}
 
 export function WalletView({
   wallet,
@@ -23,6 +36,7 @@ export function WalletView({
   onLoadMore,
   onWait,
   hasMore,
+  actionsInHeader,
   trackView = true,
 }: WalletViewProps) {
   const { number, t } = useUiPreferences();
@@ -34,11 +48,8 @@ export function WalletView({
   }, [trackView]);
 
   const dailyFree = wallet.daily_free;
-  const suppressUpsell =
-    wallet.plan?.active &&
-    !wallet.unverified &&
-    wallet.plan.benefits.includes("No upsell banners");
   const isExhausted = dailyFree.available === 0 && dailyFree.granted > 0;
+  const showRecovery = offersDailyReset(wallet);
   const meterPercent =
     dailyFree.granted > 0
       ? Math.max(
@@ -81,15 +92,17 @@ export function WalletView({
         </div>
       )}
 
-      <div className="wallet-head">
-        <Button
-          className="wallet-get-credits"
-          variant="secondary"
-          onClick={onViewOptions}
-        >
-          Get credits
-        </Button>
-      </div>
+      {!actionsInHeader && (
+        <div className="wallet-head">
+          <Button
+            className="wallet-get-credits"
+            variant="secondary"
+            onClick={onViewOptions}
+          >
+            {t("wallet.get_credits")}
+          </Button>
+        </div>
+      )}
       <PlanSummary wallet={wallet} />
 
       <div className="wallet-columns">
@@ -201,7 +214,7 @@ export function WalletView({
       </div>
 
       {/* Exhausted Recovery Banner */}
-      {isExhausted && !suppressUpsell && (
+      {showRecovery && (
         <div className="wallet-banner wallet-banner-info">
           <div>
             <b className="wallet-banner-title">
@@ -229,10 +242,10 @@ export function WalletView({
       )}
 
       {/* Recovery Buttons */}
-      {isExhausted && !suppressUpsell && (
+      {!actionsInHeader && showRecovery && (
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
           <Button variant="secondary" onClick={onWait}>
-            Wait for daily reset
+            {t("wallet.wait_for_reset")}
           </Button>
         </div>
       )}

@@ -72,5 +72,9 @@ export function PlayerHeader({
  * (`.player-next`) and full width on phones.
  */
 export function PlayerFooter({ children }: { children: ReactNode }) {
-  return <footer className="player-footer">{children}</footer>;
+  return (
+    <footer className="player-footer">
+      <div className="player-footer__controls">{children}</div>
+    </footer>
+  );
 }

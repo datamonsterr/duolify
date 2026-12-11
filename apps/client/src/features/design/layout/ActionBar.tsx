@@ -2,7 +2,6 @@ import {
   Children,
   isValidElement,
   useEffect,
-  useId,
   useRef,
   type ComponentProps,
   type HTMLAttributes,
@@ -10,7 +9,7 @@ import {
 } from "react";
 import { Button } from "../Button";
 import { atMostOnePrimary } from "../humanFactors";
-import { useUiPreferences } from "../localization/Preferences";
+import { OverflowMenu } from "./OverflowMenu";
 
 type PrimaryButton = ReactElement<
   ComponentProps<typeof Button> & { variant?: "primary" },
@@ -22,38 +21,12 @@ export type ActionBarProps = Omit<
   "children"
 > & {
   primary: PrimaryButton;
-  secondary?: readonly ReactElement[];
-  overflow?: readonly ReactElement[];
+  secondary?: readonly ReactElement<HTMLAttributes<HTMLElement>>[];
+  overflow?: readonly ReactElement<HTMLAttributes<HTMLElement>>[];
   overflowLabel?: string;
 };
 
 const maxInlineSecondaries = 2;
-
-function ActionOverflow({
-  items,
-  label,
-}: {
-  items: ReactElement[];
-  label?: string;
-}) {
-  const id = useId();
-  const { t } = useUiPreferences();
-  return (
-    <details className="layout-action-bar__overflow">
-      <summary id={`${id}-trigger`} aria-controls={id}>
-        {label ?? t("nav.more")}
-      </summary>
-      <div
-        id={id}
-        role="group"
-        aria-labelledby={`${id}-trigger`}
-        className="layout-action-bar__menu"
-      >
-        {Children.toArray(items)}
-      </div>
-    </details>
-  );
-}
 
 export function ActionBar({
   primary,
@@ -90,9 +63,7 @@ export function ActionBar({
       className={`layout-action-bar ${className}`.trim()}
     >
       {inline}
-      {extra.length > 0 && (
-        <ActionOverflow items={extra} label={overflowLabel} />
-      )}
+      {extra.length > 0 && <OverflowMenu items={extra} label={overflowLabel} />}
       {primary}
     </div>
   );

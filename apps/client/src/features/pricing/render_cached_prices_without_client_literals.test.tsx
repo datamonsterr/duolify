@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import approved from "./fixtures/approved.json";
@@ -56,22 +56,27 @@ it("revalidates with ETag, refreshes a flipped version, and shows it as last kno
     </QueryClientProvider>,
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Costs" }));
+  fireEvent.click(await screen.findByRole("tab", { name: "Costs" }));
   expect(await screen.findByText("25 credits", { exact: true })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Refresh prices" }));
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Refresh prices" }));
   await screen.findByText("25 credits", { exact: true });
   expect(
     new Headers(fetchSpy.mock.calls[1][1]?.headers).get("If-None-Match"),
   ).toBe('"flip-a"');
 
-  await screen
-    .findByRole("button", { name: "Refresh prices" })
-    .then((button) => expect(button).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
+  await waitFor(() =>
+    expect(
+      screen.getByRole("menuitem", { name: "Refresh prices" }),
+    ).not.toHaveAttribute("aria-disabled"),
+  );
   version = "flip-b";
-  fireEvent.click(screen.getByRole("button", { name: "Refresh prices" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Refresh prices" }));
   expect(await screen.findByText("31 credits", { exact: true })).toBeVisible();
   offline = true;
-  fireEvent.click(screen.getByRole("button", { name: "Refresh prices" }));
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Refresh prices" }));
   expect(await screen.findByText("Offline · Last known prices")).toBeVisible();
   expect(screen.getByText(/Approved pricing · flip-b/)).toBeInTheDocument();
   expect(screen.getByText("31 credits", { exact: true })).toBeVisible();

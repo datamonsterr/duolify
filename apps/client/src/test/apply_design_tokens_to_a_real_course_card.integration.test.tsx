@@ -111,13 +111,15 @@ describe("green theme integration", () => {
     server.use(
       http.get("*/courses", () => HttpResponse.json({}, { status: 503 })),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Refresh courses" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Refresh courses" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not load courses",
     );
     expect(screen.getAllByRole("article")).toHaveLength(2);
     server.use(http.get("*/courses", () => HttpResponse.json([])));
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Retry" }));
     expect(
       await screen.findByRole("heading", {
         name: "What would you like to keep learning?",
@@ -152,7 +154,8 @@ describe("green theme integration", () => {
     );
     posthog.capture.mockClear();
     posthog.has_opted_out_capturing.mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: "Refresh courses" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Refresh courses" }));
     expect(posthog.capture).not.toHaveBeenCalled();
     posthog.has_opted_out_capturing.mockReturnValue(false);
   });

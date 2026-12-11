@@ -214,8 +214,7 @@
     "font-size: 13px",
     "font-size: 13px",
     "font-size: 16px",
-    "font-size: 18px",
-    "font-size: 28px"
+    "font-size: 18px"
   ],
   "src/features/notes/NoteAnchorLine.tsx": [
     "border-radius: 999px",
@@ -325,7 +324,6 @@
     "color: #2B2B2B",
     "color: #2B2B2B",
     "color: #2B2B2B",
-    "color: #2B2B2B",
     "color: #444",
     "color: #444",
     "color: #555",
@@ -401,7 +399,6 @@
     "font-size: 16px",
     "font-size: 16px",
     "font-size: 20px",
-    "font-size: 26px",
     "font-size: 32px"
   ],
   "src/features/onboarding/onboarding.css": [
