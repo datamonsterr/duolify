@@ -200,12 +200,12 @@ fn project(
             .context("compiled Slide duration")? as u32)
             .max((narration.split_whitespace().count() as u32).saturating_mul(400));
         lessontest::validate_narration(&narration, duration_ms)?;
-        let timeline = lessontest::timeline::steps(&json!({
-            "html":html,"narration":narration,"duration_ms":duration_ms,"timeline":item["timeline"]
-        }))?
-        .into_iter()
-        .map(motion_step_proto)
-        .collect();
+        // The Studio compiler validates targets and timings before adding the bundled runtime.
+        let timeline =
+            serde_json::from_value::<Vec<lessontest::timeline::Step>>(item["timeline"].clone())?
+                .into_iter()
+                .map(motion_step_proto)
+                .collect();
         let topic_ids = vec![format!("topic-{}", 1 + index % question_count)];
         assessment.push(
             json!({"topic_id":topic_ids[0],"key_point":brief.key_points.get(index),

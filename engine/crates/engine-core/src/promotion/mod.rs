@@ -821,6 +821,8 @@ pub const EXCLUDED_SOURCES: &[&str] = &[
     "engine-core/src/promotion/mod.rs",
     // Redis cache and breaker for router decisions: they bound spend, never the prompt text.
     "engine-providers/src/state.rs",
+    // Analytics transport does not change prompts, model routing or eval scores.
+    "engine-providers/src/analytics.rs",
     // engine-eval: command line, report writing and analytics rows decide nothing about whether a
     // case passed.
     "engine-eval/src/lib.rs",

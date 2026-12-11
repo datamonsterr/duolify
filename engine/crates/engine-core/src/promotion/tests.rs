@@ -149,8 +149,7 @@ fn the_default_route_is_zai_glm_flash_only() {
     // OpenRouter without LLM_MODEL keeps the models.toml primaries, never a fallback-only model.
     let or = LlmRoute::configured(&crate::LlmConfig::openrouter()).unwrap();
     assert_eq!(or.provider, "openrouter");
-    assert!(or.models.contains(&"tencent/hy4-flash".to_string()));
-    assert!(!or.models.iter().any(|m| m.contains("glm")), "{or:?}");
+    assert_eq!(or.models, ["tencent/hy4-flash", "z-ai/glm-5.3-flash"]);
 }
 
 #[test]

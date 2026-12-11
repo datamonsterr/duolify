@@ -158,7 +158,12 @@ async fn health_reports_the_configured_route_per_task() {
     );
     // Review F1: the quote identity looks live, so Health also states the transport.
     assert_eq!(providers[2], "mode:fixture");
-    assert_eq!(providers.len(), 3 + 18);
+    assert!(
+        providers
+            .iter()
+            .any(|entry| entry.starts_with(&format!("route:studio_build=openrouter/{GLM},")))
+    );
+    assert_eq!(providers.len(), 3 + 19);
 }
 
 #[tokio::test]
