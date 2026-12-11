@@ -1,0 +1,21 @@
+{
+  "warnings": [],
+  "lessons": [
+    {
+      "course_id": "interest",
+      "lesson_id": "basics",
+      "scene_count": 4,
+      "schema_version": 1,
+      "registry_version": 1,
+      "manifest_key": "lessons/studio/manifests/96e6c0f6bb7cf00cf2527f1b7f39fbc0b692653fbdf39e9a441243831d4c91b2.json"
+    },
+    {
+      "course_id": "interest",
+      "lesson_id": "practice",
+      "scene_count": 3,
+      "schema_version": 1,
+      "registry_version": 1,
+      "manifest_key": "lessons/studio/manifests/9553dc0ddd1027d700533a3353143f17ba782dab0295291c777a903568c7505a.json"
+    }
+  ]
+}
