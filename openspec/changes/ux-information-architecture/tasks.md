@@ -14,8 +14,8 @@
 - [ ] 3.4 Code: seven sections, `/settings/$section` routes, remove the free-text locale field and the duplicate Replay tour
 
 ## 4. Signed-out preferences (area:client)
-- [ ] 4.1 E2E: pick Arabic on landing; sign-in chat and share preview show `dir=rtl` and Arabic copy; after sign-in the account locale is Arabic (closes `ui-redesign-canvas-parity` 10.7)
-- [ ] 4.2 Code: one signed-out preferences provider above landing, sign-in and share preview
+- [x] 4.1 E2E: pick Arabic on landing; sign-in chat and share preview show `dir=rtl` and Arabic copy; after sign-in the account locale is Arabic (closes `ui-redesign-canvas-parity` 10.7)
+- [x] 4.2 Code: one signed-out preferences provider above landing, sign-in and share preview
 
 ## 5. Small follow-ups
 - [ ] 5.1 Deleting a Quick note asks for confirmation
