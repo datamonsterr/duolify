@@ -41,6 +41,7 @@ pub fn summary(report: &EvalReport) -> Option<String> {
         ("Dialogue", "dialogue"),
         ("Callback", "callback"),
         ("Cast roles", "cast_roles"),
+        ("Player render check", "render_check"),
     ] {
         let scores: Vec<_> = lessons
             .iter()
@@ -59,25 +60,44 @@ pub fn summary(report: &EvalReport) -> Option<String> {
         };
         writeln!(md, "| {label} | {rate} |").unwrap();
     }
-    let metric = |field: &str, percentile: usize| {
-        let mut values: Vec<_> = lessons
-            .iter()
-            .filter_map(|(_, lesson)| lesson[field].as_u64())
-            .collect();
+    let render_skips: std::collections::BTreeSet<_> = lessons
+        .iter()
+        .filter_map(|(_, lesson)| lesson["render_check_note"].as_str())
+        .collect();
+    for note in render_skips {
+        writeln!(md, "\nPlayer render check · {note}.").unwrap();
+    }
+    let percentile = |mut values: Vec<u64>, percentile: usize| {
         values.sort_unstable();
         let rank = (values.len() * percentile).div_ceil(100);
         rank.checked_sub(1)
             .map_or_else(|| "—".into(), |i| values[i].to_string())
     };
+    let metric = |field: &str, rank| {
+        percentile(
+            lessons
+                .iter()
+                .filter_map(|(_, lesson)| lesson[field].as_u64())
+                .collect(),
+            rank,
+        )
+    };
+    let turn_times: Vec<_> = lessons
+        .iter()
+        .flat_map(|(_, lesson)| lesson["model_turn_ms"].as_array().into_iter().flatten())
+        .filter_map(Value::as_u64)
+        .collect();
     write!(
         md,
-        "\n| Metric | Value |\n| --- | --- |\n| Input tokens per Lesson p50 | {} |\n| Input tokens per Lesson p95 | {} |\n| Model turns per Lesson p95 | {} |\n| Tool calls p95 | {} |\n| Cost per Lesson (mean, including retries) | ${:.6} |\n| Lesson latency p50 (ms) | {} |\n\n",
+        "\n| Metric | Value |\n| --- | --- |\n| Input tokens per Lesson p50 | {} |\n| Input tokens per Lesson p95 | {} |\n| Model turns per Lesson p95 | {} |\n| Tool calls p95 | {} |\n| Cost per Lesson (mean, including retries) | ${:.6} |\n| Lesson latency p50 (ms) | {} |\n| Model turn latency p50 (ms) | {} |\n| Model turn latency p95 (ms) | {} |\n\n",
         metric("input_tokens", 50),
         metric("input_tokens", 95),
         metric("model_turns", 95),
         metric("tool_calls", 95),
         report.total_cost_usd / lessons.len() as f64,
         metric("duration_ms", 50),
+        percentile(turn_times.clone(), 50),
+        percentile(turn_times, 95),
     ).unwrap();
     let mut stops = BTreeMap::<_, (usize, usize)>::new();
     for (_, lesson) in &lessons {

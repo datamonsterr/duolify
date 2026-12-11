@@ -335,6 +335,7 @@ fn capture(
                 "tokens":tokens,"self_corrections":built.self_corrections,"fallback_used":built.fallback_used,
                 "valid_first_pass":built.valid_first_pass,"duration_ms":elapsed.as_millis(),
                 "stop_reason":built.stop_reason,"last_tool_errors":built.last_tool_errors,
+                "provider_reason":built.provider_reason,
                 "widgets":report.widgets,"dialogues":report.dialogues,"callbacks":report.callbacks}
         }));
     }
@@ -453,12 +454,14 @@ mod tests {
             ops: draft.ops().to_vec(),
             tool_events: vec![],
             usage: vec![],
+            model_turn_ms: vec![],
             tool_calls: 7,
             self_corrections: 0,
             valid_first_pass: true,
             fallback_used: false,
             stop_reason: engine_studio::StopReason::Finished,
             last_tool_errors: vec![],
+            provider_reason: None,
         };
         let (slides, _) = project(&built, &brief, 2).unwrap();
         assert_eq!(slides.len(), 3);

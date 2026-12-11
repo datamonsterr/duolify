@@ -393,9 +393,35 @@ pub struct ToolTurn {
 pub enum ToolFinishReason {
     Stop,
     ToolCalls,
+    /// The response reached the per-request output limit.
     TokenLimit,
+    ContextLimit,
+    Sensitive,
+    NetworkError,
     ProviderError,
 }
+
+/// A provider failure safe for reports. The message is a fixed, redacted description.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ToolProviderError {
+    pub status: Option<u16>,
+    pub code: Option<u16>,
+    pub message: &'static str,
+    #[serde(skip)]
+    pub invalid_history: bool,
+}
+
+impl std::fmt::Display for ToolProviderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} (HTTP {:?}, code {:?})",
+            self.message, self.status, self.code
+        )
+    }
+}
+
+impl std::error::Error for ToolProviderError {}
 
 #[derive(Debug, Clone)]
 pub enum StreamEvent {

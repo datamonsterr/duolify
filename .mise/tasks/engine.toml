@@ -14,7 +14,7 @@ run = "cargo run -p engine-server --bin duolify-engine"
 ["engine:eval"]
 env = { ENGINE_PROVIDER_MODE = "mock", EVAL_SAMPLE_LIMIT = "0" }
 dir = "engine"
-run = "cargo run -p engine-eval --bin duolify-eval -- --offline --provider mock"
+run = "cargo run -p engine-eval --bin duolify-eval -- --offline --provider mock --studio-summary"
 ["engine:eval-live"]
 description = "CI live eval: engine:eval-golden in ready mode (pinned local golden copy, pinned LLM route); without the LLM_PROVIDER key it records missing_secrets and exits 0"
 dir = "engine"

@@ -2657,6 +2657,11 @@ impl CaseEvaluator<'_> {
         let mut errors = Vec::new();
         let mut warnings: Vec<String> = Vec::new();
         let mut critical_failed = false;
+        if studio_case
+            && serde_json::from_str::<serde_json::Value>(&response_text)?["render_check"] == false
+        {
+            errors.push("Studio player render check failed".into());
+        }
 
         let (mut input_tokens, mut output_tokens, mut case_cost_usd) = if runner.provider_name
             != "mock"

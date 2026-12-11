@@ -139,16 +139,20 @@ pub(crate) fn lint(
                 formula(step, &format!("{path}/latex/{i}"), commands, issues);
             }
             formula_terms(latex, terms, path, commands, issues);
-            if let Some(id) = highlight
-                && !terms.iter().any(|term| term.id == *id)
-                && !embedded_terms(element).contains(id)
-            {
-                issues.push(Issue::error(
-                    "id.unknown",
-                    format!("{path}/highlight"),
-                    "Declare the highlighted term on this formula",
-                    json!(id),
-                ));
+            if let Some(id) = highlight {
+                let valid_ids: BTreeSet<_> = terms
+                    .iter()
+                    .map(|term| term.id.clone())
+                    .chain(embedded_terms(element))
+                    .collect();
+                if !valid_ids.contains(id) {
+                    issues.push(Issue::error(
+                        "id.unknown",
+                        format!("{path}/highlight"),
+                        "Declare the highlighted term on this formula",
+                        json!({"id":id,"valid_ids":valid_ids}),
+                    ));
+                }
             }
             return latex.len() + latex.len().saturating_sub(1) + usize::from(highlight.is_some());
         }

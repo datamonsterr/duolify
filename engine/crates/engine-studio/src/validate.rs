@@ -495,8 +495,19 @@ fn text_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
     }
 }
 
-fn missing_local(issues: &mut Vec<Issue>, path: String, id: &str, message: &str) {
-    issues.push(Issue::error("id.unknown", path, message, json!(id)));
+fn missing_local(
+    issues: &mut Vec<Issue>,
+    path: String,
+    id: &str,
+    message: &str,
+    valid_ids: impl Serialize,
+) {
+    issues.push(Issue::error(
+        "id.unknown",
+        path,
+        message,
+        json!({"id":id,"valid_ids":valid_ids}),
+    ));
 }
 
 fn duplicate(issues: &mut Vec<Issue>, path: String, id: &str) {
@@ -540,6 +551,10 @@ impl<'a> Lint<'a> {
                         path,
                         id,
                         "Preset does not exist at that version and kind",
+                        self.registry
+                            .presets(kind)
+                            .map(|preset| &preset.id)
+                            .collect::<Vec<_>>(),
                     );
                 }
                 None
@@ -694,6 +709,7 @@ impl<'a> Lint<'a> {
                     format!("{path}/{field}"),
                     token,
                     "Design token does not exist with this type",
+                    Value::Null,
                 );
             }
         }
@@ -796,20 +812,32 @@ impl<'a> Lint<'a> {
                     "id.unknown",
                     format!("{path}/region"),
                     "Region does not exist on this layout",
-                    json!({ "id": region, "layout": layout.id }),
+                    json!({ "id": region, "layout": layout.id, "valid_ids":layout.regions.keys().collect::<Vec<_>>() }),
                 ));
             }
             steps += self.element(element, &path, lock, &scene.cast);
-            if let Some(layout) = layout
-                && let Some(placed) = layout.regions.get(region)
-                && fit::estimate(element, layout, region).is_some_and(|fit| !fit.fits(placed))
-            {
-                self.issues.push(Issue::error(
-                    "layout.region_too_small",
-                    format!("{path}/region"),
-                    "The content would be unreadably small here. Use a larger region or less content",
-                    json!({ "id": region }),
-                ));
+            if let Some(layout) = layout {
+                if let Some(overflow) = fit::text_overflow(element, layout, region) {
+                    self.issues.push(Issue::error(
+                        "layout.region_too_small",
+                        format!("{path}{}", overflow.path),
+                        "Shorten the text to the region budget or use a larger region",
+                        json!({
+                            "region": region, "stage": overflow.stage,
+                            "character_budget": overflow.character_budget,
+                            "word_budget": overflow.word_budget
+                        }),
+                    ));
+                } else if let Some(placed) = layout.regions.get(region)
+                    && fit::estimate(element, layout, region).is_some_and(|fit| !fit.fits(placed))
+                {
+                    self.issues.push(Issue::error(
+                        "layout.region_too_small",
+                        format!("{path}/region"),
+                        "The content would be unreadably small here. Use a larger region or less content",
+                        json!({ "id": region }),
+                    ));
+                }
             }
             for (i, term) in visual::terms(element).iter().enumerate() {
                 if !targets.insert(term.id.clone()) {
@@ -857,6 +885,12 @@ impl<'a> Lint<'a> {
                     format!("{path}/script/{i}/speaker"),
                     &line.speaker,
                     "Speaker is missing from the scene cast",
+                    scene
+                        .cast
+                        .iter()
+                        .map(String::as_str)
+                        .chain(["narrator"])
+                        .collect::<Vec<_>>(),
                 );
             }
         }
@@ -889,6 +923,11 @@ impl<'a> Lint<'a> {
                     format!("{path}/target"),
                     &step.target,
                     "Timeline target must be in this scene",
+                    elements
+                        .iter()
+                        .copied()
+                        .chain(targets.iter().map(String::as_str))
+                        .collect::<Vec<_>>(),
                 );
             }
             if let At::Cue(cue) = &step.at {
@@ -946,6 +985,7 @@ impl<'a> Lint<'a> {
                         format!("{path}/member"),
                         member,
                         "Character is missing from the scene cast",
+                        cast,
                     );
                 }
                 return 0;
@@ -973,6 +1013,7 @@ impl<'a> Lint<'a> {
                             format!("{path}/bubbles/{i}/speaker"),
                             &bubble.speaker,
                             "Speaker is missing from the scene cast",
+                            cast,
                         );
                     }
                 }
@@ -1031,6 +1072,15 @@ impl<'a> Lint<'a> {
                 preset_path,
                 id,
                 "Widget preset must match the element renderer",
+                lock.widgets
+                    .iter()
+                    .filter(|id| {
+                        self.registry
+                            .get(id)
+                            .and_then(|preset| preset.renderer.as_deref())
+                            == Some(renderer)
+                    })
+                    .collect::<Vec<_>>(),
             );
         }
         automatic_steps + visual::lint(element, path, &self.registry.formula_commands, self.issues)

@@ -40,6 +40,13 @@ jobs:
         if: steps.credentials.outputs.enabled == 'true'
         with:
           cache-key: build
+      - uses: ./.github/actions/setup-client
+        if: steps.credentials.outputs.enabled == 'true'
+      - uses: ./.github/actions/setup-playwright
+        if: steps.credentials.outputs.enabled == 'true'
+      - name: Check Studio Chromium
+        if: steps.credentials.outputs.enabled == 'true'
+        run: mise run studio:render-check -- --probe
       - name: mise run engine:eval-studio-live
         if: steps.credentials.outputs.enabled == 'true'
         run: mise run engine:eval-studio-live

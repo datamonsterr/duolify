@@ -25,6 +25,7 @@ toml.workspace = true
 regex.workspace = true
 ring.workspace = true
 async-trait.workspace = true
+tempfile = "=3.27.0"
 
 [dev-dependencies]
 wiremock.workspace = true

@@ -48,6 +48,7 @@ const blockedPages = new WeakSet<Page>();
 
 export async function loadCompiledSlides(
   root: string,
+  lessonId?: string,
 ): Promise<CompiledSlide[]> {
   const directory = await realpath(root);
   async function read(...segments: string[]) {
@@ -79,7 +80,9 @@ export async function loadCompiledSlides(
   const slides: CompiledSlide[] = [];
   const fonts = new Map<string, string>();
   for (const lesson of lessons
-    .filter((entry) => entry.isDirectory())
+    .filter(
+      (entry) => entry.isDirectory() && (!lessonId || entry.name === lessonId),
+    )
     .map(({ name }) => name)
     .sort()) {
     const manifestFile = await read("lessons", lesson, "manifest.json").catch(
@@ -137,6 +140,9 @@ export async function loadCompiledSlides(
         segments: entry.segments,
       });
     }
+  }
+  if (lessonId && !slides.length) {
+    throw new Error("Requested Lesson has no compiled Slides");
   }
   if (slides.length === 0)
     throw new Error("Compiled course contains no Slides");
@@ -419,8 +425,9 @@ export async function checkSlide(
 
 export async function runRenderCheck(
   root: string,
+  lessonId?: string,
 ): Promise<{ issues: RenderIssue[] }> {
-  const slides = await loadCompiledSlides(root);
+  const slides = await loadCompiledSlides(root, lessonId);
   const browser = await chromium.launch();
   try {
     const context = await browser.newContext({

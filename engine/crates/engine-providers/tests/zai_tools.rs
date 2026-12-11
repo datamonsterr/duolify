@@ -1,4 +1,4 @@
-use engine_core::{LlmProvider, Route, ToolFinishReason};
+use engine_core::{LlmProvider, Route, ToolFinishReason, ToolProviderError};
 use engine_providers::HttpProvider;
 use serde_json::json;
 use wiremock::{
@@ -81,4 +81,35 @@ async fn zai_preserves_truncation_as_a_token_limit() {
         .unwrap();
     assert_eq!(turn.finish_reason, Some(ToolFinishReason::TokenLimit));
     assert_eq!(turn.usage.output_tokens, 50);
+}
+
+#[tokio::test]
+async fn zai_reports_the_status_code_and_redacted_tool_history_error() {
+    let server = MockServer::start().await;
+    let provider = HttpProvider::zai(
+        "test".into(),
+        format!("{}/chat/completions", server.uri()),
+        None,
+    );
+    Mock::given(method("POST"))
+        .and(path("/chat/completions"))
+        .respond_with(ResponseTemplate::new(400).set_body_json(json!({"error":{
+            "code":"1214","message":"Parameter messages[3].tool_calls[0].function.arguments is invalid. Echo: secret prompt."
+        }})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let error = provider
+        .complete_tools(&Route::default(), &[], &[], 50)
+        .await
+        .unwrap_err();
+    let reason = error.downcast_ref::<ToolProviderError>().unwrap();
+    assert!(reason.invalid_history);
+    assert_eq!(
+        json!(reason),
+        json!({
+            "status":400,"code":1214,"message":"Rejected function arguments in history"
+        })
+    );
+    assert!(!format!("{error:?}").contains("secret prompt"));
 }

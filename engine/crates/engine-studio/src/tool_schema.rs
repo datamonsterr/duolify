@@ -174,6 +174,9 @@ pub(crate) fn schemas(
         }
         if kind == "dialogue" {
             remove_property(&mut schema["properties"]["bubbles"]["items"], "cue");
+            schema["properties"]["bubbles"]["description"] = json!(
+                "Bubbles supply narration in order. Studio assigns d1, d2, etc. Omit script and bubble cue fields. A timeline or sound can use d1.start or d1.end for the first bubble, and corresponding cues for later bubbles."
+            );
         }
         variants.push(schema);
     }
@@ -182,7 +185,7 @@ pub(crate) fn schemas(
     let mut definitions = [
         (
             "course_style",
-            "Set Course theme, storyline, cast presets by role, or the recurring joke/example.",
+            "Set Course theme, storyline, cast presets by role, or the recurring joke/example. Reuse the established style for later Lessons.",
             closed(
                 json!({
             "theme":enumeration(ids(registry, Kind::Theme)), "storyline":enumeration(ids(registry, Kind::Storyline)),
@@ -194,7 +197,7 @@ pub(crate) fn schemas(
         ),
         (
             "lesson_add",
-            "Start the requested Lesson.",
+            "Start the requested Lesson if it is not already open, then write its scenes.",
             closed(json!({}), &[]),
         ),
         (
@@ -264,7 +267,7 @@ pub(crate) fn schemas(
         .map(|(name, description, parameters)| function(name, description, parameters))
         .chain([function(
             "scene_write",
-            "Write or replace one whole scene. Number scenes from 1 without gaps.",
+            "Write or replace one whole scene. Append at next_scene. Use each region once. For dialogue, bubbles generate the script and cues in order, so omit script.",
             scene,
         )])
         .collect()

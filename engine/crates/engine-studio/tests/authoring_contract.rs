@@ -35,7 +35,7 @@ fn lesson_budget_bounds_provider_and_tool_work() {
     assert!(budget.tool_calls <= 60);
     assert!(budget.output_tokens > 0);
     assert!(budget.input_tokens > 0);
-    assert!(budget.timeout.as_secs() <= 120);
+    assert_eq!(budget.timeout.as_secs(), 150);
 }
 
 #[test]

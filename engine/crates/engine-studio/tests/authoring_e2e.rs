@@ -1,7 +1,7 @@
 #[allow(dead_code)]
 mod support;
 
-use engine_core::{Completion, LlmProvider, Route, ToolFinishReason, ToolTurn};
+use engine_core::{Completion, LlmProvider, Route, ToolFinishReason, ToolProviderError, ToolTurn};
 use engine_studio::{AuthoringBrief, AuthoringBudget, Element, StopReason, author_lesson};
 use serde_json::{Value, json};
 use std::{collections::VecDeque, sync::Mutex};
@@ -53,16 +53,208 @@ impl LlmProvider for Script {
         let Some(message) = next else {
             return std::future::pending().await;
         };
-        let finish_reason = if message["tool_calls"].is_array() {
+        if let Some(status) = message["http_error"].as_u64() {
+            return Err(ToolProviderError {
+                status: Some(status as u16),
+                code: Some(1214),
+                message: "Rejected chat messages",
+                invalid_history: status == 400,
+            }
+            .into());
+        }
+        let mut message = message;
+        let finish_reason = if message
+            .as_object_mut()
+            .unwrap()
+            .remove("truncated")
+            .is_some()
+        {
+            ToolFinishReason::TokenLimit
+        } else if message["tool_calls"].is_array() {
             ToolFinishReason::ToolCalls
         } else {
             ToolFinishReason::Stop
         };
+        for assistant in messages.iter().filter(|m| m["role"] == "assistant") {
+            for call in assistant["tool_calls"].as_array().into_iter().flatten() {
+                let arguments = &call["function"]["arguments"];
+                if let Some(raw) = arguments.as_str() {
+                    anyhow::ensure!(
+                        serde_json::from_str::<Value>(raw).is_ok_and(|value| value.is_object()),
+                        "scripted provider rejected malformed tool history (HTTP 400)"
+                    );
+                }
+            }
+        }
         Ok(ToolTurn {
             message,
             usage: self.usage.clone(),
             finish_reason: Some(finish_reason),
         })
+    }
+}
+
+#[tokio::test]
+async fn invalid_json_returns_a_matching_tool_error_and_the_lesson_recovers() {
+    let mut turns = authored_turns();
+    let mut malformed = call(80, "scene_write", json!({}));
+    malformed["tool_calls"][0]["function"]["arguments"] = json!("{\"scene\":");
+    turns.insert(2, malformed);
+    turns.push(call(8, "finish", json!({})));
+    let model = script(turns);
+    let built = author_lesson(
+        &model,
+        &Route::default(),
+        support::registry(),
+        &brief(),
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(built.stop_reason, StopReason::Finished);
+    assert_eq!(built.self_corrections, 1);
+    let transcript = model.transcript.lock().unwrap();
+    let retry = &transcript[3];
+    assert_eq!(retry[2]["tool_calls"][0]["function"]["arguments"], "{}");
+    assert_eq!(retry[3]["tool_call_id"], "call-80");
+    let feedback: Value = serde_json::from_str(retry[3]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(feedback["issues"][0]["code"], "tool.arguments");
+}
+
+#[tokio::test]
+async fn history_rejection_retries_from_the_saved_draft_once() {
+    let mut turns = authored_turns();
+    turns.insert(2, json!({"http_error":400}));
+    turns.push(call(8, "finish", json!({})));
+    let model = script(turns);
+    let built = author_lesson(
+        &model,
+        &Route::default(),
+        support::registry(),
+        &brief(),
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(built.stop_reason, StopReason::Finished);
+    assert_eq!(built.self_corrections, 1);
+    assert_eq!(built.provider_reason.unwrap().code, Some(1214));
+    assert!(built.usage[2].usage_unavailable);
+    let transcript = model.transcript.lock().unwrap();
+    assert_eq!(transcript[3].len(), 3);
+    assert!(
+        transcript[3][2]["content"]
+            .as_str()
+            .unwrap()
+            .contains("\"lesson_started\":true")
+    );
+}
+
+#[tokio::test]
+async fn length_retries_once_without_replaying_or_applying_the_partial_turn() {
+    let mut turns = authored_turns();
+    let mut partial = call(
+        80,
+        "scene_write",
+        json!({"scene":1,"title":"Partial response"}),
+    );
+    partial["truncated"] = json!(true);
+    turns.insert(2, partial.clone());
+    turns.push(call(8, "finish", json!({})));
+    let model = script(turns);
+    let built = author_lesson(
+        &model,
+        &Route::default(),
+        support::registry(),
+        &brief(),
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(built.stop_reason, StopReason::Finished);
+    assert!(built.ops.iter().all(|op| op.idempotency_key != "call-80"));
+    {
+        let transcript = model.transcript.lock().unwrap();
+        assert!(
+            transcript[3].last().unwrap()["content"]
+                .as_str()
+                .unwrap()
+                .contains("one scene")
+        );
+        assert!(!json!(transcript[3]).to_string().contains("call-80"));
+    }
+
+    let model = script([partial.clone(), partial]);
+    let built = author_lesson(
+        &model,
+        &Route::default(),
+        support::registry(),
+        &brief(),
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(built.stop_reason, StopReason::TokenCap);
+    assert_eq!(built.usage.len(), 2);
+}
+
+#[tokio::test]
+async fn repeated_setup_in_lesson_two_returns_state_without_writing_ops() {
+    let mut turns = authored_turns();
+    turns[0] = call(
+        0,
+        "course_style",
+        json!({
+            "theme": support::registry().presets(engine_studio::Kind::Theme).next().unwrap().id,
+            "running_joke":"The measuring spoon demands a promotion"
+        }),
+    );
+    turns.push(call(8, "finish", json!({})));
+    let model = script(turns.clone());
+    let first = author_lesson(
+        &model,
+        &Route::default(),
+        support::registry(),
+        &brief(),
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(first.stop_reason, StopReason::Finished);
+    let second_brief = AuthoringBrief {
+        lesson_id: "proportions".into(),
+        previous: Some(first.document),
+        ..brief()
+    };
+    turns.insert(2, call(80, "lesson_add", json!({})));
+    let model = script(turns);
+    let built = author_lesson(
+        &model,
+        &Route::default(),
+        support::registry(),
+        &second_brief,
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(built.stop_reason, StopReason::Finished);
+    assert!(built.valid_first_pass, "{:?}", built.last_tool_errors);
+    assert!(built.ops.iter().all(|op| op.tool != "course_style"));
+    assert_eq!(
+        built
+            .ops
+            .iter()
+            .filter(|op| op.tool == "lesson_add")
+            .count(),
+        1
+    );
+    let transcript = model.transcript.lock().unwrap();
+    for (turn, state) in [(1, "theme"), (3, "lesson_id")] {
+        let reply = serde_json::from_str::<Value>(transcript[turn][3]["content"].as_str().unwrap())
+            .unwrap();
+        assert_eq!(reply["ok"], true);
+        assert!(reply["feedback"]["state"][state].is_string());
+        assert!(reply["feedback"]["next"].is_string());
     }
 }
 
@@ -528,26 +720,32 @@ async fn abandoned_invalid_finish_uses_layout_fill_and_keeps_error_codes() {
 
 #[tokio::test]
 async fn provider_timeout_delivers_the_layout_default() {
-    let script = script(VecDeque::new());
-    let brief = brief();
+    let long_text = AuthoringBrief {
+        key_points: vec!["X".repeat(90)],
+        running_joke: Some("We hear W".to_owned() + &"o".repeat(65)),
+        ..brief()
+    };
     let budget = AuthoringBudget {
         timeout: std::time::Duration::from_millis(250),
         ..Default::default()
     };
-    let built = author_lesson(
-        &script,
-        &Route::default(),
-        support::registry(),
-        &brief,
-        budget,
-    )
-    .await
-    .unwrap();
-    assert!(built.fallback_used);
-    assert_eq!(built.stop_reason, StopReason::Timeout);
-    assert_eq!(built.tool_calls, 0);
-    assert!(built.usage[0].usage_unavailable);
-    let lesson = &built.compiled.report.lessons[0];
-    assert_eq!(lesson.scene_count, 4);
-    assert!(lesson.widgets > 0 && lesson.dialogues > 0 && lesson.callbacks > 0);
+    for (brief, callback) in [(brief(), true), (long_text, false)] {
+        let built = author_lesson(
+            &script(VecDeque::new()),
+            &Route::default(),
+            support::registry(),
+            &brief,
+            budget,
+        )
+        .await
+        .unwrap();
+        assert!(built.fallback_used);
+        assert_eq!(built.stop_reason, StopReason::Timeout);
+        assert_eq!(built.tool_calls, 0);
+        assert!(built.usage[0].usage_unavailable);
+        let lesson = &built.compiled.report.lessons[0];
+        assert_eq!(lesson.scene_count, 4);
+        assert!(lesson.widgets > 0 && lesson.dialogues > 0);
+        assert_eq!(lesson.callbacks > 0, callback);
+    }
 }

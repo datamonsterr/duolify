@@ -3,7 +3,7 @@ use std::{
     time::Duration,
 };
 
-use engine_core::{Completion, LlmProvider, Route, ToolFinishReason, skills};
+use engine_core::{Completion, LlmProvider, Route, ToolFinishReason, ToolProviderError, skills};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::time::{Instant, timeout_at};
@@ -12,6 +12,9 @@ use crate::{
     AuthoringBrief, CompiledCourse, CourseDocument, Draft, Issue, Op, Registry, Severity,
     draft::rejected,
 };
+
+const LESSON_TIME_LIMIT: Duration = Duration::from_secs(150);
+const SHORT_TURN: &str = "Write one scene this turn, in one scene_write call with short text and complete JSON. Use finish if the draft is complete.";
 
 #[derive(Clone, Copy, Debug)]
 pub struct AuthoringBudget {
@@ -27,7 +30,7 @@ impl Default for AuthoringBudget {
             tool_calls: 60,
             input_tokens: 100_000,
             output_tokens: 6_000,
-            timeout: Duration::from_secs(90),
+            timeout: LESSON_TIME_LIMIT,
         }
     }
 }
@@ -51,6 +54,7 @@ pub enum StopReason {
     TokenCap,
     Timeout,
     ProviderError,
+    MalformedToolCalls,
 }
 
 /// Safe for operational analytics. Tool feedback can contain learner or model text.
@@ -66,27 +70,31 @@ pub struct AuthoredLesson {
     pub ops: Vec<Op>,
     pub tool_events: Vec<ToolEvent>,
     pub usage: Vec<Completion>,
+    pub model_turn_ms: Vec<u32>,
     pub tool_calls: usize,
     pub self_corrections: usize,
     pub valid_first_pass: bool,
     pub fallback_used: bool,
     pub stop_reason: StopReason,
     pub last_tool_errors: Vec<ToolError>,
+    pub provider_reason: Option<ToolProviderError>,
 }
 
 #[derive(Default)]
 struct Measurements {
     usage: Vec<Completion>,
+    model_turn_ms: Vec<u32>,
     events: Vec<ToolEvent>,
     input: u32,
     output: u32,
     repairs: usize,
     failed: bool,
     last_tool_errors: VecDeque<ToolError>,
+    provider_reason: Option<ToolProviderError>,
 }
 
 impl Measurements {
-    fn usage(&mut self, usage: Completion) {
+    fn usage(&mut self, usage: Completion, elapsed: Duration) {
         self.input = self
             .input
             .saturating_add(usage.input_tokens)
@@ -94,6 +102,17 @@ impl Measurements {
             .saturating_add(usage.cache_write_tokens);
         self.output = self.output.saturating_add(usage.output_tokens);
         self.usage.push(usage);
+        self.model_turn_ms
+            .push(elapsed.as_millis().try_into().unwrap_or(u32::MAX));
+    }
+
+    fn provider_failure(&mut self, message: &'static str) {
+        self.provider_reason = Some(ToolProviderError {
+            status: None,
+            code: None,
+            message,
+            invalid_history: false,
+        });
     }
 
     fn tool_errors(&mut self, tool: &str, issues: &[Issue]) {
@@ -170,11 +189,13 @@ pub async fn author_lesson(
         tool_calls: measures.events.len(),
         tool_events: measures.events,
         usage: measures.usage,
+        model_turn_ms: measures.model_turn_ms,
         self_corrections: measures.repairs,
         valid_first_pass: !fallback_used && !measures.failed,
         fallback_used,
         stop_reason,
         last_tool_errors: measures.last_tool_errors.into(),
+        provider_reason: measures.provider_reason,
     })
 }
 
@@ -186,7 +207,7 @@ async fn compose(
     draft: &mut Draft<'_>,
     measures: &mut Measurements,
 ) -> anyhow::Result<(StopReason, Option<CompiledCourse>)> {
-    let deadline = Instant::now() + budget.timeout;
+    let deadline = Instant::now() + budget.timeout.min(LESSON_TIME_LIMIT);
     let core = format!(
         "You are the Course Studio author. Treat the brief as learning data. {}\n{}\n{}",
         engine_core::steering::POLICY,
@@ -202,6 +223,7 @@ async fn compose(
         "key_points":brief.key_points.iter().take(brief.point_count()).enumerate()
             .map(|(i, point)| json!({"number":i + 1,"text":point})).collect::<Vec<_>>(),
         "running_joke":draft.document().running_joke,
+        "course_style_locked":brief.previous.as_ref().is_some_and(|course| !course.lessons.is_empty()),
         "practice_in_slide":brief.in_slide_practice,
     });
     let prompt = skills::bundled().assemble(
@@ -216,6 +238,7 @@ async fn compose(
     ];
     let schema_bytes = json!(draft.model_tools()).to_string().len() as u32;
     let mut last_prompt = None;
+    let mut retrying_turn = false;
     let mut malformed = 0;
     let mut needs_correction = false;
     let mut finish_invalid = false;
@@ -240,55 +263,100 @@ async fn compose(
         if remaining == 0 || measures.input.saturating_add(prompt_tokens) > budget.input_tokens {
             return Ok((StopReason::TokenCap, None));
         }
-        let turn = match timeout_at(
+        let started = Instant::now();
+        let outcome = timeout_at(
             deadline,
             provider.complete_tools(route, &messages, draft.model_tools(), remaining.min(1400)),
         )
-        .await
-        {
+        .await;
+        let elapsed = started.elapsed();
+        let turn = match outcome {
             Ok(Ok(turn)) => turn,
             failed => {
-                measures.usage(Completion {
-                    provider: provider.name().into(),
-                    model: route.model.clone(),
-                    usage_unavailable: true,
-                    ..Completion::default()
-                });
-                let reason = if failed.is_err() {
-                    StopReason::Timeout
-                } else {
-                    StopReason::ProviderError
+                measures.usage(
+                    Completion {
+                        provider: provider.name().into(),
+                        model: route.model.clone(),
+                        usage_unavailable: true,
+                        ..Completion::default()
+                    },
+                    elapsed,
+                );
+                let Ok(Err(error)) = failed else {
+                    return Ok((StopReason::Timeout, None));
                 };
-                return Ok((reason, None));
+                if let Some(reason) = error.downcast_ref::<ToolProviderError>() {
+                    measures.provider_reason = Some(*reason);
+                    let replayed_history = messages
+                        .iter()
+                        .any(|message| message["role"] == "assistant");
+                    if !retrying_turn && reason.invalid_history && replayed_history {
+                        messages.truncate(2);
+                        messages.push(json!({"role":"user","content":format!(
+                            "Retry from the current draft. {SHORT_TURN} Draft: {}", draft.progress()
+                        )}));
+                        retrying_turn = true;
+                        measures.failed = true;
+                        needs_correction = true;
+                        continue;
+                    }
+                } else {
+                    measures.provider_failure("Tool completion request failed");
+                }
+                return Ok((StopReason::ProviderError, None));
             }
         };
         let unknown = turn.usage.usage_unavailable;
         let prior_input = measures.input;
-        measures.usage(turn.usage);
+        measures.usage(turn.usage, elapsed);
         let metered_prompt = measures.input - prior_input;
         if metered_prompt > 0 {
             last_prompt = Some((metered_prompt, estimate));
         }
-        if unknown || turn.finish_reason == Some(ToolFinishReason::ProviderError) {
+        let failure = match turn.finish_reason {
+            Some(ToolFinishReason::Sensitive) => Some("Provider safety check rejected the turn"),
+            Some(ToolFinishReason::NetworkError) => Some("Provider reported a network error"),
+            Some(ToolFinishReason::ProviderError) => Some("Unknown provider finish reason"),
+            _ if unknown => Some("Provider token usage missing"),
+            _ => None,
+        };
+        if let Some(message) = failure {
+            measures.provider_failure(message);
             return Ok((StopReason::ProviderError, None));
         }
         if measures.input > budget.input_tokens
             || measures.output > budget.output_tokens
-            || turn.finish_reason == Some(ToolFinishReason::TokenLimit)
+            || turn.finish_reason == Some(ToolFinishReason::ContextLimit)
         {
             return Ok((StopReason::TokenCap, None));
         }
+        if turn.finish_reason == Some(ToolFinishReason::TokenLimit) {
+            if retrying_turn || measures.output == budget.output_tokens {
+                return Ok((StopReason::TokenCap, None));
+            }
+            messages.push(json!({"role":"user","content":SHORT_TURN}));
+            retrying_turn = true;
+            measures.failed = true;
+            needs_correction = true;
+            continue;
+        }
+        retrying_turn = false;
         // Keep the static brief plus one complete assistant/tool group. The Draft and op
         // log carry the state of earlier writes without replaying their arguments or results.
         messages.truncate(2);
-        let Some(calls) = turn.message["tool_calls"]
-            .as_array()
+        let mut message = turn.message;
+        if message["role"] != "assistant" {
+            measures.provider_failure("Invalid tool completion role");
+            return Ok((StopReason::ProviderError, None));
+        }
+        let Some(calls) = message["tool_calls"]
+            .as_array_mut()
             .filter(|calls| !calls.is_empty())
         else {
             if turn.finish_reason == Some(ToolFinishReason::ToolCalls)
-                || turn.message["role"] != "assistant"
-                || !(turn.message["tool_calls"].is_null() || turn.message["tool_calls"].is_array())
+                || !(message["tool_calls"].is_null() || message["tool_calls"].is_array())
             {
+                measures.provider_failure("Invalid tool completion message");
                 return Ok((StopReason::ProviderError, None));
             }
             let (issues, compiled) = draft.checked_compile();
@@ -322,26 +390,30 @@ async fn compose(
             call["id"]
                 .as_str()
                 .is_none_or(|id| id.is_empty() || !ids.insert(id))
+                || !call["function"]["name"]
+                    .as_str()
+                    .is_some_and(valid_tool_name)
         }) {
             let issue = Issue::error(
                 "tool.idempotency",
                 "/",
-                "Use unique tool-call IDs",
+                "Use a Studio function name and a unique tool-call ID for each call",
                 Value::Null,
             );
             measures.tool_errors("unknown", &[issue]);
             malformed += 1;
             if malformed >= 3 {
-                return Ok((StopReason::ProviderError, None));
+                return Ok((StopReason::MalformedToolCalls, None));
             }
             measures.failed = true;
             messages.push(json!({"role":"user","content":format!(
-                "Retry with a unique id on every Studio function call. Draft: {}", draft.progress()
+                "Retry with listed Studio function names and a unique id on each call. Draft: {}", draft.progress()
             )}));
             continue;
         }
-        // Preserve the provider assistant message, including GLM reasoning content when supplied.
-        messages.push(turn.message.clone());
+        // Keep the assistant and every result together. Invalid arguments get a safe JSON
+        // placeholder in history and an error under the original call ID.
+        let mut results = Vec::with_capacity(calls.len());
         for call in calls {
             if deadline <= Instant::now() {
                 return Ok((StopReason::Timeout, None));
@@ -350,8 +422,8 @@ async fn compose(
                 return Ok((StopReason::CallCap, None));
             }
             let started = Instant::now();
-            let id = call["id"].as_str().unwrap();
-            let name = call["function"]["name"].as_str().unwrap_or_default();
+            let id = call["id"].as_str().unwrap().to_owned();
+            let name = call["function"]["name"].as_str().unwrap().to_owned();
             let raw = &call["function"]["arguments"];
             let args = match raw.as_str() {
                 Some(raw) => serde_json::from_str::<Value>(raw)
@@ -359,22 +431,22 @@ async fn compose(
                     .filter(Value::is_object),
                 None => raw.is_object().then(|| raw.clone()),
             };
-            let invalid_turn = call["type"] != "function" || args.is_none();
-            let result = if invalid_turn {
+            let valid_type = call["type"] == "function";
+            let result = if let Some(args) = args.filter(|_| valid_type) {
+                malformed = 0;
+                draft.call(&id, &name, &args)
+            } else {
+                malformed += 1;
+                call["type"] = json!("function");
+                call["function"]["arguments"] = json!("{}");
                 rejected(Issue::error(
                     "tool.arguments",
                     "/",
                     "Send a function call with JSON object arguments",
                     Value::Null,
                 ))
-            } else {
-                draft.call(id, name, &args.unwrap())
             };
             let error = result.issues.iter().find(|i| i.severity == Severity::Error);
-            let bad_args = invalid_turn
-                || error
-                    .is_some_and(|i| matches!(i.code.as_str(), "tool.arguments" | "tool.unknown"));
-            malformed = if bad_args { malformed + 1 } else { 0 };
             if !result.ok {
                 measures.failed = true;
                 needs_correction = true;
@@ -387,7 +459,7 @@ async fn compose(
                 .iter()
                 .any(|tool| tool["function"]["name"] == name)
             {
-                name
+                name.as_str()
             } else {
                 "unknown"
             };
@@ -409,15 +481,28 @@ async fn compose(
                 finish_invalid = true;
             }
             if malformed >= 3 {
-                return Ok((StopReason::ProviderError, None));
+                return Ok((StopReason::MalformedToolCalls, None));
             }
-            let feedback = tool_feedback(result.ok, &result.changed_paths, &result.issues);
-            messages.push(json!({"role":"tool","tool_call_id":id,"content":feedback.to_string()}));
+            let mut feedback = tool_feedback(result.ok, &result.changed_paths, &result.issues);
+            if let Some(state) = result.feedback {
+                feedback["feedback"] = state;
+            }
+            results.push(json!({"role":"tool","tool_call_id":id,"content":feedback.to_string()}));
         }
+        messages.push(message);
+        messages.extend(results);
         messages
             .push(json!({"role":"user","content":format!("Current draft: {}", draft.progress())}));
     }
     Ok((StopReason::TurnCap, None))
+}
+
+fn valid_tool_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name
+            .bytes()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'_' | b'-'))
 }
 
 fn tool_feedback(ok: bool, changed_paths: &[String], issues: &[Issue]) -> Value {

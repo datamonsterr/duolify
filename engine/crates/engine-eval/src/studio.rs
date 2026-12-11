@@ -1,17 +1,110 @@
-use std::{collections::VecDeque, sync::Mutex, time::Instant};
+use std::{
+    collections::VecDeque,
+    path::Path,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 
 use anyhow::{Context, Result};
 use engine_core::{
     Completion, CompletionStream, LlmProvider, ProviderRouter, Route, ToolTurn, credits::Attempt,
 };
 use engine_studio::{
-    AuthoringBrief, AuthoringBudget, CourseDocument, Element, Registry, Severity, author_lesson,
-    callback, interactive,
+    AuthoringBrief, AuthoringBudget, CompiledCourse, CourseDocument, Element, Registry, Severity,
+    author_lesson, callback, interactive,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tokio::{process::Command, sync::OnceCell, time::timeout};
 
 pub const TASKS: [&str; 2] = ["studio_build", "studio_selfcorrect"];
+
+#[derive(serde::Serialize)]
+struct RenderCheck {
+    passed: Option<bool>,
+    note: Option<&'static str>,
+    issues: Vec<Value>,
+}
+
+impl RenderCheck {
+    fn skipped(note: &'static str) -> Self {
+        Self {
+            passed: None,
+            note: Some(note),
+            issues: Vec::new(),
+        }
+    }
+
+    async fn run(live: bool, model_built: bool, bundle: &CompiledCourse, lesson: &str) -> Self {
+        if !live {
+            return Self::skipped("Skipped in offline eval");
+        }
+        if !model_built {
+            return Self::skipped("Skipped for layout fallback");
+        }
+        static CHROMIUM_AVAILABLE: OnceCell<bool> = OnceCell::const_new();
+        if !*CHROMIUM_AVAILABLE
+            .get_or_init(|| async {
+                timeout(
+                    Duration::from_secs(20),
+                    render_command().arg("--probe").output(),
+                )
+                .await
+                .is_ok_and(|result| result.is_ok_and(|output| output.status.success()))
+            })
+            .await
+        {
+            return Self::skipped("Skipped because Chromium is unavailable");
+        }
+
+        match check_lesson(bundle, lesson).await {
+            Ok(issues) => Self {
+                passed: Some(issues.is_empty()),
+                note: None,
+                issues,
+            },
+            Err(_) => Self {
+                passed: Some(false),
+                note: Some("Player render check could not complete"),
+                issues: Vec::new(),
+            },
+        }
+    }
+}
+
+fn render_command() -> Command {
+    let mut command = Command::new("mise");
+    command
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
+        .args(["run", "studio:render-check", "--"])
+        .kill_on_drop(true);
+    command
+}
+
+async fn check_lesson(bundle: &CompiledCourse, lesson: &str) -> Result<Vec<Value>> {
+    let directory = tempfile::tempdir()?;
+    let output = directory.path().join("bundle");
+    bundle.write_to(&output)?;
+    let result = timeout(
+        Duration::from_secs(120),
+        render_command()
+            .arg(output)
+            .args(["--lesson", lesson])
+            .output(),
+    )
+    .await??;
+    anyhow::ensure!(
+        matches!(result.status.code(), Some(0 | 1)),
+        "player render check failed to run"
+    );
+    let mut report: Value = serde_json::from_slice(&result.stdout)?;
+    let issues: Vec<Value> = serde_json::from_value(report["issues"].take())?;
+    anyhow::ensure!(
+        result.status.success() == issues.is_empty(),
+        "invalid player render check status"
+    );
+    Ok(issues)
+}
 
 pub async fn evaluate(
     task: &str,
@@ -74,6 +167,13 @@ pub async fn evaluate(
         let schemas = engine_studio::course_schema_validator().is_valid(&doc);
         let compiled = !report.manifest_key.is_empty()
             && built.compiled.files.contains_key(&report.manifest_key);
+        let render = RenderCheck::run(
+            live,
+            compiled && !built.fallback_used,
+            &built.compiled,
+            &report.lesson_id,
+        )
+        .await;
         let fun = fun_checks(&built.document, !built.fallback_used);
         let cost_usd: f64 = built
             .usage
@@ -95,6 +195,9 @@ pub async fn evaluate(
             "schema_valid_after_self_correct": schemas && !built.fallback_used,
             "document_valid":schemas && !issues.iter().any(|issue| issue.severity == Severity::Error),
             "compiled":compiled,
+            "render_check":render.passed,
+            "render_check_note":render.note,
+            "render_issues":render.issues,
             "text_caps_and_no_exam":text_and_exam,
             "fun":fun.passed(),
             "interaction_pacing":fun.interaction_pacing,
@@ -104,6 +207,7 @@ pub async fn evaluate(
             "recovered": built.self_corrections > 0 && !built.fallback_used,
             "tool_calls":built.tool_calls,
             "model_turns":built.usage.len(),
+            "model_turn_ms":built.model_turn_ms,
             "input_tokens":built.usage.iter().map(|usage| u64::from(usage.input_tokens) + u64::from(usage.cache_read_tokens) + u64::from(usage.cache_write_tokens)).sum::<u64>(),
             "output_tokens":built.usage.iter().map(|usage| u64::from(usage.output_tokens)).sum::<u64>(),
             "duration_ms":time,
@@ -111,26 +215,24 @@ pub async fn evaluate(
             "fallback":built.fallback_used,
             "stop_reason":built.stop_reason,
             "last_tool_errors":built.last_tool_errors,
+            "provider_reason":built.provider_reason,
         }));
         let offset = attempts.len();
         attempts.extend(
             built
                 .usage
                 .into_iter()
-                .filter(|usage| !usage.provider.is_empty())
+                .zip(built.model_turn_ms)
+                .filter(|(usage, _)| !usage.provider.is_empty())
                 .enumerate()
-                .map(|(i, usage)| Attempt {
+                .map(|(i, (usage, latency_ms))| Attempt {
                     provider: usage.provider,
                     model: usage.model,
                     input_tokens: usage.input_tokens,
                     output_tokens: usage.output_tokens,
                     cache_read_tokens: usage.cache_read_tokens,
                     cache_write_tokens: usage.cache_write_tokens,
-                    latency_ms: if i == 0 {
-                        time.min(u64::from(u32::MAX)) as u32
-                    } else {
-                        0
-                    },
+                    latency_ms,
                     attempt: (offset + i + 1) as u32,
                     fallback_used: built.fallback_used,
                     delivered: !built.fallback_used,
@@ -142,10 +244,17 @@ pub async fn evaluate(
         previous = Some(built.document);
     }
     let both = |key: &str| lessons.iter().all(|lesson| lesson[key] == true);
+    let render_checks: Vec<_> = lessons
+        .iter()
+        .filter_map(|lesson| lesson["render_check"].as_bool())
+        .collect();
+    let render_check =
+        (!render_checks.is_empty()).then(|| render_checks.iter().all(|&passed| passed));
     let text = json!({
         "schema_valid_after_self_correct":both("schema_valid_after_self_correct"),
         "document_valid":both("document_valid"), "compiled":both("compiled"),
         "text_caps_and_no_exam":both("text_caps_and_no_exam"),
+        "render_check":render_check,
         "fun":both("fun"), "recovered":lessons[1]["recovered"],
         "lessons":lessons, "document":previous,
     })

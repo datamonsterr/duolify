@@ -8,7 +8,9 @@ mise run studio:compile -- path/to/course.duo.json --out path/to/staged-bundle
 mise run qa:run -- mise run studio:render-check -- path/to/staged-bundle
 ```
 
-The check emits JSON to stdout and exits 0 on success, 1 for rule failures, or 2 when the check cannot run. It reads the bundle without modifying it. M2 `publish` must compile into unpublished storage, run the check on those exact bytes, and proceed with publication only after exit 0. Keep the rule report with a failed preview so the authoring agent can locate a defect and retry.
+The check emits JSON to stdout and exits 0 on success, 1 for rule failures, or 2 when the check cannot run. Use `--lesson <id>` to check only that Lesson in a Course bundle. The check reads the bundle without modifying it. M2 `publish` must compile into unpublished storage, run the check on those exact bytes, and proceed with publication only after exit 0. Keep the rule report with a failed preview so the authoring agent can locate a defect and retry.
+
+The compiler estimates whether text, callouts, dialogue and practice can fit their regions at both stage sizes using the trusted stylesheet's font sizes, line heights and padding. It rejects predictable overflow under `layout.region_too_small` and returns the text path, stage and approximate character and word budget. The browser checks the actual font metrics, rendered layout and sampled timeline states.
 
 Chromium renders the same sandbox document as the player at 1280×720 and 360×640 CSS pixels. It checks full and reduced motion with the timeline flag both on and off. With the flag on, it samples the KR-1 timeline at effect boundaries and within intervening windows. It checks slide-in and move-to near their greatest displacement and pulse at its greatest scale. The last sample precedes the outgoing transition, or reaches the Slide endpoint if there is no transition. With the flag off, authored elements share the initial layout. The compiler displays the final formula state as a static fallback. If the manifest carries a generated cast, the check includes its artwork and captions at dialogue boundaries in all four modes.
 
@@ -51,7 +53,7 @@ These cases are exercised by `mise run qa:run -- mise run studio:render-test`. T
 |---|---|---|
 | Original M0 title slide | `render.clipped` on `x-e1` | `render.clipped` on `x-e1` |
 | M0 chart title over the bar values | `render.overlap` on `chart-title` and `value-120` | `render.overlap` on `chart-title` and `value-120` |
-| Long compiled title | Pass | `render.clipped`, `render.overflow` on `heading` |
+| Overlong title | Compiler rejects before render with `layout.region_too_small` | Compiler rejects before render with `layout.region_too_small` |
 | Same scene with shorter copy | Pass | Pass |
 | “Compound vs Simple” with only “Simple” | `chart.title_data_mismatch` before render | `chart.title_data_mismatch` before render |
 | Compiled chart with both series | Pass | Pass |

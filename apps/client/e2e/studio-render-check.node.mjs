@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import process from "node:process";
 import { test } from "node:test";
@@ -41,29 +35,18 @@ function compile(source, outputName) {
   return output;
 }
 
-test("phone-only clipped title blocks the CLI without modifying the bundle", () => {
-  const output = compile(clippedTitle, "clipped");
-  const paths = readdirSync(output, { recursive: true }).sort();
-  const result = task("studio:render-check", output);
+test("a title that clips on the phone is rejected before the bundle is written", () => {
+  const output = join(scratch, "clipped");
+  const result = task(
+    "studio:compile",
+    join(studio, clippedTitle),
+    "--out",
+    output,
+  );
   assert.equal(result.status, 1, result.stderr);
-  const { issues } = JSON.parse(result.stdout);
-  assert.ok(
-    issues.some(
-      ({ stage, scene, elementId, region, code }) =>
-        stage === "360x640" &&
-        scene === "long-title" &&
-        elementId === "heading" &&
-        region === "title" &&
-        code === "render.clipped",
-    ),
-    result.stdout,
-  );
-  assert.ok(
-    issues.every(({ stage }) => stage === "360x640"),
-    result.stdout,
-  );
-  assert.equal(task("studio:render-check", output).stdout, result.stdout);
-  assert.deepEqual(readdirSync(output, { recursive: true }).sort(), paths);
+  assert.match(result.stderr, /layout\.region_too_small/);
+  assert.match(result.stderr, /\/elements\/0\/text/);
+  assert.equal(existsSync(output), false);
 });
 
 test("a comparison with one series fails validation before any bundle is written", () => {
@@ -90,14 +73,20 @@ test("the two-series comparison passes both stages", () => {
   );
 });
 
-function assertRenderPass(bundle) {
-  const result = task("studio:render-check", bundle);
+function assertRenderPass(bundle, ...options) {
+  const result = task("studio:render-check", bundle, ...options);
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.deepEqual(JSON.parse(result.stdout).issues, []);
 }
 
 test("the committed fixture Course passes render check", () => {
-  assertRenderPass(join(studio, "fixtures/course/compiled"));
+  const bundle = join(studio, "fixtures/course/compiled");
+  assertRenderPass(bundle);
+  assertRenderPass(bundle, "--lesson", "basics");
+  assert.equal(
+    task("studio:render-check", bundle, "--lesson", "missing-lesson").status,
+    2,
+  );
 });
 
 test("M0 title and chart defects and blank final content block both stages", () => {

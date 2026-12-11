@@ -5,6 +5,66 @@ use engine_studio::{AuthoringBrief, Draft, Severity};
 use serde_json::json;
 
 #[test]
+fn live_casting_scene_rejects_callout_that_overflows_the_guide_region() {
+    let brief = AuthoringBrief {
+        scene_count: 2,
+        ..Default::default()
+    };
+    let mut draft = Draft::new(support::registry(), &brief);
+    draft.call("start", "lesson_add", &json!({}));
+    assert!(
+        draft
+            .call(
+                "first",
+                "scene_write",
+                &json!({"scene":1,"title":"Nearest neighbors"})
+            )
+            .ok
+    );
+
+    // Scene 2 of live eval sample 03 from workflow run 48730437478.
+    let mut scene = json!({
+        "scene":2, "title":"Narrator's worked example", "layout":"layout:practice@1",
+        "background":"bg:map-table@1", "checkpoint":"guess_first",
+        "elements":[
+            {"kind":"predict","region":"main","options":["Apple","Banana"],
+             "prompt":"A new point sits close to two apples, far from any bananas. Its label?",
+             "reveal":"Its nearest examples are apples, so it's an apple. Distance matters!"},
+            {"kind":"text","region":"guide","role":"callout",
+             "text":"Narrator: measure distances, find the closest example, copy its label."}
+        ],
+        "script":[
+            "Narrator (off-screen): our new point lands near a cluster of apples.",
+            "Measure the distance to every labeled example.",
+            "The closest example is an apple, so we classify it as an apple.",
+            "Distance matters!"
+        ],
+        "sfx":[{"at":"d2.start","sound":"sfx:ding@1"}],
+        "transition_out":"transition:quick-fade@1"
+    });
+    let result = draft.call("oversize", "scene_write", &scene);
+    assert!(!result.applied, "{:?}", result.issues);
+    let issue = result
+        .issues
+        .iter()
+        .find(|issue| issue.code == "layout.region_too_small")
+        .expect("the compiler returns a fit issue to the authoring loop");
+    assert_eq!(issue.path, "/lessons/0/scenes/1/elements/2/text");
+    assert_eq!(issue.detail["region"], "guide");
+    assert!(
+        issue.detail["character_budget"]
+            .as_u64()
+            .is_some_and(|budget| budget < 70)
+    );
+    assert!(issue.detail["word_budget"].is_number());
+    assert_eq!(draft.document().lessons[0].scenes.len(), 1);
+
+    scene["elements"][1]["text"] = json!("Find it.");
+    let repaired = draft.call("shorter", "scene_write", &scene);
+    assert!(repaired.applied, "{:?}", repaired.issues);
+}
+
+#[test]
 fn replay_folds_to_the_same_document_and_idempotency_returns_original_result() {
     let brief = AuthoringBrief {
         course_id: "course".into(),
@@ -80,6 +140,7 @@ fn scene_write_rejects_gaps_unknown_ids_and_markup_without_partial_edits() {
     );
     assert_eq!(gap.issues[0].code, "scene.index");
     assert_eq!(gap.issues[0].detail["next_scene"], 1);
+    assert!(gap.issues[0].message.contains("Set scene to 1"));
     let region = draft.call(
         "region",
         "scene_write",
