@@ -201,7 +201,7 @@
   },
   "go_learn": {
     "scope": "app",
-    "label": "learn",
+    "label": "go_page",
     "group": "app",
     "bindings": ["Primary+1"],
     "desktop": true,
@@ -213,7 +213,7 @@
   },
   "go_courses": {
     "scope": "app",
-    "label": "courses",
+    "label": "go_page",
     "group": "app",
     "bindings": ["Primary+2"],
     "desktop": true,
@@ -225,7 +225,7 @@
   },
   "go_friends": {
     "scope": "app",
-    "label": "friends",
+    "label": "go_page",
     "group": "app",
     "bindings": ["Primary+3"],
     "desktop": true,
@@ -237,7 +237,7 @@
   },
   "go_notes": {
     "scope": "app",
-    "label": "go_notes",
+    "label": "go_page",
     "group": "app",
     "bindings": ["Primary+4"],
     "desktop": true,
@@ -249,7 +249,7 @@
   },
   "go_profile": {
     "scope": "app",
-    "label": "profile",
+    "label": "go_page",
     "group": "app",
     "bindings": ["Primary+5"],
     "desktop": true,

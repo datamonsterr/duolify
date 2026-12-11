@@ -70,6 +70,13 @@ it("has three icon-only buttons with names and no visible text", () => {
   expect(screen.getByRole("button", { name: "Shortcuts" })).toBeVisible();
 });
 
+it("links to Settings with an icon-only button", () => {
+  setup();
+  const settings = screen.getByRole("link", { name: "Settings" });
+  expect(settings).toHaveAttribute("href", "/settings");
+  expect(settings.textContent).toBe("");
+});
+
 it("toggles the theme", () => {
   setup();
   const theme = screen.getByRole("button", { name: "Dark theme" });

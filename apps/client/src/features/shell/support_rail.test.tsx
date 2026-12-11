@@ -223,11 +223,12 @@ describe("support rail and header stats", () => {
     }
   });
 
-  it("does not repeat the tour anchor inside the rail, where the sidebar already carries it", async () => {
+  it("puts the tour's credits anchor on the rail chip, since the sidebar has no Credits link", async () => {
     vi.mocked(authRequest).mockImplementation(answer(answers));
     const { container } = render(<SupportRail revision="/" />);
-    await screen.findByRole("link", { name: "1,240 credits" });
-    expect(container.querySelector('[data-tour="credits"]')).toBeNull();
+    const credits = await screen.findByRole("link", { name: "1,240 credits" });
+    expect(container.querySelectorAll('[data-tour="credits"]')).toHaveLength(1);
+    expect(credits).toHaveAttribute("data-tour", "credits");
   });
 
   it("reads the rail head as visible text, 'N day streak', in English and Arabic", async () => {

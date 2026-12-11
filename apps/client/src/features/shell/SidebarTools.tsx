@@ -5,8 +5,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Link } from "@tanstack/react-router";
 import { trackHotkey, trackNavigation } from "../../lib/analytics";
+import { AppLink } from "../../lib/navigation";
 import { sidebarLocale } from "../accounts/sidebar-locale";
 import { Button } from "../design/Button";
 import { Icon } from "../design/Icon";
@@ -142,8 +142,8 @@ export function SidebarTools({
           trackHotkey("show_help", surface, "button");
         }}
       />
-      <Link
-        to="/settings"
+      <AppLink
+        href="/settings"
         className="sidebar-tool"
         data-tour="settings"
         aria-label={t("nav.settings")}
@@ -151,7 +151,7 @@ export function SidebarTools({
         onClick={() => trackNavigation("settings", "sidebar")}
       >
         <Icon name="settings" />
-      </Link>
+      </AppLink>
     </div>
   );
   return (
