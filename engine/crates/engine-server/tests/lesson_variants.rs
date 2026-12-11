@@ -7,6 +7,7 @@ use tonic::Request;
 struct Recorded {
     outputs: Mutex<std::collections::VecDeque<String>>,
     calls: Mutex<Vec<String>>,
+    repairs: Mutex<Vec<Option<String>>>,
 }
 #[tonic::async_trait]
 impl LlmProvider for Recorded {
@@ -35,6 +36,18 @@ impl LlmProvider for Recorded {
     }
     async fn stream(&self, _: &str, _: &str) -> anyhow::Result<CompletionStream> {
         anyhow::bail!("unused")
+    }
+    async fn complete_route(
+        &self,
+        route: &engine_core::Route,
+        input: &str,
+        max_output: u32,
+    ) -> anyhow::Result<Completion> {
+        self.repairs
+            .lock()
+            .unwrap()
+            .push(route.repair.as_ref().map(|repair| repair.message.clone()));
+        self.complete_bounded(&route.model, input, max_output).await
     }
 }
 fn source() -> pb::Question {
@@ -76,6 +89,7 @@ fn service(outputs: Vec<String>) -> (Service, Arc<Recorded>) {
     let provider = Arc::new(Recorded {
         outputs: Mutex::new(outputs.into()),
         calls: Mutex::new(vec![]),
+        repairs: Mutex::new(vec![]),
     });
     (
         Service {
@@ -257,8 +271,13 @@ async fn lesson_repairs_replay_live_rejection_shapes_through_generate_lesson() {
                 assert_eq!(pool.variants.len(), 2);
             }
             "lesson-repair-584-duplicate-slot-retry" => {
-                let calls = provider.calls.lock().unwrap();
-                assert!(calls[1].contains("give sibling blocks separate slots"));
+                let repairs = provider.repairs.lock().unwrap();
+                assert!(
+                    repairs[1]
+                        .as_deref()
+                        .unwrap()
+                        .contains("give sibling blocks separate slots")
+                );
             }
             _ => {}
         }
