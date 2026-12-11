@@ -94,18 +94,20 @@ for (const kind of subdirectories(registry)) {
         { cwd: root, timeout: 30_000 },
       );
       const slides = await render.loadCompiledSlides(bundle);
-      expect(slides).toHaveLength(1);
-      for (const stage of render.STAGES) {
-        expect(await render.checkSlide(page, slides[0], stage)).toEqual([]);
-        await render.prepareSlide(page, slides[0], stage);
-        await expect(page).toHaveScreenshot([
-          studio,
-          "registry",
-          kind,
-          preset,
-          "baseline",
-          `${stage.name}.png`,
-        ]);
+      expect(slides.length).toBeGreaterThan(0);
+      for (const [slideIndex, slide] of slides.entries()) {
+        for (const stage of render.STAGES) {
+          expect(await render.checkSlide(page, slide, stage)).toEqual([]);
+          await render.prepareSlide(page, slide, stage);
+          await expect(page).toHaveScreenshot([
+            studio,
+            "registry",
+            kind,
+            preset,
+            "baseline",
+            `${slideIndex > 0 ? `${slide.scene}-` : ""}${stage.name}.png`,
+          ]);
+        }
       }
     });
   }

@@ -8,20 +8,20 @@
       "from_lesson": 1,
       "lock": {
         "style_pack": "pack:story-cast@1",
-        "theme": "theme:light@1",
+        "theme": "theme:dark@1",
         "palette": {
-          "canvas": "color.light.canvas",
-          "ink": "color.light.text"
+          "canvas": "color.dark.canvas",
+          "ink": "color.dark.text"
         },
         "fonts": {
           "title": "font.family",
           "body": "font.family"
         },
         "layouts": [
-          "layout:title-body@1"
+          "layout:quote@1"
         ],
         "backgrounds": [
-          "bg:lab@1"
+          "bg:space@1"
         ],
         "widgets": [],
         "cast": [],
@@ -56,21 +56,14 @@
       "scenes": [
         {
           "id": "demo",
-          "layout": "layout:title-body@1",
-          "background": "bg:lab@1",
+          "layout": "layout:quote@1",
+          "background": "bg:space@1",
           "elements": [
             {
               "kind": "text",
-              "id": "heading",
-              "region": "title",
-              "role": "title",
-              "text": "Watch this"
-            },
-            {
-              "kind": "text",
               "id": "target",
-              "region": "main",
-              "role": "body",
+              "region": "quote",
+              "role": "title",
               "text": "Octopuses have three hearts."
             }
           ],

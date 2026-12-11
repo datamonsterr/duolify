@@ -18,7 +18,7 @@
           "body": "font.family"
         },
         "layouts": [
-          "layout:title-body@1"
+          "layout:quote@1"
         ],
         "backgrounds": [
           "bg:lab@1"
@@ -57,21 +57,21 @@
       "scenes": [
         {
           "id": "demo",
-          "layout": "layout:title-body@1",
+          "layout": "layout:quote@1",
           "background": "bg:lab@1",
           "elements": [
             {
               "kind": "text",
-              "id": "heading",
-              "region": "title",
-              "role": "title",
-              "text": "Watch this"
+              "id": "target",
+              "region": "source",
+              "role": "caption",
+              "text": "A familiar myth"
             },
             {
               "kind": "text",
-              "id": "target",
-              "region": "main",
-              "role": "body",
+              "id": "claim",
+              "region": "quote",
+              "role": "title",
               "text": "Octopuses have three hearts."
             }
           ],
