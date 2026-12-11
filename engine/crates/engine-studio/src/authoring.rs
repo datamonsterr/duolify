@@ -193,7 +193,6 @@ async fn compose(
         draft.catalogue(),
         "For scene_write, supply a title (up to 7 words) and a short body or an element in main. \
          Example dialogue element: {\"kind\":\"dialogue\",\"region\":\"main\",\"bubbles\":[{\"speaker\":\"host\",\"pose\":\"talk\",\"line\":\"Joke phrase\"},{\"speaker\":\"sidekick\",\"pose\":\"shrug\",\"line\":\"Short reply\"}]}. \
-         Example practice element: {\"kind\":\"tap_reveal\",\"region\":\"main\",\"cards\":[{\"front\":\"Prompt\",\"back\":\"Short reveal\"}]}. \
          Dialogue bubbles supply the script. For other scenes, optional script is a list of narration lines. \
          Timeline targets a populated region; at is milliseconds or a cue like d1.start. \
          Keep text, dialogue and practice short enough to fit on a phone.",

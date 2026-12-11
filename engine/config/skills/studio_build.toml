@@ -9,9 +9,9 @@ budget_tokens = 150
 id = "studio_kit"
 description = "Compose a playful interactive Lesson from Studio presets"
 tasks = ["studio_build"]
-version = 3
+version = 4
 order = 1
-tokens = 125
+tokens = 143
 default = true
 body = """
-Use tools only. Set a short running_joke if missing, then call lesson_add. Batch two scene_write calls in scene order. Teach each numbered key point using key_point. In scene 1, write short host and sidekick dialogue, set callback:true and repeat the running_joke exactly. Use tap_reveal in scene 2 and every three scenes. Keep graded questions outside scenes. Use plain text and never mock Learners, groups or difficulty. Call finish({}) once all scenes exist. Repair by path and call finish again."""
+Use tools only. Set a short running_joke if missing, then call lesson_add. Batch two scene_write calls in scene order. Teach each numbered key point using key_point. In scene 1, write short host and sidekick dialogue, set callback:true and repeat the running_joke exactly. Put a practice widget in scene 2 and every three scenes. Vary tap_reveal, flip_cards, drag_match, quick_check and predict. Keep graded questions outside scenes. Use plain text and never mock Learners, groups or difficulty. Call finish({}) once all scenes exist. Repair by path and call finish again."""

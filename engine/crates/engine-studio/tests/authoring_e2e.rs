@@ -2,7 +2,7 @@
 mod support;
 
 use engine_core::{Completion, LlmProvider, Route, ToolFinishReason, ToolTurn};
-use engine_studio::{AuthoringBrief, AuthoringBudget, StopReason, author_lesson};
+use engine_studio::{AuthoringBrief, AuthoringBudget, Element, StopReason, author_lesson};
 use serde_json::{Value, json};
 use std::{collections::VecDeque, sync::Mutex};
 
@@ -167,7 +167,10 @@ async fn whole_scene_writes_finish_below_the_request_budget() {
             5,
             "scene_write",
             json!({"scene":4,"title":"Check the ratio","elements":[
-                {"kind":"tap_reveal","region":"main","cards":[{"front":"How do you double a ratio?","back":"Double both parts."}]}
+                {"kind":"flip_cards","region":"main","pairs":[
+                    {"term":"Two cups","meaning":"Four cups after doubling."},
+                    {"term":"One spoon","meaning":"Two spoons after doubling."}
+                ]}
             ]}),
         ),
     ];
@@ -194,10 +197,36 @@ async fn whole_scene_writes_finish_below_the_request_budget() {
     );
     assert!(!built.fallback_used);
     assert_eq!(built.tool_calls, 10);
-    assert_eq!(built.document.lessons[0].scenes[2].script[0].id, "d1");
-    assert_eq!(built.document.lessons[0].scenes[2].timeline.len(), 1);
+    let scenes = &built.document.lessons[0].scenes;
+    assert!(
+        scenes[1]
+            .elements
+            .iter()
+            .any(|element| matches!(element, Element::TapReveal { .. }))
+    );
+    assert_eq!(scenes[2].script[0].id, "d1");
+    assert_eq!(scenes[2].timeline.len(), 1);
+    assert!(
+        scenes[3]
+            .elements
+            .iter()
+            .any(|element| matches!(element, Element::FlipCards { .. }))
+    );
     let transcript = model.transcript.lock().unwrap();
     let transcript = transcript.last().unwrap();
+    let prompt = transcript[0]["content"].as_str().unwrap();
+    for slots in [
+        "tap_reveal: cards [{front, back}]",
+        "flip_cards: pairs [{term, meaning}]",
+        "drag_match: pairs [{left, right}]",
+        "quick_check: prompt, choices [{text, marked, reason}]",
+        "predict: prompt, options",
+    ] {
+        assert!(
+            prompt.contains(slots),
+            "Missing practice catalogue entry: {slots}"
+        );
+    }
     assert!(
         transcript
             .iter()

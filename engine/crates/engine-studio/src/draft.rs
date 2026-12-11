@@ -814,9 +814,9 @@ impl<'a> Draft<'a> {
             }
         }
         let practice = if self.brief.in_slide_practice {
-            "Add tap_reveal to a large region of this scene. The default layout has main for practice."
+            "Add a practice widget to a large region of this scene. The default layout has main for practice."
         } else {
-            "Add tap_reveal to a large region of this scene or set checkpoint to free_recall."
+            "Add a practice widget to a large region of this scene or set checkpoint to free_recall."
         };
         let mut gap = 0;
         for (index, scene) in lesson.scenes.iter().enumerate() {

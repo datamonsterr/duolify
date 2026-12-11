@@ -362,10 +362,16 @@ pub(crate) fn catalogue(registry: &Registry, in_slide_practice: bool) -> String 
         "Widget presets (omit preset for the default matching kind): {}",
         ids(registry, Kind::Widget).join(" ")
     );
+    summary.push_str(
+        "Practice elements need kind and region (usually main), plus these slots:\n\
+         tap_reveal: cards [{front, back}] (1-4).\n\
+         flip_cards: pairs [{term, meaning}] (2-6).\n\
+         drag_match: pairs [{left, right}] (3-5).\n\
+         quick_check: prompt, choices [{text, marked, reason}] (2-4, exactly one marked:true).\n\
+         predict: prompt, options (2-4 strings), reveal.\n",
+    );
     if in_slide_practice {
-        summary.push_str(
-            "Use an in-slide interaction such as tap_reveal; checkpoints are unavailable.",
-        );
+        summary.push_str("Use an in-slide practice widget for every interaction.");
     }
     summary
 }
