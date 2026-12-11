@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { parse } from "postcss";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { Button } from "../Button";
 import { atMostOnePrimary } from "../humanFactors";
@@ -14,6 +15,19 @@ import {
 } from ".";
 
 const css = () => readFileSync(join(__dirname, "layout.css"), "utf8");
+
+function phoneRule(selector: string) {
+  const phone = parse(css()).nodes.find(
+    (node) =>
+      node.type === "atrule" &&
+      node.name === "media" &&
+      node.params === "(width < 48rem)",
+  );
+  if (phone?.type !== "atrule") return undefined;
+  return phone.nodes
+    ?.find((node) => node.type === "rule" && node.selector === selector)
+    ?.toString();
+}
 
 describe("Stack", () => {
   it("renders the chosen semantic element and forwards its attributes", () => {
@@ -102,12 +116,9 @@ describe("ActionBar", () => {
     expect(css()).toMatch(
       /\.layout-action-bar\s*\{[^}]*justify-content:\s*flex-end/,
     );
-    expect(css()).toMatch(
-      /\.layout-action-bar\s*\{[\s\S]*?@variant max-md\s*\{[^}]*flex-direction:\s*column/,
-    );
-    expect(css()).toMatch(
-      /\.layout-action-bar\s*\{[\s\S]*?@variant max-md\s*\{[^}]*align-items:\s*stretch/,
-    );
+    const phone = phoneRule(".layout-action-bar");
+    expect(phone).toMatch(/flex-direction:\s*column/);
+    expect(phone).toMatch(/align-items:\s*stretch/);
     expect(css()).not.toMatch(/\border\s*:/);
     expect(atMostOnePrimary(bar)).toBe(true);
   });
@@ -243,11 +254,27 @@ describe("PageHeader", () => {
     expect(css()).toMatch(
       /\.layout-page-header__row\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\) fit-content\(50%\)/,
     );
-    expect(css()).toMatch(
-      /\.layout-page-header__row\s*\{[\s\S]*?@variant max-md\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;/,
-    );
-    expect(css()).toMatch(
-      /\.layout-page-header\s*\{[^}]*overflow-wrap:\s*anywhere/,
+    expect(phoneRule(".layout-page-header__row")).toMatch(
+      /grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;/,
     );
   });
+});
+
+it("keeps action labels such as Preferences at their natural word width", () => {
+  const wrapRules: string[] = [];
+  parse(css()).walkDecls("overflow-wrap", (declaration) => {
+    const rule = declaration.parent;
+    if (rule?.type !== "rule") return;
+    if (/(?:button|summary|\ba\b)/.test(rule.selector)) {
+      expect(declaration.value, rule.selector).toBe("break-word");
+      wrapRules.push(rule.selector);
+    }
+  });
+  const selectors = wrapRules.join(", ");
+  expect(selectors).toContain("button");
+  expect(selectors).toMatch(/\ba\b/);
+  expect(selectors).toContain("summary");
+  expect(css()).toMatch(
+    /> span,\s*\.layout-action-bar__overflow > summary\s*\{\s*min-inline-size:\s*0/,
+  );
 });
