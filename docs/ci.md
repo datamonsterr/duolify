@@ -8,6 +8,10 @@ GitHub-hosted `ubuntu-24.04`, one named step per mise task, so the failing step
 names the task. The workflow files in `.github/workflows` are the source of truth
 for the job graph.
 
+The `licenses` job (fast tier, selected by lockfile, policy and notices changes) checks the
+committed licence inventory against the lockfiles and fails on a GPL-family or unknown licence
+or a stale notices page (see `docs/licenses.md`).
+
 In repository Settings → Rules → Rulesets (or branch protection for `main`),
 require the GitHub Actions **ci-ok** check, displayed as **checks / ci-ok** for
 the reusable workflow. Run CI once to populate the picker. Require no individual

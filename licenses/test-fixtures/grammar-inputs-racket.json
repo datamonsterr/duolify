@@ -1,0 +1,10 @@
+{
+  "packages": ["shiki", "tm-grammars"],
+  "imports": ["shiki"],
+  "meta": [
+    { "name": "typescript", "license": "MIT" },
+    { "name": "racket", "license": "GPL-3.0" },
+    { "name": "ada", "license": "GPL-3.0" }
+  ],
+  "grammarFiles": []
+}

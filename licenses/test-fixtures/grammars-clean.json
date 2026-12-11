@@ -1,0 +1,4 @@
+{
+  "allow": ["MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0"],
+  "grammars": [{ "name": "typescript", "license": "MIT" }, { "name": "python", "license": "Apache-2.0" }]
+}
