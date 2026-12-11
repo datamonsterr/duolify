@@ -71,16 +71,29 @@ async function mockCompletion(page: Page) {
   );
   await page.route("**/v1/gamification/streak*", (route) =>
     route.fulfill({
-      json: { current_days: 8, today_done: true, calendar: [] },
+      json: {
+        current_days: 8,
+        longest_days: 8,
+        today_done: true,
+        local_date: "2026-12-11",
+        time_zone: "UTC",
+        as_of: "2026-12-11T00:00:00Z",
+        rollover_pending: false,
+        month: "2026-12",
+        calendar: [],
+      },
     }),
   );
   await page.route("**/v1/gamification", (route) =>
     route.fulfill({
       json: {
+        total_xp: 15,
         daily_xp: 15,
         daily_goal: 20,
         goal_met: false,
         goal_options: [20],
+        local_date: "2026-12-11",
+        time_zone: "UTC",
       },
     }),
   );
