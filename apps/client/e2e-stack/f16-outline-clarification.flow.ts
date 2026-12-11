@@ -20,21 +20,17 @@ async function openOutline(
   await awaitFirstCheckIn(page);
 
   if (analytics !== undefined) {
-    await page.goto("/settings");
-    await page.getByRole("link", { name: "Privacy and data" }).click();
-    const settings = page
+    await page.goto("/settings/privacy");
+    const consent = page
       .getByRole("main")
-      .locator("form")
-      .filter({
-        has: page.getByRole("button", { name: "Save settings" }),
-      });
-    await settings
-      .getByRole("checkbox", { name: "Analytics" })
-      .setChecked(analytics);
-    await settings.getByRole("button", { name: "Save settings" }).click();
-    await expect(
-      page.getByRole("status").filter({ hasText: "Settings saved" }),
-    ).toBeVisible();
+      .getByRole("checkbox", { name: "Analytics" });
+    // The control saves on change, so an already matching choice sends nothing.
+    if ((await consent.isChecked()) !== analytics) {
+      await consent.setChecked(analytics);
+      await expect(
+        page.getByRole("status").filter({ hasText: /^Saved$/ }),
+      ).toBeVisible();
+    }
     await page.goto("/courses/create");
   }
 

@@ -17,40 +17,54 @@ test(
     await expect(
       main.getByRole("heading", { name: "Settings", level: 1 }),
     ).toBeVisible();
-    // The shell also renders session-only preference controls; use the saved form's.
-    const form = main.locator("form").filter({
-      has: page.getByRole("button", { name: "Save settings" }),
-    });
+    const tabs = main.getByRole("navigation", { name: "Settings" });
+    // Every control saves itself; each section announces it.
+    const saved = main.getByRole("status").filter({ hasText: /^Saved$/ });
+    const dark = main.getByRole("radio", { name: "Dark" });
+    const analytics = main.getByRole("checkbox", { name: "Analytics" });
     await flow.step("settings");
 
-    await form.getByRole("radio", { name: "Dark" }).click();
-    await page.getByRole("link", { name: "Privacy and data" }).click();
-    const analytics = form.getByRole("checkbox", { name: "Analytics" });
-    const consentBefore = await analytics.isChecked();
-    await analytics.setChecked(!consentBefore);
-    await form.getByRole("button", { name: "Save settings" }).click();
-    await expect(
-      page.getByRole("status").filter({ hasText: "Settings saved" }),
-    ).toBeVisible();
+    await tabs.getByRole("link", { name: "Appearance" }).click();
+    await expect(page).toHaveURL(/\/settings\/appearance$/);
+    await dark.click();
+    await expect(saved).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await flow.step("dark appearance and analytics consent saved");
+    await flow.step("dark appearance saved");
+
+    await tabs.getByRole("link", { name: "Privacy & data" }).click();
+    await expect(analytics).toBeChecked();
+    await analytics.uncheck();
+    await expect(saved).toBeVisible();
+    await flow.step("analytics consent off");
 
     // Saved on the account: a reload reads them back from the API.
     await page.reload();
-    await expect(form.getByRole("checkbox", { name: "Analytics" })).toBeChecked(
-      { checked: !consentBefore },
-    );
-    await page.getByRole("link", { name: "Look and language" }).click();
-    await expect(form.getByRole("radio", { name: "Dark" })).toBeChecked();
+    await expect(analytics).not.toBeChecked();
+    await page.goto("/settings/appearance");
+    await expect(dark).toBeChecked();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await flow.step("settings after reload");
 
-    await form.getByLabel("Language").selectOption({ label: "العربية" });
-    await form.getByRole("button", { name: "Save settings" }).click();
-    await expect(
-      page.getByRole("heading", { name: "الإعدادات", level: 1 }),
-    ).toBeVisible();
+    await page.goto("/settings/learning");
+    const stored = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/v1/me/settings" &&
+        response.request().method() === "POST",
+    );
+    await main.getByRole("radio", { name: "العربية" }).click();
+    expect((await stored).ok()).toBe(true);
+    const arabicHeading = page.getByRole("heading", {
+      name: "الإعدادات",
+      level: 1,
+    });
+    await expect(arabicHeading).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await flow.step("arabic, right to left");
+
+    await page.reload();
+    await expect(arabicHeading).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(main.getByRole("radio", { name: "العربية" })).toBeChecked();
+    await flow.step("arabic after reload");
   },
 );
