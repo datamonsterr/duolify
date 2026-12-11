@@ -1,0 +1,62 @@
+name: studio-eval-live
+
+on:
+  workflow_dispatch:
+    inputs:
+      budget_usd:
+        description: Live budget in USD
+        default: "1.0"
+        type: string
+      limit:
+        description: Maximum cases (0 runs all)
+        default: "0"
+        type: string
+
+concurrency:
+  group: studio-eval-live-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  studio-eval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-tools
+      - name: mise run ci:require-secrets
+        id: credentials
+        run: mise run ci:require-secrets -- 'Studio live eval'
+        env:
+          REQUIRED_SECRETS: ZAI_API_KEY
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+      - uses: ./.github/actions/setup-engine
+        if: steps.credentials.outputs.enabled == 'true'
+        with:
+          cache-key: build
+      - name: mise run engine:eval-studio-live
+        if: steps.credentials.outputs.enabled == 'true'
+        run: mise run engine:eval-studio-live
+        env:
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          EVAL_BUDGET_USD: ${{ inputs.budget_usd }}
+          EVAL_SAMPLE_LIMIT: ${{ inputs.limit }}
+      - name: mise run studio:sample
+        if: ${{ !cancelled() && hashFiles('evals/reports/latest.json') != '' }}
+        run: mise run studio:sample -- --report evals/reports/latest.json --out evals/reports/studio-samples --count 3
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('evals/reports/latest.json') != '' }}
+        with:
+          name: studio-eval-live
+          path: |
+            evals/reports/latest.json
+            evals/reports/latest.md
+            evals/reports/studio-samples/
+          retention-days: 14
+          if-no-files-found: error
