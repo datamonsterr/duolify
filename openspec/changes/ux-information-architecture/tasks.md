@@ -18,9 +18,9 @@
 - [x] 4.2 Code: one signed-out preferences provider above landing, sign-in and share preview
 
 ## 5. Small follow-ups
-- [ ] 5.1 Deleting a Quick note asks for confirmation
-- [ ] 5.2 Lesson-complete copy comes from the catalogues (Arabic)
-- [ ] 5.3 `/credits/billing` copy comes from the catalogues
+- [x] 5.1 Deleting a Quick note asks for confirmation
+- [x] 5.2 Lesson-complete copy comes from the catalogues (Arabic)
+- [x] 5.3 `/credits/billing` copy comes from the catalogues
 
 ## 6. Close-out
 - [ ] 6.1 Final PR carries the measured before/after click-depth table
