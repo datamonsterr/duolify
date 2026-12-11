@@ -380,15 +380,7 @@ fn code_caps_lines_focus_and_unsupported_text() {
         "code.focus_unknown",
         "/focus/0/0",
     );
-    for bad in [
-        "<script>",
-        "</pre>",
-        "a &lt; b",
-        "x = \"\\n\"",
-        "//evil.example",
-        "see https://example.com",
-        "\tx",
-    ] {
+    for bad in ["\tx", "a\u{0}b", "a\nb", "x \u{202e} y", "a\u{2028}b"] {
         rejects(
             "code",
             |e| e["lines"][0] = json!(bad),
@@ -398,16 +390,91 @@ fn code_caps_lines_focus_and_unsupported_text() {
     }
 }
 
+/// Source that looks like markup, references, network calls or URLs to a Slide scanner.
+const REAL_CODE: [&str; 16] = [
+    "let v: Vec<T> = Vec::<u8>::new();",
+    "List<String> names = new ArrayList<>();",
+    "if (a && b || c < d && e > f) {}",
+    r#"re = re.compile(r"\d+\.\w*\\n")"#,
+    r"C:\Users\me\notes.txt",
+    "see https://example.com/a?b=1&c=2",
+    "//evil.example/x.js",
+    "<script>alert(1)</script>",
+    "</code></div><img src=x onerror=a()>",
+    "a &amp; b &lt; &#x41; &copy",
+    "<!-- not a comment --> <!DOCTYPE html>",
+    "fetch('data:text/plain,x'); @import",
+    "javascript:void(0) <iframe src=wss://x>",
+    "    indented  with   spaces   ",
+    "x = \"Ünïcode → 漢字 🎉\"",
+    "",
+];
+
 #[test]
-fn code_keeps_comparisons_and_highlights_without_markup_from_the_author() {
+fn code_shows_real_source_exactly_and_never_as_markup() {
+    use scraper::{Html, Selector};
+
+    let rows = Selector::parse(".code .line > code").unwrap();
+    let every = Selector::parse("*").unwrap();
+    for language in [
+        "plain",
+        "python",
+        "javascript",
+        "typescript",
+        "rust",
+        "go",
+        "sql",
+        "shell",
+    ] {
+        for lines in REAL_CODE.chunks(8) {
+            let mut document = fixture("code");
+            element(&mut document)["language"] = json!(language);
+            element(&mut document)["lines"] = json!(lines);
+            element(&mut document)["focus"] = json!([]);
+            assert_eq!(errors(&document), [], "{language}");
+            let (html, _) = page(&document);
+            let dom = Html::parse_document(&html);
+            let shown: Vec<String> = dom.select(&rows).map(|row| row.text().collect()).collect();
+            assert_eq!(shown, lines, "{language}");
+            for row in dom.select(&rows) {
+                for child in row.select(&every).filter(|child| child.id() != row.id()) {
+                    assert!(
+                        matches!(child.value().name(), "span" | "b" | "em"),
+                        "source became a <{}> element",
+                        child.value().name()
+                    );
+                    assert_eq!(
+                        child.value().attrs().collect::<Vec<_>>(),
+                        [("data-literal", "")]
+                    );
+                }
+            }
+            assert_eq!(
+                engine_core::slide::validate_compiled(&html, &["assets.example.test"]),
+                Ok(()),
+                "{language}"
+            );
+        }
+    }
+}
+
+#[test]
+fn code_highlights_keywords_and_comments_and_steps_through_focus() {
+    use scraper::{Html, Selector};
+
     let mut document = fixture("code");
     element(&mut document)["lines"] = json!(["if a < b && c > d {", "  return // done", "}"]);
     element(&mut document)["focus"] = json!([[1], [2, 3]]);
     element(&mut document)["language"] = json!("javascript");
     let (html, timeline) = page(&document);
-    assert!(html.contains("a < b && c > d {"));
-    assert!(html.contains("<b>return</b>"));
-    assert!(html.contains("<em>// done</em>"));
+    let dom = Html::parse_document(&html);
+    let text = |css: &str| -> Vec<String> {
+        dom.select(&Selector::parse(css).unwrap())
+            .map(|found| found.text().collect())
+            .collect()
+    };
+    assert_eq!(text(".code code > b"), ["if", "return"]);
+    assert_eq!(text(".code code > em"), ["// done"]);
     assert_eq!(
         targets(&timeline, "reveal"),
         ["__visual-focus-0", "__visual-focus-1"]

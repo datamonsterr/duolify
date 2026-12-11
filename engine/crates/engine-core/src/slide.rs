@@ -148,7 +148,7 @@ pub fn validate(html: &str, allow_hosts: &[&str]) -> Result<(), &'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{url_match, validate};
+    use super::{url_match, validate, validate_compiled};
 
     #[test]
     fn svg_and_xlink_namespace_declarations_pass() {
@@ -226,6 +226,31 @@ mod tests {
         ];
         for html in ok {
             assert_eq!(validate(html, &[]), Ok(()), "{html}");
+        }
+    }
+
+    #[test]
+    fn compiled_slides_may_spell_literal_text_as_decimal_references() {
+        // "\ //x <a" as the Studio compiler writes it.
+        let literal = r#"<div id="root"><code><span data-literal>&#92;&#32;&#47;&#47;&#120;&#32;&#60;&#97;</span><b data-literal>&#105;</b><em data-literal></em></code></div>"#;
+        assert!(validate(literal, &[]).is_err(), "model HTML stays strict");
+        assert_eq!(validate_compiled(literal, &[]), Ok(()));
+        for bad in [
+            // References outside a literal element.
+            r#"<div id="root">&#60;</div>"#,
+            r#"<div id="root"><span>&#60;</span></div>"#,
+            // Anything but decimal references inside one.
+            r#"<div id="root"><span data-literal>&#60;<img src="//evil.example/a"></span></div>"#,
+            r#"<div id="root"><span data-literal>&#x3c;</span></div>"#,
+            r#"<div id="root"><span data-literal>&lt;</span></div>"#,
+            r#"<div id="root"><span data-literal>fetch('/a')</span></div>"#,
+            r#"<div id="root"><span data-literal>&#60;</b></div>"#,
+            r#"<div id="root"><a data-literal>&#60;</a></div>"#,
+            r#"<div id="root"><script data-literal>&#60;</script></div>"#,
+            // The rest of the Slide is checked as usual.
+            r#"<div id="root"><span data-literal>&#60;</span><img src="https://evil.example/a"></div>"#,
+        ] {
+            assert!(validate_compiled(bad, &[]).is_err(), "{bad}");
         }
     }
 
