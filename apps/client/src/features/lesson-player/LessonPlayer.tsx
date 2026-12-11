@@ -1746,8 +1746,9 @@ function SlidePlayback({
               onClose={closePanel}
               sheetQuery={sheetBelow75rem}
             >
-              <p className="feedback badge-warning" role="status">
-                Lesson paused
+              <p className="player-paused" role="status">
+                <Icon name="info" />
+                <span>Paused while a panel is open</span>
               </p>
               {panel === "Transcript" && (
                 <div className="transcript-list" aria-label="Lesson transcript">
@@ -1767,6 +1768,7 @@ function SlidePlayback({
                   courseId={manifest.course_id}
                   lesson={{ lesson_id: lessonId, slide_index: index }}
                   embedded
+                  contextLabel={`Slide ${index + 1} · ${manifest.title}`}
                   onClose={closePanel}
                   onReadTranscript={() => setPanel("Transcript")}
                 />

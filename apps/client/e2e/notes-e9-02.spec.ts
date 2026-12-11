@@ -98,10 +98,9 @@ for (const width of [1280, 390]) {
       'Stars "move" because Earth spins west → east. Check: does Polaris move?';
     await textarea.fill(noteText);
 
-    // Verify enrich checkbox exists and is checked
-    const enrichCheckbox = page.getByLabel(/Enrich with AI/i);
-    await expect(enrichCheckbox).toBeVisible();
-    await expect(enrichCheckbox).toBeChecked();
+    await expect(
+      page.getByText(/AI enriches typed notes automatically · 2 credits/),
+    ).toBeVisible();
 
     // Save note
     const saveBtn = page.getByRole("button", { name: /Save quick note/i });

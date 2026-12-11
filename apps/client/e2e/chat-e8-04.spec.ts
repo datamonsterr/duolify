@@ -211,7 +211,9 @@ for (const colorScheme of ["light", "dark"] as const)
           .getByRole("region", { name: "Ask tutor" })
           .or(page.getByRole("dialog", { name: "Ask tutor" }));
         await expect(tutor).toBeVisible();
-        await expect(tutor.getByText("Lesson paused")).toBeVisible();
+        await expect(
+          tutor.getByText("Paused while a panel is open"),
+        ).toBeVisible();
         // Playback was running when the sheet opened: it must hold still while the sheet is open.
         const heldAt = await time.inputValue();
         await page.waitForTimeout(700);

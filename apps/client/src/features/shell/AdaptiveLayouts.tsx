@@ -1,3 +1,4 @@
+import { Icon } from "../design/Icon";
 import { closeOnEscape, useEscapeLayer } from "../hotkeys/escape";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useMobileLayout } from "./useAdaptiveLayout";
@@ -140,11 +141,12 @@ export function ResponsivePanel({
         <header className="panel-heading">
           <h2 id={id}>{title}</h2>
           <button
-            className="duo-button quiet"
+            className="duo-button quiet panel-close"
             onClick={onClose}
             aria-label={`Close ${title}`}
+            title={`Close ${title}`}
           >
-            Close
+            <Icon name="close" />
           </button>
         </header>
         {children}
