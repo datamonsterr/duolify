@@ -8,10 +8,10 @@
 - [x] 2.4 Code: navigation, AppShell, Profile hub, sub-navigation, `Ctrl/Cmd+5`, remove More
 
 ## 3. Settings regrouping (area:client)
-- [ ] 3.1 E2E: click-depth cases for theme, language, daily goal, reminders, narration, analytics consent, sessions, export at both sizes; deep link and legacy hash redirects
-- [ ] 3.2 Integration: autosave per control, failure keeps the draft with Retry, `ui_appearance_changed` unchanged, `setting_changed` and `settings_section_viewed` emitted (closes `ui-redesign-canvas-parity` 10.2)
-- [ ] 3.3 Unit: section map covers every settings field exactly once
-- [ ] 3.4 Code: seven sections, `/settings/$section` routes, remove the free-text locale field and the duplicate Replay tour
+- [x] 3.1 E2E: click-depth cases for theme, language, daily goal, reminders, narration, analytics consent, sessions, export at both sizes; deep link and legacy hash redirects
+- [x] 3.2 Integration: autosave per control, failure keeps the draft with Retry, `ui_appearance_changed` unchanged, `setting_changed` and `settings_section_viewed` emitted (closes `ui-redesign-canvas-parity` 10.2)
+- [x] 3.3 Unit: section map covers every settings field exactly once
+- [x] 3.4 Code: seven sections, `/settings/$section` routes, remove the free-text locale field and the duplicate Replay tour
 
 ## 4. Signed-out preferences (area:client)
 - [x] 4.1 E2E: pick Arabic on landing; sign-in chat and share preview show `dir=rtl` and Arabic copy; after sign-in the account locale is Arabic (closes `ui-redesign-canvas-parity` 10.7)
