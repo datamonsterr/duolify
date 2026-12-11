@@ -824,14 +824,19 @@ function ManifestPlayback({
       setImmersiveReady(false);
       exitStageFullscreen();
       setAnnouncement("Immersive mode off. Back to the lesson.");
-      // After the framed controls are back in the DOM and visible.
-      setTimeout(
-        () =>
-          document
-            .getElementById("immersive-enter")
-            ?.focus({ preventScroll: true }),
-        60,
-      );
+      // Let fullscreen settle, but keep any interaction with the controls after exit.
+      const restoreFocus = new AbortController();
+      const options = { capture: true, signal: restoreFocus.signal };
+      for (const event of ["pointerdown", "keydown", "click"])
+        document.addEventListener(event, () => restoreFocus.abort(), options);
+      setTimeout(() => {
+        const shouldRestore = !restoreFocus.signal.aborted && !entryRef.current;
+        restoreFocus.abort();
+        if (shouldRestore)
+          root.current
+            ?.querySelector<HTMLElement>("#immersive-enter")
+            ?.focus({ preventScroll: true });
+      }, 60);
     },
     [entryRef],
   );
