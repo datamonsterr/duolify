@@ -1,20 +1,14 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { trackNavigation } from "../../lib/analytics";
+import { AppLink } from "../../lib/navigation";
 import { Badge } from "../design/Badge";
 import { Icon } from "../design/Icon";
 import { useUiPreferences } from "../design/localization/Preferences";
 import { useModerationNotices } from "./moderation";
 
-export function ModerationNoticesLink({
-  className = "",
-  row = false,
-}: {
-  className?: string;
-  /** A More row: ends in the same chevron as the other rows. */
-  row?: boolean;
-}) {
+/** Profile hub row; shown only while the Learner has notices. */
+export function ModerationNoticesLink() {
   const { t } = useUiPreferences();
   const notices = useModerationNotices();
-  const path = useRouterState({ select: (state) => state.location.pathname });
 
   if (notices.length === 0) return null;
 
@@ -22,18 +16,13 @@ export function ModerationNoticesLink({
     (n) => n.can_appeal || n.appeal?.status === "open",
   ).length;
 
-  const isCurrent =
-    path === "/moderation/notices" || path.startsWith("/moderation/notices/");
-
   const label = t("nav.moderation_notices");
 
   return (
-    <Link
-      to="/moderation/notices"
-      className={className}
-      activeOptions={{ exact: true }}
-      aria-current={isCurrent ? "page" : undefined}
+    <AppLink
+      href="/moderation/notices"
       aria-label={attentionCount > 0 ? `${label} (${attentionCount})` : label}
+      onClick={() => trackNavigation("moderation_notices", "profile_hub")}
     >
       <svg
         className="nav-icon nav-icon-warning"
@@ -44,7 +33,7 @@ export function ModerationNoticesLink({
       </svg>
       <span>{label}</span>
       {attentionCount > 0 && <Badge role="warning">{attentionCount}</Badge>}
-      {row && <Icon name="chevron" className="row-chevron" />}
-    </Link>
+      <Icon name="chevron" className="row-chevron" />
+    </AppLink>
   );
 }

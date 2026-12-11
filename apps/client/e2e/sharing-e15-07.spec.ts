@@ -123,7 +123,7 @@ test("search, filter, sort a fixture catalogue and enroll for free (desktop)", a
 
   await forward(page, request);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/");
+  await page.goto("/courses");
   await page.getByRole("link", { name: "Marketplace" }).first().click();
   await expect(page).toHaveURL(/\/marketplace$/);
   await expect(
@@ -240,7 +240,7 @@ test.describe("touch phone", () => {
       tags: ["plants"],
     });
     await forward(page, request);
-    await page.goto("/more");
+    await page.goto("/courses");
     await expect(page.getByRole("link", { name: "Marketplace" })).toBeVisible();
     await page.getByRole("link", { name: "Marketplace" }).tap();
     await expect(page).toHaveURL(/\/marketplace$/);

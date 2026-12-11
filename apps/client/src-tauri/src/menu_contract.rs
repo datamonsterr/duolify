@@ -40,13 +40,13 @@ mod tests {
     fn native_menu_accelerators_match_the_registry_bindings() {
         let manifest: Value = serde_json::from_str(SHORTCUTS).unwrap();
         let items = items();
-        assert_eq!(items.len(), 7);
+        assert_eq!(items.len(), 8);
         assert!(items.iter().all(|item| !item.label.is_empty()));
         let accelerators: std::collections::HashSet<_> = items
             .iter()
             .filter_map(|item| item.accelerator.as_deref())
             .collect();
-        assert_eq!(accelerators.len(), 5);
+        assert_eq!(accelerators.len(), 6);
         let destinations: Vec<_> = items
             .iter()
             .filter(|item| item.group == "navigate")
@@ -54,7 +54,13 @@ mod tests {
             .collect();
         assert_eq!(
             destinations,
-            ["go_learn", "go_courses", "go_friends", "go_notes"]
+            [
+                "go_learn",
+                "go_courses",
+                "go_friends",
+                "go_notes",
+                "go_profile"
+            ]
         );
 
         for item in items {

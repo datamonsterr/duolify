@@ -2,10 +2,10 @@
 - [x] 1.1 IA map, click-depth audit and heuristic audit in `design.md`
 
 ## 2. Navigation restructure (area:client)
-- [ ] 2.1 E2E: `click-depth.spec.ts` walks Home to each navigation function at 1440 by 900 and 390 by 844 and fails above 4 clicks
-- [ ] 2.2 Integration: shell renders the five destinations at both sizes; `/more` redirects to `/profile`; Friends and Notes sub-navigation; Profile hub rows
-- [ ] 2.3 Unit: `currentDestination` for `/leagues`, `/bookmarks`, `/credits`, `/settings/*`; `screenForPath('/courses/create')` is `course_create`; `ui_navigation_selected` carries `surface`
-- [ ] 2.4 Code: navigation, AppShell, Profile hub, sub-navigation, `Ctrl/Cmd+5`, remove More
+- [x] 2.1 E2E: `click-depth.spec.ts` walks Home to each navigation function at 1440 by 900 and 390 by 844 and fails above 4 clicks
+- [x] 2.2 Integration: shell renders the five destinations at both sizes; `/more` redirects to `/profile`; Friends and Notes sub-navigation; Profile hub rows
+- [x] 2.3 Unit: `currentDestination` for `/leagues`, `/bookmarks`, `/credits`, `/settings/*`; `screenForPath('/courses/create')` is `course_create`; `ui_navigation_selected` carries `surface`
+- [x] 2.4 Code: navigation, AppShell, Profile hub, sub-navigation, `Ctrl/Cmd+5`, remove More
 
 ## 3. Settings regrouping (area:client)
 - [ ] 3.1 E2E: click-depth cases for theme, language, daily goal, reminders, narration, analytics consent, sessions, export at both sizes; deep link and legacy hash redirects

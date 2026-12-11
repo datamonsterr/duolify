@@ -1,33 +1,38 @@
+/** The five primary destinations: the sidebar and the phone tabs show the same list. */
 export const navigation = [
-  { id: "learn", label: "Learn", to: "/", icon: "home" },
-  { id: "courses", label: "Courses", to: "/courses", icon: "courses" },
-  { id: "friends", label: "Friends", to: "/friends", icon: "friends" },
-  { id: "leagues", label: "Leagues", to: "/leagues", icon: "flag" },
-  { id: "notes", label: "Quick notes", to: "/notes", icon: "note" },
-  { id: "bookmarks", label: "Bookmarks", to: "/bookmarks", icon: "bookmark" },
-  { id: "credits", label: "Credits", to: "/credits", icon: "gem" },
-  { id: "profile", label: "Profile", to: "/profile", icon: "profile" },
-  { id: "settings", label: "Settings", to: "/settings", icon: "settings" },
+  { id: "learn", to: "/", icon: "home" },
+  { id: "courses", to: "/courses", icon: "courses" },
+  { id: "friends", to: "/friends", icon: "friends" },
+  { id: "notes", to: "/notes", icon: "note" },
+  { id: "profile", to: "/profile", icon: "profile" },
 ] as const;
-export const learningNavigation = navigation.filter((item) =>
-  ["learn", "courses", "friends", "leagues", "notes", "bookmarks"].includes(
-    item.id,
-  ),
-);
-export const accountNavigation = navigation.filter((item) =>
-  ["credits", "profile", "settings"].includes(item.id),
-);
-export const moreDestinations = navigation.filter((d) =>
-  ["leagues", "bookmarks", "credits", "profile", "settings"].includes(d.id),
-);
-export const mobileTabs = [
-  navigation[0],
-  navigation[1],
-  navigation[2],
-  { ...navigation[4], label: "Notes" },
-  { id: "more", label: "More", to: "/more", icon: "more" },
+export type PrimaryDestination = (typeof navigation)[number]["id"];
+/** Everything `ui_navigation_selected` may name (closed enum). */
+export const navigationDestinations = [
+  "learn",
+  "courses",
+  "friends",
+  "leagues",
+  "notes",
+  "bookmarks",
+  "credits",
+  "profile",
+  "settings",
+  "streak",
+  "marketplace",
+  "moderation_notices",
 ] as const;
-export type Destination = (typeof navigation)[number]["id"] | "more" | "streak";
+export type Destination = (typeof navigationDestinations)[number];
+/** Where a navigation was chosen (closed enum). */
+export const navigationSurfaces = [
+  "sidebar",
+  "bottom_tabs",
+  "header",
+  "profile_hub",
+  "sub_nav",
+  "shortcut",
+] as const;
+export type NavigationSurface = (typeof navigationSurfaces)[number];
 export const screenIds = [
   "learn",
   "courses",
@@ -39,7 +44,6 @@ export const screenIds = [
   "credits",
   "profile",
   "settings",
-  "more",
   "streak",
   "learning_analytics",
   "lesson",
@@ -50,30 +54,41 @@ export const screenIds = [
 export type ScreenId = (typeof screenIds)[number];
 const at = (path: string, base: string) =>
   path === base || path.startsWith(`${base}/`);
+/** Secondary routes mark the destination they are reached from. */
+const sections: Record<PrimaryDestination, readonly string[]> = {
+  learn: ["/course"],
+  courses: ["/courses", "/marketplace"],
+  friends: ["/friends", "/leagues"],
+  notes: ["/notes", "/bookmarks"],
+  profile: ["/profile", "/credits", "/settings", "/moderation/notices"],
+};
 export function currentDestination(
   path: string,
-  mobile = false,
-): Destination | undefined {
-  if (path === "/" || at(path, "/course")) return "learn";
-  if (path === "/more") return "more";
-  // Marketplace and Moderation notices are listed under More, so on a phone More is current there.
-  if (mobile && (at(path, "/marketplace") || at(path, "/moderation/notices")))
-    return "more";
-  const destination = navigation.find((d) => d.to !== "/" && at(path, d.to));
-  if (
-    mobile &&
-    destination &&
-    moreDestinations.some((d) => d.id === destination.id)
-  )
-    return "more";
-  return destination?.id;
+): PrimaryDestination | undefined {
+  if (path === "/") return "learn";
+  return navigation.find(({ id }) =>
+    sections[id].some((base) => at(path, base)),
+  )?.id;
 }
+/** Screen tracking stays per page, also for pages that share a destination. */
+const screens: readonly (readonly [string, ScreenId])[] = [
+  ["/course", "learn"],
+  ["/courses", "courses"],
+  ["/friends", "friends"],
+  ["/leagues", "leagues"],
+  ["/notes", "notes"],
+  ["/bookmarks", "bookmarks"],
+  ["/credits", "credits"],
+  ["/profile", "profile"],
+  ["/settings", "settings"],
+];
 export function screenForPath(path: string): ScreenId {
   if (/^\/lesson\/[^/]+\/test\/?$/.test(path)) return "lesson_test";
   if (/^\/lesson\/[^/]+\/?$/.test(path)) return "lesson";
+  if (path === "/") return "learn";
   if (path === "/review") return "review";
-  if (path === "/courses/new") return "course_create";
+  if (path === "/courses/create") return "course_create";
   if (path === "/streak") return "streak";
   if (path === "/analytics") return "learning_analytics";
-  return currentDestination(path) ?? "not_found";
+  return screens.find(([base]) => at(path, base))?.[1] ?? "not_found";
 }

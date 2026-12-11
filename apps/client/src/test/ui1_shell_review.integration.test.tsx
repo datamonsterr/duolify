@@ -10,7 +10,10 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "./setup";
-import { AppShell, MorePage } from "../features/shell/AppShell";
+import { AppShell } from "../features/shell/AppShell";
+import { ProfileHub } from "../features/shell/ProfileHub";
+import { SubNav } from "../features/shell/SubNav";
+import { Courses } from "../features/design/Courses";
 import { credentialStore, session } from "../features/accounts/session";
 
 vi.mock("../lib/features", async (original) => ({
@@ -64,8 +67,38 @@ function mount(path: string, client = new QueryClient()) {
       page("/course/$id", "A course"),
       createRoute({
         getParentRoute: () => root,
-        path: "/more",
-        component: MorePage,
+        path: "/profile",
+        component: () => (
+          <>
+            <h1>Your profile</h1>
+            <ProfileHub />
+          </>
+        ),
+      }),
+      createRoute({
+        getParentRoute: () => root,
+        path: "/leagues",
+        component: () => (
+          <>
+            <h1>Your league</h1>
+            <SubNav section="friends" current="leagues" />
+          </>
+        ),
+      }),
+      createRoute({
+        getParentRoute: () => root,
+        path: "/bookmarks",
+        component: () => (
+          <>
+            <h1>Your bookmarks</h1>
+            <SubNav section="notes" current="bookmarks" />
+          </>
+        ),
+      }),
+      createRoute({
+        getParentRoute: () => root,
+        path: "/catalogue",
+        component: () => <Courses />,
       }),
       page("/marketplace", "Marketplace page"),
     ]),
@@ -139,48 +172,92 @@ it("shows the brand in the phone header, where the sidebar is hidden", async () 
   );
 });
 
-it("lists the flagged Marketplace link in the sidebar after Courses and marks it current", async () => {
+const hrefs = (nav: HTMLElement) =>
+  [...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+const primary = ["/", "/courses", "/friends", "/notes", "/profile"];
+
+it.each(["desktop", "tablet", "phone"] as const)(
+  "shows the same five destinations on %s",
+  async (kind) => {
+    layout(kind);
+    courses([]);
+    mount("/courses");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(hrefs(nav)).toEqual(primary);
+    expect(nav.querySelector('[aria-current="page"]')).toHaveAttribute(
+      "href",
+      "/courses",
+    );
+  },
+);
+
+it("adds a Settings button to the sidebar footer", async () => {
   layout("desktop");
   courses([]);
-  mount("/marketplace");
-  const nav = await screen.findByRole("navigation", { name: "Main" });
-  const links = await waitFor(() => {
-    const found = [...nav.querySelectorAll("a")].map((a) => a.textContent);
-    expect(found).toContain("Marketplace");
-    return found;
-  });
-  expect(links.indexOf("Marketplace")).toBe(links.indexOf("Courses") + 1);
-  expect(nav.querySelector('a[href="/marketplace"]')).toHaveAttribute(
-    "aria-current",
-    "page",
+  mount("/courses");
+  expect(await screen.findByRole("link", { name: "Settings" })).toHaveAttribute(
+    "href",
+    "/settings",
   );
 });
 
-it("marks the More tab current on Marketplace, a More destination", async () => {
+it.each([
+  ["/leagues", "/friends", ["/friends", "/leagues"]],
+  ["/bookmarks", "/notes", ["/notes", "/bookmarks"]],
+])(
+  "keeps the parent current on %s and marks it in the sub-navigation",
+  async (path, parent, items) => {
+    layout("phone");
+    courses([]);
+    mount(path);
+    const tabs = await screen.findByRole("navigation", { name: "Main" });
+    expect(tabs.querySelector('[aria-current="page"]')).toHaveAttribute(
+      "href",
+      parent,
+    );
+    const sub = await screen.findByRole("navigation", { name: "Sections" });
+    expect(hrefs(sub)).toEqual(items);
+    expect(sub.querySelector('[aria-current="page"]')).toHaveAttribute(
+      "href",
+      path,
+    );
+  },
+);
+
+it("marks Courses current on Marketplace", async () => {
   layout("phone");
   courses([]);
   mount("/marketplace");
   const tabs = await screen.findByRole("navigation", { name: "Main" });
-  expect(tabs.querySelector('a[href="/more"]')).toHaveAttribute(
-    "aria-current",
-    "page",
+  expect(tabs.querySelector('[aria-current="page"]')).toHaveAttribute(
+    "href",
+    "/courses",
   );
 });
 
-it("lists the flagged Marketplace link in More as a navigation row", async () => {
+it("links the flagged Marketplace from the Courses page, not the sidebar", async () => {
+  layout("desktop");
+  courses([]);
+  mount("/catalogue");
+  const link = await screen.findByRole("link", { name: "Marketplace" });
+  expect(link).toHaveAttribute("href", "/marketplace");
+  expect(screen.getByRole("main")).toContainElement(link);
+});
+
+it("lists Credits, Settings and Moderation notices as Profile hub rows", async () => {
   layout("phone");
   courses([]);
-  mount("/more");
-  const list = await screen.findByRole("navigation", {
-    name: "More destinations",
-  });
-  const row = await waitFor(() => {
-    const link = list.querySelector('a[href="/marketplace"]');
-    expect(link).not.toBeNull();
-    return link!;
-  });
-  expect(row).toHaveTextContent("Marketplace");
-  expect(row.querySelector(".row-chevron")).not.toBeNull();
+  mount("/profile");
+  const hub = await screen.findByRole("navigation", { name: "Account" });
+  await waitFor(() =>
+    expect(hrefs(hub)).toEqual([
+      "/credits",
+      "/settings",
+      "/moderation/notices",
+    ]),
+  );
+  for (const row of hub.querySelectorAll("a"))
+    expect(row.querySelector(".row-chevron")).not.toBeNull();
 });
 
 it("derives the switcher title from the route on first paint, not from the remembered course", async () => {
@@ -214,21 +291,6 @@ it("shows the H1 focus ring modality: keyboard sets it, a later mouse press clea
   expect(document.documentElement.dataset.input).toBe("keyboard");
   fireEvent.pointerDown(document.body);
   expect(document.documentElement.dataset.input).toBe("pointer");
-});
-
-it("gives the Moderation notices row in More the same chevron as the other rows", async () => {
-  layout("phone");
-  courses([]);
-  mount("/more");
-  const list = await screen.findByRole("navigation", {
-    name: "More destinations",
-  });
-  const row = await waitFor(() => {
-    const link = list.querySelector('a[href="/moderation/notices"]');
-    expect(link).not.toBeNull();
-    return link!;
-  });
-  expect(row.querySelector(".row-chevron")).not.toBeNull();
 });
 
 async function readsOn(kind: Layout) {

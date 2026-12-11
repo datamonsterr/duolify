@@ -42,8 +42,7 @@
   padding-block-start: max(var(--space-6), env(safe-area-inset-top));
 }
 .app-frame .sidebar nav a,
-.bottom-tabs a,
-.more-links a {
+.bottom-tabs a {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -54,8 +53,7 @@
   font-weight: var(--weight-heavy);
 }
 .app-frame .sidebar nav a[aria-current="page"],
-.bottom-tabs a[aria-current="page"],
-.more-links a[aria-current="page"] {
+.bottom-tabs a[aria-current="page"] {
   color: var(--info);
   border-color: var(--info);
   background: var(--info-bg);
@@ -73,24 +71,10 @@
 .nav-icon-warning {
   color: var(--warning);
 }
-.app-frame .sidebar nav a .badge,
-.more-links a .badge {
-  margin-inline-start: auto;
-}
 .sidebar nav.sidebar-nav {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-}
-.sidebar nav.sidebar-nav [role="group"] {
-  display: grid;
-  gap: var(--space-1);
-}
-.sidebar nav.sidebar-nav hr {
-  inline-size: 100%;
-  border: 0;
-  border-block-start: 1px solid var(--line);
-  margin-block: var(--space-2);
 }
 .support-progress {
   display: block;
@@ -244,22 +228,6 @@ html:not([data-input="keyboard"]) .app-main h1:focus-visible {
 .shell-links {
   display: grid;
   gap: var(--space-3);
-}
-/* Phone More: one bordered list, rows split by dividers (board E22-UI01). */
-.more-links {
-  display: grid;
-  border: 1px solid var(--border-decorative);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-.more-links a {
-  padding: var(--space-3) var(--space-4);
-  border-width: 0;
-  border-radius: 0;
-  color: var(--text);
-}
-.more-links a + a {
-  border-block-start: 1px solid var(--line);
 }
 .focused-frame {
   grid-template-columns: minmax(0, 1fr);

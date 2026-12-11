@@ -28,7 +28,6 @@ const screens = [
   ["settings", "/settings"],
   ["friends", "/friends"],
   ["leagues", "/leagues"],
-  ["more", "/more"],
 ] as const;
 
 async function seed(page: Page, locale: string) {

@@ -5,7 +5,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { trackHotkey } from "../../lib/analytics";
+import { trackHotkey, trackNavigation } from "../../lib/analytics";
+import { AppLink } from "../../lib/navigation";
 import { sidebarLocale } from "../accounts/sidebar-locale";
 import { Button } from "../design/Button";
 import { Icon } from "../design/Icon";
@@ -18,7 +19,7 @@ import "./sidebar-tools.css";
 
 const locales = ["en", "ar"] as const;
 
-/** Icon-only language menu, theme toggle and shortcuts, pinned to the sidebar bottom. */
+/** Icon-only language menu, theme toggle, shortcuts and Settings, pinned to the sidebar bottom. */
 export function SidebarTools({
   surface,
   onShowHelp,
@@ -141,6 +142,16 @@ export function SidebarTools({
           trackHotkey("show_help", surface, "button");
         }}
       />
+      <AppLink
+        href="/settings"
+        className="sidebar-tool"
+        data-tour="settings"
+        aria-label={t("nav.settings")}
+        title={t("nav.settings")}
+        onClick={() => trackNavigation("settings", "sidebar")}
+      >
+        <Icon name="settings" />
+      </AppLink>
     </div>
   );
   return (

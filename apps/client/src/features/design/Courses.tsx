@@ -11,6 +11,7 @@ import { ExampleCourses } from "./ExampleCourses";
 import { Mascot } from "../../components/mascot";
 import { StatIcon } from "./StatIcon";
 import { OverflowMenu, PageHeader } from "./layout";
+import { MarketplaceLink } from "../shell/MarketplaceLink";
 import { useUiPreferences } from "./localization/Preferences";
 
 function subscribeOnline(notify: () => void) {
@@ -96,6 +97,7 @@ export function Courses({
           />
         }
       />
+      <MarketplaceLink />
       <div
         className="course-tabs"
         role="tablist"

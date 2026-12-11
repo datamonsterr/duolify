@@ -90,7 +90,8 @@ const selectors: Record<StepId, string> = {
   progress: '[data-tour="progress"]',
   notes: '[data-tour="notes"]',
   courses: '[data-tour="courses"]',
-  settings: '[data-tour="settings"], [data-tour="more"]',
+  // The sidebar's Settings button; on a phone Settings lives under the Profile tab.
+  settings: '[data-tour="settings"], .bottom-tabs [data-tour="profile"]',
 };
 export function targetFor(id: StepId): HTMLElement | undefined {
   return [...document.querySelectorAll<HTMLElement>(selectors[id])].find(

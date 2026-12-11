@@ -92,7 +92,9 @@ test.describe("desktop 1280 by 800", () => {
     expect(h.y - m.y).toBeLessThanOrEqual(56);
   });
 
-  test("sidebar tools: language menu, theme, shortcuts", async ({ page }) => {
+  test("sidebar tools: language menu, theme, shortcuts, settings", async ({
+    page,
+  }) => {
     await seed(page);
     await page.goto("/courses");
     const tools = page.locator(".sidebar-tools");
@@ -105,6 +107,12 @@ test.describe("desktop 1280 by 800", () => {
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
     }
+    const gear = tools.getByRole("link", { name: "Settings", exact: true });
+    await expect(gear).toHaveAttribute("href", "/settings");
+    await expect(gear).toHaveText("");
+    const gearBox = (await gear.boundingBox())!;
+    expect(gearBox.width).toBeGreaterThanOrEqual(44);
+    expect(gearBox.height).toBeGreaterThanOrEqual(44);
     const language = tools.getByRole("button", { name: "Language" });
     await language.click();
     await expect(

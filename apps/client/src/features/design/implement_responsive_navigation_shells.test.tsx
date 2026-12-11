@@ -1,13 +1,11 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi, afterEach } from "vitest";
 import {
-  accountNavigation,
-  learningNavigation,
   navigation,
-  mobileTabs,
-  moreDestinations,
   currentDestination,
   screenForPath,
+  navigationDestinations,
+  navigationSurfaces,
 } from "../shell/navigation";
 import {
   configureUiAnalytics,
@@ -26,56 +24,86 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it("maps the same destination set and marks descendant pages without matching unrelated prefixes", () => {
-  expect(
-    new Set(
-      [...mobileTabs.filter((d) => d.id !== "more"), ...moreDestinations].map(
-        (d) => d.id,
-      ),
-    ),
-  ).toEqual(new Set(navigation.map((d) => d.id)));
-  expect(currentDestination("/notes/n_42")).toBe("notes");
-  expect(currentDestination("/course/astronomy")).toBe("learn");
-  expect(currentDestination("/credits/shop", true)).toBe("more");
-  // Phone: Marketplace and Moderation notices live under More, so the More tab is current there.
-  expect(currentDestination("/marketplace", true)).toBe("more");
-  expect(currentDestination("/marketplace/course-1", true)).toBe("more");
-  expect(currentDestination("/moderation/notices", true)).toBe("more");
-  expect(currentDestination("/marketplace")).toBeUndefined();
-  expect(currentDestination("/courses/new")).toBe("courses");
-  expect(currentDestination("/notes-other")).toBeUndefined();
-  expect(screenForPath("/lesson/private-topic/test")).toBe("lesson_test");
-  expect(screenForPath("/private-unknown")).toBe("not_found");
+it("keeps exactly five primary destinations, in order", () => {
+  expect(navigation.map((d) => [d.id, d.to])).toEqual([
+    ["learn", "/"],
+    ["courses", "/courses"],
+    ["friends", "/friends"],
+    ["notes", "/notes"],
+    ["profile", "/profile"],
+  ]);
 });
 
-it("lists every IA destination in the sidebar in canvas order", () => {
-  const ids = (list: readonly { id: string }[]) => list.map((d) => d.id);
-  expect(ids(learningNavigation)).toEqual([
+it.each([
+  ["/", "learn"],
+  ["/course/astronomy", "learn"],
+  ["/courses", "courses"],
+  ["/courses/create", "courses"],
+  ["/marketplace", "courses"],
+  ["/marketplace/course-1", "courses"],
+  ["/friends", "friends"],
+  ["/leagues", "friends"],
+  ["/notes", "notes"],
+  ["/notes/n_42", "notes"],
+  ["/bookmarks", "notes"],
+  ["/profile", "profile"],
+  ["/profile/setup", "profile"],
+  ["/credits", "profile"],
+  ["/credits/billing", "profile"],
+  ["/settings", "profile"],
+  ["/settings/sessions", "profile"],
+  ["/settings/characters", "profile"],
+  ["/moderation/notices", "profile"],
+  ["/moderation", undefined],
+  ["/notes-other", undefined],
+  ["/streak", undefined],
+])("marks the parent destination of %s as current", (path, parent) => {
+  expect(currentDestination(path)).toBe(parent);
+});
+
+it.each([
+  ["/", "learn"],
+  ["/courses", "courses"],
+  ["/courses/create", "course_create"],
+  ["/friends", "friends"],
+  ["/leagues", "leagues"],
+  ["/notes", "notes"],
+  ["/bookmarks", "bookmarks"],
+  ["/credits", "credits"],
+  ["/credits/billing", "credits"],
+  ["/profile", "profile"],
+  ["/settings", "settings"],
+  ["/settings/sessions", "settings"],
+  ["/streak", "streak"],
+  ["/lesson/private-topic/test", "lesson_test"],
+  ["/marketplace", "not_found"],
+  ["/private-unknown", "not_found"],
+])("tracks %s as its own screen", (path, screenId) => {
+  expect(screenForPath(path)).toBe(screenId);
+});
+
+it("keeps the navigation catalogue to closed destination and surface enums", () => {
+  expect(navigationDestinations).toEqual([
     "learn",
     "courses",
     "friends",
     "leagues",
     "notes",
-    "bookmarks",
-  ]);
-  expect(ids(accountNavigation)).toEqual(["credits", "profile", "settings"]);
-  expect(
-    new Set([...ids(learningNavigation), ...ids(accountNavigation)]),
-  ).toEqual(new Set(ids(navigation)));
-  // Phone: five tabs, and More carries only what the tabs leave out.
-  expect(ids(mobileTabs)).toEqual([
-    "learn",
-    "courses",
-    "friends",
-    "notes",
-    "more",
-  ]);
-  expect(ids(moreDestinations)).toEqual([
-    "leagues",
     "bookmarks",
     "credits",
     "profile",
     "settings",
+    "streak",
+    "marketplace",
+    "moderation_notices",
+  ]);
+  expect(navigationSurfaces).toEqual([
+    "sidebar",
+    "bottom_tabs",
+    "header",
+    "profile_hub",
+    "sub_nav",
+    "shortcut",
   ]);
 });
 
@@ -86,13 +114,13 @@ it("delivers only catalogue enums/common properties and suppresses invalid ident
     platform: "desktop" as const,
     appVersion: "test",
   };
-  trackNavigation("courses");
+  trackNavigation("courses", "sidebar");
   expect(posthog.capture).not.toHaveBeenCalled();
   configureUiAnalytics({ ...context, learnerId: "person@example.com" });
   trackScreen("courses");
   expect(posthog.capture).not.toHaveBeenCalled();
   configureUiAnalytics(context);
-  trackNavigation("courses");
+  trackNavigation("courses", "sidebar");
   trackScreen("lesson_test");
   expect(posthog.capture.mock.calls).toEqual([
     [
@@ -103,6 +131,7 @@ it("delivers only catalogue enums/common properties and suppresses invalid ident
         app_version: "test",
         source: "client",
         destination: "courses",
+        surface: "sidebar",
       },
     ],
     [
@@ -118,19 +147,20 @@ it("delivers only catalogue enums/common properties and suppresses invalid ident
   ]);
   // Runtime callers cannot smuggle free text through a type assertion.
   trackScreen("private search" as "courses");
-  trackNavigation("private topic" as "courses");
+  trackNavigation("private topic" as "courses", "sidebar");
+  trackNavigation("courses", "private surface" as "sidebar");
   expect(posthog.capture).toHaveBeenCalledTimes(2);
   configureUiAnalytics({ ...context, enabled: false });
   trackScreen("courses");
   expect(posthog.capture).toHaveBeenCalledTimes(2);
   configureUiAnalytics(context);
   posthog.has_opted_out_capturing.mockReturnValueOnce(true);
-  trackNavigation("courses");
+  trackNavigation("courses", "sidebar");
   expect(posthog.capture).toHaveBeenCalledTimes(2);
   posthog.capture.mockImplementationOnce(() => {
     throw Error("offline");
   });
-  expect(() => trackNavigation("more")).not.toThrow();
+  expect(() => trackNavigation("settings", "profile_hub")).not.toThrow();
 });
 
 it("keeps documented breakpoint, dynamic tab reservation, safe-area and instant-motion contracts", () => {

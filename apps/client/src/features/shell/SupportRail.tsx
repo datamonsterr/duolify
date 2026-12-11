@@ -29,7 +29,7 @@ function Chip({
   icon: "flame" | "gem" | "bolt";
   label: string;
   className?: string;
-  /** Onboarding tour anchor (tour.ts); only where no sidebar link carries it. */
+  /** Onboarding tour anchor (tour.ts). */
   tour?: "credits";
   children: ReactNode;
 }) {
@@ -40,7 +40,7 @@ function Chip({
       aria-label={label}
       title={label}
       data-tour={tour}
-      onClick={() => trackNavigation(name)}
+      onClick={() => trackNavigation(name, "header")}
     >
       <StatIcon name={icon} />
       <b>{children}</b>
@@ -127,7 +127,7 @@ function StatsRow({
 
 /**
  * Header stats (below 75rem): streak, daily goal and credits as icon-and-number links with a
- * spoken label. The credits chip carries the onboarding tour's credits anchor on phone and tablet.
+ * spoken label. The credits chip carries the onboarding tour's credits anchor.
  */
 export function HeaderStats({
   revision,
@@ -171,7 +171,11 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <Link className="rail-card" to={to} onClick={() => trackNavigation(name)}>
+    <Link
+      className="rail-card"
+      to={to}
+      onClick={() => trackNavigation(name, "header")}
+    >
       <strong>{title}</strong>
       {children}
     </Link>
@@ -209,7 +213,7 @@ export function SupportRail({ revision }: { revision: string }) {
   const self = league.data?.self;
   return (
     <aside className="support-rail" aria-label={t("shell.progress")}>
-      <StatsRow streak={streak} wallet={wallet} labelled />
+      <StatsRow streak={streak} wallet={wallet} labelled tour />
       <Card to="/streak" name="streak" title={t("shell.goal")}>
         <span className="rail-value">
           {xp.data

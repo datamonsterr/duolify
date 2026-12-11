@@ -1,0 +1,28 @@
+/* One bordered list, rows split by dividers (board E22-UI01). Profile hub and Courses. */
+.hub-links {
+  display: grid;
+  border: 1px solid var(--border-decorative);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-block-end: var(--space-6);
+}
+.hub-links a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: var(--size-target);
+  min-block-size: var(--size-target);
+  padding: var(--space-3) var(--space-4);
+  color: var(--text);
+  font-weight: var(--weight-heavy);
+  text-decoration: none;
+}
+.hub-links a + a {
+  border-block-start: 1px solid var(--line);
+}
+.hub-links a .badge {
+  margin-inline-start: auto;
+}
+.hub-links a .badge ~ .row-chevron {
+  margin-inline-start: 0;
+}
