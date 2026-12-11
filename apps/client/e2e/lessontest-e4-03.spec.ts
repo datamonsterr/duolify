@@ -438,7 +438,7 @@ for (const mobile of [false, true]) {
 
     // 7. All topics resolved and queue empty -> Finish lesson appears
     await expect(
-      page.getByRole("heading", { name: "Lesson complete!" }),
+      page.getByRole("heading", { name: "One idea clearer." }),
     ).toBeVisible();
     expect(q1Attempts).toBe(4);
   });

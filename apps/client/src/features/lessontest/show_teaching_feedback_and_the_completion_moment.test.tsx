@@ -154,10 +154,10 @@ describe("lesson test teaching feedback (UI-7)", () => {
     expect(notice.querySelector('[data-icon="check"]')).not.toBeNull();
   });
 
-  it("finish: localized completion title, N3 tiles from existing API data, daily goal and one primary Continue", async () => {
+  it("finish: brand line, N3 tiles from existing API data, daily goal and one primary Continue", async () => {
     await finish({ next_lesson_id: "l2", next_lesson_status: "current" });
     expect(
-      await screen.findByRole("heading", { name: "Lesson complete!" }),
+      await screen.findByRole("heading", { name: "One idea clearer." }),
     ).toBeInTheDocument();
     const tiles = [...document.querySelectorAll("[data-stat-tile]")];
     expect(tiles.map((t) => t.getAttribute("data-stat-tile"))).toEqual([
@@ -246,7 +246,7 @@ describe("lesson test teaching feedback (UI-7)", () => {
       const retry = screen.getByRole("button", { name: /Try again/ });
       expect(retry).toHaveClass("sec");
       expect(
-        screen.getByRole("heading", { name: "Lesson complete!" }),
+        screen.getByRole("heading", { name: "One idea clearer." }),
       ).toBeInTheDocument();
     });
 

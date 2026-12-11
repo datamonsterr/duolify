@@ -263,7 +263,7 @@ export function LessonFinish({
         <Icon name="check" />
       </div>
       <h1 ref={headingRef} tabIndex={-1} className="lt-finish-title">
-        {t("lt.finish_title")}
+        {t("lt.finish_line")}
       </h1>
       <p className="lt-finish-body">{t("lt.finish_body")}</p>
 

@@ -232,7 +232,7 @@ describe("Resume and replay lesson test sessions", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Lesson complete!|Waiting to sync/i),
+        screen.getByText(/One idea clearer\.|Waiting to sync/i),
       ).toBeInTheDocument();
     });
   });

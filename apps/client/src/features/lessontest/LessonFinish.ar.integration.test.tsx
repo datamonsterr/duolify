@@ -18,7 +18,7 @@ it("renders lesson completion copy and actions in Arabic", async () => {
   );
 
   expect(
-    await screen.findByRole("heading", { name: "اكتمل الدرس!" }),
+    await screen.findByRole("heading", { name: "فكرة أوضح." }),
   ).toBeVisible();
   expect(screen.getByText("لقد أتممت كل أفكار هذا الدرس.")).toBeVisible();
   expect(screen.getByRole("link", { name: "متابعة" })).toBeVisible();
