@@ -3,6 +3,58 @@ use crate::{Completion, LlmProvider, ProviderRouter, StreamEvent};
 use async_trait::async_trait;
 use std::{sync::Arc, time::Duration};
 
+#[test]
+fn long_lesson_reserves_two_thirds_of_the_same_deadline_for_its_first_attempt() {
+    let envelope = Duration::from_secs(180);
+    let long_first = attempt_timeout_duration(
+        "lesson",
+        r#"{"lesson_length":"long"}"#,
+        envelope,
+        2,
+        0,
+        true,
+    );
+    assert_eq!(long_first, Duration::from_secs(120));
+    assert_eq!(
+        attempt_timeout_duration("lesson", "repair", envelope - long_first, 1, 1, true),
+        Duration::from_secs(60)
+    );
+
+    assert_eq!(
+        attempt_timeout_duration(
+            "lesson",
+            r#"{"lesson_length":"medium"}"#,
+            envelope,
+            2,
+            0,
+            true,
+        ),
+        Duration::from_secs(90)
+    );
+    assert_eq!(
+        attempt_timeout_duration(
+            "preview",
+            r#"{"lesson_length":"long"}"#,
+            envelope,
+            2,
+            0,
+            true
+        ),
+        Duration::from_secs(90)
+    );
+    assert_eq!(
+        attempt_timeout_duration(
+            "lesson",
+            r#"{"lesson_length":"long"}"#,
+            envelope,
+            2,
+            0,
+            false
+        ),
+        envelope
+    );
+}
+
 struct FailingProvider {
     status_code: u16,
     error_message: &'static str,

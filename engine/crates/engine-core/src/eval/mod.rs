@@ -307,6 +307,30 @@ pub struct Shape {
     pub fixed_repair: bool,
 }
 
+/// Allocate a larger first-call window to long lessons while keeping their quoted total deadline
+/// fixed. Historical live reports put long lesson calls near the old 90s half-budget; 2/3 leaves
+/// 60s of a 180s envelope for the bounded repair attempt.
+fn attempt_timeout_duration(
+    task: &str,
+    input: &str,
+    remaining: Duration,
+    attempts_remaining: u32,
+    index: u32,
+    reserve_fallback_time: bool,
+) -> Duration {
+    if !reserve_fallback_time {
+        return remaining;
+    }
+    if task == "lesson"
+        && index == 0
+        && attempts_remaining > 1
+        && input.contains(r#""lesson_length":"long""#)
+    {
+        return remaining / 3 * 2;
+    }
+    remaining / attempts_remaining
+}
+
 /// `run_bounded_checked` with an explicit answer shape for this call.
 pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String>>(
     router: &ProviderRouter,
@@ -414,11 +438,14 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
         }
 
         let attempt_started = Instant::now();
-        let timeout_duration = if reserve_fallback_time {
-            remaining / (max_attempts - index)
-        } else {
-            remaining
-        };
+        let timeout_duration = attempt_timeout_duration(
+            task,
+            input,
+            remaining,
+            max_attempts - index,
+            index,
+            reserve_fallback_time,
+        );
 
         let timeout_duration = if task == "character_create" {
             timeout_duration.min(Duration::from_secs(45))
