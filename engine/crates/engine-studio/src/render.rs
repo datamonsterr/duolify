@@ -8,6 +8,7 @@ use crate::{
     Term, TextRole, TimelineStep,
     cast::{self, BoundCast},
     compile::sha256,
+    fit,
     formula::{FontAssets, FormulaEngine},
     practice, scenery,
     timeline::{MotionAt, MotionStep},
@@ -85,7 +86,12 @@ impl<'a> Renderer<'a> {
             )
             .unwrap();
         }
-        if scene.elements.iter().any(uses_widget_styles) {
+        let fitted = |element: &Element| fit::estimate(element, layout, element.placement().1);
+        if scene
+            .elements
+            .iter()
+            .any(|element| uses_widget_styles(element) || fitted(element).is_some())
+        {
             styles.push_str(widgets::STYLE);
         }
         let mut has_formula = false;
@@ -115,10 +121,11 @@ impl<'a> Renderer<'a> {
                     Value::Null,
                 ));
             }
+            let fit = fitted(element).map_or_else(String::new, |fit| fit.attributes());
             let required = layout.regions[region].required;
             unfilled_required.remove(region);
             let attrs = format!(
-                r#"id="{id}" data-region="{region}" data-duo-region="{region}" data-duo-required="{required}""#
+                r#"id="{id}" data-region="{region}" data-duo-region="{region}" data-duo-required="{required}"{fit}"#
             );
             match element {
                 Element::Text { role, text, .. } => {

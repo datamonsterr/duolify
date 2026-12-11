@@ -1,6 +1,7 @@
 mod cast;
 mod compile;
 mod document;
+mod fit;
 mod formula;
 mod practice;
 mod registry;

@@ -1,3 +1,27 @@
+/* Scale to fit: text follows the region's box, capped at the usual size. These rules
+   also undo the type and card styles a layout gives its text regions. */
+#root > [data-fit][data-region] { container-type: size; padding: 0; font-size: 16px; }
+#root > [data-fit][data-region] > *,
+#root > [data-fit][data-region] table {
+  font-size: min(var(--base), 100cqw / var(--w), 100cqh / var(--h));
+}
+#root > .diagram[data-fit], #root > .chart[data-fit] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+#root > .code[data-fit], #root > .counter[data-fit], #root > .progress[data-fit], #root > .callout-card[data-fit] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+#root > .illustration[data-fit] { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+#root > .icons[data-fit] { display: grid; align-items: stretch; justify-content: stretch; }
+#root > .counter[data-fit] > .counter-value {
+  font-size: calc(3 * min(var(--base), 100cqw / var(--w), 100cqh / var(--h)));
+}
 .chart.pie .pie-body { display: flex; flex: 1; min-height: 0; gap: 1em; align-items: center; }
 .chart.pie svg { height: 100%; min-width: 0; }
 .chart.pie ul { list-style: none; margin: 0; padding: 0; flex: 1; font-size: .85em; }
@@ -5,7 +29,7 @@
 .chart.pie li i { display: inline-block; width: .75em; height: .75em; margin-inline-end: .35em; }
 .chart.pie p { margin: 0; font-size: .7em; }
 .chart.area svg text { paint-order: stroke; stroke: var(--canvas); stroke-width: 4px; }
-.diagram { display: flex; flex-direction: column; gap: .5em; font-size: clamp(13px, 1.7vw, 24px); line-height: 1.2; }
+.diagram { display: flex; flex-direction: column; gap: 6px; line-height: 1.2; }
 .diagram figcaption { font-weight: 800; text-align: center; }
 .diagram ol, .diagram ul { list-style: none; margin: 0; padding: 0; }
 .node {
@@ -19,7 +43,7 @@
   background: var(--surface);
   overflow-wrap: anywhere;
 }
-.diagram .flow { display: flex; flex: 1; min-height: 0; align-items: center; gap: 1.5em; font-size: .85em; }
+.diagram .flow { display: flex; flex: 1; min-height: 0; align-items: center; gap: 1.5em; }
 .flow .node { position: relative; flex: 1 1 0; min-width: 0; min-height: 5em; padding-inline: .2em; }
 .flow .node + .node::before { content: "→"; position: absolute; right: calc(100% + .25em); }
 .tree { display: flex; flex: 1; min-height: 0; flex-direction: column; align-items: center; gap: .9em; }
@@ -41,7 +65,8 @@
   padding-block: .5em;
   border-radius: .6em;
   background: var(--surface);
-  font: clamp(10.5px, 1.5vw, 20px)/1.35 ui-monospace, Menlo, Consolas, monospace;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  line-height: 1.35;
 }
 .code .line { display: flex; height: 1.35em; white-space: pre; }
 .code .line i { width: 3ch; margin-inline-end: 1ch; text-align: end; font-style: normal; }
@@ -57,7 +82,7 @@
 }
 .counter { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .counter p { margin: .15em 0; }
-.counter .counter-value { font: 800 clamp(48px, 9vw, 130px)/1.1 var(--title-font); }
+.counter .counter-value { font-family: var(--title-font); font-weight: 800; line-height: 1.1; }
 .counter small { font-size: .4em; }
 .icons {
   display: grid;
@@ -66,7 +91,6 @@
   gap: .6em;
   padding: 0;
   list-style: none;
-  font-size: clamp(14px, 1.8vw, 26px);
 }
 .icons[data-count='1'] { grid-template-columns: 1fr; }
 .icons[data-count='2'], .icons[data-count='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -84,9 +108,9 @@
   overflow-wrap: anywhere;
 }
 .icons .icon { width: 2.6em; height: 2.6em; min-height: 0; }
-.illustration { display: flex; flex-direction: column; align-items: center; gap: .4em; font-size: .7em; text-align: center; }
+.illustration { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .illustration svg { flex: 1; min-height: 0; width: 100%; }
-.callout-card { display: flex; flex-direction: column; justify-content: center; font-size: clamp(16px, 2.2vw, 30px); }
+.callout-card { display: flex; flex-direction: column; justify-content: center; line-height: 1.25; }
 .callout-card > div {
   padding: .8em 1em;
   border-radius: .6em;
@@ -98,22 +122,29 @@
 .callout-card[data-tone='warning'] > div { border-color: var(--series-3); }
 .callout-card .icon { width: 1.5em; height: 1.5em; vertical-align: middle; margin-inline-end: .4em; }
 .callout-card p { margin: .5em 0 0; }
-.progress { display: flex; flex-direction: column; justify-content: center; text-align: center; font-size: clamp(16px, 2.2vw, 30px); }
+.progress { display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.progress p { margin: .4em 0; }
 .segments { display: flex; gap: .3em; }
 .segments i { flex: 1; height: 1.1em; border-radius: .3em; border: 2px solid var(--series-0); }
 .segments .done { background: var(--series-0); }
 @media (max-width: 600px) {
+  #root > [data-fit][data-region] > *,
+  #root > [data-fit][data-region] table {
+    font-size: min(var(--phone-base), 100cqw / var(--phone-w), 100cqh / var(--phone-h));
+  }
+  #root > .counter[data-fit] > .counter-value {
+    font-size: calc(3 * min(var(--phone-base), 100cqw / var(--phone-w), 100cqh / var(--phone-h)));
+  }
   .chart.pie .pie-body { flex-direction: column; }
   .chart.pie svg { height: auto; flex: 1; min-height: 0; width: 100%; }
   .chart.pie ul { flex: none; align-self: stretch; }
-  .diagram .flow { flex-direction: column; justify-content: center; gap: 1.5em; font-size: 1em; }
+  .diagram .flow { flex-direction: column; justify-content: center; gap: 1.5em; }
   .flow .node { flex: 0 1 3.2em; min-height: 0; width: 100%; }
   .flow .node + .node::before { content: "↓"; right: auto; left: 50%; bottom: calc(100% + .1em); }
   .diagram .branches { flex-direction: column; border-top: 0; gap: .5em; }
   .branches > li { flex: none; flex-direction: column; gap: .35em; padding-top: 0; }
   .diagram .leaves { flex-direction: row; margin-inline-start: 1.2em; }
   .leaves .node { flex: 1 1 0; min-width: 0; }
-  .ring { font-size: .9em; }
   .turn { rotate: var(--tall); }
   .icons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

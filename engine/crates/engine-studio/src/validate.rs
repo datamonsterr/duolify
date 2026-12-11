@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use serde_path_to_error::Segment;
 
 use crate::{
-    AnimationFamily, At, CourseDocument, Element, Kind, Preset, Registry, Scene, StyleLock,
+    AnimationFamily, At, CourseDocument, Element, Kind, Preset, Registry, Scene, StyleLock, fit,
     registry::pinned_parts, visual,
 };
 
@@ -815,6 +815,17 @@ impl<'a> Lint<'a> {
                 ));
             }
             steps += self.element(element, &path, lock, &scene.cast);
+            if let Some(layout) = layout
+                && let Some(placed) = layout.regions.get(region)
+                && fit::estimate(element, layout, region).is_some_and(|fit| !fit.fits(placed))
+            {
+                self.issues.push(Issue::error(
+                    "layout.region_too_small",
+                    format!("{path}/region"),
+                    "The content would be unreadably small here. Use a larger region or less content",
+                    json!({ "id": region }),
+                ));
+            }
             for (i, term) in visual::terms(element).iter().enumerate() {
                 if !targets.insert(term.id.clone()) {
                     duplicate(self.issues, format!("{path}/terms/{i}/id"), &term.id);

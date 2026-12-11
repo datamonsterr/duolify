@@ -684,3 +684,30 @@ fn tables_shrink_when_needed_and_are_rejected_when_unreadable() {
     element(&mut table)["rows"] = json!(vec![vec![long; 6]; 8]);
     assert!(too_small(&table));
 }
+
+#[test]
+fn tables_and_charts_ignore_the_large_type_of_text_regions() {
+    let table = json!({
+        "kind": "table", "id": "visual", "region": "quote", "preset": "widget:table@1",
+        "columns": ["Year", "Balance"], "rows": [["1", "110 USD"]],
+        "highlight": [], "reveal": "all",
+    });
+    let mut chart = fixture("chart-bar")["lessons"][0]["scenes"][0]["elements"][1].clone();
+    chart["id"] = json!("visual");
+    chart["region"] = json!("quote");
+    for widget in [chart, table] {
+        let mut document = fixture("chart-bar");
+        document["style_locks"][0]["lock"]["layouts"] = json!(["layout:quote@1"]);
+        document["style_locks"][0]["lock"]["widgets"] = json!([widget["preset"]]);
+        let scene = document.pointer_mut(SCENE).unwrap();
+        scene["layout"] = json!("layout:quote@1");
+        scene["elements"] = json!([widget]);
+        scene["timeline"] = json!([]);
+        assert_eq!(errors(&document), []);
+        assert!(
+            page(&document)
+                .0
+                .contains(r#"data-region="quote" data-fit"#)
+        );
+    }
+}

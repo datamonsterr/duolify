@@ -25,7 +25,7 @@ Each element has a closed `kind`, an `id` unique within the scene and a `region`
 | `text` | `role` (`title`, `body`, `caption`, `callout`) and `text`. |
 | `chart` | `chart_type` (`bar`, `line`, `area`, `scatter` or `pie`), `title`, `x_axis` and `y_axis` objects each with `label` and `unit`, and one to four `series` entries `{name, values}`. Positions are implicit and shared across series. `legend` and `title_series` declare exact series names, ignoring case and spacing. When `title_series` is present, even if empty, it supplies the title's claims. Otherwise titles such as “Growth: Compound vs Simple interest” infer claims from the compared items using case-insensitive whole-word matches in either direction. The prefix “Series:” alone makes no claim. Scatter series also carry `x`, one position per value, with at most 32 points. A pie chart has one series of non-negative values and one `categories` label (at most 20 characters) per value, up to six. |
 | `diagram` | `diagram_type`, `title` and `nodes` entries `{id, label}`. `flow`: 2–6 nodes in order. `cycle`: 3–6 nodes in loop order. `tree`: up to 9 nodes with `parent` on all but the root, at most 4 children and 2 grandchildren per child. `venn`: 2–3 sets with labels up to 14 characters and an optional `shared` label (12). `sequence`: 2–4 actors with labels up to 12 characters and 1–8 `messages` `{id, from, to, label}` (22). Other labels are at most 24. |
-| `code` | `language` (`plain`, `python`, `javascript`, `typescript`, `rust`, `go`, `sql`, `shell`), 1–18 `lines` of up to 44 characters and optional `focus`, up to 8 steps that each list one-based line numbers. Focus steps are spaced evenly across the scene. Lines are shown as typed, so tags, character references, backslashes, tabs, URLs and network calls are rejected. |
+| `code` | `language` (`plain`, `python`, `javascript`, `typescript`, `rust`, `go`, `sql`, `shell`), 1–18 `lines` of up to 44 characters and optional `focus`, up to 8 steps that each list one-based line numbers. Focus steps are spaced evenly across the scene. Lines are shown exactly as typed, including `<`, `&`, backslashes, generics and URLs, and are never read as markup. Indent with spaces: tabs, other control characters and invisible direction characters are rejected. |
 | `number_counter` | Whole `value` (0–999999999) that counts up from zero, a `label`, and optional `prefix` (4) and `suffix` (8). |
 | `icon_set` | 1–6 `items` `{id, icon, label}` (24). Icons: `bolt`, `book`, `bulb`, `chart`, `chat`, `check`, `clock`, `cross`, `flag`, `gear`, `globe`, `heart`, `key`, `leaf`, `lock`, `person`, `rocket`, `search`, `shield`, `star`. |
 | `image` | A first-party `illustration` (`city-skyline`, `idea-lamp`, `mountain-summit`, `open-book`, `piggy-bank`, `plant-growth`, `rocket-launch`, `solar-system`), `alt` text (120) and optional `caption` (80). |
@@ -65,9 +65,15 @@ A timeline step has `at`, `target` and `animation`. Set `at` to milliseconds (0�
 In M1, table row and column reveals are spaced proportionally across the scene
 duration. Their timing uses the scene clock independently of word cues.
 
+## Fit
+
+Diagrams, code, pie charts, icon sets, images, callouts, counters and progress bars size their text from the region they are placed in. Tables and other charts keep their normal size and scale only when they would not fit, or in a region the layout styles for large text. Validation estimates the content on both stages and reports `layout.region_too_small` below about 12 px on the wide stage or 9 px on the phone stage (9 and 7 px inside drawings).
+
 ## Compile a Course
 
 Run from the repository checkout. Supply an empty or new output directory.
+
+Compiled Slides are checked with `engine_core::slide::validate_compiled`. It is the usual Slide safety check, except that code lines are written as decimal character references inside `data-literal` elements. Any service that checks a published Studio Slide must use the same rule. Model-written HTML stays on the strict `slide::validate`.
 
 ```sh
 mise run studio:compile -- engine/studio/fixtures/course/fixture.duo.json --out ./compiled-course
@@ -116,7 +122,8 @@ Issues carry `code`, `path` (RFC 6901 JSON Pointer for fields and array items, w
 | `table.too_many_rows`, `table.too_many_columns`, `table.header_required` | Split a tall table, reduce its columns, or supply visible headers. |
 | `chart.categories_invalid`, `chart.too_many_points` | Pie slices without matching labels, categories on another chart type, or too many scatter points. |
 | `diagram.node_count`, `diagram.tree_invalid`, `diagram.message_invalid`, `diagram.field_not_allowed` | A node count the family cannot lay out, a tree outside its shape, a message without two known actors, or a field another family owns. |
-| `code.too_many_lines`, `code.focus_unknown`, `code.unsupported_text` | More than 18 lines, a focus on a missing line, or a line the Slide cannot show safely. |
+| `code.too_many_lines`, `code.focus_unknown`, `code.unsupported_text` | More than 18 lines, a focus on a missing line, or a control or invisible character. |
+| `layout.region_too_small` | The widget's content would need unreadably small text in that region. Use a larger region or less content. |
 | `progress.out_of_range`, `id.reserved` | `current` above `total`, or a part named `root`. |
 | `table.row_width`, `table.cell_unknown` | A row's width differs from the header or a cell highlight is outside the body. |
 | `formula.command_not_allowed`, `formula.term_missing` | A command is outside the allowlist or forbidden, or a declared term fragment is absent. |
