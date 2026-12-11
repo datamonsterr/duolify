@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SetupProfile, exportLearnerProfile } from "./LearnerProfile";
 import { Button } from "../design/Button";
@@ -60,6 +60,11 @@ export function AccountProfile() {
       active = false;
     };
   }, []);
+
+  useLayoutEffect(() => {
+    if (!editField) return;
+    document.getElementById(`profile-context-${editField}`)?.focus();
+  }, [editField]);
 
   function closeChat() {
     setChatOpen(false);
@@ -148,11 +153,6 @@ export function AccountProfile() {
                       aria-label={`${t("common.edit")} ${label.toLocaleLowerCase()}`}
                       onClick={() => {
                         setEditField(field);
-                        requestAnimationFrame(() =>
-                          document
-                            .getElementById(`profile-context-${field}`)
-                            ?.focus(),
-                        );
                       }}
                     >
                       {t("common.edit")}
