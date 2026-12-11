@@ -801,7 +801,7 @@ jobs:
     needs: changes
     if: inputs.tier == 'full' && needs.changes.outputs.engine == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -841,7 +841,7 @@ jobs:
           exit 1
       - name: mise run engine:eval-live
         run: mise run engine:eval-live
-        timeout-minutes: 30  # sequential live run: ~20 min for 205 cases (KR-1); KR-2 adds 36
+        timeout-minutes: 50  # sequential live run: 280 cases (KR-1, KR-2, LQ-4, LQ-6) passed 30 min on CI runners
         env:
           LLM_PROVIDER: zai
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
