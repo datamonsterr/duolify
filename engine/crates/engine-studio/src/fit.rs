@@ -168,8 +168,8 @@ pub(crate) fn estimate(element: &Element, layout: &Preset, name: &str) -> Option
                 }
                 DiagramType::Sequence => {
                     let size = (
-                        29.0,
-                        caption(29.0) + (56.0 + 36.0 * messages.len() as f64) / 11.0,
+                        26.0,
+                        caption(26.0) + (56.0 + 36.0 * messages.len() as f64) / 13.0,
                     );
                     fit(size, size, (21.0, 13.0), DRAWING_MINIMUM)
                 }
@@ -179,7 +179,7 @@ pub(crate) fn estimate(element: &Element, layout: &Preset, name: &str) -> Option
             // Monospace: 0.61em per character after a gutter of four.
             let longest = source.iter().map(|line| chars(line)).fold(12.0, f64::max);
             let size = ((longest + 5.0) * 0.62, source.len() as f64 * 1.35 + 1.2);
-            fit(size, size, (19.0, 10.5), MINIMUM)
+            fit(size, size, (19.0, 13.0), MINIMUM)
         }
         Element::IconSet { items, .. } => {
             let columns = match items.len() {
@@ -263,7 +263,13 @@ pub(crate) fn estimate(element: &Element, layout: &Preset, name: &str) -> Option
         | Element::Chart { .. }
         | Element::Formula { .. }
         | Element::FormulaSteps { .. }
-        | Element::Character { .. } => return None,
+        | Element::Character { .. }
+        | Element::TapReveal { .. }
+        | Element::FlipCards { .. }
+        | Element::DragMatch { .. }
+        | Element::QuickCheck { .. }
+        | Element::Predict { .. }
+        | Element::Dialogue { .. } => return None,
     })
 }
 

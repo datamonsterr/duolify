@@ -237,7 +237,7 @@ fn cycle(body: &mut String, nodes: &[DiagramNode]) {
         };
         write!(
             body,
-            r#"<span class="turn" aria-hidden="true" style="left:{x:.2}%;top:{y:.2}%;--wide:{:.0}deg;--tall:{:.0}deg">➤</span>"#,
+            r#"<svg class="turn" viewBox="0 0 16 16" aria-hidden="true" style="left:{x:.2}%;top:{y:.2}%;--wide:{:.0}deg;--tall:{:.0}deg"><path d="M 1 3 L 15 8 L 1 13 L 4 8 Z" fill="var(--series-0)"/></svg>"#,
             heading(1088.0, 420.0),
             heading(312.0, 390.0)
         )

@@ -125,7 +125,7 @@ impl<'a> Renderer<'a> {
             let required = layout.regions[region].required;
             unfilled_required.remove(region);
             let attrs = format!(
-                r#"id="{id}" data-region="{region}" data-duo-region="{region}" data-duo-required="{required}"{fit}"#
+                r#"id="{id}" data-region="{region}"{fit} data-duo-region="{region}" data-duo-required="{required}""#
             );
             match element {
                 Element::Text { role, text, .. } => {
@@ -152,9 +152,14 @@ impl<'a> Renderer<'a> {
                     ..
                 } => match chart_type {
                     ChartType::Pie => pie(&mut body, &attrs, title, y_axis, &series[0], categories),
-                    ChartType::Scatter => {
-                        scatter(&mut body, &attrs, title, [x_axis, y_axis], series, legend)
-                    }
+                    ChartType::Scatter => scatter(
+                        &mut body,
+                        (&attrs, id),
+                        title,
+                        [x_axis, y_axis],
+                        series,
+                        legend,
+                    ),
                     ChartType::Bar | ChartType::Line | ChartType::Area => chart(
                         &mut body,
                         (&attrs, id),
@@ -505,18 +510,8 @@ fn chart(
         series,
         true,
     );
-    body.push_str("<div class=\"legend\">");
-    for (index, group) in series.iter().enumerate() {
-        if legend.is_empty() || legend.contains(&group.name) {
-            write!(
-                body,
-                r#"<span id="__{id}-legend-{index}" data-duo-text><i style="background:var(--series-{index})"></i>{}</span>"#,
-                group.name
-            )
-            .unwrap();
-        }
-    }
-    body.push_str("</div></figure>");
+    legend_row(body, id, series, legend);
+    body.push_str("</figure>");
 }
 
 fn chart_plot(
@@ -644,13 +639,13 @@ fn number(value: f64) -> String {
     if label == "-0" { "0" } else { label }.to_owned()
 }
 
-fn legend_row(body: &mut String, series: &[Series], legend: &[String]) {
+fn legend_row(body: &mut String, id: &str, series: &[Series], legend: &[String]) {
     body.push_str("<div class=\"legend\">");
     for (index, group) in series.iter().enumerate() {
         if legend.is_empty() || legend.contains(&group.name) {
             write!(
                 body,
-                r#"<span><i style="background:var(--series-{index})"></i>{}</span>"#,
+                r#"<span id="__{id}-legend-{index}" data-duo-text><i style="background:var(--series-{index})"></i>{}</span>"#,
                 group.name
             )
             .unwrap();
@@ -724,31 +719,45 @@ fn pie(
 /// Each series has its own marker shape, so color is not the only difference.
 fn scatter(
     body: &mut String,
-    attrs: &str,
+    (attrs, id): (&str, &str),
     title: &str,
     axes: [&Axis; 2],
     series: &[Series],
     legend: &[String],
 ) {
+    write!(body, r#"<figure {attrs} class="chart"><figcaption id="__{id}-title" data-duo-text>{title}</figcaption>"#).unwrap();
+    scatter_plot(body, id, title, axes, series, false);
+    scatter_plot(body, &format!("{id}-phone"), title, axes, series, true);
+    legend_row(body, id, series, legend);
+    body.push_str("</figure>");
+}
+
+fn scatter_plot(
+    body: &mut String,
+    id: &str,
+    title: &str,
+    axes: [&Axis; 2],
+    series: &[Series],
+    phone: bool,
+) {
     let [x_axis, y_axis] = axes;
-    write!(body, r#"<figure {attrs} class="chart"><figcaption>{title}</figcaption><svg viewBox="0 0 600 300" role="img"><title>{title}</title><text x="52" y="17" fill="currentColor" font-size="15">{} ({})</text><text x="300" y="293" text-anchor="middle" fill="currentColor" font-size="15">{} ({})</text><path d="M 56 34 V 245 H 574" fill="none" stroke="currentColor"/>"#, y_axis.label, y_axis.unit, x_axis.label, x_axis.unit).unwrap();
-    let range = |values: Vec<f64>| {
-        let low = values.iter().copied().fold(f64::INFINITY, f64::min);
-        let high = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        (low, high)
+    let (width, left, right, class) = if phone {
+        (300.0, 36.0, 288.0, "chart-phone")
+    } else {
+        (600.0, 56.0, 574.0, "chart-desktop")
     };
-    let xs = range(
-        series
-            .iter()
-            .flat_map(|s| s.x.iter().flatten().copied())
-            .collect(),
-    );
-    let ys = range(
-        series
-            .iter()
-            .flat_map(|s| s.values.iter().copied())
-            .collect(),
-    );
+    let middle = width / 2.0;
+    write!(body, r#"<svg class="{class}" viewBox="0 0 {width} 300" role="img"><title>{title}</title><text id="__{id}-axis-y" data-duo-text x="{left}" y="20" fill="currentColor" font-size="15">{} ({})</text><text id="__{id}-axis-x" data-duo-text x="{middle}" y="287" text-anchor="middle" fill="currentColor" font-size="15">{} ({})</text><path d="M {left} 34 V 245 H {right}" fill="none" stroke="currentColor"/>"#, y_axis.label, y_axis.unit, x_axis.label, x_axis.unit).unwrap();
+    let range = |(low, high): (f64, f64), value: f64| (low.min(value), high.max(value));
+    let initial = (f64::INFINITY, f64::NEG_INFINITY);
+    let xs = series
+        .iter()
+        .flat_map(|s| s.x.iter().flatten().copied())
+        .fold(initial, range);
+    let ys = series
+        .iter()
+        .flat_map(|s| s.values.iter().copied())
+        .fold(initial, range);
     // Halve before subtracting so opposite extremes stay finite.
     let place = |value: f64, (low, high): (f64, f64)| {
         let span = high / 2.0 - low / 2.0;
@@ -758,13 +767,13 @@ fn scatter(
             0.5
         }
     };
-    let across = |value| 76.0 + 478.0 * place(value, xs);
+    let across = |value| left + 20.0 + (right - left - 40.0) * place(value, xs);
     let up = |value| 228.0 - 180.0 * place(value, ys);
-    for value in [xs.0, xs.1] {
-        write!(body, r#"<text x="{:.2}" y="264" text-anchor="middle" fill="currentColor" font-size="13">{}</text>"#, across(value), number(value)).unwrap();
+    for (index, value) in chart_extremes(xs).enumerate() {
+        write!(body, r#"<text id="__{id}-tick-x-{index}" data-duo-text x="{:.2}" y="263" text-anchor="middle" fill="currentColor" font-size="13">{}</text>"#, across(value), number(value)).unwrap();
     }
-    for value in [ys.0, ys.1] {
-        write!(body, r#"<text x="48" y="{:.2}" text-anchor="end" fill="currentColor" font-size="13">{}</text>"#, up(value) + 4.0, number(value)).unwrap();
+    for (index, value) in chart_extremes(ys).enumerate() {
+        write!(body, r#"<text id="__{id}-tick-y-{index}" data-duo-text x="{}" y="{:.2}" text-anchor="end" fill="currentColor" font-size="13">{}</text>"#, left - 8.0, up(value) + 4.0, number(value)).unwrap();
     }
     for (index, group) in series.iter().enumerate() {
         let shape = [
@@ -784,8 +793,10 @@ fn scatter(
         }
     }
     body.push_str("</svg>");
-    legend_row(body, series, legend);
-    body.push_str("</figure>");
+}
+
+fn chart_extremes((low, high): (f64, f64)) -> impl Iterator<Item = f64> {
+    std::iter::once(low).chain((high != low).then_some(high))
 }
 
 struct Table<'a> {

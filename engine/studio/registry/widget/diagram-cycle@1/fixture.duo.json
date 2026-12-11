@@ -77,19 +77,19 @@
               "nodes": [
                 {
                   "id": "evaporate",
-                  "label": "Evaporation"
+                  "label": "Evaporate"
                 },
                 {
                   "id": "condense",
-                  "label": "Condensation"
+                  "label": "Condense"
                 },
                 {
                   "id": "rain",
-                  "label": "Precipitation"
+                  "label": "Rain"
                 },
                 {
                   "id": "collect",
-                  "label": "Collection"
+                  "label": "Collect"
                 }
               ]
             }
