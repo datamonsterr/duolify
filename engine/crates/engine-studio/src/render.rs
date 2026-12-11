@@ -160,6 +160,17 @@ impl<'a> Renderer<'a> {
                         TextRole::Caption => ("p", "caption"),
                         TextRole::Callout => ("aside", "callout"),
                     };
+                    if *role == TextRole::Title
+                        && let Some(fit) = fit::title_fit(text, layout, region)
+                        && (fit.desktop_px != 60 || fit.phone_px != 28)
+                    {
+                        write!(
+                            styles,
+                            ".title{{font-size:{}px;overflow-wrap:anywhere}}@media(max-width:600px){{.title{{font-size:{}px;overflow-wrap:anywhere}}}}",
+                            fit.desktop_px, fit.phone_px
+                        )
+                        .unwrap();
+                    }
                     write!(
                         body,
                         r#"<{tag} {attrs} class="{class}" data-duo-text>{text}</{tag}>"#

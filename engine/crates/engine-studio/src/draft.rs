@@ -440,10 +440,10 @@ impl<'a> Draft<'a> {
         let next = (count < self.brief.count()).then_some(count + 1);
         let message = match (name, next) {
             ("scene_write", Some(next)) => format!(
-                "Set scene to {next} to append. Use a 1-based existing number to replace a scene."
+                "The next expected scene number is {next}. Set scene to {next} to append; use a 1-based existing number to replace a scene."
             ),
             ("scene_add", Some(next)) => format!(
-                "Omit scene to append scene {next}, or give a 1-based existing number to edit."
+                "The next expected scene number is {next}. Omit scene to append it, or give a 1-based existing number to edit."
             ),
             ("scene_write" | "scene_add", None) => {
                 format!("All {count} scenes exist. Use a scene number from 1 to {count} to edit.")
@@ -458,7 +458,8 @@ impl<'a> Draft<'a> {
             "/scene",
             &message,
             json!({
-                "existing":(1..=count).collect::<Vec<_>>(),"next_scene":next,"requested_count":self.brief.count()
+                "existing":(1..=count).collect::<Vec<_>>(),"next_scene":next,
+                "next_expected_scene":next,"requested_count":self.brief.count()
             }),
         )
     }
@@ -512,7 +513,8 @@ impl<'a> Draft<'a> {
         let index = match args.get("scene") {
             Some(number) => number
                 .as_u64()
-                .map(|n| n as usize - 1)
+                .and_then(|n| n.checked_sub(1))
+                .and_then(|n| usize::try_from(n).ok())
                 .ok_or_else(|| self.scene_index_issue(name))?,
             None => scenes.len(),
         };
@@ -609,7 +611,6 @@ impl<'a> Draft<'a> {
                 if whole_scene {
                     self.write_scene_details(&mut scene, args)?;
                 }
-                fit_scene_titles(&mut scene, self.registry);
                 scene
             }
             "element_set" | "timeline_add" => {
@@ -1084,9 +1085,6 @@ impl<'a> Draft<'a> {
                 fill_practice(&mut scenes[index], self.brief.point(points[index]), layout);
             }
         }
-        for scene in &mut scenes {
-            fit_scene_titles(scene, self.registry);
-        }
         for (index, (scene, point)) in scenes.into_iter().zip(points).enumerate() {
             if self.document.lessons.last().unwrap().scenes.get(index) == Some(&scene) {
                 continue;
@@ -1440,28 +1438,12 @@ fn rejected_many(issues: Vec<Issue>) -> ToolResult {
     }
 }
 
-fn fit_scene_titles(scene: &mut Scene, registry: &Registry) {
-    let Some(layout) = registry.get(&scene.layout) else {
-        return;
-    };
-    for element in &mut scene.elements {
-        if let Element::Text {
-            role: TextRole::Title,
-            region,
-            text,
-            ..
-        } = element
-        {
-            *text = crate::fit::single_line_title(text, layout, region);
-        }
-    }
-}
-
 fn unknown_id(path: &str, valid: impl Serialize) -> Issue {
+    let valid = serde_json::to_value(valid).unwrap_or(Value::Null);
     Issue::error(
         "id.unknown",
         path,
-        "Choose a value from valid_ids.",
+        &format!("Choose one of these valid values: {valid}"),
         json!({"valid_ids":valid}),
     )
 }

@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 use serde_path_to_error::Segment;
 
 use crate::{
-    AnimationFamily, At, CourseDocument, Element, Kind, Preset, Registry, Scene, StyleLock, fit,
-    registry::pinned_parts, visual,
+    AnimationFamily, At, CourseDocument, Element, Kind, Preset, Registry, Scene, StyleLock,
+    TextRole, fit, registry::pinned_parts, visual,
 };
 
 pub const COURSE_SCHEMA: &str = include_str!("../../../studio/schema/course-v1.schema.json");
@@ -502,10 +502,11 @@ fn missing_local(
     message: &str,
     valid_ids: impl Serialize,
 ) {
+    let valid_ids = serde_json::to_value(valid_ids).unwrap_or(Value::Null);
     issues.push(Issue::error(
         "id.unknown",
         path,
-        message,
+        &format!("{message}. Valid ids: {valid_ids}"),
         json!({"id":id,"valid_ids":valid_ids}),
     ));
 }
@@ -808,34 +809,75 @@ impl<'a> Lint<'a> {
             if let Some(layout) = layout
                 && !layout.regions.contains_key(region)
             {
+                let valid_regions: Vec<_> = layout.regions.keys().collect();
                 self.issues.push(Issue::error(
                     "id.unknown",
                     format!("{path}/region"),
-                    "Region does not exist on this layout",
-                    json!({ "id": region, "layout": layout.id, "valid_ids":layout.regions.keys().collect::<Vec<_>>() }),
+                    &format!(
+                        "Region does not exist on this layout. Valid regions: {valid_regions:?}."
+                    ),
+                    json!({ "id": region, "layout": layout.id, "valid_ids":valid_regions }),
                 ));
             }
             steps += self.element(element, &path, lock, &scene.cast);
             if let Some(layout) = layout {
                 if let Some(overflow) = fit::text_overflow(element, layout, region) {
+                    let (message, detail) = if matches!(
+                        element,
+                        Element::Text {
+                            role: TextRole::Title,
+                            ..
+                        }
+                    ) {
+                        (
+                            format!(
+                                "The full title cannot fit at the minimum readable sizes. This region holds at most {} characters in up to two lines at 36px desktop and 16px phone; shorten it to this count or use a larger title region.",
+                                overflow.character_budget
+                            ),
+                            json!({
+                                "region": region, "stage": overflow.stage,
+                                "character_budget": overflow.character_budget,
+                                "max_character_count": overflow.character_budget,
+                                "word_budget": overflow.word_budget,
+                                "minimum_font_size_px": {"desktop":36,"phone":16},
+                                "max_lines":2
+                            }),
+                        )
+                    } else {
+                        (
+                            format!(
+                                "At {}, this region supports about {} characters ({} words) at the current text size; shorten to that budget or use a larger region.",
+                                overflow.stage, overflow.character_budget, overflow.word_budget
+                            ),
+                            json!({
+                                "region": region, "stage": overflow.stage,
+                                "character_budget": overflow.character_budget,
+                                "word_budget": overflow.word_budget
+                            }),
+                        )
+                    };
                     self.issues.push(Issue::error(
                         "layout.region_too_small",
                         format!("{path}{}", overflow.path),
-                        "Shorten the text to the region budget or use a larger region",
-                        json!({
-                            "region": region, "stage": overflow.stage,
-                            "character_budget": overflow.character_budget,
-                            "word_budget": overflow.word_budget
-                        }),
+                        &message,
+                        detail,
                     ));
                 } else if let Some(placed) = layout.regions.get(region)
-                    && fit::estimate(element, layout, region).is_some_and(|fit| !fit.fits(placed))
+                    && let Some(fit) = fit::estimate(element, layout, region)
+                    && !fit.fits(placed)
                 {
+                    let (desktop_px, phone_px) = fit.available_sizes(placed);
                     self.issues.push(Issue::error(
                         "layout.region_too_small",
                         format!("{path}/region"),
-                        "The content would be unreadably small here. Use a larger region or less content",
-                        json!({ "id": region }),
+                        &format!(
+                            "This content would need {desktop_px:.1}px desktop and {phone_px:.1}px phone text here, below the readable minimum; use a larger region or a shorter content form."
+                        ),
+                        json!({
+                            "id": region,
+                            "available_font_size_px":{"desktop":desktop_px,"phone":phone_px},
+                            "valid_regions":layout.regions.keys().collect::<Vec<_>>()
+                        }),
                     ));
                 }
             }

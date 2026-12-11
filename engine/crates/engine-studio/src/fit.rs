@@ -10,6 +10,12 @@ pub(crate) struct TextOverflow {
     pub word_budget: usize,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct TitleFit {
+    pub desktop_px: u8,
+    pub phone_px: u8,
+}
+
 #[derive(Clone, Copy)]
 struct TextBox {
     width: f64,
@@ -118,9 +124,20 @@ pub(crate) fn text_overflow(
         };
         match element {
             Element::Text { role, text, .. } => {
+                if *role == TextRole::Title {
+                    return title_fit(text, layout, region).is_none().then(|| {
+                        let max_characters = title_character_capacity(layout, region);
+                        TextOverflow {
+                            path: "/text".into(),
+                            stage: "1280x720 and 360x640",
+                            character_budget: max_characters,
+                            word_budget: max_characters / 6,
+                        }
+                    });
+                }
                 let base = if phone { 16.0 } else { 36.0 };
                 let (font, line_height) = match role {
-                    TextRole::Title => (if phone { 28.0 } else { 60.0 }, 1.06),
+                    TextRole::Title => unreachable!("title fit handled above"),
                     TextRole::Caption | TextRole::Callout => ((base * 0.7_f64).max(14.0), 1.2),
                     TextRole::Body => (base, 1.2),
                 };
@@ -206,44 +223,46 @@ pub(crate) fn text_overflow(
     })
 }
 
-/// Keep titles on one line at both player sizes. Browser metrics can wrap a title
-/// before the general height-based fit check reports overflow, which clips its box.
-pub(crate) fn single_line_title(title: &str, layout: &Preset, region: &str) -> String {
+/// Find the largest title size that preserves the complete text at both player stages.
+/// Each stage may use up to two lines when the region height permits it.
+pub(crate) fn title_fit(title: &str, layout: &Preset, region: &str) -> Option<TitleFit> {
+    let placed = layout.regions.get(region)?;
+    let desktop_px = title_size(title, &placed.desktop, 60, 36)?;
+    let phone_px = title_size(title, &placed.phone, 28, 16)?;
+    Some(TitleFit {
+        desktop_px,
+        phone_px,
+    })
+}
+
+fn title_size(title: &str, region: &RegionBox, base: u8, floor: u8) -> Option<u8> {
+    (floor..=base).rev().find(|size| {
+        let box_ = TextBox {
+            // Keep a modest safety margin for browser font metrics and diacritics.
+            width: f64::from(region.width) * 0.9,
+            height: f64::from(region.height),
+            font: f64::from(*size),
+            line_height: 1.06,
+            anywhere: true,
+        };
+        let max_lines = (box_.height / (box_.font * box_.line_height))
+            .floor()
+            .clamp(1.0, 2.0);
+        box_.lines(title) <= max_lines && box_.text_height(title) <= box_.height + 0.5
+    })
+}
+
+fn title_character_capacity(layout: &Preset, region: &str) -> usize {
     let Some(placed) = layout.regions.get(region) else {
-        return title.into();
+        return 0;
     };
-    let mut words: Vec<_> = title.split_whitespace().collect();
-    loop {
-        let candidate = words.join(" ");
-        let fits = [
-            (f64::from(placed.desktop.width), 60.0),
-            (f64::from(placed.phone.width), 28.0),
-        ]
-        .into_iter()
-        .all(|(width, font)| {
-            TextBox {
-                // Leave room for browser font metric differences, especially
-                // Vietnamese and accented fallback glyphs.
-                width: width * 0.85,
-                height: f64::INFINITY,
-                font,
-                line_height: 1.0,
-                anywhere: false,
-            }
-            .lines(&candidate)
-                <= 1.0
-        });
-        if fits {
-            return if candidate.is_empty() {
-                "Key idea".into()
-            } else {
-                candidate
-            };
-        }
-        if words.pop().is_none() {
-            return "Key idea".into();
-        }
-    }
+    let capacity = |bounds: &RegionBox, floor: f64| {
+        let lines = (f64::from(bounds.height) / (floor * 1.06))
+            .floor()
+            .clamp(1.0, 2.0);
+        (f64::from(bounds.width) * 0.9 / (floor * 0.56) * lines).floor() as usize
+    };
+    capacity(&placed.desktop, 36.0).min(capacity(&placed.phone, 16.0))
 }
 
 fn practice_overflow(
@@ -415,6 +434,13 @@ pub(crate) struct Fit {
 impl Fit {
     pub(crate) fn fits(&self, region: &Region) -> bool {
         self.wide.fits(&region.desktop) && self.phone.fits(&region.phone)
+    }
+
+    pub(crate) fn available_sizes(&self, region: &Region) -> (f64, f64) {
+        (
+            self.wide.size(&region.desktop),
+            self.phone.size(&region.phone),
+        )
     }
 
     /// Attributes that let the stylesheet size the text from the region's real box.

@@ -122,6 +122,28 @@ fn fixture_matches_committed_bytes_and_publication_keys() {
 }
 
 #[test]
+fn fitted_title_css_keeps_the_complete_text_and_only_changes_that_slide() {
+    let mut document = course();
+    let title = "Welcome to this complete lesson on compound interest";
+    document["lessons"][0]["scenes"][0]["elements"][0]["text"] = json!(title);
+    let compiled = compile(&document, registry()).unwrap();
+    let manifest: Value =
+        serde_json::from_slice(&compiled.files["lessons/basics/manifest.json"]).unwrap();
+    let hash = manifest["slides"][0]["html_sha256"].as_str().unwrap();
+    let html =
+        std::str::from_utf8(&compiled.files[&format!("lessons/studio/html/{hash}.html")]).unwrap();
+    assert!(
+        html.contains(title),
+        "the compiler must preserve title text"
+    );
+    assert!(
+        html.contains(".title{font-size:"),
+        "fitted size must reach player CSS"
+    );
+    assert!(html.contains("@media(max-width:600px){.title{font-size:"));
+}
+
+#[test]
 fn cli_bundle_bytes_are_identical_across_working_directories_and_environments() {
     let target_tmpdir = std::env::var_os("CARGO_TARGET_TMPDIR")
         .map(PathBuf::from)

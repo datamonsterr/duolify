@@ -141,6 +141,11 @@ fn scene_write_rejects_gaps_unknown_ids_and_markup_without_partial_edits() {
     assert_eq!(gap.issues[0].code, "scene.index");
     assert_eq!(gap.issues[0].detail["next_scene"], 1);
     assert!(gap.issues[0].message.contains("Set scene to 1"));
+    assert!(
+        gap.issues[0]
+            .message
+            .contains("next expected scene number is 1")
+    );
     let region = draft.call(
         "region",
         "scene_write",
@@ -150,6 +155,7 @@ fn scene_write_rejects_gaps_unknown_ids_and_markup_without_partial_edits() {
     );
     assert_eq!(region.issues[0].code, "id.unknown");
     assert_eq!(region.issues[0].path, "/elements/0/region");
+    assert!(region.issues[0].message.contains("valid"));
     assert_eq!(
         region.issues[0].detail["valid_ids"],
         json!(["guide", "main", "title"])
@@ -192,30 +198,39 @@ fn scene_write_rejects_gaps_unknown_ids_and_markup_without_partial_edits() {
 }
 
 #[test]
-fn scene_write_shortens_titles_that_would_wrap_on_phone() {
+fn scene_write_preserves_the_entire_title_and_fit_failure_is_actionable() {
     let brief = AuthoringBrief {
-        scene_count: 2,
+        scene_count: 1,
         ..Default::default()
     };
     let mut draft = Draft::new(support::registry(), &brief);
     draft.call("start", "lesson_add", &json!({}));
+    let title = "Bienvenida: falsos amigos";
+    let written = draft.call(
+        "long-title",
+        "scene_write",
+        &json!({"scene":1,"title":title}),
+    );
+    assert!(written.applied, "{written:?}");
+    let Element::Text { text, .. } = &draft.document().lessons[0].scenes[0].elements[0] else {
+        panic!("scene title should be text");
+    };
+    assert_eq!(text, title);
 
-    for (number, title) in [
-        (1, "Bienvenida: falsos amigos"),
-        (2, "Hai dấu thanh đầu tiên"),
-    ] {
-        let result = draft.call(
-            &format!("scene-{number}"),
-            "scene_write",
-            &json!({"scene":number,"title":title}),
-        );
-        assert!(result.applied, "{result:?}");
-        let written = &draft.document().lessons[0].scenes[number - 1].elements[0];
-        let Element::Text { text, .. } = written else {
-            panic!("scene title should be text");
-        };
-        assert_ne!(text, title, "{title:?} should be shortened to one line");
-    }
+    let oversized = draft.call(
+        "unfittable-title",
+        "scene_write",
+        &json!({"scene":1,"title":"x".repeat(60)}),
+    );
+    let fit_issues: Vec<_> = oversized
+        .issues
+        .iter()
+        .filter(|issue| issue.code == "layout.region_too_small")
+        .collect();
+    assert_eq!(fit_issues.len(), 1, "{:?}", oversized.issues);
+    assert_eq!(fit_issues[0].path, "/lessons/0/scenes/0/elements/0/text");
+    assert!(fit_issues[0].message.contains("at most"));
+    assert!(fit_issues[0].detail["max_character_count"].is_number());
 }
 
 #[test]
