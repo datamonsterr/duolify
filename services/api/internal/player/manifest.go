@@ -194,7 +194,10 @@ func ValidateHTML(document, origin string) error {
 			}
 		}
 		// Tokenized text/attributes include entity decoding, closing encoded URLs.
-		values := []string{n.Data}
+		var values []string
+		if !literalCodeText(n) {
+			values = append(values, n.Data)
+		}
 		for _, a := range n.Attr {
 			values = append(values, a.Val)
 		}
@@ -213,4 +216,21 @@ func ValidateHTML(document, origin string) error {
 		return nil
 	}
 	return walk(root)
+}
+
+// Studio code literals can display URL-like text. The parser has already kept it
+// in an ordinary HTML text node. Attributes and all other nodes still go through the scan.
+func literalCodeText(n *html.Node) bool {
+	parent := n.Parent
+	if n.Type != html.TextNode || parent == nil || parent.Namespace != "" ||
+		parent.FirstChild != n || parent.LastChild != n || len(parent.Attr) != 1 ||
+		parent.Attr[0] != (html.Attribute{Key: "data-literal"}) {
+		return false
+	}
+	switch parent.Data {
+	case "span", "b", "em":
+		return parent.Parent != nil && parent.Parent.Namespace == "" && parent.Parent.Data == "code"
+	default:
+		return false
+	}
 }

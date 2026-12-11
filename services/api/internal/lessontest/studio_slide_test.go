@@ -39,4 +39,13 @@ func TestGeneratedStudioSlidePublishesOnlyThePinnedPracticeRuntime(t *testing.T)
 			t.Fatal("accepted an untrusted script")
 		}
 	}
+	const compiled = `<!doctype html><html><body><main id="root" data-background="bg:lab@1">Keep the ratio.</main>`
+	lesson.Slides[0].Html = compiled + "<script>" + string(runtime) + "</script></body></html>"
+	if err := ValidateCompiledLesson(lesson); err != nil {
+		t.Fatal(err)
+	}
+	lesson.Slides[0].Html = compiled + "<script>alert(1)</script></body></html>"
+	if err := ValidateCompiledLesson(lesson); err == nil {
+		t.Fatal("accepted an untrusted script in a compiled Slide")
+	}
 }

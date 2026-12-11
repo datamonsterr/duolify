@@ -80,6 +80,32 @@ fn visual_words(element: &Element) -> usize {
             reveal,
             ..
         } => words(prompt) + legend_words(options.iter()) + words(reveal),
+        Element::Diagram {
+            title,
+            nodes,
+            messages,
+            shared,
+            ..
+        } => {
+            words(title)
+                + nodes.iter().map(|node| words(&node.label)).sum::<usize>()
+                + messages
+                    .iter()
+                    .map(|message| words(&message.label))
+                    .sum::<usize>()
+                + shared.as_deref().map_or(0, words)
+        }
+        Element::Code { lines, .. } => legend_words(lines.iter()),
+        Element::NumberCounter {
+            label,
+            prefix,
+            suffix,
+            ..
+        } => words(label) + words(prefix) + words(suffix),
+        Element::IconSet { items, .. } => items.iter().map(|item| words(&item.label)).sum(),
+        Element::Image { caption, .. } => words(caption),
+        Element::Callout { title, body, .. } => words(title) + words(body),
+        Element::Progress { label, .. } => words(label),
     }
 }
 

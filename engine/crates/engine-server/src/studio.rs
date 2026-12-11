@@ -435,6 +435,11 @@ mod tests {
                 ]}}),
             ),
             ("6", "scene_add", json!({"title":"Say it back"})),
+            (
+                "7",
+                "element_set",
+                json!({"scene":3,"element":{"kind":"code","region":"main","language":"python","lines":["total = 0","total += price"],"focus":[[2]]}}),
+            ),
         ] {
             let result = draft.call(id, name, &args);
             assert!(result.applied, "{id} {:?}", result.issues);
@@ -447,7 +452,7 @@ mod tests {
             ops: draft.ops().to_vec(),
             tool_events: vec![],
             usage: vec![],
-            tool_calls: 6,
+            tool_calls: 7,
             self_corrections: 0,
             valid_first_pass: true,
             fallback_used: false,
@@ -460,5 +465,20 @@ mod tests {
         assert!(!slides[0].html.contains("https://assets.example.test"));
         assert!(slides[1].html.contains("data-studio-widget"));
         assert!(slides[1].html.ends_with("</script></div>"));
+        assert!(slides[2].html.contains("data-literal>&#"));
+        assert!(slides[2].html.contains("data:font/woff2;base64,"));
+        let source = built
+            .compiled
+            .files
+            .values()
+            .filter_map(|bytes| std::str::from_utf8(bytes).ok())
+            .find(|html| html.contains("data-literal>&#"))
+            .unwrap();
+        let hosts = ["assets.example.test"];
+        assert_eq!(
+            engine_core::slide::validate_compiled(source, &hosts),
+            Ok(())
+        );
+        assert!(engine_core::slide::validate(source, &hosts).is_err());
     }
 }

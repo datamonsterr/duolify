@@ -59,7 +59,8 @@ func validSlideRoot(document string) bool {
 	return foundRoot
 }
 
-// Studio emits a complete document with the stage as the sole element in the body.
+// Studio emits a complete document with the stage followed by the optional practice runtime.
+// validateGeneratedLesson checks the runtime's digest separately.
 func validCompiledSlideRoot(document string) bool {
 	root, err := html.Parse(strings.NewReader(document))
 	if err != nil || root.FirstChild == nil || root.FirstChild.Type != html.DoctypeNode || root.FirstChild.Data != "html" {
@@ -72,6 +73,9 @@ func validCompiledSlideRoot(document string) bool {
 		var stage *html.Node
 		for child := range node.ChildNodes() {
 			if child.Type == html.TextNode && strings.TrimSpace(child.Data) == "" {
+				continue
+			}
+			if stage != nil && child.Type == html.ElementNode && child.DataAtom == atom.Script {
 				continue
 			}
 			if stage != nil || child.Type != html.ElementNode || child.DataAtom != atom.Main {

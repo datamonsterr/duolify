@@ -337,7 +337,7 @@ impl Registry {
     }
 
     /// Preset catalogue in stable id order.
-    pub fn presets(&self, kind: Kind) -> impl Iterator<Item = &Preset> {
+    pub fn presets(&self, kind: Kind) -> impl Iterator<Item = &Preset> + Clone {
         self.entries
             .values()
             .map(|entry| &entry.preset)

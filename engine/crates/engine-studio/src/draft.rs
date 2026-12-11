@@ -386,6 +386,16 @@ impl<'a> Draft<'a> {
                 if let Some(background) = args["background"].as_str() {
                     scene.background = background.into();
                 }
+                if let Some(transition) = args["transition_out"].as_str() {
+                    scene.transition_out = Some(transition.into());
+                }
+                if let Some(camera) = args["camera"].as_str() {
+                    scene.camera = Some(camera.into());
+                }
+                if let Some(sfx) = args.get("sfx") {
+                    scene.sfx = serde_json::from_value(sfx.clone())
+                        .map_err(|_| problem("tool.arguments", "/sfx", "Use timed sound cues"))?;
+                }
                 if let Some(n) = args["key_point"].as_u64() {
                     point = n as usize;
                 }
@@ -405,12 +415,18 @@ impl<'a> Draft<'a> {
                         .iter()
                         .any(|e| e.placement().0 == step.target)
                 });
+                let title_region = ["title", "heading", "quote"]
+                    .into_iter()
+                    .find(|region| regions.contains_key(*region))
+                    .unwrap_or_else(|| regions.keys().next().unwrap());
                 put(
                     &mut scene,
-                    text("title", TextRole::Title, string(args, "title")),
+                    text(title_region, TextRole::Title, string(args, "title")),
                 );
-                if regions.contains_key("main")
-                    && (args.get("body").is_some() || !has_region(&scene, "main"))
+                if let Some(body_region) = ["main", "body"]
+                    .into_iter()
+                    .find(|r| regions.contains_key(*r))
+                    && (args.get("body").is_some() || !has_region(&scene, body_region))
                 {
                     let body = args["body"]
                         .as_str()
@@ -418,7 +434,7 @@ impl<'a> Draft<'a> {
                     put(
                         &mut scene,
                         text(
-                            "main",
+                            body_region,
                             TextRole::Body,
                             if args.get("body").is_some() {
                                 body.into()
@@ -549,22 +565,38 @@ impl<'a> Draft<'a> {
         value["id"] = json!(region);
         let has_preset = !matches!(kind.as_str(), "text" | "character");
         if has_preset {
-            let preset = self
-                .registry
-                .presets(Kind::Widget)
+            let requested = value["preset"].as_str();
+            let preset = tool_schema::widget_presets(self.registry, &kind)
                 .find(|preset| {
                     let renderer = preset.renderer.as_deref().unwrap_or_default();
-                    tool_schema::widget_kind(renderer) == kind
-                        && (kind != "chart"
-                            || renderer.strip_prefix("chart.") == value["chart_type"].as_str())
+                    requested.is_none_or(|id| id == preset.id)
+                        && tool_schema::widget_subtype(&kind).is_none_or(|field| {
+                            renderer.split_once('.').map(|(_, subtype)| subtype)
+                                == value[field].as_str()
+                        })
                 })
-                .ok_or_else(|| problem("id.unknown", "/element/kind", "Use a registered widget"))?;
+                .ok_or_else(|| {
+                    problem(
+                        "id.unknown",
+                        "/element/preset",
+                        "Use a preset that matches the widget type",
+                    )
+                })?;
             value["preset"] = json!(preset.id);
             if preset.slots.contains_key("hold") {
                 value["hold"] = json!(450);
             }
         }
         if kind == "dialogue" {
+            if scene.elements.iter().any(|element| {
+                matches!(element, Element::Dialogue { .. }) && element.placement().1 != region
+            }) {
+                return Err(problem(
+                    "cast.dialogue_exists",
+                    "/element/region",
+                    "Edit the existing dialogue region",
+                ));
+            }
             for (index, bubble) in value["bubbles"]
                 .as_array_mut()
                 .unwrap()
@@ -895,6 +927,21 @@ fn course(registry: &Registry, id: &str) -> CourseDocument {
 fn ensure_main(scene: &mut Scene) {
     if scene.layout != DEFAULT_LAYOUT {
         scene.layout = DEFAULT_LAYOUT.into();
+        if !has_region(scene, "title")
+            && let Some(Element::Text { text: title, .. }) = scene.elements.iter().find(|element| {
+                matches!(
+                    element,
+                    Element::Text {
+                        role: TextRole::Title,
+                        ..
+                    }
+                )
+            })
+        {
+            scene
+                .elements
+                .push(text("title", TextRole::Title, title.clone()));
+        }
         scene
             .elements
             .retain(|e| matches!(e.placement().1, "title" | "main" | "guide"));
@@ -951,6 +998,8 @@ fn new_scene(index: usize) -> Scene {
         timeline: Vec::new(),
         checkpoint: None,
         transition_out: None,
+        camera: None,
+        sfx: Vec::new(),
         running_joke_callback: false,
     }
 }
@@ -992,6 +1041,9 @@ fn put(scene: &mut Scene, element: Element) {
         scene
             .timeline
             .retain(|step| matches!(step.at, At::Milliseconds(_)));
+        scene
+            .sfx
+            .retain(|cue| matches!(cue.at, At::Milliseconds(_)));
     }
     if let Some(index) = index {
         scene.elements[index] = element;

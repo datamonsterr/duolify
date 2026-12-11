@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, sync::LazyLock};
 
 use serde_json::{Value, json};
 
-use crate::{AnimationFamily, COURSE_SCHEMA, Kind, Registry};
+use crate::{AnimationFamily, COURSE_SCHEMA, Kind, Preset, Registry};
 
 pub(crate) const DEFAULT_LAYOUT: &str = "layout:practice@1";
 pub(crate) const DEFAULT_BACKGROUND: &str = "bg:lab@1";
@@ -69,7 +69,14 @@ fn remove_property(schema: &mut Value, name: &str) {
 
 pub(crate) fn widget_kind(renderer: &str) -> &str {
     match renderer {
-        "chart.bar" | "chart.line" => "chart",
+        r if r.starts_with("chart.") => "chart",
+        r if r.starts_with("diagram.") => "diagram",
+        "code.focus" => "code",
+        "number.counter" => "number_counter",
+        "icon.set" => "icon_set",
+        "image.library" => "image",
+        "callout.card" => "callout",
+        "progress.steps" => "progress",
         "formula.add" => "formula",
         "formula.steps" => "formula_steps",
         "table.add" => "table",
@@ -82,12 +89,31 @@ pub(crate) fn widget_kind(renderer: &str) -> &str {
     }
 }
 
+pub(crate) fn widget_subtype(kind: &str) -> Option<&'static str> {
+    match kind {
+        "chart" => Some("chart_type"),
+        "diagram" => Some("diagram_type"),
+        _ => None,
+    }
+}
+
+pub(crate) fn widget_presets<'a>(
+    registry: &'a Registry,
+    kind: &'a str,
+) -> impl Iterator<Item = &'a Preset> + Clone {
+    registry.presets(Kind::Widget).filter(move |p| {
+        p.renderer
+            .as_deref()
+            .is_some_and(|r| widget_kind(r) == kind)
+    })
+}
+
 pub(crate) fn animation_family(registry: &Registry, id: &str) -> Option<AnimationFamily> {
     registry.get(id)?.motion.as_ref()?.family
 }
 
 /// The existing document schema defines the typed payloads and nested caps. The catalogue
-/// selects the enabled renderer branches and adds their pinned limits and layout slots.
+/// selects the enabled renderer branches and their pinned presets and layout regions.
 pub(crate) fn schemas(
     registry: &Registry,
     scene_count: usize,
@@ -111,49 +137,34 @@ pub(crate) fn schemas(
         }
         let mut schema = expand(DEFS[kind].clone());
         remove_property(&mut schema, "id");
-        schema["properties"]["region"] = match kind {
-            "text" => enumeration(&regions),
-            "character" => enumeration(["guide"]),
-            _ => enumeration(["main"]),
-        };
+        schema["properties"]["region"] = enumeration(&regions);
         if kind == "text" {
             schema["properties"]["text"] = text(280);
         }
         if !matches!(kind, "text" | "character") {
             remove_property(&mut schema, "preset");
-            let presets: Vec<_> = registry
-                .presets(Kind::Widget)
-                .filter(|p| {
-                    p.renderer
-                        .as_deref()
-                        .is_some_and(|r| widget_kind(r) == kind)
-                })
-                .collect();
             let properties = schema["properties"].as_object_mut().unwrap();
-            properties.retain(|name, _| {
-                name == "kind"
-                    || name == "region"
-                    || presets.iter().any(|p| p.slots.contains_key(name))
-            });
-            for preset in presets {
-                for (slot, limit) in &preset.limits {
-                    let name = slot.trim_end_matches("_max");
-                    if let Some(property) = properties.get_mut(name) {
-                        let key = if property["type"] == "array" {
-                            "maxItems"
-                        } else {
-                            "maxLength"
-                        };
-                        property[key] = json!(
-                            property[key]
-                                .as_u64()
-                                .unwrap_or(u64::MAX)
-                                .min(u64::from(*limit))
-                        );
-                    }
-                }
+            let presets = widget_presets(registry, kind);
+            properties.insert(
+                "preset".into(),
+                enumeration(presets.clone().map(|p| &p.id).collect::<Vec<_>>()),
+            );
+            if let Some(field) = widget_subtype(kind) {
+                properties.insert(
+                    field.into(),
+                    enumeration(
+                        presets
+                            .filter_map(|p| {
+                                p.renderer
+                                    .as_deref()?
+                                    .split_once('.')
+                                    .map(|(_, subtype)| subtype)
+                            })
+                            .collect::<Vec<_>>(),
+                    ),
+                );
             }
-            if schema["properties"].get("hold").is_some() {
+            if properties.contains_key("hold") {
                 remove_property(&mut schema, "hold");
             }
         }
@@ -162,6 +173,8 @@ pub(crate) fn schemas(
         }
         variants.push(schema);
     }
+    let mut sound_cues = expand(DEFS["scene"]["properties"]["sfx"].clone());
+    sound_cues["items"]["properties"]["sound"] = enumeration(ids(registry, Kind::Sfx));
     let mut definitions = [
         (
             "course_style",
@@ -182,11 +195,13 @@ pub(crate) fn schemas(
         ),
         (
             "scene_add",
-            "Append a numbered Scene, or set an existing Scene's title, callback or checkpoint using scene. Default layout is practice; title-only layout has no main slot.",
+            "Append a Scene or update a numbered Scene. Select its layout, background, transition, camera or timed sound cues. Default layout is practice.",
             closed(
                 json!({
             "scene":index(scene_count), "layout":enumeration(ids(registry, Kind::Layout)),
             "background":enumeration(ids(registry, Kind::Background)), "key_point":index(points),
+            "transition_out":enumeration(ids(registry, Kind::Transition)), "camera":enumeration(ids(registry, Kind::Camera)),
+            "sfx":sound_cues,
             "title":text(60), "body":text(160), "callback":{"type":"boolean"},
             "checkpoint":enumeration(CHECKPOINTS)}),
                 &["title"],
@@ -194,7 +209,7 @@ pub(crate) fn schemas(
         ),
         (
             "element_set",
-            "Replace the contents of one Scene region. Put dialogue, practice and visual widgets in main, and a Character in guide. Narrative lines and timing for dialogue are automatic.",
+            "Replace the contents of a Scene region. Use a large region for widgets. Preset is optional. Narrative lines and timing for dialogue are automatic.",
             closed(
                 json!({
                     "scene":index(scene_count), "element":{"oneOf":variants}
