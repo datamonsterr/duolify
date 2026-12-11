@@ -188,6 +188,21 @@ fn arm_library() -> std::borrow::Cow<'static, engine_core::skills::Library> {
     }
 }
 
+fn lesson_context_text(
+    input: &Value,
+    context: &engine_proto::GenerateLessonRequest,
+) -> Result<String> {
+    use engine_core::lessontest::{lesson_context, request_lesson_length};
+
+    Ok(lesson_context(
+        &serde_json::to_value(context)?,
+        Some(request_lesson_length(
+            input["lesson_length"].as_str().unwrap_or(""),
+        )),
+    )
+    .to_string())
+}
+
 pub async fn evaluate(
     task: &str,
     input: &Value,
@@ -357,7 +372,7 @@ pub async fn evaluate(
         }
         "lesson_slides" => {
             use engine_proto as pb;
-            // The same request data the API sends; Debug-rendered exactly like the server does.
+            // The same request data the API sends.
             let context = pb::GenerateLessonRequest {
                 outline: Some(serde_json::from_value::<Outline>(input["outline"].clone())?.into()),
                 lesson: Some(pb::LessonRef {
@@ -387,14 +402,7 @@ pub async fn evaluate(
             // `PROMPT_ARM=routed` runs the skills prompt (rules, then the decision model, then
             // the default set); anything else is today's monolithic prompt.
             let routed = std::env::var("PROMPT_ARM").is_ok_and(|a| a == "routed");
-            let context_text = match input["lesson_length"].as_str() {
-                Some(length) => engine_core::lessontest::lesson_context(
-                    &serde_json::to_value(&context)?,
-                    Some(length),
-                )
-                .to_string(),
-                None => engine_core::lessontest::render_context(&context),
-            };
+            let context_text = lesson_context_text(input, &context)?;
             let (prompt, system, skills, router_source) = if routed {
                 let l = context.lesson.as_ref();
                 let sel = engine_core::lessontest::select_lesson_skills(
@@ -1255,6 +1263,38 @@ impl From<Outline> for engine_proto::CourseOutline {
                         .collect(),
                 })
                 .collect(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod lesson_context_tests {
+    use super::*;
+    use engine_core::lessontest::{lesson_context, request_lesson_length};
+
+    #[test]
+    fn lesson_rows_match_generate_lesson_context() {
+        let cases = [
+            ("missing length", json!({}), ""),
+            ("unknown length", json!({"lesson_length": "epic"}), "epic"),
+            (
+                "long history",
+                json!({"history": ["one", "two", "three", "four", "five", "six", "seven"]}),
+                "",
+            ),
+        ];
+        for (name, input, raw_length) in cases {
+            let mut request = engine_proto::GenerateLessonRequest {
+                history: serde_json::from_value(input["history"].clone()).unwrap_or_default(),
+                ..Default::default()
+            };
+            let live = lesson_context_text(&input, &request).unwrap();
+            request.lesson_length = raw_length.into();
+            let production = lesson_context(
+                &serde_json::to_value(&request).unwrap(),
+                Some(request_lesson_length(&request.lesson_length)),
+            );
+            assert_eq!(live, production.to_string(), "{name}");
         }
     }
 }
