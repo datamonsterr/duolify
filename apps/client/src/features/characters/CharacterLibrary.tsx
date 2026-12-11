@@ -690,7 +690,7 @@ export function CharacterLibrary() {
                   title.current?.focus();
                 }}
               >
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button
                 autoFocus
@@ -710,7 +710,7 @@ export function CharacterLibrary() {
                     .finally(() => setPending(false));
                 }}
               >
-                Confirm deletion
+                {t("characters.library.confirm_delete")}
               </Button>
             </ActionFooter>
           </div>

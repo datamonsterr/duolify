@@ -100,6 +100,7 @@
 }
 .outline-actions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--space-3);
   margin-block: var(--space-4);
@@ -179,7 +180,7 @@
   gap: var(--space-3);
 }
 .course-brief-cancel,
-.course-create .outline-actions a {
+.course-brief .outline-actions > a {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--size-target);
@@ -244,9 +245,6 @@
 }
 .creation-cost h3 {
   margin-block-start: 0;
-}
-.course-create .outline-actions {
-  align-items: center;
 }
 
 .course-lesson-length {

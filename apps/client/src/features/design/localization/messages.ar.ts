@@ -128,8 +128,7 @@ export const ar: Record<MessageId, Message> = {
   "outline.chat_preparing": "جارٍ إعداد التغيير… مخططك محفوظ.",
   "outline.chat_delivery_pending":
     "التسليم معلّق. استأنف هذا الاقتراح دون إعادة إرساله.",
-  "outline.chat_delivered_note":
-    "استنادًا إلى مخططك المحفوظ. لا يتغير المخطط إلا عند التطبيق.",
+  "outline.chat_delivered_note": "طبّق التغييرات لتحديث مخططك المحفوظ.",
   "outline.chat_connection_error": "الاتصال غير متاح. مخططك وطلبك محفوظان.",
   "outline.chat_error": "{message} مخططك وطلبك محفوظان.",
   "outline.chat_proposal_failed":

@@ -151,8 +151,7 @@ export const en = {
   "outline.chat_preparing": "Preparing change… Your outline is kept.",
   "outline.chat_delivery_pending":
     "Waiting to deliver. Resume; it won't resend.",
-  "outline.chat_delivered_note":
-    "Based on your saved outline. Your outline changes only when you Apply.",
+  "outline.chat_delivered_note": "Apply to update your saved outline.",
   "outline.chat_connection_error":
     "Connection lost. Your outline and request are kept.",
   "outline.chat_error": "{message} Your outline and request are kept.",

@@ -259,7 +259,9 @@ describe("CharacterLibrary localized error Feedback", () => {
     );
     const dialog = screen.getByRole("dialog");
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Confirm deletion" }),
+      within(dialog).getByRole("button", {
+        name: charactersV2Ar["characters.library.confirm_delete"],
+      }),
     );
     const alert = await within(dialog).findByRole("alert");
     expect(alert).toHaveClass("guided-feedback", "danger");

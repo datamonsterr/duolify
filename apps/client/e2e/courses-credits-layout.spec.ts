@@ -82,6 +82,7 @@ async function seed(page: Page, courses: unknown[]) {
 }
 
 const viewports = [
+  { name: "small phone", width: 360, height: 800 },
   { name: "phone", width: 390, height: 844 },
   { name: "desktop", width: 1280, height: 800 },
 ];
@@ -110,7 +111,7 @@ for (const { name, width, height } of viewports) {
         2,
       );
       await expect(page.getByText("Search courses")).toHaveCount(0);
-      const card = page.locator(".course-card").first();
+      const card = page.locator(".courses-page .course-card").first();
       await expect(card).toBeVisible();
       const box = (await card.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(height);
@@ -152,6 +153,11 @@ for (const { name, width, height } of viewports) {
         page.getByRole("button", { name: "Start Fixture example" }),
       ).toBeVisible();
       await expect(page.locator(".example-courses .primary")).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
     });
 
     test("credits buttons size to content and keep whole labels", async ({

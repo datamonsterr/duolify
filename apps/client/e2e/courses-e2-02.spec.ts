@@ -6,13 +6,12 @@ test.beforeEach(({ page }) =>
   ),
 );
 
-for (const mobile of [false, true]) {
-  test(`create confirmed edited outline and reload ${mobile ? "mobile" : "desktop"}`, async ({
+for (const width of [1280, 390, 360]) {
+  test(`create confirmed edited outline and reload at ${width}px`, async ({
     page,
   }) => {
-    await page.setViewportSize(
-      mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
-    );
+    const mobile = width < 768;
+    await page.setViewportSize({ width, height: mobile ? 844 : 900 });
     await page.emulateMedia({
       colorScheme: mobile ? "dark" : "light",
       reducedMotion: "reduce",
@@ -167,10 +166,21 @@ for (const mobile of [false, true]) {
     await expect(back).toBeVisible();
     const creditBox = (await credits.boundingBox())!;
     const backBox = (await back.boundingBox())!;
-    const gap = mobile
-      ? backBox.y - (creditBox.y + creditBox.height)
-      : backBox.x - (creditBox.x + creditBox.width);
-    expect(gap).toBeGreaterThanOrEqual(8);
+    for (const box of [creditBox, backBox, (await summary.boundingBox())!]) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(
+      Math.max(
+        backBox.y - (creditBox.y + creditBox.height),
+        backBox.x - (creditBox.x + creditBox.width),
+      ),
+    ).toBeGreaterThanOrEqual(8);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
     await summary.click();
     expect(creates).toBe(0);
     await page.getByRole("button", { name: /Create outline.*55/ }).focus();

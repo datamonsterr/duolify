@@ -317,18 +317,6 @@ export function CoursePreview({
         </div>
       )}
       <div hidden={outline}>
-        {(savedOutline || workingOutline) && !preview && (
-          <Button
-            variant={quote && !expired ? "secondary" : "primary"}
-            onClick={editOutline}
-          >
-            {t(
-              workingOutline
-                ? "outline.resume_unsaved"
-                : "outline.resume_saved",
-            )}
-          </Button>
-        )}
         {busy && <p role="status">{t("preview.preparing")}</p>}
         {error && <p role="alert">{error}</p>}
         {preview ? (
@@ -361,55 +349,55 @@ export function CoursePreview({
                     })}{" "}
                     {t("preview.sample_playback")}
                   </p>
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      sendCommand(frame.current?.contentWindow ?? null, {
-                        type: playing ? "pause" : "play",
-                      });
-                      setPlaying(!playing);
-                    }}
-                  >
-                    {t(
-                      playing ? "preview.sample_pause" : "preview.sample_play",
-                    )}
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    disabled={index === 0}
-                    onClick={() => {
-                      setIndex(index - 1);
-                      setPlaying(false);
-                    }}
-                  >
-                    {t("preview.sample_previous")}
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    disabled={index === preview.example_slides.length - 1}
-                    onClick={() => {
-                      setIndex(index + 1);
-                      setPlaying(false);
-                    }}
-                  >
-                    {t("preview.sample_next")}
-                  </Button>
+                  <div className="outline-actions">
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        sendCommand(frame.current?.contentWindow ?? null, {
+                          type: playing ? "pause" : "play",
+                        });
+                        setPlaying(!playing);
+                      }}
+                    >
+                      {t(
+                        playing
+                          ? "preview.sample_pause"
+                          : "preview.sample_play",
+                      )}
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      disabled={index === 0}
+                      onClick={() => {
+                        setIndex(index - 1);
+                        setPlaying(false);
+                      }}
+                    >
+                      {t("preview.sample_previous")}
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      disabled={index === preview.example_slides.length - 1}
+                      onClick={() => {
+                        setIndex(index + 1);
+                        setPlaying(false);
+                      }}
+                    >
+                      {t("preview.sample_next")}
+                    </Button>
+                  </div>
                 </>
               )}
-              <Button
-                onClick={() => {
-                  editOutline();
-                }}
-              >
-                {t("outline.sample_review")}
-              </Button>
+            </>
+            <Button onClick={editOutline}>{t("outline.sample_review")}</Button>
+            <div className="outline-actions">
               <Button variant="quiet" onClick={() => void review()}>
                 {t("preview.regenerate_cost")}
               </Button>
-            </>
-            <Button variant="quiet" onClick={back}>
-              {t("preview.discard")}
-            </Button>
+              <Button variant="quiet" onClick={back}>
+                {t("preview.discard")}
+              </Button>
+            </div>
           </>
         ) : (
           <>
@@ -482,23 +470,37 @@ export function CoursePreview({
                 )}
               </div>
             )}
-            <Button
-              variant={
-                (quote && !expired) || savedOutline || workingOutline
-                  ? "quiet"
-                  : "primary"
-              }
-              disabled={busy}
-              onClick={() => void review()}
-            >
-              {quote ? t("preview.renew") : t("preview.review_cost")}
-            </Button>
-            {(quote || error) && (
-              <AppLink href="/credits">{t("preview.credits")}</AppLink>
-            )}
-            <Button variant="quiet" onClick={back}>
-              {t("preview.back_brief")}
-            </Button>
+            <div className="outline-actions">
+              {(savedOutline || workingOutline) && (
+                <Button
+                  variant={quote && !expired ? "secondary" : "primary"}
+                  onClick={editOutline}
+                >
+                  {t(
+                    workingOutline
+                      ? "outline.resume_unsaved"
+                      : "outline.resume_saved",
+                  )}
+                </Button>
+              )}
+              <Button
+                variant={
+                  (quote && !expired) || savedOutline || workingOutline
+                    ? "quiet"
+                    : "primary"
+                }
+                disabled={busy}
+                onClick={() => void review()}
+              >
+                {quote ? t("preview.renew") : t("preview.review_cost")}
+              </Button>
+              {(quote || error) && (
+                <AppLink href="/credits">{t("preview.credits")}</AppLink>
+              )}
+              <Button variant="quiet" onClick={back}>
+                {t("preview.back_brief")}
+              </Button>
+            </div>
           </>
         )}
       </div>
