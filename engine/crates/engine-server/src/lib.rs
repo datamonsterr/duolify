@@ -536,6 +536,10 @@ fn slides(c: &Completion, require_topics: bool) -> Result<Vec<pb::Slide>, Status
         })
         .collect()
 }
+
+#[cfg(test)]
+mod studio_code_tests;
+
 fn motion_step_proto(step: engine_core::lessontest::timeline::Step) -> pb::MotionStep {
     use engine_core::lessontest::timeline::{At, Effect};
     let at = match step.at {

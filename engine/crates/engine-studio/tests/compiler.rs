@@ -48,6 +48,25 @@ fn every_registered_layout_fixture_compiles_to_publishable_html() {
     }
 }
 
+#[test]
+fn compiled_code_widget_matches_publication_fixture() {
+    let document = serde_json::from_str(include_str!(
+        "../../../studio/registry/widget/code@1/fixture.duo.json"
+    ))
+    .unwrap();
+    let output = compile(&document, registry()).unwrap();
+    let actual = output
+        .files
+        .iter()
+        .find_map(|(key, bytes)| key.ends_with(".html").then_some(bytes.as_slice()))
+        .unwrap();
+    let expected = include_bytes!("../../../studio/registry/widget/code@1/compiled.html");
+    assert!(
+        actual == expected,
+        "recompile the code preset's publication fixture"
+    );
+}
+
 fn read_tree(base: &Path, dir: &Path, files: &mut BTreeMap<String, Vec<u8>>) {
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();

@@ -55,3 +55,36 @@ func validSlideRoot(document string) bool {
 	}
 	return foundRoot
 }
+
+// Studio emits a complete document with the stage as the sole element in the body.
+func validCompiledSlideRoot(document string) bool {
+	root, err := html.Parse(strings.NewReader(document))
+	if err != nil || root.FirstChild == nil || root.FirstChild.Type != html.DoctypeNode || root.FirstChild.Data != "html" {
+		return false
+	}
+	for node := range root.Descendants() {
+		if node.DataAtom != atom.Body {
+			continue
+		}
+		var stage *html.Node
+		for child := range node.ChildNodes() {
+			if child.Type == html.TextNode && strings.TrimSpace(child.Data) == "" {
+				continue
+			}
+			if stage != nil || child.Type != html.ElementNode || child.DataAtom != atom.Main {
+				return false
+			}
+			stage = child
+		}
+		if stage == nil {
+			return false
+		}
+		var hasRootID, hasBackground bool
+		for _, attr := range stage.Attr {
+			hasRootID = hasRootID || attr.Key == "id" && attr.Val == "root"
+			hasBackground = hasBackground || attr.Key == "data-background" && attr.Val != ""
+		}
+		return hasRootID && hasBackground
+	}
+	return false
+}
