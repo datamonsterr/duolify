@@ -41,10 +41,9 @@ describe("Home ReviewEntry", () => {
     setRetentionReviewEnabledForTest(true);
     vi.spyOn(session, "request").mockResolvedValue({ due_count: 3 });
     render(withQuery(<ReviewEntry owner="u1" />));
-    expect(await screen.findByRole("link", { name: "Review" })).toHaveAttribute(
-      "href",
-      "/review",
-    );
+    const review = await screen.findByRole("link", { name: "Review" });
+    expect(review).toHaveAttribute("href", "/review");
+    expect(review).toHaveClass("sec");
     expect(screen.getByText("3 topics due")).toBeVisible();
 
     setRetentionReviewEnabledForTest(false);

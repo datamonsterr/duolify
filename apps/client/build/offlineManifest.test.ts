@@ -52,6 +52,14 @@ describe("offline manifest", () => {
       imports: ["assets/vendor.js", "assets/playback.js"],
     }),
     "assets/playback.js": chunk("assets/playback.js"),
+    "assets/LearnPath.js": chunk("assets/LearnPath.js", {
+      isDynamicEntry: true,
+      facadeModuleId: "/x/src/LearnPath.tsx",
+      viteMetadata: {
+        importedCss: new Set(["assets/LearnPath.css"]),
+        importedAssets: new Set(),
+      },
+    }),
     "assets/ImmersiveUi.js": chunk("assets/ImmersiveUi.js", {
       isDynamicEntry: true,
       facadeModuleId: "/x/src/features/lesson-player/immersive/ImmersiveUi.tsx",
@@ -95,6 +103,8 @@ describe("offline manifest", () => {
     expect(offline.sort()).toEqual([
       "/assets/ImmersiveUi.css",
       "/assets/ImmersiveUi.js",
+      "/assets/LearnPath.css",
+      "/assets/LearnPath.js",
       "/assets/LessonPlayer.js",
       "/assets/playback.js",
     ]);

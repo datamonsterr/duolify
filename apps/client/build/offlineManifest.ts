@@ -19,6 +19,7 @@ type Asset = { type: "asset"; fileName: string };
 export type BundleLike = Record<string, Chunk | Asset>;
 
 export const OFFLINE_ROUTE_MODULES = [
+  "/src/LearnPath.tsx",
   "/features/lesson-player/LessonPlayer",
   "/features/lesson-player/immersive/ImmersiveUi",
   "/features/lessontest/LessonTest",

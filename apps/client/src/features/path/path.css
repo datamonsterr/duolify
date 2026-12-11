@@ -1,0 +1,295 @@
+/* E22 UI-3: course header, unit banner, C4 path nodes, N1 course menu. Tokens only. */
+.course-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+.course-head-title {
+  min-inline-size: 0;
+  flex: 1 1 var(--size-timeline-min);
+  overflow-wrap: anywhere;
+}
+.course-head-title h1 {
+  margin-block-end: 0;
+}
+.course-head-title p {
+  margin-block: var(--space-2) 0;
+}
+.course-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  /* Room for the pressed edge of the buttons. */
+  padding-block-end: var(--size-press-depth);
+}
+
+/* N1 */
+.course-menu {
+  position: relative;
+}
+.course-menu-trigger {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: var(--size-target);
+  min-block-size: var(--size-target);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 var(--size-press-depth) 0 var(--line);
+  cursor: pointer;
+}
+.course-menu-trigger:hover {
+  background: var(--raised);
+}
+.course-menu-trigger[aria-expanded="true"] {
+  border-color: var(--secondary);
+  box-shadow: none;
+}
+.course-menu-popover {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-2));
+  inset-inline-end: 0;
+  z-index: 20;
+  inline-size: max-content;
+  min-inline-size: calc(var(--size-rail) - var(--space-4));
+  max-inline-size: min(var(--size-dialog), 90vw);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 var(--size-press-depth) 0 var(--line);
+}
+.course-menu-list {
+  display: grid;
+  gap: var(--space-1);
+}
+.course-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--size-target);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.course-menu-item:hover,
+.course-menu-item:focus-visible {
+  background: var(--raised);
+}
+.course-menu-item[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.course-menu-item[aria-disabled="true"]:hover {
+  background: transparent;
+}
+.course-menu-item .nav-icon {
+  flex: none;
+}
+.course-menu-text {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+.course-menu-text small,
+.course-menu-hint {
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-regular);
+}
+.course-menu-sheet {
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--elevation-sheet);
+}
+.course-menu-sheet::backdrop {
+  background: color-mix(in srgb, var(--scrim) 40%, transparent);
+}
+.course-menu-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.course-menu-sheet-head h2 {
+  margin: 0;
+  font-size: var(--font-size-title);
+}
+
+/* Unit banner (primary surface) with outline chips. */
+.unit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+.unit-text {
+  min-inline-size: 0;
+  flex: 1 1 var(--size-timeline-min);
+}
+.unit-text small {
+  display: block;
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-heavy);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+.unit-text h2 {
+  margin: 0;
+  color: inherit;
+}
+.unit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.unit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--size-target);
+  padding: var(--space-1) var(--space-3);
+  border: 2px solid var(--on-primary);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--on-primary);
+  font: inherit;
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-heavy);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.unit-chip:hover {
+  background: color-mix(in srgb, var(--on-primary) 18%, transparent);
+}
+/* Active chip: heavier border (inset ring) plus a check, not a fill that matches secondary hover. */
+.unit-chip[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 var(--size-press-offset) var(--on-primary);
+}
+.unit-chip .nav-icon {
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+}
+
+/* C4 Learn path node: size-node circle with a 7px edge (press depth plus press offset). */
+.node {
+  --node-edge: calc(var(--size-press-depth) + var(--size-press-offset));
+  position: relative;
+  border: 0;
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: 0 var(--node-edge) 0 var(--line);
+  text-decoration: none;
+}
+.node .nav-icon {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+}
+.node.current,
+.node.ready {
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow:
+    0 var(--node-edge) 0 var(--primary-edge),
+    0 0 0 var(--size-press-offset) var(--surface),
+    0 0 0 calc(var(--size-press-offset) * 2) var(--lime);
+}
+.node.ready:disabled {
+  opacity: 1;
+}
+.node.done {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 var(--node-edge) 0 var(--accent-edge);
+}
+.node.locked,
+.node.offline {
+  background: var(--raised);
+  color: var(--muted);
+  box-shadow: 0 var(--node-edge) 0 var(--line);
+}
+.node.offline {
+  outline: 2px dashed var(--line);
+  outline-offset: calc(-1 * var(--space-1));
+}
+.node.needs-credits {
+  background: var(--credit-bg);
+  color: var(--credit);
+  box-shadow: 0 var(--node-edge) 0 var(--credit-icon);
+}
+.node.generating {
+  background: var(--info-bg);
+  color: var(--info);
+  box-shadow: 0 var(--node-edge) 0 var(--secondary-edge);
+}
+.node.failed {
+  background: var(--danger-bg);
+  color: var(--danger);
+  box-shadow: 0 var(--node-edge) 0 var(--danger);
+}
+button.node,
+a.node {
+  cursor: pointer;
+}
+button.node:disabled {
+  cursor: default;
+}
+/* START bubble sits beside the node, after the lesson text. */
+.node-row > .path-start {
+  position: static;
+  margin-inline-start: auto;
+  align-self: center;
+  white-space: nowrap;
+}
+.node-row {
+  max-inline-size: var(--size-reading);
+}
+.node-body {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.path-banner {
+  margin-block: var(--space-4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .unit-chip,
+  .course-menu-item {
+    transition: none;
+  }
+}
+.course-head-actions .tutor-entry {
+  margin: 0;
+}
+.path-saved {
+  color: var(--success);
+  font-weight: var(--weight-heavy);
+}
+.course-offline-controls {
+  display: grid;
+  gap: var(--space-2);
+}
+/* Outside a unit banner (course with no units yet) the chips sit on the canvas. */
+.path-banner .unit-chip {
+  border-color: var(--secondary);
+  color: var(--secondary);
+}
+.path-banner .unit-chip:hover {
+  background: var(--raised);
+}

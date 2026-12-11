@@ -1,5 +1,6 @@
 import { test, expect } from "./accounts-fixture";
 import { apiBase } from "./servers";
+import { chooseCourseAction } from "./course-menu";
 
 // The old forms stay one release behind the `rest` flag; this spec covers them.
 test.beforeEach(async ({ page }) => {
@@ -48,7 +49,7 @@ for (const width of [1280, 390]) {
           },
         );
         await page.goto(`/course/${course_id}`);
-        await page.getByRole("button", { name: "Share course" }).click();
+        await chooseCourseAction(page, "Share course");
         const panel = page.getByRole("dialog", { name: "Share course" });
         await panel
           .getByRole("radio", { name: /Anyone with the link/ })
@@ -64,7 +65,7 @@ for (const width of [1280, 390]) {
           await panel
             .getByRole("button", { name: "Close", exact: true })
             .click();
-          await page.getByRole("button", { name: "Share course" }).click();
+          await chooseCourseAction(page, "Share course");
           await expect(
             panel.getByLabel("Birth date", { exact: true }),
           ).toHaveCount(0);

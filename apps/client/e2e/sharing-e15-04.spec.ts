@@ -261,8 +261,11 @@ test("gates: previous lesson not passed, no consent, stale quote and insufficien
   expect(refused.status()).toBe(409);
   expect(await refused.json()).toEqual({ error: "previous_lesson_not_passed" });
   await early.page.goto(`/course/${copy}`);
+  const eclipses = early.page.locator(".node-row").filter({
+    has: early.page.getByRole("img", { name: /Eclipses, locked/ }),
+  });
   await expect(
-    early.page.getByText(/Pass the previous lesson test/),
+    eclipses.getByText("Pass the previous lesson test first", { exact: true }),
   ).toBeVisible();
   await expect(
     early.page.getByRole("button", { name: "Review quote" }),

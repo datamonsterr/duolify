@@ -1,6 +1,7 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { apiBase } from "./servers";
 import { test, expect, resetTokens } from "./accounts-fixture";
+import { chooseCourseAction } from "./course-menu";
 
 // Share, invite, republish, review, report and credits consent as chats (flag `rest`, default
 // on). The old forms are covered by the specs that switch the flag off.
@@ -287,7 +288,7 @@ for (const [width, height, scheme] of [
       await befriend(request, sam, mine.headers, mine.name);
       const course = await seedCourse(request, mine.headers);
       await page.goto(`/course/${course}`);
-      await page.getByTestId("share-course").click();
+      await chooseCourseAction(page, "Share course");
       const panel = page.getByTestId("share-course-panel");
       await iconClose(page.getByRole("dialog", { name: "Share course" }));
 

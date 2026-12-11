@@ -35,26 +35,6 @@ const GuidedShare = lazy(() =>
   import("./GuidedShare").then((m) => ({ default: m.GuidedShare })),
 );
 
-/** Owner entry point on the course view. */
-export function ShareCourse({ courseId }: { courseId: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        className="duo-button secondary"
-        data-testid="share-course"
-        onClick={() => setOpen(true)}
-      >
-        Share course
-      </button>
-      {open && (
-        <ShareCoursePanel courseId={courseId} onClose={() => setOpen(false)} />
-      )}
-    </>
-  );
-}
-
 type Busy = "checking" | "revoking" | "rotating" | null;
 type Notice =
   "Link copied" | "Link replaced" | "Link revoked" | "Unpublished" | null;
