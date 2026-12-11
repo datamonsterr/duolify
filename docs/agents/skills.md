@@ -14,7 +14,7 @@ Enabled categories: backend, backend/go, backend/rust, frontend/tauri, frontend/
 | backend/go (samber/cc-skills-golang, MIT) | golang-project-layout, code-style, naming, structs-interfaces, error-handling, context, concurrency, database, grpc, lint, testing, observability, performance, safety, security, modernize, continuous-integration | All work in `services/api` |
 | frontend/tauri (full-stack-skills/tauri-skills, Apache-2.0) | tauri (index), tauri-concept, tauri-config, tauri-ipc, tauri-security, tauri-framework-security, tauri-mobile, tauri-build, tauri-setup, tauri-app-deep-linking, -stronghold, -store, -updater, -plugin-permissions, -http-client, -notification, -sql | `apps/client/src-tauri`, capabilities, mobile builds, deep links, secure token storage |
 | analytics (PostHog/skills, MIT) | integration-javascript_web, omnibus-instrument-product-analytics, omnibus-instrument-llm-analytics, llm-analytics-setup, error-tracking-react, error-tracking-go, feature-flags-react/-go/-rust, logs-go | Event instrumentation required by every spec; LLM cost and latency tracking |
-| product (mattpocock/skills, MIT) | to-spec, to-tickets, triage, implement-spec, setup-matt-pocock-skills | Spec to GitHub issues to implementation (see `docs/agents/issue-tracker.md`) |
+| product (mattpocock/skills, MIT) | to-spec, to-tickets, triage, implement-spec, setup-matt-pocock-skills | Spec to GitHub issues to implementation (see "Tracking and docs" in `AGENTS.md`) |
 | reverse-engineering | reverse-engineer-anything (morluto/rea, MIT), reverse-to-spec (Duolify) | Analyze an existing app into a product spec, then OpenSpec, tickets and subagent implementation |
 
 ## Global bank (owner machine)

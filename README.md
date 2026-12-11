@@ -14,23 +14,8 @@ Tauri 2 + React client ── HTTP / SSE ── Go API (public)
 Go API worker ── River jobs / encrypted nightly backups ── Postgres + S3
 ```
 
-## Repository
-
-| Path | Purpose |
-| --- | --- |
-| `apps/client` | Tauri desktop/mobile shell, React UI, Motion HTML player |
-| `services/api` | Go API, migrations, auth/progress/credits and workers |
-| `engine` | Rust gRPC AI service, provider routing and eval binary |
-| `proto` | Shared protobuf contract and Buf code generation |
-| `evals` | Eval fixtures and thresholds; full golden set on Hugging Face |
-| `infra`, `.railway` | Local containers, backup tooling and Railway IaC |
-| `openspec` | Product specs and change proposals |
-| `docs/adr`, `docs/epics` | Architecture decisions and implementation roadmap |
-| `.mise/tasks` | Tasks grouped by area |
-
-Read [CONTEXT.md](CONTEXT.md) for product terms and [AGENTS.md](AGENTS.md) for
-contribution rules. This is a bootstrap scaffold; real auth, generation, billing
-and scheduled backups arrive in later OpenSpec changes.
+Read [AGENTS.md](AGENTS.md) for the repository layout and contribution rules, and
+[CONTEXT.md](CONTEXT.md) for product terms.
 
 ## Prerequisites
 
@@ -109,7 +94,7 @@ Use `infra:down` before switching from the full stack to host processes to free
 ports. `infra:down` retains named volumes; deleting volumes is a separate,
 destructive action.
 
-## Common tasks and CI
+## Common tasks
 
 ```sh
 mise tasks
@@ -124,16 +109,8 @@ mise run proto:lint
 mise run infra:restore-drill -- /path/to/anonymized.dump
 ```
 
-Run only the focused area's checks locally. Every area exposes lint, test and
-build tasks; CI invokes mise tasks. Draft PRs run fast path-filtered lint, unit
-tests and mock evals. Ready PRs/main add integration, browser, container and Tauri
-builds plus live sample evals when secrets exist. GitHub-hosted `ubuntu-24.04` runners run
-all CI; `ci-ok` is the aggregate required check. See [CI details](docs/ci.md).
-
-`mise run setup` installs Lefthook hooks. Pre-commit checks Go, Rust and client
-formatting in parallel for affected areas. Commit messages use
-[Conventional Commits](https://www.conventionalcommits.org/), e.g.
-`chore(infra): add local stack`.
+See [CI details](docs/ci.md) for what runs on each PR. `mise run setup` installs
+the Lefthook hooks.
 
 ## AI and evals
 
@@ -143,8 +120,7 @@ provider for local use. Model IDs and task routing live in
 [`datamonsterr/duolify-golden`](https://huggingface.co/datasets/datamonsterr/duolify-golden).
 
 Run `mise run engine:eval` for offline mock checks. See [evals/README.md](evals/README.md)
-for live checks, dataset revisions and thresholds. AI changes require golden-set
-cases and passing evals. Provider keys and learner text never belong in commits.
+for live checks, dataset revisions and thresholds.
 
 ## Railway and data
 
@@ -172,24 +148,13 @@ owner provisioning before real data is enabled. See the
 Redis is reconstructible; lesson assets need object versioning. Real data must
 wait for cloud backup configuration, access controls and versioning verification.
 
-## Agentic workflow
+## Agent setup
 
-Start feature work with an OpenSpec change. Use `/opsx:new`, `/opsx:continue` or
-`/opsx:ff` to prepare it, `/opsx:apply` to implement, `/opsx:verify` to check and
-`/opsx:archive` after completion. Write e2e, integration and unit tests before
-implementation; specs cover analytics, data backup and AI reliability.
-
-OtherSkill routes skills using `otherskill.config.json` and the project bank
-`.otherskill/bank` (run `otherskill setup` once to install the global routing
-hook). Keep routing credentials outside the repo. The skill list, the ticket
-flow and the reverse-engineering flow are in `docs/agents/` (`skills.md`,
-`issue-tracker.md`, and the `reverse-to-spec` skill). Superorchestrator
-coordinates work packages in separate git worktrees; merge reviewed commits
-through the bootstrap branch. Branch from `main`, open a draft PR early and use
-Conventional Commits. A task is complete after its PR merges into `main`; remove
-its worktree with `git worktree remove <path>` afterwards. Orca workspaces run
-`orca.yaml` on creation: they copy untracked `.env` files from the main checkout
-(falling back to `.env.example`), install mise tools and client dependencies.
+Run `otherskill setup` once to install the global skill routing hook, and keep
+routing credentials outside the repo ([skill list](docs/agents/skills.md)). Orca
+workspaces run `orca.yaml` on creation: they copy untracked `.env` files from the
+main checkout (falling back to `.env.example`), install mise tools and client
+dependencies.
 
 ## Human-required steps
 

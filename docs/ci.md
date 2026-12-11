@@ -1,36 +1,12 @@
 # CI and dev deployment
 
-```text
-draft PR ── pr-draft ──┐
-ready PR / main push / merge_group ── pr-ready ──┤
-                      └─ shared checks (tier: fast | full)
-                           changes (dorny/paths-filter)
-                           ├─ proto lint + generation drift
-                           ├─ API lint + unit tests + build
-                           ├─ engine lint / build → nextest archive → tests / mock eval
-                           ├─ client lint + tests + web build
-                           ├─ infra lint
-                           └─ workflow lint + OpenSpec validate
-                         full also: proto breaking, API integration + HTTP e2e,
-                           Playwright, Tauri debug, Docker builds,
-                           live sample eval + Railway plan (credentials required)
-                         all selected checks → ci-ok
-main push → ci-ok → publish GHCR api + engine → successful pr-ready
-  → deploy-dev (tested commit, environment: dev)
-manual deploy-dev → main only → environment: dev
-```
-
-Checks run in parallel by area; PRs select affected areas, while main and merge
-groups check every area. Tooling changes select every area. Every job runs on
-GitHub-hosted `ubuntu-24.04` (free for this public repository); there is no
-self-hosted or third-party runner. Every job and step group has a timeout.
-
-Cheap checks (`repo-lint`, `proto`, `api`, `client-web`, `infra`, `engine-lint`)
-are separate jobs listed first, so they start first and fail first. Slow work
-(`api-integration-*`, `restore-drill`, `playwright-*`, `tauri`, `images`,
-`engine-*`, `client-native`) runs in parallel and never gates them. Inside a job,
-steps go lint, then tests, then build, one named step per mise task
-(`mise run api:lint`, `mise run api:test`, ...), so the failing step names the task.
+Draft PRs run the fast tier. Ready PRs, `main` pushes and merge groups run the
+full tier (`pr-ready`); PRs select affected areas, `main` and merge groups check
+every area. All jobs feed the aggregate `ci-ok`. A successful `main` push publishes
+the api and engine images, then `deploy-dev` deploys that commit. Every job runs on
+GitHub-hosted `ubuntu-24.04`, one named step per mise task, so the failing step
+names the task. The workflow files in `.github/workflows` are the source of truth
+for the job graph.
 
 In repository Settings → Rules → Rulesets (or branch protection for `main`),
 require the GitHub Actions **ci-ok** check, displayed as **checks / ci-ok** for
@@ -52,41 +28,16 @@ jobs run `mise run ci:free-disk` first (hosted runners start with about 14 GB fr
 the task removes unused .NET, Android and Haskell toolchains for about 25 GB more).
 Playwright system libraries come from `mise run ci:playwright-deps`.
 
-Caches cover mise tools (only each area's required tools), Go modules/builds,
-separate engine (`lint`, `build`) and Tauri (`native`, `build`) Rust caches via
-`Swatinem/rust-cache`, apt packages, pnpm store, Chromium browsers and
-per-image BuildKit `type=gha` scopes. Playwright system libraries are installed
-even on browser cache hits. The engine:test workspace suite runs through the
-CI-owned `ci:engine-archive` / `ci:engine-test-archive` tasks so test binaries move
-between jobs without recompiling. `client:e2e` builds the web app itself (with the
-tracer env the tests need), so Playwright shards do not wait for `client-web`.
-No raw language test/build commands appear in workflows.
+The engine:test workspace suite runs through the CI-owned `ci:engine-archive` /
+`ci:engine-test-archive` tasks so test binaries move between jobs without
+recompiling. `client:e2e` builds the web app itself (with the tracer env the tests
+need), so Playwright shards do not wait for `client-web`.
 
-Full-tier API integration runs in three parallel jobs: A covers backup, social and sharing; B covers
-notes, narration, lessontest, characters and credits; C covers store, pricing,
-accounts, courses, player, eval, gamification and chat. HTTP e2e runs only in C.
-The workflow-lint job runs `mise run ci:api-integration-shards` to reject missing
-or duplicate packages, differences from the `api:test-integration` default list,
-and integration-tagged test directories without shard coverage. Keep each
-workflow `API_TEST_PACKAGES` assignment on one line for the guard. `ci-ok` needs
-all three jobs directly; `join(needs.*.result, ' ')` passes their results to
-`ci:aggregate`, which rejects any failed or cancelled shard.
-
-The same job runs `mise run ci:sql-casts`, which rejects a cast column compared to a
-parameter (`col::text = $1`, `= ANY(`, `IN (`) in non-test Go and sqlc sources under
-`services/api`: the cast defeats the primary-key and foreign-key indexes. Bind the
-parameter instead (`col = $1::uuid`) and validate the id at the handler. A genuinely
-text column goes in `scripts/ci/sql-casts.allow` with a reason.
-
-Full-tier Playwright runs as one matrix job with three shards, named
-`playwright-1`, `playwright-2` and `playwright-3`. Each sets `E2E_SHARD=N/3`, which
-`client:e2e` validates (`N/M`, single digits, N <= M) and passes as
-`playwright test --shard=N/3`. Unset runs the full suite. One worker, no retries;
-`fullyParallel` is off, so Playwright shards by spec file and each spec runs once.
-Artifacts are `playwright-report-1..3`. `ci-ok` needs the matrix job. These
-checks replace the former single `checks / playwright` check (#205); branch
-protection on `main` lists no required checks by name, so the rename needs no
-settings change.
+`mise run ci:api-integration-shards` guards the three API integration shards; keep
+each workflow `API_TEST_PACKAGES` assignment on one line for it. `mise run
+ci:sql-casts` rejects cast-column comparisons that defeat indexes; a genuinely text
+column goes in `scripts/ci/sql-casts.allow` with a reason. Playwright shards set
+`E2E_SHARD=N/3`; unset runs the full suite.
 
 ## Full-stack flow suite
 
