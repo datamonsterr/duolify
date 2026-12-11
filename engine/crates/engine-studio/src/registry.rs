@@ -239,7 +239,10 @@ impl Registry {
             .get_or_init(|| {
                 let tokens =
                     serde_json::from_str(include_str!("../../../../docs/design/tokens.json"))?;
-                let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../studio/registry");
+                let manifest_dir = std::env::var_os("CARGO_MANIFEST_DIR")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+                let checkout = manifest_dir.join("../../studio/registry");
                 let root = [
                     PathBuf::from("/app/engine/studio/registry"),
                     PathBuf::from("studio/registry"),
