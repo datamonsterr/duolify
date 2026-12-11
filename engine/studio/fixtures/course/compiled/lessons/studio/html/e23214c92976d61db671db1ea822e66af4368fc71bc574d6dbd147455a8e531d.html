@@ -1,0 +1,65 @@
+<!doctype html><html><head><meta charset="utf-8"><style>* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; }
+
+#root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--canvas);
+  color: var(--ink);
+  font: clamp(16px, 3.25vw, 36px) var(--body-font);
+}
+#root[data-background='bg:lab@1'] {
+  background: radial-gradient(ellipse at 12% 12%, var(--surface), var(--canvas) 68%);
+}
+#root[data-background='bg:lab@2'] {
+  background: linear-gradient(125deg, var(--surface), var(--canvas) 72%);
+}
+#root[data-background='bg:desk@1'] {
+  background: linear-gradient(165deg, var(--canvas) 65%, var(--surface));
+}
+#root > [data-region] { position: absolute; margin: 0; }
+h1 { font: 800 clamp(24px, 5vw, 60px)/1.06 var(--title-font); }
+.caption, .callout { font-size: .7em; }
+.callout {
+  padding: .32em .6em;
+  border-inline-start: .18em solid var(--series-0);
+  background: var(--surface);
+}
+.character { display: grid; place-items: center; }
+.character svg { width: 100%; height: 100%; max-height: 100%; }
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: .28em;
+  font-size: clamp(14px, 2.1vw, 28px);
+  line-height: 1.15;
+}
+.chart figcaption { font-weight: 800; }
+.chart svg { min-height: 0; max-width: 100%; flex: 1; width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: .4em 1em; font-size: .7em; }
+.legend i { display: inline-block; width: .75em; height: .75em; margin-inline-end: .3em; }
+.table { font-size: clamp(12px, 1.55vw, 22px); }
+table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+th, td {
+  padding: .3em .5em;
+  border-bottom: 1px solid var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+thead th, .cell-highlight { background: var(--surface); }
+.reveal-column { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.accessible-table { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.formula { display: grid; place-items: center; font-size: 38px; }
+.formula-state { grid-area: 1/1; }
+.transition {
+  position: absolute;
+  inset: auto 0 0;
+  height: .18em;
+  background: var(--series-0);
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .formula { font-size: 24px; }
+}
+#root{--canvas:#f7f9f4;--ink:#2b2b2b;--surface:#ffffff;--series-0:#1f7a0d;--series-1:#1667ab;--series-2:#ffc233;--series-3:#b3261e;--title-font:Nunito,ui-rounded,ui-sans-serif,system-ui,sans-serif;--body-font:Nunito,ui-rounded,ui-sans-serif,system-ui,sans-serif;}#root>[data-region='caption']{left:7.50000%;top:77.91667%;width:85.00000%;height:10.00000%}#root>[data-region='main']{left:7.50000%;top:23.05556%;width:85.00000%;height:32.50000%}#root>[data-region='note']{left:7.50000%;top:59.58333%;width:85.00000%;height:13.19444%}#root>[data-region='title']{left:7.50000%;top:6.25000%;width:85.00000%;height:12.77778%}@media(max-width:600px){#root>[data-region='caption']{left:6.66667%;top:77.03125%;width:86.66667%;height:15.62500%}#root>[data-region='main']{left:6.66667%;top:20.62500%;width:86.66667%;height:33.59375%}#root>[data-region='note']{left:6.66667%;top:57.03125%;width:86.66667%;height:17.18750%}#root>[data-region='title']{left:6.66667%;top:5.62500%;width:86.66667%;height:12.18750%}}</style></head><body><main id="root" data-background="bg:lab@1"><h1 id="heading" data-region="title" class="title">Interest grows a balance</h1><p id="definition" data-region="main" class="body">Simple interest uses the starting balance each time.</p><aside id="tip" data-region="note" class="callout">Compound interest uses the new balance.</aside><p id="caption" data-region="caption" class="caption">Both balances begin at 100 dollars.</p></main></body></html>

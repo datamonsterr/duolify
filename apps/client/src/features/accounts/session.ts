@@ -296,8 +296,25 @@ async function rotate(tokens: Tokens, expected: number): Promise<Tokens> {
   }
   return refreshing;
 }
+async function rememberCurrentIdentity(value: Learner, expected: number) {
+  const tokens = await credentialStore.read();
+  if (tokens)
+    await rememberOfflineIdentity(
+      value,
+      tokens,
+      () => learner === value && generation === expected,
+    ).catch(() => {});
+}
 export const session = {
   current: () => learner,
+  accountScope: () => generation,
+  async rememberLocale(learnerId: string, locale: string, expected: number) {
+    if (learner?.id !== learnerId || expected !== generation) return;
+    const value = { ...learner, locale };
+    learner = value;
+    publish();
+    await rememberCurrentIdentity(value, expected).catch(() => {});
+  },
   expired: () => expired,
   snapshot: () => revision,
   subscribe(listener: () => void) {
@@ -363,7 +380,11 @@ export const session = {
       clearLeagueCache();
       await clearLessonCache();
     }
-    await rememberOfflineIdentity(value, tokens).catch(() => {});
+    await rememberOfflineIdentity(
+      value,
+      tokens,
+      () => expected === generation,
+    ).catch(() => {});
     if (expected !== generation) throw new AuthError("Session changed.", 401);
     learner = value;
     expired = false;
@@ -458,12 +479,16 @@ export const session = {
         return null;
       }
       try {
-        const value = await session.request<Learner>("/v1/me");
+        const beforeRequest = learner;
+        const account = await session.request<Learner>("/v1/me");
         if (expected !== generation) return null;
+        // A settings save may have confirmed a newer locale during this read.
+        const value =
+          learner && learner !== beforeRequest && learner.id === account.id
+            ? { ...account, locale: learner.locale }
+            : account;
         learner = value;
-        const latest = await credentialStore.read();
-        if (latest && expected === generation)
-          await rememberOfflineIdentity(value, latest).catch(() => {});
+        await rememberCurrentIdentity(value, expected);
         if (expected !== generation) return null;
         expired = false;
         identify(value);
@@ -475,11 +500,11 @@ export const session = {
           const offline = await readOfflineIdentity(tokens);
           if (expected !== generation) return null;
           if (offline) {
-            learner = offline;
+            learner = learner?.id === offline.id ? learner : offline;
             expired = false;
-            identify(offline);
+            identify(learner);
             publish();
-            return offline;
+            return learner;
           }
         }
         throw error;

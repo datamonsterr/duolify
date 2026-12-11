@@ -82,6 +82,7 @@ Each item was checked against two sources:
 | Item | Upstream licence | Published package | Safe? | Notice or duty | Flag |
 |---|---|---|---|---|---|
 | KaTeX | MIT (`KaTeX/KaTeX`; fonts under the same MIT) | npm `katex` 0.19.1 MIT | Yes | MIT notice | — |
+| rquickjs + QuickJS-NG | MIT ([rquickjs](https://github.com/DelSkayn/rquickjs/blob/v0.15.0/LICENSE), [QuickJS-NG](https://github.com/quickjs-ng/quickjs/blob/master/LICENSE)) | `rquickjs` 0.15.0 MIT | Yes | MIT notices | Engine Studio only. Builds bundled C with the `cc` crate. Boa is pure Rust and dual MIT/Apache-2.0, but rquickjs has a smaller dependency set and runs the pinned KaTeX bundle. |
 | Mermaid | MIT (`mermaid-js/mermaid`) | npm `mermaid` 12.4.1 MIT. Deps: d3 ISC, cytoscape MIT, DOMPurify `MPL-2.0 OR Apache-2.0` (take Apache-2.0) | Yes (core) | MIT and dependency notices | **The ELK add-on** (`@mermaid-js/layout-elk`) **pulls `elkjs` (`EPL-2.0 OR GPL-3.0-or-later`).** Keep it out of the client |
 | Vega-Lite (+ Vega) | BSD-3-Clause (`vega/vega-lite`, `vega/vega`) | npm `vega-lite` 6.5.0, `vega` 6.4.0 BSD-3-Clause | Yes | Notice; no endorsement by the authors' names | — |
 | Rough.js | MIT (`rough-stuff/rough`) | npm `roughjs` 4.6.6 MIT | Yes | MIT notice | — |

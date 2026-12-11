@@ -39,7 +39,7 @@ for (const width of [1280, 390, 320]) {
       route.fulfill({ response: await request.get(apiBase + "/v1/pricing") }),
     );
     await page.goto("/credits");
-    await page.getByRole("button", { name: "Course creation costs" }).click();
+    await page.getByRole("button", { name: "Costs" }).click();
     await page
       .getByRole("combobox", { name: "Action", exact: true })
       .selectOption("quick_note");

@@ -97,6 +97,11 @@
       "file": "src/features/lessontest/messages.ts",
       "en": "lessonTestEn",
       "ar": "lessonTestAr"
+    },
+    {
+      "file": "src/features/courses/previewMessages.ts",
+      "en": "coursePreviewEn",
+      "ar": "coursePreviewAr"
     }
   ],
   "sourceIgnore": [

@@ -36,6 +36,7 @@ import {
   type LearnerSettings,
   type SettingsFields,
 } from "./learner-context";
+import { sidebarLocale } from "./sidebar-locale";
 import { setFeedbackSettings } from "../design/feedback/feedbackBridge";
 import { analyticsOptOut, setAnalyticsOptOut } from "./session";
 import { applyPlaybackSettings } from "../lesson-player/immersive/settings";
@@ -80,7 +81,9 @@ export function Settings() {
   // Saving the account's language and appearance applies them to the app, not only this form.
   const applyToApp = (settings: LearnerSettings) => {
     const next = {
-      locale: resolveLocale(settings.locale),
+      locale:
+        sidebarLocale.current()?.locale ??
+        resolveLocale(session.current()?.locale ?? settings.locale),
       appearance: settings.appearance,
       reduceMotion: settings.motion === "reduce",
     };

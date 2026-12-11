@@ -19,15 +19,21 @@ export function clearOfflineIdentity() {
 }
 // The binding is a hash of the refresh credential. Cookie-mode sessions hold none in
 // script, so there is nothing to bind to and no offline identity is kept for them.
-export async function rememberOfflineIdentity(value: Learner, tokens: Tokens) {
+export async function rememberOfflineIdentity(
+  value: Learner,
+  tokens: Tokens,
+  isCurrent = () => true,
+) {
   if (!tokens.refresh_token) return;
   const credential = await binding(tokens);
+  if (!isCurrent()) return;
   try {
     localStorage.setItem(
       key,
       JSON.stringify({
         id: value.id,
         optOut: value.analytics_opt_out,
+        locale: value.locale,
         credential,
       }),
     );
@@ -52,7 +58,7 @@ export async function readOfflineIdentity(
       id: raw.id,
       analytics_opt_out: raw.optOut,
       display_name: "",
-      locale: "en",
+      locale: typeof raw.locale === "string" ? raw.locale : "en",
       time_zone: "UTC",
       background: "",
     };

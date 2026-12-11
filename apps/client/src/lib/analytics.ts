@@ -128,6 +128,9 @@ export function trackAppearanceChanged(mode: "system" | "light" | "dark") {
     /* Analytics is derived and never blocks settings. */
   }
 }
+// "pricing_version_exposed" now means "the version was available to the learner": the
+// learner sees it only inside the closed "Pricing details" disclosure, which opening is not
+// tracked. Name, properties and dedupe are unchanged; no new event.
 export function exposePricing(
   version: string,
   surface: "paywall" | "quote" | "pack_list" | "plan_list",

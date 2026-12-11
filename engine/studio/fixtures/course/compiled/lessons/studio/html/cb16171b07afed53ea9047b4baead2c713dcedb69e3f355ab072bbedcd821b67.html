@@ -1,0 +1,65 @@
+<!doctype html><html><head><meta charset="utf-8"><style>* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; }
+
+#root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--canvas);
+  color: var(--ink);
+  font: clamp(16px, 3.25vw, 36px) var(--body-font);
+}
+#root[data-background='bg:lab@1'] {
+  background: radial-gradient(ellipse at 12% 12%, var(--surface), var(--canvas) 68%);
+}
+#root[data-background='bg:lab@2'] {
+  background: linear-gradient(125deg, var(--surface), var(--canvas) 72%);
+}
+#root[data-background='bg:desk@1'] {
+  background: linear-gradient(165deg, var(--canvas) 65%, var(--surface));
+}
+#root > [data-region] { position: absolute; margin: 0; }
+h1 { font: 800 clamp(24px, 5vw, 60px)/1.06 var(--title-font); }
+.caption, .callout { font-size: .7em; }
+.callout {
+  padding: .32em .6em;
+  border-inline-start: .18em solid var(--series-0);
+  background: var(--surface);
+}
+.character { display: grid; place-items: center; }
+.character svg { width: 100%; height: 100%; max-height: 100%; }
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: .28em;
+  font-size: clamp(14px, 2.1vw, 28px);
+  line-height: 1.15;
+}
+.chart figcaption { font-weight: 800; }
+.chart svg { min-height: 0; max-width: 100%; flex: 1; width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: .4em 1em; font-size: .7em; }
+.legend i { display: inline-block; width: .75em; height: .75em; margin-inline-end: .3em; }
+.table { font-size: clamp(12px, 1.55vw, 22px); }
+table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+th, td {
+  padding: .3em .5em;
+  border-bottom: 1px solid var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+thead th, .cell-highlight { background: var(--surface); }
+.reveal-column { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.accessible-table { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.formula { display: grid; place-items: center; font-size: 38px; }
+.formula-state { grid-area: 1/1; }
+.transition {
+  position: absolute;
+  inset: auto 0 0;
+  height: .18em;
+  background: var(--series-0);
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .formula { font-size: 24px; }
+}
+#root{--canvas:#131f24;--ink:#f1f7f2;--surface:#1c2b31;--series-0:#6cd43a;--series-1:#4da6f0;--series-2:#ffc233;--series-3:#ff9b95;--title-font:Nunito,ui-rounded,ui-sans-serif,system-ui,sans-serif;--body-font:Nunito,ui-rounded,ui-sans-serif,system-ui,sans-serif;}#root>[data-region='extra']{left:7.50000%;top:60.69444%;width:85.00000%;height:26.66667%}#root>[data-region='main']{left:7.50000%;top:22.36111%;width:85.00000%;height:36.11111%}#root>[data-region='title']{left:7.50000%;top:6.25000%;width:85.00000%;height:12.77778%}@media(max-width:600px){#root>[data-region='extra']{left:6.66667%;top:60.93750%;width:86.66667%;height:32.03125%}#root>[data-region='main']{left:6.66667%;top:20.62500%;width:86.66667%;height:37.81250%}#root>[data-region='title']{left:6.66667%;top:5.62500%;width:86.66667%;height:12.18750%}}</style></head><body><main id="root" data-background="bg:desk@1"><h1 id="heading" data-region="title" class="title">Read the results</h1><div id="results" data-region="main" class="table"><table><thead><tr><th scope="col">Year</th><th scope="col">Balance</th></tr></thead><tbody><tr id="__results-row-0"><td>1</td><td>110 USD</td></tr><tr id="__results-row-1"><td>2</td><td class="cell-highlight">121 USD</td></tr></tbody></table></div><div id="methods" data-region="extra" class="table"><table><thead><tr><th scope="col">Criterion</th><th scope="col">Compound</th><th scope="col">Simple</th></tr></thead><tbody><tr><td>Year two</td><td>121 USD</td><td>120 USD</td></tr></tbody></table></div></main></body></html>

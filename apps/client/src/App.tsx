@@ -6,6 +6,7 @@ import {
 } from "./features/design/localization/Preferences";
 import { resolveLocale } from "./features/design/localization/messages";
 import { AuthError, session } from "./features/accounts/session";
+import { sidebarLocale } from "./features/accounts/sidebar-locale";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
@@ -159,10 +160,14 @@ function withPreload<T extends object>(
   return Object.assign(wrapper, { preload: () => page.preload?.() });
 }
 function AccountShell() {
+  useEffect(() => {
+    window.addEventListener("online", sidebarLocale.retry);
+    return () => window.removeEventListener("online", sidebarLocale.retry);
+  }, []);
+  const locale =
+    sidebarLocale.current()?.locale ?? resolveLocale(session.current()?.locale);
   return (
-    <UiPreferencesProvider
-      initialPreferences={{ locale: resolveLocale(session.current()?.locale) }}
-    >
+    <UiPreferencesProvider initialPreferences={{ locale }}>
       <DailyCheckIn />
       <MascotSync />
       <AppShell />

@@ -30,6 +30,11 @@ description = "Format engine workspace"
 dir = "engine"
 run = "cargo fmt --all"
 
+["studio:compile"]
+description = "Compile a Course Studio scene document into a Slide bundle"
+dir = "{{config_root}}"
+run = "cargo run --manifest-path engine/Cargo.toml --locked -q -p engine-studio --bin duolify-studio -- compile"
+
 ["engine:eval-golden"]
 description = "Live eval of the pinned local golden revision, no judge, pinned to the configured LLM route (LLM_PROVIDER/LLM_MODEL, default Z.ai glm-5.3-flash); needs only ZAI_API_KEY and the pricing server (EVAL_PRICING_URL)"
 dir = "engine"

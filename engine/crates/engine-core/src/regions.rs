@@ -94,8 +94,8 @@ pub struct Element {
     pub count: usize,
     /// Every occurrence is inside the root element.
     pub in_root: bool,
-    /// Some occurrence is inside another region element.
-    pub nested: bool,
+    /// The slot of a region element some occurrence is inside, if any.
+    pub inside: Option<String>,
     /// Visible text inside the element (whitespace collapsed).
     pub text: String,
 }
@@ -142,7 +142,7 @@ pub fn elements(html: &str) -> HashMap<String, Element> {
             e.text.push_str(&words);
         }
     }
-    let mut opened: Vec<(String, bool, bool)> = Vec::new();
+    let mut opened: Vec<(String, bool, Option<String>)> = Vec::new();
     for m in tag.captures_iter(&html) {
         let whole = m.get(0).unwrap();
         add_text(&mut found, &stack, &html[last..whole.start()]);
@@ -163,8 +163,8 @@ pub fn elements(html: &str) -> HashMap<String, Element> {
         });
         if let Some(id) = &id {
             let in_root = stack.iter().any(|(_, _, r)| *r);
-            let nested = stack.iter().any(|(_, r, _)| r.is_some());
-            opened.push((id.clone(), in_root, nested));
+            let inside = stack.iter().rev().find_map(|(_, r, _)| r.clone());
+            opened.push((id.clone(), in_root, inside));
             found.entry(id.clone()).or_default();
         }
         let self_closing = attrs.trim_end().ends_with('/') || VOID.contains(&name.as_str());
@@ -173,10 +173,12 @@ pub fn elements(html: &str) -> HashMap<String, Element> {
         }
     }
     add_text(&mut found, &stack, &html[last..]);
-    for (id, in_root, nested) in opened {
+    for (id, in_root, inside) in opened {
         let e = found.get_mut(&id).expect("recorded");
         e.in_root = in_root && (e.count == 0 || e.in_root);
-        e.nested |= nested;
+        if e.inside.is_none() {
+            e.inside = inside;
+        }
         e.count += 1;
     }
     found
@@ -275,14 +277,17 @@ pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, St
             (false, None)
         };
         let problem = match found.get(id) {
-            None => Some("no element in the html has it"),
-            Some(e) if e.count > 1 => {
-                Some("more than one element has it (put data-slot on the outer element only)")
-            }
-            Some(e) if !e.in_root => Some("its element is outside the root element"),
-            Some(e) if e.nested => Some(
-                "its element is inside another slot's element (no data-slot inside a data-slot element)",
+            None => Some("no element in the html has it".to_owned()),
+            Some(e) if e.count > 1 => Some(
+                "more than one element has it (put data-slot on the outer element only)".to_owned(),
             ),
+            Some(e) if !e.in_root => Some("its element is outside the root element".to_owned()),
+            Some(Element {
+                inside: Some(outer),
+                ..
+            }) => Some(format!(
+                "its element is inside the data-slot=\"{outer}\" element (no data-slot inside a data-slot element: close the {outer} element first and make both direct blocks of root, or drop one of the two regions)"
+            )),
             Some(_) => None,
         };
         if let Some(problem) = problem {
@@ -303,9 +308,20 @@ pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, St
                 windows_meet(o.window, region.window)
                     && overlap(o.bbox, region.bbox) > cfg.max_overlap
             }) {
+                let fits = |slot: &str| {
+                    let bbox = cfg.slots[slot];
+                    cfg.slots
+                        .iter()
+                        .filter(|(name, b)| *name != slot && overlap(bbox, **b) <= cfg.max_overlap)
+                        .map(|(name, _)| name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
                 errors.push(format!(
-                    "slots {} and {slot} overlap while both are visible; body covers left, right and the quarters, so use body alone or left with right, or disjoint start_ms/end_ms",
-                    other.slot
+                    "slots {other} and {slot} overlap while both are visible; body covers left, right and the quarters, so use body alone or left with right, or disjoint start_ms/end_ms ({other} fits with {}; {slot} fits with {})",
+                    fits(&other.slot),
+                    fits(slot),
+                    other = other.slot
                 ));
             }
             out.push(region);

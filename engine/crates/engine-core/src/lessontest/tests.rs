@@ -854,3 +854,82 @@ fn prepare_lesson_does_not_rewrite_fetch_substrings() {
     assert!(prepare_lesson(&raw).is_none());
     check_generated(&raw, &[], "").unwrap();
 }
+
+fn slot_target_lesson(html: &str, target: &str) -> String {
+    let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(serde_json::json!([
+        {"slot": "top", "role": "title", "description": "Stars", "start_ms": 0, "end_ms": 0}
+    ])))
+    .unwrap();
+    lesson["slides"][0]["html"] = serde_json::json!(html);
+    lesson["slides"][0]["timeline"] =
+        serde_json::json!([{"at": 0, "target": target, "effect": "reveal", "dur": 400}]);
+    lesson.to_string()
+}
+
+// #539: on PR #466 most Course builder revisions rejected for timeline targets named a slot
+// ("body", "left") whose one data-slot element carries no id. The intent is unambiguous, so
+// the shared preparation anchors the slot name on that element; anything else still fails.
+#[test]
+fn a_timeline_target_naming_the_slot_of_one_element_is_anchored_on_that_element() {
+    let raw = slot_target_lesson(
+        r#"<div id="root"><h1 data-slot="top">Stars</h1></div>"#,
+        "top",
+    );
+    assert!(check_generated(&raw, &[], "").is_err());
+    let prepared = prepare_lesson(&raw).expect("anchored");
+    check_generated(&prepared, &[], "").unwrap();
+    let v: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    assert_eq!(
+        v["slides"][0]["html"],
+        r#"<div id="root"><h1 id="top" data-slot="top">Stars</h1></div>"#
+    );
+    assert_eq!(v["slides"][0]["timeline"][0]["target"], "top");
+
+    // The slot element already has an id: the step targets it.
+    let raw = slot_target_lesson(
+        r#"<div id="root"><h1 data-slot='top' id='title'>Stars</h1></div>"#,
+        "top",
+    );
+    let prepared = prepare_lesson(&raw).expect("retargeted");
+    check_generated(&prepared, &[], "").unwrap();
+    let v: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    assert_eq!(v["slides"][0]["timeline"][0]["target"], "title");
+}
+
+#[test]
+fn ambiguous_timeline_targets_are_left_for_the_validator_to_reject() {
+    for (html, target) in [
+        // Two elements carry the slot.
+        (
+            r#"<div id="root"><h1 data-slot="top">A</h1><p data-slot="top">B</p></div>"#,
+            "top",
+        ),
+        // The name is already an id elsewhere (an inert template copy).
+        (
+            r#"<div id="root"><h1 data-slot="top">A</h1><template><p id="top">B</p></template></div>"#,
+            "top",
+        ),
+        // The slot element's own id is also used by another element.
+        (
+            r#"<div id="root"><p id="title">Other</p><h1 data-slot="top" id="title">A</h1></div>"#,
+            "top",
+        ),
+        // The only slot element is inert template content.
+        (
+            r#"<div id="root"><template><p data-slot="top">A</p></template></div>"#,
+            "top",
+        ),
+        // An entity-encoded id the tag scan cannot compare.
+        (
+            r#"<div id="root"><p id="to&#112;">Other</p><h1 data-slot="top">A</h1></div>"#,
+            "top",
+        ),
+    ] {
+        let raw = slot_target_lesson(html, target);
+        let prepared = prepare_lesson(&raw).unwrap_or(raw.clone());
+        let v: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+        assert_eq!(v["slides"][0]["html"], html, "{html}");
+        assert_eq!(v["slides"][0]["timeline"][0]["target"], target, "{html}");
+        assert!(check_generated(&prepared, &[], "").is_err(), "{html}");
+    }
+}

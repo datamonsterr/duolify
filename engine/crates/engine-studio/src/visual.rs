@@ -3,7 +3,7 @@ use std::{collections::BTreeSet, sync::LazyLock};
 use regex::Regex;
 use serde_json::{Value, json};
 
-use crate::{Axis, Element, Issue, Reveal, Series, Term};
+use crate::{Axis, Element, Issue, Reveal, Series, Term, formula::inline_terms};
 
 static COMPARISON: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\s+(?:v|vs\.?|versus|or|against|compared\s+(?:with|to))\s+|\s*[/&]\s*")
@@ -21,6 +21,21 @@ pub(crate) fn terms(element: &Element) -> &[Term] {
         Element::Formula { terms, .. } | Element::FormulaSteps { terms, .. } => terms,
         _ => &[],
     }
+}
+
+pub(crate) fn embedded_terms(element: &Element) -> Vec<String> {
+    let expressions = match element {
+        Element::Formula { latex, .. } => std::slice::from_ref(latex),
+        Element::FormulaSteps { latex, .. } => latex,
+        _ => return Vec::new(),
+    };
+    expressions
+        .iter()
+        .flat_map(|latex| inline_terms(latex))
+        .map(|name| format!("term:{name}"))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
 }
 
 /// Return the number of implicit KR-1 steps reserved by this widget.
@@ -83,6 +98,7 @@ pub(crate) fn lint(
             formula_terms(latex, terms, path, commands, issues);
             if let Some(id) = highlight
                 && !terms.iter().any(|term| term.id == *id)
+                && !embedded_terms(element).contains(id)
             {
                 issues.push(Issue::error(
                     "id.unknown",
@@ -91,7 +107,7 @@ pub(crate) fn lint(
                     json!(id),
                 ));
             }
-            return latex.len().saturating_sub(1);
+            return latex.len() + latex.len().saturating_sub(1) + usize::from(highlight.is_some());
         }
         Element::Table {
             columns,
