@@ -43,6 +43,7 @@ import {
 } from "./features/shell/RouteBoundary";
 import { AppLink } from "./lib/navigation";
 import { ReviewEntry } from "./features/review/ReviewEntry";
+import { VisitorPreferences } from "./features/landing/VisitorPreferences";
 // Route chunks load on navigation (or link hover).
 const LearnPath = lazyRouteComponent(() => import("./LearnPath"), "LearnPath");
 const SignIn = lazyRouteComponent(
@@ -187,7 +188,13 @@ function LandingGate({ children }: { children: ReactNode }) {
         () => setOut(false),
       );
   }, [out]);
-  return out ? <SignIn landing /> : out === false ? <>{children}</> : null;
+  return out ? (
+    <VisitorPreferences>
+      <SignIn landing />
+    </VisitorPreferences>
+  ) : out === false ? (
+    <>{children}</>
+  ) : null;
 }
 function AuthenticatedShell() {
   const path = useLocation({ select: (location) => location.pathname });
@@ -197,7 +204,11 @@ function AuthenticatedShell() {
     path === "/sso-bridge" ||
     /^\/c\/[A-Za-z0-9_-]+$/.test(path)
   )
-    return <Outlet />;
+    return (
+      <VisitorPreferences>
+        <Outlet />
+      </VisitorPreferences>
+    );
   const guarded = (
     <RouteGuard path={path}>
       <AccountShell />
