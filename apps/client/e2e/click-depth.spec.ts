@@ -51,35 +51,118 @@ async function seed(page: Page) {
     page.route(pattern, (route) => route.fulfill({ json: body }));
   await json("**/v1/**", []);
   await json("**/v1/me", learner);
-  let settings: Record<string, unknown> = { locale: "en", time_zone: "UTC" };
+  await json("**/v1/me/profile", {
+    learner_id: learner.id,
+    setup_completed: true,
+    text_limit: 600,
+    goal: "Learn the night sky",
+    topic: "Astronomy",
+    background: "",
+    level: "beginner",
+    daily_minutes: 10,
+    daily_xp: 46,
+    reminder_enabled: false,
+    reminder_time: "",
+    locale: "en",
+    time_zone: "UTC",
+  });
+  let settings: Record<string, unknown> = {
+    learner_id: learner.id,
+    analytics_opt_out: true,
+    appearance: "system",
+    motion: "system",
+    narration: true,
+    narration_speed: 1,
+    captions: true,
+    text_size: 1,
+    ui_sounds: false,
+    haptics: "system",
+    locale: "en",
+    time_zone: "UTC",
+    daily_minutes: null,
+    daily_xp: null,
+    reminder_enabled: null,
+    reminder_time: "",
+    fullscreen_on_rotate: true,
+    autoplay: true,
+    auto_send_after_dictation: true,
+    single_key_shortcuts: true,
+  };
   await page.route("**/v1/me/settings", (route) => {
     if (route.request().method() !== "GET")
       settings = { ...settings, ...route.request().postDataJSON()?.fields };
     return route.fulfill({ json: settings });
   });
   await json("**/v1/me/credits", wallet);
-  await page.route("**/v1/pricing", async (route) =>
-    route.fulfill({
-      response: await page.request.get(`${apiBase}/v1/pricing`),
-    }),
+  const pricing = await page.request.get(`${apiBase}/v1/pricing`);
+  await json("**/v1/pricing", await pricing.json());
+  await json("**/v1/course-brief/config", {
+    enabled: false,
+    credits: null,
+    pricing_version: "fixture",
+  });
+  await page.route("**/v1/me/guided-drafts/*", (route) =>
+    route.fulfill({ status: 404, json: { error: "not_found" } }),
   );
-  await json("**/v1/gamification", { daily_xp: 23, daily_goal: 46 });
+  await json("**/v1/gamification", {
+    total_xp: 23,
+    daily_xp: 23,
+    daily_goal: 46,
+    goal_options: [23, 46],
+    goal_met: false,
+    local_date: "2026-11-10",
+    time_zone: "UTC",
+  });
   await json("**/v1/gamification/streak", {
     current_days: 3,
+    longest_days: 5,
     today_done: true,
-    freezes: { held: 1, cap: 2 },
+    local_date: "2026-11-10",
+    time_zone: "UTC",
+    as_of: "2026-11-10T08:00:00Z",
+    rollover_pending: false,
+    month: "2026-11",
+    calendar: [],
+    freezes: { held: 1, cap: 2, milestone_days: 7, next_milestone_in: 4 },
   });
-  await json("**/v1/gamification/league", {
-    state: "active",
-    league: { name: "Dawn", tier: 1 },
-    self: { rank: 3, weekly_xp: 15, zone: "promotion" },
-  });
+  // The page adds a paging query, the shell does not.
+  await page.route("**/v1/gamification/league**", (route) =>
+    route.fulfill({
+      json: {
+        state: "active",
+        week: { start: "2026-11-09", end: "2026-11-15", days_left: 5 },
+        as_of: "2026-11-10T08:00:00Z",
+        local_date: "2026-11-10",
+        time_zone: "UTC",
+        league: {
+          name: "Dawn",
+          tier: 1,
+          members: 1,
+          promotion_top: 1,
+          demotion_from: 0,
+        },
+        self: { rank: 1, weekly_xp: 15, zone: "promotion" },
+        rows: [],
+        page: {
+          offset: 0,
+          limit: 20,
+          total: 0,
+          next_offset: null,
+          prev_offset: null,
+        },
+      },
+    }),
+  );
   await json("**/v1/friends", []);
   await json("**/v1/friends/requests", { incoming: [], outgoing: [] });
   await json("**/v1/notes", []);
   await json("**/v1/courses", { courses, active_course_id: courses[0].id });
   for (const course of courses) await json(`**/courses/${course.id}`, course);
   await json("**/v1/courses/*/tutor/thread", { thread: null, messages: [] });
+  // No Cast roster: the tutor falls back to its single default persona.
+  await page.route("**/v1/courses/*/tutor/personas*", (route) =>
+    route.fulfill({ status: 404, json: { error: "not_found" } }),
+  );
   await json("**/v1/lessons/*/position", null);
   await json("**/v1/lessons/sky/manifest", playerManifest("sky"));
   await json("**/v1/lessons/sky/slides/*", { html: playerHTML });

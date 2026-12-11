@@ -53,7 +53,9 @@ export const clickCases: ClickCase[] = [
     walk: async ({ page, click }) => {
       await click(primary(page, "Courses"));
       await click(
-        page.getByRole("main").getByRole("link", { name: "Create course" }),
+        page
+          .getByRole("main")
+          .getByRole("link", { name: "Create a course", exact: true }),
       );
     },
     target: (page) => page.locator("h1#create-course-title"),
