@@ -2298,7 +2298,7 @@ func (s *Service) handleAnswerTest(w http.ResponseWriter, r *http.Request, owner
 	}
 
 	committed = true
-	if err := gamification.New(s.opts.Pool, s.opts.Events).Consume(ctx, owner); err != nil {
+	if err := gamification.NewWithClock(s.opts.Pool, s.opts.Events, s.now).Consume(ctx, owner); err != nil {
 		// Completion is durable; the outbox sweep and progress Retry resume XP.
 		slog.ErrorContext(ctx, "completion XP projection pending", "error", err)
 		resp["xp_pending"] = true
