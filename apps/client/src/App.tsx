@@ -1,6 +1,7 @@
 import {
   Suspense,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -186,15 +187,14 @@ function AccountShell() {
 function AccountLocaleSync() {
   const { preferences, update } = useUiPreferences();
   useSyncExternalStore(session.subscribe, session.snapshot);
-  const pendingLocale = useSyncExternalStore(
-    sidebarLocale.subscribe,
-    sidebarLocale.current,
-  );
-  const locale =
-    pendingLocale?.locale ?? resolveLocale(session.current()?.locale);
+  const sessionLocale = resolveLocale(session.current()?.locale);
+  const previousSessionLocale = useRef(sessionLocale);
   useEffect(() => {
+    if (previousSessionLocale.current === sessionLocale) return;
+    previousSessionLocale.current = sessionLocale;
+    const locale = sidebarLocale.current()?.locale ?? sessionLocale;
     if (preferences.locale !== locale) update({ locale });
-  }, [locale, preferences.locale, update]);
+  }, [preferences.locale, sessionLocale, update]);
   return null;
 }
 // Signed-out web visitors see the landing at `/`. Native builds and signed-in Learners do not.
