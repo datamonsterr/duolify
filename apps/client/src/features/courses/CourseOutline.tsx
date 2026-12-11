@@ -1,3 +1,4 @@
+import { ActionBar, Stack } from "../design/layout";
 import { LessonEstimateChip } from "./LessonEstimateChip";
 import type { LessonLength } from "./lessonLength";
 import { useEffect, useRef, useState } from "react";
@@ -255,28 +256,35 @@ export function CourseOutline({
             {!validOutline(value) && (
               <p role="alert">{t("outline.save_validation")}</p>
             )}
-            <div className="outline-actions">
-              <Button
-                variant="secondary"
-                disabled={!dirty || !validOutline(value)}
-                onClick={() => void persist()}
-              >
-                {t("outline.save")}
-              </Button>
-              <Button
-                disabled={!validOutline(value, true)}
-                onClick={() => void persist(true)}
-              >
-                {t("outline.confirm")}
-              </Button>
+            <Stack className="outline-confirm">
               <LessonEstimateChip
                 lessonLength={lessonLength ?? "medium"}
                 surface="outline_confirm"
               />
-              <Button variant="quiet" onClick={onBack}>
-                {t("outline.back_preview")}
-              </Button>
-            </div>
+              <ActionBar
+                primary={
+                  <Button
+                    disabled={!validOutline(value, true)}
+                    onClick={() => void persist(true)}
+                  >
+                    {t("outline.confirm")}
+                  </Button>
+                }
+                secondary={[
+                  <Button key="back" variant="quiet" onClick={onBack}>
+                    {t("outline.back_preview")}
+                  </Button>,
+                  <Button
+                    key="save"
+                    variant="secondary"
+                    disabled={!dirty || !validOutline(value)}
+                    onClick={() => void persist()}
+                  >
+                    {t("outline.save")}
+                  </Button>,
+                ]}
+              />
+            </Stack>
           </fieldset>
         </div>
         {draft && (

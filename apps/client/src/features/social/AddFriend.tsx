@@ -300,7 +300,7 @@ export function AddFriend({ onClose }: { onClose: () => void }) {
             </p>
           )}
         </section>
-        <ActionFooter className="social-actions">
+        <ActionFooter>
           <CloseButton onClick={onClose} />
         </ActionFooter>
       </Body>

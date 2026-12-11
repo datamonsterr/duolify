@@ -73,7 +73,7 @@ export function ForkWarning({
           </li>
           <li>You won&apos;t receive the publisher&apos;s future updates.</li>
         </ul>
-        <ActionFooter className="steering-actions">
+        <ActionFooter>
           <Button variant="secondary" onClick={onCancel}>
             Cancel
           </Button>

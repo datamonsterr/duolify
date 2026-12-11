@@ -1,4 +1,13 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
+import { ActionBar, Cluster } from "../design/layout";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import { Button } from "../design/Button";
 import { Feedback } from "../design/chat/Feedback";
@@ -256,16 +265,24 @@ export function CharacterLibrary() {
         </Suspense>
       )}
       {!selected && !creator && !chat && (
-        <div className="cv2-actions">
-          {guidedEnabled("character_create") && (
-            <Button onClick={() => setChat(true)}>
-              {t("characters.v2.chat")}
+        <CharacterEntry
+          chat={
+            guidedEnabled("character_create") ? (
+              <Button onClick={() => setChat(true)}>
+                {t("characters.v2.chat")}
+              </Button>
+            ) : null
+          }
+          create={
+            <Button
+              key="new"
+              variant="secondary"
+              onClick={() => setCreator({})}
+            >
+              {t("characters.v2.new")}
             </Button>
-          )}
-          <Button variant="secondary" onClick={() => setCreator({})}>
-            {t("characters.v2.new")}
-          </Button>
-        </div>
+          }
+        />
       )}
       {!selected && !creator && (
         <CreateCharacter
@@ -340,53 +357,61 @@ export function CharacterLibrary() {
                 document={record.document}
                 size={96}
               />
-              <Button
-                className="character-card-edit"
-                aria-label={`${t("characters.library.edit")} ${record.spec.info.name}`}
-                onClick={() => {
-                  setSelected(record);
-                  setDraft(structuredClone(record.spec));
-                  setNotice("");
-                  setError(null);
-                }}
-              >
-                {t("characters.library.edit")}
-              </Button>
-              <div className="character-card-actions">
-                {record.document && !record.read_only && (
+              <ActionBar
+                primary={
                   <Button
-                    variant="secondary"
-                    aria-label={`${t("characters.v2.customize")} ${record.spec.info.name}`}
+                    aria-label={`${t("characters.library.edit")} ${record.spec.info.name}`}
                     onClick={() => {
-                      setCreator({ record });
+                      setSelected(record);
+                      setDraft(structuredClone(record.spec));
+                      setNotice("");
+                      setError(null);
+                    }}
+                  >
+                    {t("characters.library.edit")}
+                  </Button>
+                }
+                secondary={[
+                  ...(record.document && !record.read_only
+                    ? [
+                        <Button
+                          key="customize"
+                          variant="secondary"
+                          aria-label={`${t("characters.v2.customize")} ${record.spec.info.name}`}
+                          onClick={() => {
+                            setCreator({ record });
+                            window.scrollTo({ top: 0, behavior: "instant" });
+                          }}
+                        >
+                          {t("characters.v2.customize")}
+                        </Button>,
+                      ]
+                    : []),
+                  <Button
+                    key="regenerate"
+                    variant="secondary"
+                    aria-label={`${t("characters.library.regenerate")} ${record.spec.info.name}`}
+                    onClick={() => {
+                      setRetryPrompt(undefined);
+                      setRegenerating(record);
                       window.scrollTo({ top: 0, behavior: "instant" });
                     }}
                   >
-                    {t("characters.v2.customize")}
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  aria-label={`${t("characters.library.regenerate")} ${record.spec.info.name}`}
-                  onClick={() => {
-                    setRetryPrompt(undefined);
-                    setRegenerating(record);
-                    window.scrollTo({ top: 0, behavior: "instant" });
-                  }}
-                >
-                  {t("characters.library.regenerate")}
-                </Button>
-                <Button
-                  variant="quiet"
-                  aria-label={`${t("characters.library.delete")} ${record.spec.info.name}`}
-                  onClick={() => {
-                    setError(null);
-                    setDeleting(record);
-                  }}
-                >
-                  {t("characters.library.delete")}
-                </Button>
-              </div>
+                    {t("characters.library.regenerate")}
+                  </Button>,
+                  <Button
+                    key="delete"
+                    variant="quiet"
+                    aria-label={`${t("characters.library.delete")} ${record.spec.info.name}`}
+                    onClick={() => {
+                      setError(null);
+                      setDeleting(record);
+                    }}
+                  >
+                    {t("characters.library.delete")}
+                  </Button>,
+                ]}
+              />
             </article>
           ))}
         </div>
@@ -627,14 +652,24 @@ export function CharacterLibrary() {
             </div>
           )}
 
-          <div className="character-actions">
-            <Button type="submit" pending={pending}>
-              Save free edit
-            </Button>
-            <Button variant="secondary" disabled={pending} onClick={close}>
-              Cancel
-            </Button>
-          </div>
+          <ActionBar
+            className="character-editor-footer"
+            primary={
+              <Button type="submit" pending={pending}>
+                Save free edit
+              </Button>
+            }
+            secondary={[
+              <Button
+                key="cancel"
+                variant="secondary"
+                disabled={pending}
+                onClick={close}
+              >
+                Cancel
+              </Button>,
+            ]}
+          />
         </form>
       )}
       {deleting && (
@@ -717,5 +752,20 @@ export function CharacterLibrary() {
         </div>
       )}
     </section>
+  );
+}
+
+/** The two ways to start a character; the guided chat leads when it is on. */
+function CharacterEntry({
+  chat,
+  create,
+}: {
+  chat: ComponentProps<typeof ActionBar>["primary"] | null;
+  create: NonNullable<ComponentProps<typeof ActionBar>["secondary"]>[number];
+}) {
+  return chat ? (
+    <ActionBar primary={chat} secondary={[create]} />
+  ) : (
+    <Cluster justify="end">{create}</Cluster>
   );
 }

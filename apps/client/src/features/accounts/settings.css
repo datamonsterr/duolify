@@ -129,13 +129,6 @@
   color: var(--text);
   font: inherit;
 }
-.settings-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--size-target);
-}
-
 .settings-scrim {
   position: fixed;
   inset: 0;
@@ -287,12 +280,13 @@
   position: sticky;
   inset-block-end: 0;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
   padding-block: var(--space-3);
   background-color: var(--canvas);
   border-block-start: 1px solid var(--line);
+}
+/* An empty save notice stays in the accessibility tree without taking a gap. */
+.action-dock > [role="status"]:empty {
+  position: absolute;
 }
 .action-dock > .duo-button {
   min-block-size: var(--size-target);

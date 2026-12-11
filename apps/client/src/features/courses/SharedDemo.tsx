@@ -1,3 +1,4 @@
+import { Cluster } from "../design/layout";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "../design/Button";
 import { useUiPreferences } from "../design/localization/Preferences";
@@ -137,7 +138,7 @@ export function SharedDemo({
                   index={index}
                   reduced={reducedMotion}
                 />
-                <div className="outline-actions">
+                <Cluster gap={3} className="course-controls">
                   <Button
                     variant="quiet"
                     disabled={index === 0}
@@ -156,7 +157,7 @@ export function SharedDemo({
                   >
                     Next example
                   </Button>
-                </div>
+                </Cluster>
                 <p>{slide.narration}</p>
                 <details>
                   <summary>Readable transcript</summary>
@@ -251,7 +252,7 @@ function DemoSlide({
           true,
         )}
       />
-      <div className="outline-actions">
+      <Cluster gap={3} className="course-controls">
         <Button
           variant="secondary"
           onClick={() =>
@@ -267,7 +268,7 @@ function DemoSlide({
         <Button variant="quiet" onClick={() => clock.replay(performance.now())}>
           Replay example
         </Button>
-      </div>
+      </Cluster>
     </>
   );
 }

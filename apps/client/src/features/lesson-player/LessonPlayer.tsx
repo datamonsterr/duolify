@@ -1819,7 +1819,7 @@ function SlidePlayback({
                 ? "A diagram asset is missing. Your place is saved."
                 : "This slide is unavailable. Check your connection and retry. Your place is saved."}
             </span>
-            <div className="recovery-actions">
+            <Cluster justify="center" className="stage-recovery-controls">
               <button
                 className="duo-button secondary"
                 type="button"
@@ -1842,7 +1842,7 @@ function SlidePlayback({
               >
                 Exit to path
               </button>
-            </div>
+            </Cluster>
             <span className="help recovery-transcript-hint">
               Transcript for slide {index + 1} is still available below the
               frame.

@@ -45,7 +45,7 @@ export function ConfirmRemove({
           You'll both leave each other's friends list and any friend streak
           ends. {name} isn't notified.
         </p>
-        <ActionFooter className="social-actions">
+        <ActionFooter>
           <button
             ref={cancel}
             type="button"

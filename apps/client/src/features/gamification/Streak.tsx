@@ -1,3 +1,4 @@
+import { Cluster } from "../design/layout";
 import { useEffect, useState } from "react";
 import { session } from "../accounts/session";
 import { useUiPreferences } from "../design/localization/Preferences";
@@ -219,7 +220,7 @@ export function StreakPanel() {
             </div>
           ))}
           <div className="streak-calendar-card">
-            <div className="streak-toolbar">
+            <Cluster justify="between" className="streak-month-nav">
               <button
                 type="button"
                 aria-label="Previous month"
@@ -235,7 +236,7 @@ export function StreakPanel() {
               >
                 <Icon name="chevron" />
               </button>
-            </div>
+            </Cluster>
             {list ? (
               <ul className="streak-list" aria-label={heading}>
                 {marked.map((day) => (

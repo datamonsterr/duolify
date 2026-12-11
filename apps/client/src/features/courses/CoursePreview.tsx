@@ -1,3 +1,4 @@
+import { Cluster } from "../design/layout";
 import { LessonEstimateChip } from "./LessonEstimateChip";
 import { lengthFromBrief } from "./lessonLength";
 import { useEffect, useRef, useState } from "react";
@@ -349,7 +350,7 @@ export function CoursePreview({
                     })}{" "}
                     {t("preview.sample_playback")}
                   </p>
-                  <div className="outline-actions">
+                  <Cluster gap={3} className="course-controls">
                     <Button
                       variant="secondary"
                       onClick={() => {
@@ -385,19 +386,19 @@ export function CoursePreview({
                     >
                       {t("preview.sample_next")}
                     </Button>
-                  </div>
+                  </Cluster>
                 </>
               )}
             </>
             <Button onClick={editOutline}>{t("outline.sample_review")}</Button>
-            <div className="outline-actions">
+            <Cluster gap={3} className="course-controls">
               <Button variant="quiet" onClick={() => void review()}>
                 {t("preview.regenerate_cost")}
               </Button>
               <Button variant="quiet" onClick={back}>
                 {t("preview.discard")}
               </Button>
-            </div>
+            </Cluster>
           </>
         ) : (
           <>
@@ -470,18 +471,17 @@ export function CoursePreview({
                 )}
               </div>
             )}
-            <div className="outline-actions">
-              {(savedOutline || workingOutline) && (
-                <Button
-                  variant={quote && !expired ? "secondary" : "primary"}
-                  onClick={editOutline}
-                >
-                  {t(
-                    workingOutline
-                      ? "outline.resume_unsaved"
-                      : "outline.resume_saved",
-                  )}
-                </Button>
+            {/* The row's primary action, when it has one, comes last. */}
+            <Cluster
+              gap={3}
+              justify={quote && !expired ? "start" : "end"}
+              className="course-controls course-quote-controls"
+            >
+              <Button variant="quiet" onClick={back}>
+                {t("preview.back_brief")}
+              </Button>
+              {(quote || error) && (
+                <AppLink href="/credits">{t("preview.credits")}</AppLink>
               )}
               <Button
                 variant={
@@ -494,13 +494,19 @@ export function CoursePreview({
               >
                 {quote ? t("preview.renew") : t("preview.review_cost")}
               </Button>
-              {(quote || error) && (
-                <AppLink href="/credits">{t("preview.credits")}</AppLink>
+              {(savedOutline || workingOutline) && (
+                <Button
+                  variant={quote && !expired ? "secondary" : "primary"}
+                  onClick={editOutline}
+                >
+                  {t(
+                    workingOutline
+                      ? "outline.resume_unsaved"
+                      : "outline.resume_saved",
+                  )}
+                </Button>
               )}
-              <Button variant="quiet" onClick={back}>
-                {t("preview.back_brief")}
-              </Button>
-            </div>
+            </Cluster>
           </>
         )}
       </div>

@@ -219,7 +219,7 @@ function UpdateSheet({
             )}
           </div>
         )}
-        <ActionFooter className="sharing-actions">
+        <ActionFooter>
           <button
             type="button"
             className="duo-button quiet"

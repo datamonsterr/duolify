@@ -1,4 +1,4 @@
-import { PageHeader } from "../design/layout";
+import { Cluster, PageHeader } from "../design/layout";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { session } from "../accounts/session";
@@ -244,7 +244,7 @@ export function FriendsPage() {
   const requestRow = (entry: RequestEntry, sent: boolean) => (
     <li key={entry.id}>
       <Person person={entry} />
-      <span className="social-row-actions">
+      <Cluster justify="end" className="social-row-controls">
         {sent ? (
           <>
             <span className="social-chip">Pending</span>
@@ -286,7 +286,7 @@ export function FriendsPage() {
             </button>
           </>
         )}
-      </span>
+      </Cluster>
     </li>
   );
 
@@ -572,7 +572,6 @@ export function FriendsPage() {
                   and aren't told. Unblocking doesn't bring back a friendship.
                 </p>
                 <form
-                  className="social-actions"
                   onSubmit={(event) => {
                     event.preventDefault();
                     const username = cleanUsername(typed);
@@ -580,24 +579,26 @@ export function FriendsPage() {
                       setBlocking({ name: `@${username}`, username });
                   }}
                 >
-                  <label>
-                    <span>Username to block</span>
-                    <input
-                      value={typed}
-                      autoComplete="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      maxLength={64}
-                      onChange={(event) => setTyped(event.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="submit"
-                    className="duo-button secondary"
-                    disabled={!cleanUsername(typed)}
-                  >
-                    Block someone
-                  </button>
+                  <Cluster gap={3} className="social-block-form">
+                    <label>
+                      <span>Username to block</span>
+                      <input
+                        value={typed}
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        maxLength={64}
+                        onChange={(event) => setTyped(event.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      className="duo-button secondary"
+                      disabled={!cleanUsername(typed)}
+                    >
+                      Block someone
+                    </button>
+                  </Cluster>
                 </form>
                 {blockedList.length === 0 ? (
                   <p className="social-hint">You haven't blocked anyone.</p>
@@ -609,7 +610,7 @@ export function FriendsPage() {
                     {blockedList.map((entry) => (
                       <li key={entry.username}>
                         <Person person={entry} />
-                        <span className="social-row-actions">
+                        <Cluster justify="end" className="social-row-controls">
                           <button
                             type="button"
                             className="duo-button secondary"
@@ -619,7 +620,7 @@ export function FriendsPage() {
                           >
                             Unblock
                           </button>
-                        </span>
+                        </Cluster>
                       </li>
                     ))}
                   </ul>

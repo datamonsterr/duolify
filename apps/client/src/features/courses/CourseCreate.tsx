@@ -1,3 +1,4 @@
+import { Cluster } from "../design/layout";
 import { invalidateCourseList } from "../../lib/courseQueries";
 import { useEffect, useState } from "react";
 import { Button } from "../design/Button";
@@ -298,7 +299,7 @@ export function CourseCreate({
           {t("outline.create_resume")}
         </Button>
       )}
-      <div className="outline-actions">
+      <Cluster gap={3} className="course-controls">
         {(error || terms) && (
           <AppLink href="/credits">{t("outline.create_credits")}</AppLink>
         )}
@@ -309,7 +310,7 @@ export function CourseCreate({
         >
           {t("outline.create_back")}
         </Button>
-      </div>
+      </Cluster>
     </section>
   );
 }

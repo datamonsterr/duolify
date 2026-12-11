@@ -1,25 +1,8 @@
 [
-  "features/accounts/accounts.css:auth-actions",
   "features/accounts/learner-context.css:context-actions",
-  "features/accounts/settings.css:settings-actions",
   "features/accounts/setup-chat.css:edit-actions",
-  "features/characters/characters.css:character-actions",
-  "features/characters/characters.css:character-card-actions",
-  "features/characters/characters.css:cv2-actions",
-  "features/courses/course-brief.css:outline-actions",
   "features/design/chat/guided-chat.css:guided-actions",
-  "features/gamification/gamification.css:analytics-actions",
-  "features/gamification/gamification.css:streak-toolbar",
-  "features/guided-chat/guided-script.css:gc-actions",
-  "features/landing/landing.css:landing-hero-actions",
   "features/lesson-player/immersive/immersive.css:imm-region-actions",
-  "features/lesson-player/lesson-player.css:voice-actions",
   "features/lessontest/lessontest.css:lt-finish-actions",
-  "features/lessontest/lessontest.css:lt-sync-actions",
-  "features/sharing/sharing.css:invite-actions",
-  "features/sharing/sharing.css:sharing-actions",
-  "features/social/social.css:social-actions",
-  "features/social/social.css:social-row-actions",
-  "features/steering/steering.css:steering-actions",
-  "styles.css:recovery-actions"
+  "features/lessontest/lessontest.css:lt-sync-actions"
 ]

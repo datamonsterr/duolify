@@ -158,7 +158,7 @@ for (const width of [1280, 360]) {
 
     // Save settings
     const saveButton = page.getByRole("button", { name: "Save settings" });
-    const saveNotice = page.locator('.settings-actions [role="status"]');
+    const saveNotice = page.locator('.action-dock [role="status"]');
     await saveButton.click();
     await expect(saveNotice).toHaveText("Settings saved");
 

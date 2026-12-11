@@ -144,15 +144,11 @@
   grid-column: 2;
   color: var(--muted, var(--text));
 }
-.sharing-link,
-.sharing-actions {
+.sharing-link {
   display: flex;
+  flex-direction: column;
   flex-wrap: wrap;
   gap: var(--space-2, 8px);
-  align-items: center;
-}
-.sharing-link {
-  flex-direction: column;
   align-items: stretch;
 }
 .sharing-link code {
@@ -212,7 +208,7 @@
   margin: 0;
 }
 @media (max-width: 47.99rem) {
-  .share-preview .sharing-actions .duo-button {
+  .share-preview-links > .duo-button {
     flex: 1 1 100%;
   }
 }
@@ -233,7 +229,7 @@
   font-weight: 800;
 }
 @media (max-width: 47.99rem) {
-  .enroll-panel .sharing-actions .duo-button,
+  .enroll-controls > .duo-button,
   .enroll-panel .sharing-error .duo-button {
     width: 100%;
   }
@@ -390,11 +386,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.invite-actions {
-  display: flex;
-  gap: var(--space-2, 8px);
-  flex-wrap: wrap;
-}
 .invite-title {
   overflow-wrap: anywhere;
 }
@@ -407,6 +398,9 @@
   }
   .invites li {
     flex-wrap: wrap;
+  }
+  .invites li > .layout-action-bar {
+    flex-basis: 100%;
   }
 }
 
@@ -466,7 +460,7 @@
 }
 @media (max-width: 47.99rem) {
   .sharing-republish .duo-button,
-  [data-testid="course-update"] .sharing-actions .duo-button {
+  [data-testid="course-update"] .action-footer > .duo-button {
     width: 100%;
     min-height: 44px;
   }

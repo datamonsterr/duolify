@@ -107,7 +107,7 @@ for (const view of characterReviewViews) {
     const avatar = page.locator(".character-list svg[data-view=avatar]");
     await expect(avatar).toBeVisible();
     const card = page.locator(".character-list .character-card");
-    for (const label of ["Edit", "Customize", "Regenerate", "Delete"]) {
+    for (const label of ["Edit", "Customize", "Regenerate"]) {
       await expect(
         card.getByRole("button", {
           name: `${label} Original moon gardener`,
@@ -115,6 +115,15 @@ for (const view of characterReviewViews) {
         }),
       ).toHaveText(label);
     }
+    // Delete is the card's third secondary action, so it sits in the overflow.
+    await card.getByRole("button", { name: "More", exact: true }).click();
+    await expect(
+      page.getByRole("menuitem", {
+        name: "Delete Original moon gardener",
+        exact: true,
+      }),
+    ).toHaveText("Delete");
+    await page.keyboard.press("Escape");
     await card.scrollIntoViewIfNeeded();
     await captureCharacterReview(page, "library", view);
     const replay = await request.post(

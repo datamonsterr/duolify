@@ -223,7 +223,7 @@ export function MissingLessons({
       {status.state === "ready" &&
         run.kind !== "running" &&
         run.kind !== "problem" && (
-          <ActionFooter className="sharing-actions">
+          <ActionFooter>
             <button
               ref={trigger}
               type="button"
@@ -310,7 +310,7 @@ function QuoteSheet({
         {sheet.kind === "error" && (
           <div className="sharing-body">
             <p role="alert">{missingMessages[sheet.failure]}</p>
-            <ActionFooter className="sharing-actions">
+            <ActionFooter>
               <button
                 type="button"
                 className="duo-button secondary"
@@ -376,7 +376,14 @@ function QuoteSheet({
               I agree to spend up to {quote.total_credits} credits on this
               lesson
             </label>
-            <div className="sharing-actions">
+            <ActionFooter>
+              <button
+                type="button"
+                className="duo-button secondary"
+                onClick={onClose}
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 className="duo-button"
@@ -385,14 +392,7 @@ function QuoteSheet({
               >
                 Generate lesson
               </button>
-              <button
-                type="button"
-                className="duo-button secondary"
-                onClick={onClose}
-              >
-                Cancel
-              </button>
-            </div>
+            </ActionFooter>
           </div>
         )}
       </div>

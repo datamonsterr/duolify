@@ -1,3 +1,4 @@
+import { Cluster } from "../design/layout";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   enrollFailure,
@@ -95,14 +96,14 @@ export function EnrollPanel({
         credits.
       </p>
       {signedIn === false && (
-        <div className="sharing-actions">
+        <Cluster justify="end" className="enroll-controls">
           <a
             className="duo-button"
             href={`/sign-in?returnTo=${encodeURIComponent(`/c/${token}`)}`}
           >
             Sign in to enroll
           </a>
-        </div>
+        </Cluster>
       )}
       {signedIn && state.kind === "checking" && (
         <p role="status">
@@ -111,7 +112,7 @@ export function EnrollPanel({
         </p>
       )}
       {(state.kind === "idle" || state.kind === "pending") && signedIn && (
-        <div className="sharing-actions">
+        <Cluster justify="end" className="enroll-controls">
           <button
             type="button"
             className="duo-button"
@@ -121,7 +122,7 @@ export function EnrollPanel({
           >
             Enroll
           </button>
-        </div>
+        </Cluster>
       )}
       {state.kind === "done" && (
         <div className="enroll-done" role="status">
@@ -135,7 +136,7 @@ export function EnrollPanel({
               lessons ready
             </p>
           )}
-          <div className="sharing-actions">
+          <Cluster justify="end" className="enroll-controls">
             <AppLink
               ref={open}
               className="duo-button"
@@ -143,7 +144,7 @@ export function EnrollPanel({
             >
               Open course
             </AppLink>
-          </div>
+          </Cluster>
         </div>
       )}
       {state.kind === "failed" && (

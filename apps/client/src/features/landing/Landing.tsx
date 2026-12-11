@@ -1,3 +1,4 @@
+import { ActionBar } from "../design/layout";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Brand } from "../design/brand/Brand";
 import { Button } from "../design/Button";
@@ -118,12 +119,17 @@ export function Hero({
       <div className="landing-hero-copy">
         <h1 id="landing-h1">{t("landing.h1")}</h1>
         <p>{t("landing.lede")}</p>
-        <div className="landing-hero-actions">
-          <Button onClick={onGetStarted}>{t("landing.get_started")}</Button>
-          <Button variant="quiet" onClick={onTryShared}>
-            {t("landing.try_shared")}
-          </Button>
-        </div>
+        <ActionBar
+          className="landing-hero-cta"
+          primary={
+            <Button onClick={onGetStarted}>{t("landing.get_started")}</Button>
+          }
+          secondary={[
+            <Button key="shared" variant="quiet" onClick={onTryShared}>
+              {t("landing.try_shared")}
+            </Button>,
+          ]}
+        />
       </div>
       <LandingVideo />
     </section>

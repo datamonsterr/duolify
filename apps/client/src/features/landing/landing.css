@@ -56,11 +56,9 @@
   color: var(--muted);
   line-height: var(--leading-body);
 }
-.landing-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
+/* The hero copy is start-aligned, so the pair is too; the primary stays last. */
+.landing-hero-cta {
+  justify-content: flex-start;
   margin-block-start: var(--space-6);
 }
 .landing-video {
@@ -194,10 +192,8 @@
   .landing-video {
     order: 2;
   }
-  .landing-hero-actions {
+  .landing-hero-cta {
     order: 3;
-    flex-direction: column;
-    align-items: stretch;
     margin: 0;
   }
   .landing-pillars,

@@ -1,3 +1,4 @@
+import { ActionBar, Cluster } from "../design/layout";
 import { closeOnEscape } from "../hotkeys/escape";
 import { GuidedSteerAdd } from "../guided-chat/GuidedSteerAdd";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -327,36 +328,44 @@ export function InstructionPanel({
       {edit.error && (
         <Problem title="This change could not be saved" code={edit.error} />
       )}
-      <div className="steering-actions">
-        <Button
-          type="submit"
-          disabled={
-            edit.busy || !edit.text.trim() || countChars(edit.text) > max
-          }
-        >
-          {edit.busy
-            ? "Screening…"
-            : edit.error
-              ? "Retry saving"
-              : "Save changes"}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={edit.busy}
-          onClick={() => closeEdit(edit.id)}
-        >
-          Cancel
-        </Button>
-        {mobile && (
+      <ActionBar
+        primary={
           <Button
-            variant="quiet"
+            type="submit"
+            disabled={
+              edit.busy || !edit.text.trim() || countChars(edit.text) > max
+            }
+          >
+            {edit.busy
+              ? "Screening…"
+              : edit.error
+                ? "Retry saving"
+                : "Save changes"}
+          </Button>
+        }
+        secondary={[
+          ...(mobile
+            ? [
+                <Button
+                  key="back"
+                  variant="quiet"
+                  disabled={edit.busy}
+                  onClick={() => closeEdit(edit.id)}
+                >
+                  Back
+                </Button>,
+              ]
+            : []),
+          <Button
+            key="cancel"
+            variant="secondary"
             disabled={edit.busy}
             onClick={() => closeEdit(edit.id)}
           >
-            Back
-          </Button>
-        )}
-      </div>
+            Cancel
+          </Button>,
+        ]}
+      />
     </form>
   );
 
@@ -524,7 +533,7 @@ export function InstructionPanel({
                         </div>
                         {hint && <p className="steering-hint">{hint}</p>}
                         {active && (
-                          <div className="steering-actions">
+                          <Cluster>
                             <Button
                               variant="secondary"
                               data-focus={`edit:${i.id}`}
@@ -548,7 +557,7 @@ export function InstructionPanel({
                             >
                               Delete
                             </Button>
-                          </div>
+                          </Cluster>
                         )}
                         {confirmId === i.id && (
                           <div
@@ -567,22 +576,27 @@ export function InstructionPanel({
                                 code={deleteError}
                               />
                             )}
-                            <div className="steering-actions">
-                              <Button
-                                variant="secondary"
-                                data-focus={`keep:${i.id}`}
-                                disabled={deleting}
-                                onClick={cancelConfirm}
-                              >
-                                Keep
-                              </Button>
-                              <Button
-                                pending={deleting}
-                                onClick={() => void remove(i.id)}
-                              >
-                                Delete instruction
-                              </Button>
-                            </div>
+                            <ActionBar
+                              primary={
+                                <Button
+                                  pending={deleting}
+                                  onClick={() => void remove(i.id)}
+                                >
+                                  Delete instruction
+                                </Button>
+                              }
+                              secondary={[
+                                <Button
+                                  key="keep"
+                                  variant="secondary"
+                                  data-focus={`keep:${i.id}`}
+                                  disabled={deleting}
+                                  onClick={cancelConfirm}
+                                >
+                                  Keep
+                                </Button>,
+                              ]}
+                            />
                           </div>
                         )}
                       </>
@@ -614,7 +628,7 @@ export function InstructionPanel({
         </>
       ) : (
         <>
-          <div className="steering-actions">
+          <Cluster>
             <Button
               variant="quiet"
               disabled={busy}
@@ -626,7 +640,7 @@ export function InstructionPanel({
             >
               Back
             </Button>
-          </div>
+          </Cluster>
           <h3>Add instruction</h3>
           {alert}
           {addForm}

@@ -1,3 +1,4 @@
+import { Cluster } from "../design/layout";
 import { useEffect, useState } from "react";
 import {
   fetchPreview,
@@ -191,7 +192,7 @@ function PublicPreview({ token }: { token: string }) {
                 ready={p.generated_lesson_count}
                 total={p.lesson_count}
               />
-              <div className="sharing-actions">
+              <Cluster className="share-preview-links">
                 <a
                   className="duo-button secondary"
                   href={`${appScheme}://share/${encodeURIComponent(token)}`}
@@ -206,7 +207,7 @@ function PublicPreview({ token }: { token: string }) {
                 >
                   See full outline
                 </button>
-              </div>
+              </Cluster>
               {outline && (
                 <ol aria-label="Course outline" className="share-outline">
                   {p.outline.map((unit, i) => (

@@ -408,6 +408,8 @@ test("E16-02 keyboard-only edit, delete, escape and focus return (desktop)", asy
   await page.keyboard.press("Enter");
   await page.keyboard.press("Control+a");
   await page.keyboard.type("More examples in Rust");
+  // Scope radios, then Cancel, then the primary action last.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(

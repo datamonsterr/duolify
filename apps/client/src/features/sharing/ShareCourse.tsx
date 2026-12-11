@@ -1,3 +1,4 @@
+import { Cluster } from "../design/layout";
 import { closeOnEscape } from "../hotkeys/escape";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
@@ -350,7 +351,7 @@ export function ShareCoursePanel({
                   what you've generated.
                 </p>
               )}
-              <div className="sharing-actions">
+              <Cluster>
                 <button
                   type="button"
                   className="duo-button secondary"
@@ -367,7 +368,7 @@ export function ShareCoursePanel({
                 >
                   Revoke link
                 </button>
-              </div>
+              </Cluster>
             </section>
           )}
           {shared &&
@@ -394,7 +395,7 @@ export function ShareCoursePanel({
             </details>
           )}
           {state && state.visibility !== "private" && (
-            <div className="sharing-actions">
+            <Cluster>
               <button
                 ref={unpublishTrigger}
                 type="button"
@@ -404,7 +405,7 @@ export function ShareCoursePanel({
               >
                 Unpublish course
               </button>
-            </div>
+            </Cluster>
           )}
           {confirmUnpublish && (
             <UnpublishDialog
