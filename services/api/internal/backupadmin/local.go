@@ -4,16 +4,12 @@ package backupadmin
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"net/url"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/datamonsterr/duolify/services/api/internal/backup"
-	madmin "github.com/minio/madmin-go/v3"
-	miniocredentials "github.com/minio/minio-go/v7/pkg/credentials"
 )
 
 // Provision creates a dedicated writer with no delete or administration rights.
@@ -22,11 +18,7 @@ func Provision(ctx context.Context, root backup.S3Options, writerKey, writerSecr
 	if root.AccessKey == writerKey || writerKey == "" || writerSecret == "" {
 		return errors.New("distinct local writer credentials required")
 	}
-	endpoint, err := url.Parse(root.Endpoint)
-	if err != nil {
-		return errors.New("invalid local storage endpoint")
-	}
-	admin, err := madmin.NewWithOptions(endpoint.Host, &madmin.Options{Creds: miniocredentials.NewStaticV4(root.AccessKey, root.SecretKey, ""), Secure: endpoint.Scheme == "https"})
+	admin, err := newRustFSAdmin(root)
 	if err != nil {
 		return err
 	}
@@ -39,28 +31,18 @@ func Provision(ctx context.Context, root backup.S3Options, writerKey, writerSecr
 			return err
 		}
 	}
-	policy := map[string]any{"Version": "2012-10-17", "Statement": []any{
-		map[string]any{"Effect": "Allow", "Action": []string{"s3:ListBucket"}, "Resource": []string{"arn:aws:s3:::" + root.Bucket}},
-		map[string]any{"Effect": "Allow", "Action": []string{"s3:PutObject", "s3:GetObject"}, "Resource": []string{"arn:aws:s3:::" + root.Bucket + "/*"}},
-		map[string]any{"Effect": "Deny", "Action": []string{"s3:DeleteObject", "s3:DeleteObjectVersion", "s3:DeleteBucket", "s3:PutBucketPolicy"}, "Resource": []string{"arn:aws:s3:::" + root.Bucket, "arn:aws:s3:::" + root.Bucket + "/*"}},
-	}}
+	b := root.Bucket
+	statements := []any{
+		allow([]string{"s3:ListBucket"}, arn(b)),
+		allow([]string{"s3:PutObject", "s3:GetObject"}, arn(b+"/*")),
+		deny([]string{"s3:DeleteObject", "s3:DeleteObjectVersion", "s3:DeleteBucket", "s3:PutBucketPolicy"}, arn(b), arn(b+"/*")),
+	}
 	// Nightly protected copies read only immutable lesson assets. The worker still
 	// cannot write/delete application objects or use the application's credentials.
 	if root.ApplicationBucket != "" && root.ApplicationBucket != root.Bucket {
-		policy["Statement"] = append(policy["Statement"].([]any), allow([]string{"s3:GetObject"}, arn(root.ApplicationBucket+"/lessons/*")))
+		statements = append(statements, allow([]string{"s3:GetObject"}, arn(root.ApplicationBucket+"/lessons/*")))
 	}
-	body, err := json.Marshal(policy)
-	if err != nil {
-		return err
-	}
-	if err := admin.AddUser(ctx, writerKey, writerSecret); err != nil {
-		return err
-	}
-	if err := admin.AddCannedPolicy(ctx, "duolify-backup-writer", body); err != nil {
-		return err
-	}
-	_, err = admin.AttachPolicy(ctx, madmin.PolicyAssociationReq{Policies: []string{"duolify-backup-writer"}, User: writerKey})
-	return err
+	return admin.provision(ctx, "duolify-backup-writer", writerKey, writerSecret, statements)
 }
 
 // ProvisionApplication confines the public API to the versioned application
@@ -154,24 +136,9 @@ func deny(actions []string, resources ...string) map[string]any {
 }
 
 func attach(ctx context.Context, root backup.S3Options, name, key, secret string, statements []any) error {
-	endpoint, err := url.Parse(root.Endpoint)
-	if err != nil {
-		return errors.New("invalid local storage endpoint")
-	}
-	admin, err := madmin.NewWithOptions(endpoint.Host, &madmin.Options{Creds: miniocredentials.NewStaticV4(root.AccessKey, root.SecretKey, ""), Secure: endpoint.Scheme == "https"})
+	admin, err := newRustFSAdmin(root)
 	if err != nil {
 		return err
 	}
-	body, err := json.Marshal(map[string]any{"Version": "2012-10-17", "Statement": statements})
-	if err != nil {
-		return err
-	}
-	if err := admin.AddUser(ctx, key, secret); err != nil {
-		return err
-	}
-	if err := admin.AddCannedPolicy(ctx, name, body); err != nil {
-		return err
-	}
-	_, err = admin.AttachPolicy(ctx, madmin.PolicyAssociationReq{Policies: []string{name}, User: key})
-	return err
+	return admin.provision(ctx, name, key, secret, statements)
 }
