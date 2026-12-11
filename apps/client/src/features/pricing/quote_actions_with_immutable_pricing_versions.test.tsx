@@ -1,5 +1,5 @@
 import { appVersion } from "../../lib/client-build";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { secureStore } from "../accounts/secure-store";
 import { QuotePanel } from "./QuotePanel";
@@ -168,14 +168,16 @@ it("delivers quoted version through PostHog with UUID common fields and opt-out,
   render(<QuotePanel />);
   fireEvent.click(screen.getByRole("button", { name: "Get action quote" }));
   await screen.findByText("Content ceiling: 140 credits");
-  expect(posthog.capture).toHaveBeenCalledWith("pricing_version_exposed", {
-    distinct_id: id,
-    platform: "web",
-    app_version: appVersion,
-    source: "client",
-    pricing_version: "quoted-original",
-    surface: "quote",
-  });
+  await waitFor(() =>
+    expect(posthog.capture).toHaveBeenCalledWith("pricing_version_exposed", {
+      distinct_id: id,
+      platform: "web",
+      app_version: appVersion,
+      source: "client",
+      pricing_version: "quoted-original",
+      surface: "quote",
+    }),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Renew quote" }));
   await screen.findByText("Content ceiling: 140 credits");
   expect(
