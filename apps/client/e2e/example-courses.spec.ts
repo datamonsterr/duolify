@@ -35,7 +35,17 @@ for (const mobile of [false, true]) {
     });
     await page.setViewportSize(size);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/courses");
+    const mainNavigation = page.getByRole("navigation", { name: "Main" });
+    if (mobile) {
+      await page.goto("/");
+      await mainNavigation.getByRole("link", { name: "Courses" }).click();
+    } else {
+      await page.goto("/courses");
+    }
+    await expect(page.getByRole("tab", { name: "My courses" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await expect(
       page.getByRole("heading", { name: "Start with an example" }),
     ).toBeVisible();
@@ -46,6 +56,9 @@ for (const mobile of [false, true]) {
     await expect(cards.nth(0)).toContainText(
       /6 lessons · about \d+ min · Free/,
     );
+    await expect(
+      cards.nth(0).getByText("Example", { exact: true }),
+    ).toBeVisible();
     // No horizontal scroll at the viewport width.
     expect(
       await page.evaluate(
@@ -57,21 +70,31 @@ for (const mobile of [false, true]) {
         .locator(".example-courses")
         .screenshot({ path: join(shots, `example-cards-${label}.png`) });
 
-    await page
-      .getByRole("button", { name: "Start JavaScript Essentials" })
-      .click();
+    const start = page.getByRole("button", {
+      name: "Start Product Management Foundations",
+    });
+    if (mobile) {
+      await start.evaluate((element) =>
+        element.scrollIntoView({ block: "center" }),
+      );
+      const button = (await start.boundingBox())!;
+      const tabs = (await mainNavigation.boundingBox())!;
+      expect(button.y + button.height).toBeLessThanOrEqual(tabs.y);
+    }
+    await start.click();
     await expect(page).toHaveURL(/\/course\/[0-9a-f-]{36}$/);
     const path = page.url();
     await expect(
-      page.getByRole("heading", { name: "JavaScript Essentials" }),
+      page.getByRole("heading", { name: "Product Management Foundations" }),
     ).toBeVisible();
     await expect(page.getByTestId("example-label")).toHaveText(
       "Example course · Free",
     );
     const lesson = page.getByRole("link", {
-      name: "Start lesson: Values and types",
+      name: "Start lesson: The product manager's job",
     });
-    await expect(lesson).toBeVisible();
+    await lesson.scrollIntoViewIfNeeded();
+    await expect(lesson).toBeInViewport();
     await lesson.click();
     await expect(page).toHaveURL(/\/lesson\/[0-9a-f-]{36}/);
     await expect(page.locator("iframe").first()).toBeAttached({
@@ -79,17 +102,22 @@ for (const mobile of [false, true]) {
     });
     if (shots)
       await page.screenshot({
-        path: join(shots, `javascript-lesson-1-${label}.png`),
+        path: join(shots, `product-management-lesson-1-${label}.png`),
       });
 
     // Back on Courses the enrolled example is one ordinary course and is no longer offered;
     // the other example is still there. Enrolling again through the API returns the same course.
     await page.goto("/courses");
     await expect(
-      page.getByRole("button", { name: "Start JavaScript Essentials" }),
+      page.getByRole("button", {
+        name: "Start Product Management Foundations",
+      }),
     ).toHaveCount(0);
     await expect(
-      page.getByRole("link", { name: "JavaScript Essentials", exact: true }),
+      page.getByRole("link", {
+        name: "Product Management Foundations",
+        exact: true,
+      }),
     ).toHaveCount(1);
     await expect(page.locator(".example-courses article")).toHaveCount(0);
     await page.getByRole("tab", { name: "Discover" }).click();
@@ -98,27 +126,30 @@ for (const mobile of [false, true]) {
     ).toHaveAttribute("href", "/marketplace");
     await expect(page.locator(".example-courses article")).toHaveCount(1);
     await expect(
-      page.getByRole("link", { name: "JavaScript Essentials", exact: true }),
+      page.getByRole("link", {
+        name: "Product Management Foundations",
+        exact: true,
+      }),
     ).toHaveCount(0);
     await page
-      .getByRole("button", { name: "Start Product Management Foundations" })
+      .getByRole("button", { name: "Start JavaScript Essentials" })
       .click();
     await expect(page).toHaveURL(/\/course\/[0-9a-f-]{36}$/);
     expect(page.url()).not.toBe(path);
     await expect(
       page.getByRole("link", {
-        name: "Start lesson: The product manager's job",
+        name: "Start lesson: Values and types",
       }),
     ).toBeVisible();
     if (shots) {
       await page
-        .getByRole("link", { name: "Start lesson: The product manager's job" })
+        .getByRole("link", { name: "Start lesson: Values and types" })
         .click();
       await expect(page.locator("iframe").first()).toBeAttached({
         timeout: 15_000,
       });
       await page.screenshot({
-        path: join(shots, `product-management-lesson-1-${label}.png`),
+        path: join(shots, `javascript-lesson-1-${label}.png`),
       });
     }
   });
