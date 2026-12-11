@@ -14,6 +14,11 @@ import {
 import { resolveLocale } from "./features/design/localization/messages";
 import { AuthError, session } from "./features/accounts/session";
 import { sidebarLocale } from "./features/accounts/sidebar-locale";
+import {
+  isSectionId,
+  legacySections,
+  markSectionEntry,
+} from "./features/accounts/settings-sections";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
@@ -520,10 +525,35 @@ const bookmarks = createRoute({
   path: "/bookmarks",
   component: BookmarksPage,
 });
+// One screen for the list and every section, so unsaved drafts survive a tab change.
+function SettingsRoute() {
+  const { section } = useParams({ strict: false });
+  return <Settings section={isSectionId(section) ? section : undefined} />;
+}
 const settings = createRoute({
   getParentRoute: () => root,
   path: "/settings",
-  component: Settings,
+  // Old links name the section in the hash.
+  beforeLoad: ({ location }) => {
+    if (!/^\/settings\/?$/.test(location.pathname)) return;
+    const section = legacySections[location.hash];
+    if (!section) return;
+    markSectionEntry("legacy_hash");
+    throw redirect({
+      to: "/settings/$section",
+      params: { section },
+      replace: true,
+    });
+  },
+  component: withPreload(SettingsRoute, Settings),
+});
+const settingsSection = createRoute({
+  getParentRoute: () => settings,
+  path: "$section",
+  beforeLoad: ({ params }) => {
+    if (!isSectionId(params.section))
+      throw redirect({ to: "/settings", replace: true });
+  },
 });
 const sessions = createRoute({
   getParentRoute: () => root,
@@ -625,7 +655,7 @@ const buildRouter = (history?: RouterHistory) =>
       leagues,
       notes,
       bookmarks,
-      settings,
+      settings.addChildren([settingsSection]),
       characterSettings,
       courseCast,
       sessions,

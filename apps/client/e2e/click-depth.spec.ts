@@ -36,7 +36,7 @@ const wallet = {
   recent_activity: [],
 };
 
-async function seed(page: Page) {
+async function seed(page: Page, overrides: Record<string, unknown> = {}) {
   await page.addInitScript(() =>
     sessionStorage.setItem(
       "duolify.native-store-fixture",
@@ -50,7 +50,7 @@ async function seed(page: Page) {
   const json = (pattern: string, body: unknown) =>
     page.route(pattern, (route) => route.fulfill({ json: body }));
   await json("**/v1/**", []);
-  await json("**/v1/me", learner);
+  await json("**/v1/me", { ...learner, ...overrides });
   await json("**/v1/me/profile", {
     learner_id: learner.id,
     setup_completed: true,
@@ -87,6 +87,7 @@ async function seed(page: Page) {
     autoplay: true,
     auto_send_after_dictation: true,
     single_key_shortcuts: true,
+    ...overrides,
   };
   await page.route("**/v1/me/settings", (route) => {
     if (route.request().method() !== "GET")
@@ -179,7 +180,7 @@ for (const viewport of viewports) {
       test(`${clickCase.name} is at most ${maxClicks} clicks from Home`, async ({
         page,
       }, testInfo) => {
-        await seed(page);
+        await seed(page, clickCase.settings);
         const count = await measure(page, clickCase, viewport.mobile);
         measured[clickCase.name] = count;
         await testInfo.attach("click-depth.json", {

@@ -15,6 +15,7 @@ vi.mock("../../lib/analytics", () => ({
   trackAppearanceChanged: vi.fn(),
   trackPrivacyControl: vi.fn(),
   trackGuidedChatEvent: vi.fn(),
+  trackSettingsSectionViewed: vi.fn(),
 }));
 vi.mock("./learner-context", async (load) => {
   const actual = await load<typeof import("./learner-context")>();
@@ -35,7 +36,6 @@ const profile = {
   learner_id: "11111111-1111-4111-8111-111111111111",
 };
 beforeEach(() => {
-  window.location.hash = "#privacy";
   localStorage.clear();
   vi.clearAllMocks();
   vi.mocked(profileApi.readSettings).mockResolvedValue(profile);
@@ -50,7 +50,7 @@ beforeEach(() => {
 });
 
 async function open(name: string) {
-  render(<Settings />);
+  render(<Settings section="privacy" />);
   await screen.findByRole("heading", { name: "Settings" });
   fireEvent.click(screen.getByRole("button", { name }));
   return screen.findByRole("dialog");

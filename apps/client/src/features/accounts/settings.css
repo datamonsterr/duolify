@@ -3,9 +3,16 @@
   display: grid;
   gap: var(--space-4);
 }
-.settings-page form:not(.gc-widget) {
+.settings-section {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-4);
+  justify-items: start;
+}
+.settings-section > fieldset,
+.settings-section > section,
+.settings-section > .settings-row,
+.settings-section > details {
+  justify-self: stretch;
 }
 .settings-page fieldset {
   min-width: 0;
@@ -77,16 +84,23 @@
   color: var(--text);
   font: inherit;
 }
-.settings-page .preference-controls {
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: center;
-  column-gap: normal;
-  margin: 0;
+/* A segmented row puts its label and its control in the two columns of the fieldset. */
+.settings-page .settings-segmented {
+  display: contents;
 }
 
-.settings-page .preference-select {
-  display: contents;
+.settings-daily-goal {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: var(--space-2);
+}
+.settings-daily-goal > p,
+.settings-daily-goal > .duo-button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: 0;
 }
 
 .settings-page .preference-segmented button {
@@ -245,9 +259,6 @@
   block-size: var(--space-6);
   accent-color: var(--primary);
 }
-.settings-hub > .duo-button {
-  margin-block-start: var(--space-4);
-}
 @media (width < 48rem) {
   /* The section title is already the page heading. */
   .settings-page fieldset > legend {
@@ -262,9 +273,18 @@
     padding: 0;
   }
 }
-.settings-page .settings-save {
-  grid-column: 1 / -1;
-  padding-block-start: var(--space-2);
+/* Stays in the tree for screen readers; takes no room while empty. */
+.settings-page .settings-status {
+  margin: 0;
+  color: var(--muted);
+}
+.settings-page .settings-status:empty {
+  position: absolute;
+}
+.settings-error {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
 }
 
 .settings-page .your-guide {
@@ -299,17 +319,6 @@
   border-radius: 50%;
   border: 2px solid var(--border, #ddd);
   flex: none;
-}
-
-.settings-page fieldset > .preference-controls,
-.settings-page fieldset > details {
-  grid-column: 1 / -1;
-  min-inline-size: 0;
-}
-.settings-page fieldset > .preference-controls {
-  padding: 0;
-  border: 0;
-  background: none;
 }
 
 .settings-page fieldset > .duo-button {

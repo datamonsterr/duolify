@@ -137,10 +137,8 @@ for (const width of [1280, 360]) {
       }
     });
 
-    await page.goto("/settings");
+    await page.goto("/settings/appearance");
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-    // Phones group controls into sections; a hash opens one.
-    await page.goto("/settings#audio");
 
     // Check UI sounds and Haptics controls
     const soundToggle = page.getByLabel("UI sounds", { exact: true });
@@ -151,67 +149,64 @@ for (const width of [1280, 360]) {
     await expect(hapticsSelect).toBeVisible();
     await expect(hapticsSelect).toHaveValue("system");
 
-    // Toggle UI sounds and set haptics to On
+    const saveNotice = page.getByText("Saved", { exact: true });
+    const vibrations = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __vibrations: (number | number[])[] })
+            .__vibrations,
+      );
+    const clearVibrations = () =>
+      page.evaluate(() => {
+        (
+          window as unknown as { __vibrations: (number | number[])[] }
+        ).__vibrations = [];
+      });
+    const savedWith = (field: string, value: unknown) =>
+      page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/v1/me/settings") &&
+          response.request().postDataJSON()?.fields?.[field] === value,
+      );
+    // A shared design Button: its confirmed press carries the haptic cue.
+    const reset = page.getByRole("button", { name: "Reset preferences" });
+
+    // Toggle UI sounds and set haptics to On; each control saves itself
     await soundToggle.check();
     await expect(soundToggle).toBeChecked();
+    const on = savedWith("haptics", "on");
     await hapticsSelect.selectOption("on");
-
-    // Save settings
-    // Each section renders its own Save row; only the open section has one.
-    const saveButton = page.getByRole("button", { name: "Save settings" });
-    const saveNotice = page.locator('.settings-save [role="status"]');
-    await saveButton.click();
-    await expect(saveNotice).toHaveText("Settings saved");
+    await on;
+    await expect(saveNotice).toBeVisible();
 
     // Verify haptics was called on confirmed button press when haptics=on
-    const vibrationsOn = await page.evaluate(
-      () =>
-        (window as unknown as { __vibrations: (number | number[])[] })
-          .__vibrations,
-    );
-    expect(vibrationsOn.length).toBeGreaterThan(0);
+    await reset.click();
+    expect((await vibrations()).length).toBeGreaterThan(0);
 
-    // Turn haptics off, save, and verify navigator.vibrate is not called
+    // Turn haptics off and verify navigator.vibrate is not called
+    const off = savedWith("haptics", "off");
     await hapticsSelect.selectOption("off");
-    await saveButton.click();
-    await expect(saveNotice).toHaveText("Settings saved");
-
-    // Clear tracked vibrations and click again
-    await page.evaluate(() => {
-      (
-        window as unknown as { __vibrations: (number | number[])[] }
-      ).__vibrations = [];
-    });
-    await saveButton.click();
-    await expect(saveNotice).toHaveText("Settings saved");
-    const vibrationsOff = await page.evaluate(
-      () =>
-        (window as unknown as { __vibrations: (number | number[])[] })
-          .__vibrations,
-    );
-    expect(vibrationsOff).toHaveLength(0);
+    await off;
+    await expect(saveNotice).toBeVisible();
+    await clearVibrations();
+    await reset.click();
+    expect(await vibrations()).toHaveLength(0);
 
     // Verify silent no-op: no audio requests sent across the wire
     expect(audioRequests).toHaveLength(0);
 
-    // Reduced motion test: select reduce motion and verify static data-motion attribute after saving
-    await page.goto("/settings#look");
+    // Reduced motion test: select reduce motion and verify static data-motion attribute
     const motionToggle = page.getByLabel(/Reduce motion/i);
     await motionToggle.check();
-    await saveButton.click();
-    await expect(saveNotice).toHaveText("Settings saved");
     await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce");
 
     // Keyboard navigation parity: test tab focus and keyboard toggle
-    await page.goto("/settings#audio");
     await soundToggle.focus();
     await expect(soundToggle).toBeFocused();
+    const silent = savedWith("ui_sounds", false);
     await page.keyboard.press("Space");
     await expect(soundToggle).not.toBeChecked();
-
-    await saveButton.focus();
-    await expect(saveButton).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(saveNotice).toHaveText("Settings saved");
+    await silent;
+    await expect(saveNotice).toBeVisible();
   });
 }

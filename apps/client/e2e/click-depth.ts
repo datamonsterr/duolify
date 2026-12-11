@@ -28,6 +28,10 @@ export type ClickCase = {
   walk: (context: ClickContext) => Promise<void>;
   /** Visible once the function's screen is shown. */
   target: (page: Page) => Locator;
+  /** A setting: the fields the walk must send to the settings endpoint. */
+  saves?: Record<string, unknown>;
+  /** Server settings this case starts from. */
+  settings?: Record<string, unknown>;
 };
 
 const main = (page: Page) =>
@@ -41,6 +45,40 @@ const profileHub = (page: Page) =>
   page.getByRole("navigation", { name: "Account", exact: true });
 const currentLesson = (page: Page) =>
   page.getByRole("main").locator(".path a.node.current");
+
+/** Home to Settings: the sidebar gear on desktop, Profile then its hub on a phone. */
+async function openSettings({ page, mobile, click }: ClickContext) {
+  if (mobile) {
+    await click(primary(page, "Profile"));
+    await click(
+      profileHub(page).getByRole("link", { name: "Settings", exact: true }),
+    );
+  } else {
+    await click(
+      page
+        .locator(".sidebar-tools")
+        .getByRole("link", { name: "Settings", exact: true }),
+    );
+  }
+}
+/** A section: a tab on desktop (Account is already open), a list row on a phone. */
+async function openSection(context: ClickContext, name: string) {
+  await openSettings(context);
+  if (!context.mobile && name === "Account") return;
+  await context.click(
+    context.page
+      .getByRole("navigation", { name: "Settings", exact: true })
+      .getByRole("link", { name, exact: true }),
+  );
+}
+const radio = (page: Page, group: string, name: string) =>
+  page
+    .getByRole("radiogroup", { name: group, exact: true })
+    .getByRole("radio", { name, exact: true });
+const checkbox = (page: Page, name: string) =>
+  page.getByRole("main").getByRole("checkbox", { name, exact: true });
+const saved = (page: Page) =>
+  page.getByRole("main").getByText("Saved", { exact: true });
 
 export const clickCases: ClickCase[] = [
   {
@@ -141,21 +179,91 @@ export const clickCases: ClickCase[] = [
   },
   {
     name: "settings",
-    walk: async ({ page, mobile, click }) => {
+    walk: openSettings,
+    target: (page) => heading(page, "Settings"),
+  },
+  {
+    name: "theme",
+    walk: async (context) => {
+      await openSection(context, "Appearance");
+      await context.click(radio(context.page, "Appearance", "Dark"));
+    },
+    saves: { appearance: "dark" },
+    target: saved,
+  },
+  {
+    name: "language",
+    walk: async (context) => {
+      const { page, mobile, click } = context;
       if (mobile) {
-        await click(primary(page, "Profile"));
-        await click(
-          profileHub(page).getByRole("link", { name: "Settings", exact: true }),
-        );
+        await openSection(context, "Learning");
+        await click(radio(page, "Language", "العربية"));
       } else {
         await click(
           page
             .locator(".sidebar-tools")
-            .getByRole("link", { name: "Settings", exact: true }),
+            .getByRole("button", { name: "Language", exact: true }),
         );
+        await click(page.getByRole("menuitemradio", { name: "العربية" }));
       }
     },
-    target: (page) => heading(page, "Settings"),
+    saves: { locale: "ar" },
+    target: (page) => page.locator('html[dir="rtl"]'),
+  },
+  {
+    name: "daily goal",
+    walk: async (context) => {
+      await openSection(context, "Learning");
+      await context.click(radio(context.page, "Daily minutes", "10"));
+    },
+    saves: { daily_minutes: 10 },
+    target: saved,
+  },
+  {
+    name: "reminders",
+    walk: async (context) => {
+      await openSection(context, "Notifications");
+      await context.click(checkbox(context.page, "Reminders"));
+    },
+    saves: { reminder_enabled: true },
+    target: saved,
+  },
+  {
+    name: "narration",
+    walk: async (context) => {
+      await openSection(context, "Learning");
+      await context.click(checkbox(context.page, "Narration"));
+    },
+    saves: { narration: false },
+    target: saved,
+  },
+  {
+    name: "analytics consent",
+    walk: async (context) => {
+      await openSection(context, "Privacy & data");
+      await context.click(checkbox(context.page, "Analytics"));
+    },
+    settings: { analytics_opt_out: false },
+    saves: { analytics_opt_out: true },
+    target: saved,
+  },
+  {
+    name: "sessions",
+    walk: async (context) => {
+      await openSection(context, "Account");
+      await context.click(
+        context.page
+          .getByRole("main")
+          .getByRole("link", { name: "Manage sessions", exact: true }),
+      );
+    },
+    target: (page) => heading(page, "Sessions"),
+  },
+  {
+    name: "data export",
+    walk: (context) => openSection(context, "Privacy & data"),
+    target: (page) =>
+      page.getByRole("button", { name: "Export data", exact: true }),
   },
 ];
 
@@ -169,11 +277,21 @@ export async function measure(
   // Home is ready once the path offers the current lesson.
   await expect(currentLesson(page)).toBeVisible();
   const counter = new ClickCounter();
+  const sent: unknown[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() !== "GET" &&
+      new URL(request.url()).pathname === "/v1/me/settings"
+    )
+      sent.push(request.postDataJSON()?.fields);
+  });
   await clickCase.walk({
     page,
     mobile,
     click: (target) => counter.click(target),
   });
-  await expect(clickCase.target(page)).toBeVisible();
+  if (clickCase.saves)
+    await expect.poll(() => sent).toContainEqual(clickCase.saves);
+  await expect(clickCase.target(page).first()).toBeVisible();
   return counter.count;
 }

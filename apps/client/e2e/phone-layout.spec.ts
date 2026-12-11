@@ -62,11 +62,13 @@ const screens = [
   "/leagues",
   "/notes",
   "/settings",
-  "/settings#look",
-  "/settings#audio",
-  "/settings#goals",
-  "/settings#privacy",
-  "/settings#account",
+  "/settings/account",
+  "/settings/learning",
+  "/settings/appearance",
+  "/settings/notifications",
+  "/settings/privacy",
+  "/settings/billing",
+  "/settings/about",
 ];
 const viewport = { width: 390, height: 844 };
 
@@ -98,19 +100,13 @@ test.describe("phone layout at 390 by 844", () => {
         const covered = bar ? viewport.height - bar.y : 0;
         const problems = reachViolations(box!, viewport, covered);
         const upperPlacement = "primary action is above the lower 40%";
-        const placement = await primary.first().evaluate((el) => ({
-          courseHeader: Boolean(el.closest(".courses-header")),
-          settingsFieldset: Boolean(el.closest("fieldset[data-section]")),
-        }));
         // UI-8 keeps Create in the Courses header so it cannot cover list actions.
-        if (placement.courseHeader)
+        if (
+          await primary
+            .first()
+            .evaluate((el) => Boolean(el.closest(".courses-header")))
+        )
           expect(problems.shift()).toBe(upperPlacement);
-        // UI-11 puts Save after its section fields, including short sections.
-        if (placement.settingsFieldset) {
-          await expect(primary).toHaveAccessibleName("Save settings");
-          await expect(primary.locator("..")).toHaveCSS("position", "static");
-          if (problems[0] === upperPlacement) problems.shift();
-        }
         expect(
           problems,
           `${path} ${JSON.stringify(box)} bar ${JSON.stringify(bar)}`,
@@ -159,7 +155,7 @@ test.describe("phone layout at 390 by 844", () => {
 
   test("icon-only controls use the universal set", async ({ page }) => {
     await seed(page);
-    for (const path of ["/", "/settings#audio"]) {
+    for (const path of ["/", "/settings/learning"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       const found = await page.evaluate(() =>
@@ -241,9 +237,9 @@ test("greyscale keeps every state readable", async ({ page }) => {
       ? route.fulfill({ json: settings })
       : route.fulfill({ status: 500, json: { code: "x" } }),
   );
-  await page.goto("/settings#audio");
+  await page.goto("/settings/learning");
   await page.addStyleTag({ content: "html{filter:grayscale(1)}" });
-  await page.getByRole("button", { name: "Save settings" }).click();
+  await page.getByRole("checkbox", { name: "Narration" }).click();
   const alert = page
     .locator("[role=alert], [role=status]", { hasText: /\S/ })
     .last();

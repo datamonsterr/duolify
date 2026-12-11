@@ -206,7 +206,7 @@ test.describe("phone 390 by 844", () => {
           : settings,
       }),
     );
-    await page.goto("/settings#look");
+    await page.goto("/settings/appearance");
     const group = page.getByRole("radiogroup", { name: "Appearance" });
     await expect(group).toBeVisible();
     const dark = group.getByRole("radio", { name: "Dark" });

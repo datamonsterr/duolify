@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../design/Button";
 import { useUiPreferences } from "../design/localization/Preferences";
+import { Segmented } from "../design/localization/Segmented";
 import { trackGuidedChat } from "../guided-chat/analytics";
 import type { Draft } from "../guided-chat/engine";
 import { GuidedScriptChat } from "../guided-chat/GuidedScriptChat";
@@ -20,20 +21,38 @@ type GoalFields = Pick<
   "daily_minutes" | "daily_xp" | "reminder_enabled" | "reminder_time"
 >;
 
-/** Settings row: current goal in words, plus the button that opens the chat dialog. Lives in
- * this lazy module so its copy loads with the catalogue. */
+const presets = ["5", "10", "15", "20"].map((value) => ({
+  value,
+  label: value,
+}));
+
+/** Settings row: one-tap minute presets, the current goal in words, and the button that opens
+ * the chat dialog for XP or a custom goal. Lives in this lazy module so its copy loads with
+ * the catalogue. */
 export function GuidedDailyGoalRow({
   settings,
+  onMinutes,
   onSaved,
 }: {
   settings: LearnerSettings;
+  onMinutes: (minutes: number) => void;
   onSaved: (fields: GoalFields) => void;
 }) {
   const { t } = useUiPreferences();
   const [open, setOpen] = useState(false);
   return (
     <div className="settings-daily-goal">
-      <p>
+      <div className="settings-segmented" data-setting="daily_minutes">
+        <Segmented
+          label={t("settings.daily_minutes")}
+          options={presets}
+          value={
+            presets.find((p) => +p.value === settings.daily_minutes)?.value
+          }
+          onChange={(value) => onMinutes(Number(value))}
+        />
+      </div>
+      <p data-setting="daily_xp">
         {t("g.goal.summary", {
           minutes: settings.daily_minutes ?? "–",
           xp: settings.daily_xp ?? "–",
@@ -111,7 +130,7 @@ export function GuidedDailyGoal({
     },
     [onSaved],
   );
-  // Portal: the Settings row sits inside the settings form, and a chat must not nest in it.
+  // Portal: the dialog must not take the Settings row's layout.
   return createPortal(
     <div className="settings-scrim" onClick={onClose}>
       <section

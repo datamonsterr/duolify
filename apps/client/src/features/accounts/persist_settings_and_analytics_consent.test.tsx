@@ -1,10 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { Settings } from "./Settings";
 import { emptySettings, profileApi } from "./learner-context";
@@ -13,6 +7,11 @@ import { UiPreferencesProvider } from "../design/localization/Preferences";
 const analytics = vi.hoisted(() => ({
   setAnalyticsConsent: vi.fn(),
   trackAppearanceChanged: vi.fn(),
+  trackAppearance: vi.fn(),
+  trackPreference: vi.fn(),
+  trackSettingChanged: vi.fn(),
+  trackSettingSaveFailed: vi.fn(),
+  trackSettingsSectionViewed: vi.fn(),
 }));
 vi.mock("../../lib/analytics", () => analytics);
 vi.mock("./learner-context", async (load) => {
@@ -34,7 +33,6 @@ const profile = {
 };
 
 beforeEach(() => {
-  window.location.hash = "";
   vi.clearAllMocks();
   localStorage.removeItem("duolify.analytics-opt-out");
   vi.mocked(profileApi.readSettings).mockResolvedValue(profile);
@@ -44,89 +42,62 @@ beforeEach(() => {
   }));
 });
 
-it("loads saved settings, persists changes, and applies analytics consent", async () => {
-  render(<Settings />);
-  await screen.findByRole("heading", { name: "Settings" });
-  const group = await screen.findByRole("radiogroup", { name: "Appearance" });
-  expect(within(group).getByRole("radio", { name: "System" })).toBeChecked();
-  fireEvent.click(within(group).getByRole("radio", { name: "Dark" }));
-  // The theme saves on tap, without the Save button.
-  await waitFor(() =>
-    expect(profileApi.saveSettings).toHaveBeenCalledWith({
-      appearance: "dark",
-    }),
-  );
-  fireEvent.click(screen.getByLabelText("Analytics"));
-  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+it("loads saved settings and applies analytics consent on change", async () => {
+  render(<Settings section="privacy" />);
+  const consent = await screen.findByRole("checkbox", { name: "Analytics" });
+  expect(consent).toBeChecked();
+  fireEvent.click(consent);
   await waitFor(() =>
     expect(profileApi.saveSettings).toHaveBeenLastCalledWith({
       analytics_opt_out: true,
     }),
   );
   expect(analytics.setAnalyticsConsent).toHaveBeenCalledWith(false);
-  // Tapped while still opted in; the later opt-out only affects the Save.
-  expect(analytics.trackAppearanceChanged).toHaveBeenCalledTimes(1);
-  expect(await screen.findByText("Settings saved")).toBeVisible();
+  expect(await screen.findByText("Saved")).toBeVisible();
 });
 
 it("emits only the stable appearance value after an opted-in save", async () => {
-  render(<Settings />);
-  await screen.findByRole("heading", { name: "Settings" });
+  render(<Settings section="appearance" />);
   fireEvent.click(await screen.findByRole("radio", { name: "Dark" }));
   await waitFor(() =>
     expect(analytics.trackAppearanceChanged).toHaveBeenCalledWith("dark"),
   );
 });
 
-it("saves the localized preferences through account settings", async () => {
+it("saves reduced motion through account settings", async () => {
   render(
     <UiPreferencesProvider>
-      <Settings />
+      <Settings section="appearance" />
     </UiPreferencesProvider>,
   );
-  await screen.findByRole("heading", { name: "Settings" });
-  fireEvent.change(screen.getByLabelText("Language"), {
-    target: { value: "ar" },
-  });
-  fireEvent.click(screen.getByLabelText("Reduce motion"));
-  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+  fireEvent.click(await screen.findByLabelText("Reduce motion"));
   await waitFor(() =>
-    expect(profileApi.saveSettings).toHaveBeenCalledWith(
-      expect.objectContaining({ locale: "ar", motion: "reduce" }),
-    ),
+    expect(profileApi.saveSettings).toHaveBeenCalledWith({ motion: "reduce" }),
   );
-  // The saved language now drives the app.
-  window.location.hash = "#account";
-  expect(
-    await screen.findByRole("link", { name: "إدارة الجلسات" }),
-  ).toHaveAttribute("href", "/settings/sessions");
+  await waitFor(() =>
+    expect(document.documentElement.dataset.motion).toBe("reduce"),
+  );
 });
 
 it("translates the settings heading and sessions link for Arabic accounts", async () => {
   render(
     <UiPreferencesProvider initialPreferences={{ locale: "ar" }}>
-      <Settings />
+      <Settings section="account" />
     </UiPreferencesProvider>,
   );
   await screen.findByRole("heading", { name: "الإعدادات" });
-  expect(screen.getByLabelText("المظهر")).toBeVisible();
-  window.location.hash = "#account";
   expect(
     await screen.findByRole("link", { name: "إدارة الجلسات" }),
   ).toHaveAttribute("href", "/settings/sessions");
 });
 
-it("applies a saved language to the app, right to left for Arabic", async () => {
+it("applies a chosen language to the app, right to left for Arabic", async () => {
   render(
     <UiPreferencesProvider>
-      <Settings />
+      <Settings section="learning" />
     </UiPreferencesProvider>,
   );
-  await screen.findByRole("heading", { name: "Settings" });
-  fireEvent.change(screen.getByLabelText("Language"), {
-    target: { value: "ar" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "العربية" }));
   expect(
     await screen.findByRole("heading", { name: "الإعدادات" }),
   ).toBeVisible();

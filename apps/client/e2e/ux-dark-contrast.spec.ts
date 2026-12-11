@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 test("settings checkboxes retain a usable label and native interaction", async ({
   page,
 }) => {
-  await page.goto("/settings#audio");
+  await page.goto("/settings/learning");
   const checkbox = page.getByTestId("setting-auto-send");
   await expect(checkbox).toBeVisible();
   const label = checkbox.locator("xpath=ancestor::label");
@@ -31,24 +31,22 @@ for (const viewport of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
 ]) {
-  test(`Settings appearance rows and inline Save at ${viewport.width}px`, async ({
+  test(`Settings appearance rows save on change at ${viewport.width}px`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/settings#look");
+    await page.goto("/settings/appearance");
     await expect(
       page.getByRole("heading", { name: "Settings", level: 1 }),
     ).toBeVisible();
-    const look = page.locator('fieldset[data-section="look"]');
-    const theme = look.getByText("Appearance", { exact: true });
-    const language = look.locator("label", { hasText: /^Language$/ });
+    const look = page.locator('fieldset[data-section="appearance"]');
+    const theme = look.locator(".preference-theme-label");
+    const textSize = look.locator("label", { hasText: /^Text size/ });
     const modes = look.getByRole("radiogroup", { name: "Appearance" });
     await expect(theme).toBeVisible();
     await expect(modes.getByRole("radio")).toHaveCount(3);
     const themeBounds = (await theme.boundingBox())!;
-    const languageBounds = (await language.boundingBox())!;
     const modesBounds = (await modes.boundingBox())!;
-    expect(Math.abs(themeBounds.x - languageBounds.x)).toBeLessThan(1);
     if (viewport.width >= 768) {
       expect(modesBounds.x).toBeGreaterThan(themeBounds.x + themeBounds.width);
       const tabTops = await page
@@ -59,12 +57,10 @@ for (const viewport of [
         );
       expect(new Set(tabTops).size).toBe(1);
     }
-    const save = look.getByRole("button", { name: "Save settings" });
-    await expect(save).toBeVisible();
-    const motion = look.getByRole("checkbox", { name: "Reduce motion" });
-    await motion.check();
-    await save.click();
-    await expect(page.getByText("Settings saved")).toBeVisible();
+    await expect(textSize.getByRole("combobox")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Save/ })).toHaveCount(0);
+    await look.getByRole("checkbox", { name: "Reduce motion" }).check();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   });
 }
 
@@ -84,6 +80,12 @@ for (const path of [
   "/leagues",
   "/bookmarks",
   "/settings",
+  "/settings/learning",
+  "/settings/appearance",
+  "/settings/notifications",
+  "/settings/privacy",
+  "/settings/billing",
+  "/settings/about",
   "/settings/sessions",
   "/settings/characters",
   "/streak",
