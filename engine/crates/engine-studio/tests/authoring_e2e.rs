@@ -1,0 +1,126 @@
+#[allow(dead_code)]
+mod support;
+
+use engine_core::{Completion, LlmProvider, Route, ToolTurn};
+use engine_studio::{AuthoringBrief, AuthoringBudget, author_lesson};
+use serde_json::{Value, json};
+use std::{collections::VecDeque, sync::Mutex};
+
+struct Script(Mutex<VecDeque<Value>>);
+
+#[async_trait::async_trait]
+impl LlmProvider for Script {
+    fn name(&self) -> &'static str {
+        "mock"
+    }
+
+    async fn complete(&self, _: &str, _: &str) -> anyhow::Result<Completion> {
+        anyhow::bail!("unexpected text completion")
+    }
+
+    async fn stream(&self, _: &str, _: &str) -> anyhow::Result<engine_core::CompletionStream> {
+        anyhow::bail!("unexpected streaming completion")
+    }
+
+    async fn complete_tools(
+        &self,
+        _: &Route,
+        _: &[Value],
+        _: &[Value],
+        _: u32,
+    ) -> anyhow::Result<ToolTurn> {
+        let message = self.0.lock().unwrap().pop_front().expect("unexpected turn");
+        Ok(ToolTurn {
+            message,
+            usage: Completion::default(),
+        })
+    }
+}
+
+fn call(id: usize, name: &str, args: Value) -> Value {
+    json!({"role":"assistant","tool_calls":[{
+        "id":format!("call-{id}"),"type":"function",
+        "function":{"name":name,"arguments":args.to_string()}
+    }]})
+}
+
+fn brief() -> AuthoringBrief {
+    AuthoringBrief {
+        course_id: "arithmetic".into(),
+        lesson_id: "ratios".into(),
+        title: "Ratios".into(),
+        context: "Double both parts to preserve the ratio.".into(),
+        key_points: vec!["Double both parts to preserve the ratio.".into()],
+        scene_count: 4,
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn brief_to_valid_compiled_lesson_using_only_tools() {
+    let script = Script(Mutex::new([
+        call(0,"course_style",json!({"running_joke":"The measuring spoon demands a promotion"})),
+        call(1,"lesson_add",json!({})),
+        call(2,"scene_add",json!({"key_point":1,"title":"Keep the ratio","body":"Double both parts to preserve the ratio.","callback":true})),
+        call(3,"element_set",json!({"scene":1,"element":{"kind":"dialogue","region":"dialogue","bubbles":[{"speaker":"host","pose":"talk","line":"The measuring spoon demands a promotion."},{"speaker":"sidekick","pose":"shrug","line":"It doubled the portions and put in for overtime."}]}})),
+        call(4,"element_set",json!({"scene":1,"element":{"kind":"tap_reveal","region":"practice","cards":[{"front":"How do you double a ratio?","back":"Double both parts."}]}})),
+        call(5,"scene_add",json!({"key_point":1,"title":"Scale a recipe","body":"Two cups become four cups."})),
+        call(6,"scene_add",json!({"key_point":1,"title":"Check both amounts","body":"One spoon becomes two spoons."})),
+        call(7,"scene_add",json!({"key_point":1,"title":"Same ratio","body":"Both amounts scaled by two.","checkpoint":"free_recall"})),
+        call(8,"finish",json!({})),
+    ].into()));
+    let built = author_lesson(
+        &script,
+        &Route::default(),
+        support::registry(),
+        &brief(),
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert!(!built.fallback_used);
+    assert_eq!(built.document.lessons[0].scenes.len(), 4);
+    assert_eq!(built.compiled.report.lessons[0].slides, 4);
+    assert_eq!(built.compiled.report.lessons[0].widgets, 1);
+}
+
+#[tokio::test]
+async fn cap_keeps_valid_work_and_fills_missing_scenes_and_interaction() {
+    let mut commands = VecDeque::from([call(0, "lesson_add", json!({}))]);
+    for index in 1..=4 {
+        commands.push_back(call(
+            index,
+            "scene_add",
+            json!({"key_point":1,"title":format!("Ratio {index}")}),
+        ));
+    }
+    let script = Script(Mutex::new(commands));
+    let brief = AuthoringBrief {
+        scene_count: 5,
+        ..brief()
+    };
+    let budget = AuthoringBudget {
+        tool_calls: 5,
+        ..Default::default()
+    };
+    let built = author_lesson(
+        &script,
+        &Route::default(),
+        support::registry(),
+        &brief,
+        budget,
+    )
+    .await
+    .unwrap();
+    assert!(built.fallback_used);
+    assert_eq!(built.tool_calls, 5);
+    let scenes = &built.document.lessons[0].scenes;
+    assert_eq!(scenes.len(), 5);
+    assert!(
+        scenes[..3]
+            .iter()
+            .any(|s| s.elements.iter().any(|e| e.practice().is_some()))
+    );
+    assert!(scenes.iter().all(|s| !s.elements.is_empty()));
+    assert_eq!(built.compiled.report.lessons[0].slides, 5);
+}
