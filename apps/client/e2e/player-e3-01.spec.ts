@@ -36,9 +36,12 @@ for (const width of [1280, 390]) {
       .first()
       .getAttribute("content");
     expect(policy).toContain("default-src 'none'");
-    for (const directive of ["base-uri 'none'", "form-action 'none'"])
+    for (const directive of [
+      "base-uri 'none'",
+      "form-action 'none'",
+      "navigate-to 'none'",
+    ])
       expect(policy).toContain(directive);
-    expect(policy).not.toContain("navigate-to");
     const storageDenied = await page
       .frameLocator('iframe[title="Slide 1"]')
       .locator("body")
