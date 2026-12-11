@@ -196,7 +196,7 @@ export function evaluateEntry(entry, policy) {
     return fail(raw, failureReason(raw, node, policy, entry.scope));
   }
 
-  // Copyleft accepted for named internal binaries only (owner decision, never distributed).
+  // Copyleft accepted for named internal binaries only (never distributed).
   if (override?.internalOnly) {
     const leaked = (entry.binaries ?? []).filter((b) => !override.binaries.includes(b));
     if (!(entry.binaries ?? []).length || leaked.length) {

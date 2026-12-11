@@ -41,7 +41,7 @@ Not covered: base images, system packages, fonts and assets that are not package
     "reason": "no licence field; LICENSE file in the tarball is MIT", "reviewed": "2026-12-08" }
   ```
 
-  An override can never clear a declared GPL-family-only licence. An override with `binaries` is limited to those Go binaries, and with `internalOnly` it accepts a copyleft licence for them (madmin-go, `cmd/backup-init`); the check fails if the module reaches any other binary, and internal-only packages are not listed on the notices page.
+  An override can never clear a declared GPL-family-only licence. An override with `binaries` is limited to those Go binaries, and with `internalOnly` it accepts a copyleft licence for them; the check fails if the module reaches any other binary, and internal-only packages are not listed on the notices page.
 - `clientExceptions`: version-bound permission for a server-only licence in the client (the four Tauri MPL crates).
 - **MPL integrity**: for any MPL-2.0 package the check fails on `[patch]`/`[replace]` entries naming it in any Cargo manifest, on a path or git source, on a tracked `Cargo.toml` that is a copy of it, and on `replace` directives or a tracked `vendor/` for MPL Go modules. The notices page links MPL and EPL packages to their exact source.
 

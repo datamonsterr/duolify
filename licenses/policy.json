@@ -33,18 +33,6 @@
   "overrides": [
     {
       "ecosystem": "go",
-      "name": "github.com/minio/madmin-go/v3",
-      "version": "v3.0.110",
-      "license": "AGPL-3.0",
-      "internalOnly": true,
-      "binaries": [
-        "backup-init"
-      ],
-      "reviewed": "2026-12-08",
-      "reason": "internal ops tool, never distributed or served to Learners. Scoped to cmd/backup-init; the check fails if it reaches any other binary. Owner decision 1a (design.md section 6)."
-    },
-    {
-      "ecosystem": "go",
       "name": "github.com/klauspost/compress",
       "version": "v1.20.4",
       "license": "BSD-3-Clause AND Apache-2.0 AND MIT",

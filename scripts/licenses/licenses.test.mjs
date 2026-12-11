@@ -20,6 +20,12 @@ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const json = (p) => JSON.parse(readFileSync(here(p), "utf8"));
 const policy = json("../../licenses/policy.json");
 const realGrammars = json("../../licenses/grammars.json");
+const fakeInternalOverride = {
+  ecosystem: "go", name: "example.com/internal-tool", version: "v1.0.0", license: "AGPL-3.0",
+  internalOnly: true, binaries: ["fixture-internal-binary"], reviewed: "2026-12-08",
+  reason: "synthetic fixture for internal-only override coverage",
+};
+const internalPolicy = { ...policy, overrides: [...policy.overrides, fakeInternalOverride] };
 const REG = "registry+https://github.com/rust-lang/crates.io-index";
 const entry = (license, scope = "client", extra = {}) => ({
   ecosystem: "npm", area: "client", scope, kind: "prod", source: "npm", name: "pkg", version: "1.0.0", license,
@@ -27,11 +33,11 @@ const entry = (license, scope = "client", extra = {}) => ({
 });
 const crate = (name, version, license, extra = {}) =>
   entry(license, "server", { ecosystem: "cargo", area: "engine", name, version, source: REG, ...extra });
-const choose = (expr, scope = "client") => chooseLicense(parseExpression(normaliseExpression(expr, policy.aliases)), policy, scope);
-const madmin = (binaries) => ({
-  ecosystem: "go", area: "api", scope: "server", kind: "prod", source: "go", name: "github.com/minio/madmin-go/v3",
-  version: "v3.0.110", license: "AGPL-3.0", licenseSource: "detected", binaries, licenseTexts: [], notices: [],
+const fakeInternal = (binaries) => ({
+  ecosystem: "go", area: "api", scope: "server", kind: "prod", source: "go", name: "example.com/internal-tool",
+  version: "v1.0.0", license: "AGPL-3.0", licenseSource: "detected", binaries, licenseTexts: [], notices: [],
 });
+const choose = (expr, scope = "client") => chooseLicense(parseExpression(normaliseExpression(expr, policy.aliases)), policy, scope);
 const MIT_TEXT = "MIT License\n\nCopyright (c) 2020 Ada\n\nPermission is hereby granted, free of charge, to any person obtaining a copy";
 
 // ---------- SPDX ----------
@@ -121,22 +127,33 @@ test("pnpm style inference is not evidence: a package.json without a licence fie
   assert.equal(evaluateEntry(e, policy).ok, false);
 });
 
-// ---------- owner decision 1a: madmin-go ----------
+// ---------- generic internal and binary-scoped overrides ----------
 
-test("madmin-go is accepted for backup-init only", () => {
-  const ok = evaluateEntry(madmin(["backup-init"]), policy);
+test("internal-only override accepts its named binary and rejects leaks and other versions", () => {
+  const ok = evaluateEntry(fakeInternal(["fixture-internal-binary"]), internalPolicy);
   assert.equal(ok.ok, true);
   assert.equal(ok.internal, true);
+  for (const leaked of [["api", "fixture-internal-binary"], ["api"], ["fixture-internal-binary", "age"], []]) {
+    const { failed, text } = runCheck([fakeInternal(leaked)], internalPolicy, realGrammars);
+    assert.equal(failed, 1, leaked.join());
+    assert.match(text, /leaks into/);
+  }
+  assert.equal(runCheck([{ ...fakeInternal(["fixture-internal-binary"]), version: "v1.0.1" }], internalPolicy, realGrammars).failed, 1, "bound to the version");
 });
 
-test("fixture: madmin-go leaking into the API server graph fails the check", () => {
-  for (const leaked of [["api", "backup-init"], ["api"], ["backup-init", "age"], ["mockengine"]]) {
-    const { failed, text } = runCheck([madmin(leaked)], policy, realGrammars);
-    assert.equal(failed, 1, leaked.join());
-    assert.match(text, /leaks into|scoped to/);
-  }
-  assert.equal(runCheck([madmin(["backup-init"])], policy, realGrammars).failed, 0);
-  assert.equal(runCheck([{ ...madmin(["backup-init"]), version: "v3.0.111" }], policy, realGrammars).failed, 1, "bound to the version");
+test("binaries-scoped override rejects modules linked into other binaries", () => {
+  const override = { ...fakeInternalOverride, name: "example.com/scoped-tool", internalOnly: false, license: "MIT", binaries: ["fixture-internal-binary"] };
+  const scopedPolicy = { ...policy, overrides: [...policy.overrides, override] };
+  const scopedEntry = (binaries) => ({ ...fakeInternal(binaries), name: "example.com/scoped-tool" });
+  assert.equal(evaluateEntry(scopedEntry(["fixture-internal-binary"]), scopedPolicy).ok, true);
+  const leaked = evaluateEntry(scopedEntry(["fixture-internal-binary", "api"]), scopedPolicy);
+  assert.equal(leaked.ok, false);
+  assert.match(leaked.reason, /scoped to fixture-internal-binary/);
+});
+
+test("internal-only overrides require a binary scope", () => {
+  const invalid = { ...policy, overrides: [{ ...fakeInternalOverride, binaries: [] }] };
+  assert.equal(validatePolicy(invalid).length, 1);
 });
 
 // ---------- owner decision 2a: MPL in the Tauri app ----------
@@ -356,14 +373,14 @@ test("notices page is deterministic, sorted by code point and carries licence te
 test("sorting is by code point, independent of locale", () => {
   assert.ok(cmp("Zebra", "apple") < 0);
   assert.ok(cmp("a", "b") < 0);
-  const rows = mergeInventory([entry("MIT", "client", { name: "b" }), entry("MIT", "client", { name: "Z" }), entry("MIT", "client", { name: "a" })], policy);
+  const rows = mergeInventory([entry("MIT", "client", { name: "b" }), entry("MIT", "client", { name: "Z" }), entry("MIT", "client", { name: "a" })]);
   assert.deepEqual(rows.map((e) => e.name), ["a", "b", "Z"]);
 });
 
 test("same name@version from different sources keeps its own NOTICE", () => {
   const a = entry("MIT", "server", { ecosystem: "cargo", name: "dup", source: REG, notices: [{ file: "NOTICE", text: "registry notice" }], licenseTexts: [{ file: "LICENSE", text: MIT_TEXT }] });
   const b = { ...a, source: "git+https://example.com/dup#abc", notices: [{ file: "NOTICE", text: "git notice" }] };
-  assert.equal(mergeInventory([a, b], policy).length, 2);
+  assert.equal(mergeInventory([a, b]).length, 2);
   const page = renderNotices([a, b], policy, { texts: CANON });
   assert.match(page, /registry notice/);
   assert.match(page, /git notice/);
@@ -378,15 +395,16 @@ test("notices: packages without a licence file use the vendored SPDX text, and g
   assert.throws(() => renderNotices([e], policy, { texts: {} }), /no canonical text licenses\/texts\/MIT\.txt/);
 });
 
-test("notices skip dev tools and internal ops tools, list public assets, and link MPL source", () => {
+test("notices skip dev and internal tools, list public assets, and link MPL source", () => {
   const inv = [
     entry("MIT", "client", { name: "vitest", kind: "dev", licenseTexts: [{ file: "L", text: MIT_TEXT }] }),
     entry("MIT", "client", { name: "msw", kind: "public", licenseTexts: [{ file: "L", text: MIT_TEXT }] }),
-    madmin(["backup-init"]),
+    fakeInternal(["fixture-internal-binary"]),
     crate("selectors", "0.41.0", "MPL-2.0", { scope: "client", licenseTexts: [{ file: "L", text: "Mozilla Public License Version 2.0" }] }),
   ];
-  const page = renderNotices(inv, policy, { texts: CANON });
-  assert.doesNotMatch(page, /vitest|madmin/);
+  const page = renderNotices(inv, internalPolicy, { texts: CANON });
+  assert.doesNotMatch(page, /vitest/);
+  assert.doesNotMatch(page, /internal-tool/);
   assert.match(page, />msw</);
   assert.match(page, /https:\/\/docs\.rs\/crate\/selectors\/0\.41\.0\/source\//);
 });
