@@ -1,0 +1,253 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { Button } from "../Button";
+import { atMostOnePrimary } from "../humanFactors";
+import {
+  ActionBar,
+  Cluster,
+  PageHeader,
+  Stack,
+  type ActionBarProps,
+  type LayoutGap,
+} from ".";
+
+const css = () => readFileSync(join(__dirname, "layout.css"), "utf8");
+
+describe("Stack", () => {
+  it("renders the chosen semantic element and forwards its attributes", () => {
+    render(
+      <Stack as="ul" gap={16} aria-label="Lessons">
+        <li>Introduction</li>
+      </Stack>,
+    );
+    const list = screen.getByRole("list", { name: "Lessons" });
+    expect(list).toHaveClass("layout-stack", "layout-gap-16");
+    expect(within(list).getByRole("listitem")).toHaveTextContent(
+      "Introduction",
+    );
+    expect(css()).toMatch(/\.layout-stack\s*\{[^}]*flex-direction:\s*column/);
+  });
+
+  it("maps every supported gap to its matching design token", () => {
+    const gaps = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16] as const;
+    expectTypeOf<LayoutGap>().toEqualTypeOf<(typeof gaps)[number]>();
+    for (const gap of gaps) {
+      expect(css()).toMatch(
+        new RegExp(
+          `\\.layout-gap-${gap}\\s*\\{[^}]*gap:\\s*var\\(--space-${gap}\\)`,
+        ),
+      );
+    }
+  });
+});
+
+describe("Cluster", () => {
+  it("wraps a labelled horizontal group with token spacing and defined alignment", () => {
+    render(
+      <Cluster
+        role="group"
+        aria-label="Filters"
+        gap={4}
+        justify="between"
+        align="baseline"
+      >
+        <Button variant="secondary">Active</Button>
+      </Cluster>,
+    );
+    expect(screen.getByRole("group", { name: "Filters" })).toHaveClass(
+      "layout-cluster",
+      "layout-gap-4",
+      "layout-justify-between",
+      "layout-align-baseline",
+    );
+    expect(css()).toMatch(/\.layout-cluster\s*\{[^}]*flex-wrap:\s*wrap/);
+    expect(css()).toMatch(
+      /\.layout-justify-between\s*\{[^}]*justify-content:\s*space-between/,
+    );
+    expect(css()).toMatch(
+      /\.layout-align-baseline\s*\{[^}]*align-items:\s*baseline/,
+    );
+  });
+});
+
+describe("ActionBar", () => {
+  it("keeps visual and keyboard order with the primary right-most on desktop and last on phones", () => {
+    render(
+      <ActionBar
+        aria-label="Course actions"
+        primary={<Button>Save</Button>}
+        secondary={[
+          <Button key="cancel" variant="secondary">
+            Cancel
+          </Button>,
+          <Button key="preview" variant="quiet">
+            Preview
+          </Button>,
+        ]}
+      />,
+    );
+    const bar = screen.getByRole("group", { name: "Course actions" });
+    expect(bar).toHaveClass("layout-action-bar");
+    expect(bar.querySelector("details")).toBeNull();
+    expect(
+      within(bar)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Cancel", "Preview", "Save"]);
+    expect(bar.lastElementChild).toBe(
+      screen.getByRole("button", { name: "Save" }),
+    );
+    expect(css()).toMatch(
+      /\.layout-action-bar\s*\{[^}]*justify-content:\s*flex-end/,
+    );
+    expect(css()).toMatch(
+      /\.layout-action-bar\s*\{[\s\S]*?@variant max-md\s*\{[^}]*flex-direction:\s*column/,
+    );
+    expect(css()).toMatch(
+      /\.layout-action-bar\s*\{[\s\S]*?@variant max-md\s*\{[^}]*align-items:\s*stretch/,
+    );
+    expect(css()).not.toMatch(/\border\s*:/);
+    expect(atMostOnePrimary(bar)).toBe(true);
+  });
+
+  it("discloses excess secondaries and explicit overflow in order", () => {
+    const archive = vi.fn();
+    render(
+      <ActionBar
+        aria-label="Course actions"
+        overflowLabel="More course actions"
+        primary={<Button>Save</Button>}
+        secondary={[
+          <Button key="cancel" variant="secondary">
+            Cancel
+          </Button>,
+          <Button key="preview" variant="secondary">
+            Preview
+          </Button>,
+          <Button key="archive" variant="secondary" onClick={archive}>
+            Archive
+          </Button>,
+        ]}
+        overflow={[
+          <a key="help" href="#help">
+            Help
+          </a>,
+        ]}
+      />,
+    );
+    const bar = screen.getByRole("group", { name: "Course actions" });
+    const summary = within(bar).getByText("More course actions");
+    const details = summary.closest("details");
+    expect(summary.tagName).toBe("SUMMARY");
+    expect(details).not.toHaveAttribute("open");
+    expect(
+      within(bar).getByRole("button", { name: "Cancel" }).closest("details"),
+    ).toBeNull();
+    expect(
+      within(bar).getByRole("button", { name: "Preview" }).closest("details"),
+    ).toBeNull();
+    expect(bar.lastElementChild).toBe(
+      screen.getByRole("button", { name: "Save" }),
+    );
+
+    fireEvent.click(summary);
+    expect(details).toHaveAttribute("open");
+    const menu = within(bar).getByRole("group", {
+      name: "More course actions",
+    });
+    expect(summary).toHaveAttribute("aria-controls", menu.id);
+    expect([...menu.children].map((control) => control.textContent)).toEqual([
+      "Archive",
+      "Help",
+    ]);
+    fireEvent.click(within(menu).getByRole("button", { name: "Archive" }));
+    expect(archive).toHaveBeenCalledOnce();
+  });
+
+  it("types the primary as a single element and warns for multiple primary controls", () => {
+    expectTypeOf<React.JSX.Element[]>().not.toExtend<
+      ActionBarProps["primary"]
+    >();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const { container } = render(
+        <ActionBar
+          primary={<Button>Save</Button>}
+          secondary={[<Button key="publish">Publish</Button>]}
+        />,
+      );
+      expect(atMostOnePrimary(container)).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(/ActionBar.*at most one primary/),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("warns if JSX passes something other than a primary Button into the primary slot", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      render(<ActionBar primary={<button>Save</button>} />);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(/ActionBar.*primary Button/),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe("PageHeader", () => {
+  it("renders a page heading by default and omits absent slots", () => {
+    const { container } = render(<PageHeader title="Courses" />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Courses" }),
+    ).toBeInTheDocument();
+    expect(container.querySelector(".layout-page-header__controls")).toBeNull();
+  });
+
+  it("supports an alternate heading level, eyebrow, description and two control slots", () => {
+    const { container } = render(
+      <PageHeader
+        eyebrow="Library"
+        title="Courses"
+        level={2}
+        description="Pick up where you left off."
+        action={<Button>New course</Button>}
+        overflow={<Button variant="quiet">More</Button>}
+      />,
+    );
+    const banner = screen.getByRole("banner");
+    expect(
+      within(banner).getByRole("heading", { level: 2, name: "Courses" }),
+    ).toBeInTheDocument();
+    expect(within(banner).getByText("Library")).toBeInTheDocument();
+    expect(
+      within(banner).getByText("Pick up where you left off."),
+    ).toBeInTheDocument();
+    expect(
+      within(banner)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["New course", "More"]);
+    expect(atMostOnePrimary(container)).toBe(true);
+  });
+
+  it("top-aligns the desktop row and lets content shrink in a single phone column", () => {
+    expect(css()).toMatch(
+      /\.layout-page-header__row\s*\{[^}]*align-items:\s*start/,
+    );
+    expect(css()).toMatch(
+      /\.layout-page-header__row\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\) fit-content\(50%\)/,
+    );
+    expect(css()).toMatch(
+      /\.layout-page-header__row\s*\{[\s\S]*?@variant max-md\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;/,
+    );
+    expect(css()).toMatch(
+      /\.layout-page-header\s*\{[^}]*overflow-wrap:\s*anywhere/,
+    );
+  });
+});

@@ -4,6 +4,7 @@ import { Button } from "./Button";
 import { Icon } from "./Icon";
 import {
   actionLevelViolations,
+  atMostOnePrimary,
   countActionLevels,
   gapViolations,
   iconOnlyViolations,
@@ -46,6 +47,37 @@ describe("action levels", () => {
       </div>,
     );
     expect(actionLevelViolations(container)).toEqual([]);
+  });
+});
+
+describe("one primary control per layout", () => {
+  it("accepts zero or one primary, including a control marked with both conventions", () => {
+    const { container, rerender } = render(
+      <Button variant="secondary">Cancel</Button>,
+    );
+    expect(atMostOnePrimary(container)).toBe(true);
+    rerender(<Button data-action-level="primary">Save</Button>);
+    expect(atMostOnePrimary(container)).toBe(true);
+  });
+
+  it("counts Button variants and explicitly marked controls, excluding hidden sections", () => {
+    const { container } = render(
+      <>
+        <div data-testid="actions">
+          <Button>Save</Button>
+          <section hidden>
+            <Button>Hidden</Button>
+          </section>
+        </div>
+        <a href="/publish" data-action-level="primary">
+          Publish
+        </a>
+      </>,
+    );
+    expect(
+      atMostOnePrimary(container.querySelector('[data-testid="actions"]')!),
+    ).toBe(true);
+    expect(atMostOnePrimary(container)).toBe(false);
   });
 });
 
