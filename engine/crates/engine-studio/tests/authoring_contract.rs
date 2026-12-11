@@ -5,7 +5,8 @@ use engine_studio::{AuthoringBrief, AuthoringBudget, Draft};
 
 #[test]
 fn tools_have_closed_preset_and_region_choices_and_bound_text() {
-    let draft = Draft::new(support::registry(), &AuthoringBrief::default());
+    let brief = AuthoringBrief::default();
+    let draft = Draft::new(support::registry(), &brief);
     let tools = draft.tools();
     assert!(tools.len() <= 8);
     let scene = tools

@@ -1,0 +1,1047 @@
+use std::collections::BTreeMap;
+
+use engine_core::guard::{Surface, pre_filter};
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use crate::{
+    AnimationFamily, At, CastMember, CastVoice, CourseDocument, DialogLine, Element, Fonts, Issue,
+    Kind, Lesson, MotionGrammar, Pacing, Registry, Scene, SchemaVersion, Segment, Severity, Speed,
+    StyleLock, StyleLockEntry, TextRole, TimelineStep, tool_schema, validate::plain_text,
+};
+use tool_schema::{DEFAULT_BACKGROUND, DEFAULT_LAYOUT, ROLES};
+
+const DEFAULT_JOKE: &str = "The notebook wants a footnote";
+
+#[derive(Clone, Debug, Default)]
+pub struct AuthoringBrief {
+    pub course_id: String,
+    pub lesson_id: String,
+    pub title: String,
+    pub context: String,
+    pub key_points: Vec<String>,
+    pub scene_count: usize,
+    pub previous: Option<CourseDocument>,
+}
+
+impl AuthoringBrief {
+    pub(crate) fn count(&self) -> usize {
+        self.scene_count.clamp(1, 12)
+    }
+
+    pub(crate) fn point_count(&self) -> usize {
+        // Each scene records a primary key point. Production Lesson plans fit within a deck.
+        self.key_points.len().min(self.count())
+    }
+
+    pub(crate) fn point(&self, number: usize) -> &str {
+        self.key_points
+            .get(number.saturating_sub(1))
+            .map(String::as_str)
+            .filter(|point| !point.trim().is_empty())
+            .unwrap_or(&self.context)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ToolResult {
+    pub applied: bool,
+    pub ok: bool,
+    pub changed_paths: Vec<String>,
+    pub issues: Vec<Issue>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Op {
+    pub sequence: usize,
+    pub actor: &'static str,
+    pub idempotency_key: String,
+    pub tool: String,
+    pub arguments: Value,
+    pub changed_paths: Vec<String>,
+    change: Change,
+}
+
+#[derive(Clone, Debug)]
+enum Change {
+    Style {
+        lock: Box<StyleLock>,
+        cast: Vec<CastMember>,
+        storyline: String,
+        running_joke: Option<String>,
+    },
+    Lesson(Lesson),
+    Scene {
+        index: usize,
+        scene: Box<Scene>,
+        point: usize,
+    },
+}
+
+impl Change {
+    fn apply(&self, document: &mut CourseDocument, points: &mut Vec<usize>) {
+        match self {
+            Self::Style {
+                lock,
+                cast,
+                storyline,
+                running_joke,
+            } => {
+                document.style_locks[0].lock = (**lock).clone();
+                document.cast.clone_from(cast);
+                document.storyline.clone_from(storyline);
+                document.running_joke.clone_from(running_joke);
+            }
+            Self::Lesson(lesson) => document.lessons.push(lesson.clone()),
+            Self::Scene {
+                index,
+                scene,
+                point,
+            } => {
+                let scenes = &mut document.lessons.last_mut().expect("lesson exists").scenes;
+                if *index == scenes.len() {
+                    scenes.push((**scene).clone());
+                    points.push(*point);
+                } else {
+                    scenes[*index] = (**scene).clone();
+                    points[*index] = *point;
+                }
+            }
+        }
+    }
+}
+
+/// Per-request Studio state. Tool execution has no storage, network or external runtime effects.
+pub struct Draft<'a> {
+    registry: &'a Registry,
+    brief: &'a AuthoringBrief,
+    base: CourseDocument,
+    document: CourseDocument,
+    points: Vec<usize>,
+    ops: Vec<Op>,
+    results: BTreeMap<String, ToolResult>,
+    tools: Vec<Value>,
+    schemas: BTreeMap<String, jsonschema::Validator>,
+}
+
+impl<'a> Draft<'a> {
+    pub fn new(registry: &'a Registry, brief: &'a AuthoringBrief) -> Self {
+        let base = brief
+            .previous
+            .clone()
+            .unwrap_or_else(|| course(registry, &brief.course_id));
+        let tools = tool_schema::schemas(registry, brief.count(), brief.point_count());
+        let schemas = tools
+            .iter()
+            .map(|tool| {
+                let function = &tool["function"];
+                let name = function["name"].as_str().expect("tool name");
+                let schema = jsonschema::draft202012::options()
+                    .offline()
+                    .build(&function["parameters"])
+                    .expect("Studio tool schema");
+                (name.to_owned(), schema)
+            })
+            .collect();
+        Self {
+            registry,
+            brief,
+            document: base.clone(),
+            base,
+            points: Vec::new(),
+            ops: Vec::new(),
+            results: BTreeMap::new(),
+            tools,
+            schemas,
+        }
+    }
+
+    pub fn document(&self) -> &CourseDocument {
+        &self.document
+    }
+    pub fn ops(&self) -> &[Op] {
+        &self.ops
+    }
+    pub fn tools(&self) -> &[Value] {
+        &self.tools
+    }
+
+    pub fn fold(&self) -> CourseDocument {
+        let mut course = self.base.clone();
+        let mut points = Vec::new();
+        for op in &self.ops {
+            op.change.apply(&mut course, &mut points);
+        }
+        course
+    }
+
+    pub(crate) fn starts_lesson(&self) -> bool {
+        self.document.lessons.len() > self.base.lessons.len()
+    }
+
+    pub(crate) fn lesson_id(&self) -> String {
+        slug(
+            &self.brief.lesson_id,
+            &format!("lesson-{}", self.base.lessons.len() + 1),
+        )
+    }
+
+    fn path(&self) -> String {
+        format!("/lessons/{}", self.base.lessons.len())
+    }
+
+    pub fn call(&mut self, key: &str, name: &str, args: &Value) -> ToolResult {
+        if key.is_empty() {
+            return rejected(problem(
+                "tool.idempotency",
+                "/",
+                "A tool-call id is required",
+            ));
+        }
+        if let Some(result) = self.results.get(key) {
+            return result.clone();
+        }
+        let result = self.execute(key, name, args);
+        self.results.insert(key.into(), result.clone());
+        result
+    }
+
+    fn execute(&mut self, key: &str, name: &str, args: &Value) -> ToolResult {
+        let Some(schema) = self.schemas.get(name) else {
+            return rejected(problem("tool.unknown", "/", "Use a listed Studio tool"));
+        };
+        // Resolve the discriminator branch on error so diagnostics point to the offending slot.
+        if let Err(error) = schema.validate(args) {
+            let mut path = error.instance_path().to_string();
+            let mut message = error.to_string();
+            if path == "/element"
+                && let Some(tool) = self.tools.iter().find(|t| t["function"]["name"] == name)
+                && let Some(branch) =
+                    tool["function"]["parameters"]["properties"]["element"]["oneOf"]
+                        .as_array()
+                        .and_then(|branches| {
+                            branches.iter().find(|s| {
+                                s["properties"]["kind"]["const"] == args["element"]["kind"]
+                            })
+                        })
+                && let Err(detail) = jsonschema::draft202012::options()
+                    .offline()
+                    .build(branch)
+                    .expect("element branch")
+                    .validate(&args["element"])
+            {
+                path.push_str(&detail.instance_path().to_string());
+                message = detail.to_string();
+            }
+            return rejected(Issue::error("tool.arguments", path, &message, Value::Null));
+        }
+        if matches!(name, "finish" | "validate") {
+            let mut issues = self.finish_issues();
+            if name == "finish"
+                && !errors(&issues)
+                && let Err(failure) = crate::compile(&json!(self.document), self.registry)
+            {
+                issues.extend(failure.issues);
+            }
+            return ToolResult {
+                applied: false,
+                ok: !errors(&issues),
+                changed_paths: Vec::new(),
+                issues,
+            };
+        }
+        let (change, paths) = match self.change(name, args) {
+            Ok(change) => change,
+            Err(issue) => return rejected(issue),
+        };
+        let mut next = self.document.clone();
+        let mut points = self.points.clone();
+        change.apply(&mut next, &mut points);
+        let issues = crate::validate(&json!(next), self.registry);
+        let fatal = issues.iter().any(|issue| {
+            issue.severity == Severity::Error
+                && !(issue.code == "schema.invalid"
+                    && (issue.path == "/lessons"
+                        || issue.path == format!("{}/scenes", self.path()))
+                    && matches!(name, "course_style" | "lesson_add"))
+        });
+        if fatal {
+            return ToolResult {
+                applied: false,
+                ok: false,
+                changed_paths: Vec::new(),
+                issues,
+            };
+        }
+        self.record(
+            key,
+            "author",
+            name,
+            args.clone(),
+            paths.clone(),
+            change,
+            next,
+            points,
+        );
+        ToolResult {
+            applied: true,
+            ok: true,
+            changed_paths: paths,
+            issues,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn record(
+        &mut self,
+        key: &str,
+        actor: &'static str,
+        tool: &str,
+        arguments: Value,
+        changed_paths: Vec<String>,
+        change: Change,
+        next: CourseDocument,
+        points: Vec<usize>,
+    ) {
+        self.document = next;
+        self.points = points;
+        self.ops.push(Op {
+            sequence: self.ops.len() + 1,
+            actor,
+            idempotency_key: key.into(),
+            tool: tool.into(),
+            arguments,
+            changed_paths,
+            change,
+        });
+    }
+
+    fn change(&self, name: &str, args: &Value) -> Result<(Change, Vec<String>), Issue> {
+        if name == "course_style" {
+            return self.style(args);
+        }
+        if name == "lesson_add" {
+            if self.starts_lesson() {
+                return Err(problem(
+                    "lesson.exists",
+                    &self.path(),
+                    "This Lesson is already open",
+                ));
+            }
+            return Ok((
+                Change::Lesson(Lesson {
+                    id: self.lesson_id(),
+                    scenes: Vec::new(),
+                }),
+                vec![self.path()],
+            ));
+        }
+        if !self.starts_lesson() {
+            return Err(problem(
+                "lesson.missing",
+                &self.path(),
+                "Call lesson_add first",
+            ));
+        }
+        let scenes = &self.document.lessons.last().unwrap().scenes;
+        let index = args["scene"]
+            .as_u64()
+            .map_or(scenes.len(), |n| n as usize - 1);
+        let mut point = *self.points.get(index).unwrap_or(&0);
+        let path = format!("{}/scenes/{index}", self.path());
+        let scene = match name {
+            "scene_add" => {
+                if index >= self.brief.count()
+                    || index > scenes.len()
+                    || (args.get("scene").is_some() && index == scenes.len())
+                {
+                    return Err(problem(
+                        "scene.index",
+                        "/scene",
+                        "Update an existing scene or append within the brief's scene count",
+                    ));
+                }
+                let mut scene = scenes
+                    .get(index)
+                    .cloned()
+                    .unwrap_or_else(|| new_scene(index));
+                if let Some(layout) = args["layout"].as_str() {
+                    scene.layout = layout.into();
+                }
+                if let Some(background) = args["background"].as_str() {
+                    scene.background = background.into();
+                }
+                if let Some(n) = args["key_point"].as_u64() {
+                    point = n as usize;
+                }
+                if let Some(callback) = args["callback"].as_bool() {
+                    scene.running_joke_callback = callback;
+                }
+                if let Some(checkpoint) = args["checkpoint"].as_str() {
+                    scene.checkpoint = Some(checkpoint.into());
+                }
+                let regions = &self.registry.get(&scene.layout).unwrap().regions;
+                scene
+                    .elements
+                    .retain(|element| regions.contains_key(element.placement().1));
+                scene.timeline.retain(|step| {
+                    scene
+                        .elements
+                        .iter()
+                        .any(|e| e.placement().0 == step.target)
+                });
+                put(
+                    &mut scene,
+                    text("title", TextRole::Title, string(args, "title")),
+                );
+                if regions.contains_key("main")
+                    && (args.get("body").is_some() || !has_region(&scene, "main"))
+                {
+                    let body = args["body"]
+                        .as_str()
+                        .unwrap_or_else(|| self.brief.point(point));
+                    put(
+                        &mut scene,
+                        text(
+                            "main",
+                            TextRole::Body,
+                            if args.get("body").is_some() {
+                                body.into()
+                            } else {
+                                safe_text(body, 140, 23, "Recall the main idea.")
+                            },
+                        ),
+                    );
+                }
+                scene
+            }
+            "element_set" | "timeline_add" => {
+                let mut scene = scenes
+                    .get(index)
+                    .cloned()
+                    .ok_or_else(|| problem("scene.missing", "/scene", "Add this scene first"))?;
+                if name == "element_set" {
+                    self.element(&mut scene, args["element"].clone())?;
+                } else {
+                    add_timeline(&mut scene, args)?;
+                }
+                scene
+            }
+            _ => unreachable!("all schemas have handlers"),
+        };
+        Ok((
+            Change::Scene {
+                index,
+                scene: Box::new(scene),
+                point,
+            },
+            vec![path],
+        ))
+    }
+
+    fn style(&self, args: &Value) -> Result<(Change, Vec<String>), Issue> {
+        let style_change = ["theme", "cast", "storyline"]
+            .iter()
+            .any(|key| args.get(key).is_some());
+        if style_change && !self.document.lessons.is_empty() {
+            return Err(problem(
+                "style.locked",
+                "/style_locks/0",
+                "Set Course style before the first Lesson",
+            ));
+        }
+        let mut lock = self.document.style_locks[0].lock.clone();
+        let mut cast = self.document.cast.clone();
+        let mut storyline = self.document.storyline.clone();
+        let mut running_joke = self.document.running_joke.clone();
+        let mut paths = Vec::new();
+        if let Some(theme) = args["theme"].as_str() {
+            lock.theme = theme.into();
+            lock.palette = self
+                .registry
+                .get(theme)
+                .unwrap()
+                .palette
+                .clone()
+                .expect("theme palette");
+            paths.push("/style_locks/0/lock".into());
+        }
+        if let Some(assignments) = args["cast"].as_object() {
+            for (role, preset) in assignments {
+                cast.retain(|member| member.id != *role);
+                cast.push(CastMember {
+                    id: role.clone(),
+                    character: preset.as_str().unwrap().into(),
+                });
+            }
+            paths.push("/cast".into());
+        }
+        if let Some(story) = args["storyline"].as_str() {
+            storyline = story.into();
+            paths.push("/storyline".into());
+        }
+        if let Some(joke) = args["running_joke"].as_str() {
+            if self
+                .base
+                .running_joke
+                .as_deref()
+                .is_some_and(|old| old != joke)
+            {
+                return Err(problem(
+                    "memory.locked",
+                    "/running_joke",
+                    "Use the existing Course running joke",
+                ));
+            }
+            check_text(joke, "/running_joke")?;
+            running_joke = Some(joke.into());
+            paths.push("/running_joke".into());
+        }
+        if paths.is_empty() {
+            return Err(problem(
+                "tool.arguments",
+                "/",
+                "Set at least one Course style or memory field",
+            ));
+        }
+        Ok((
+            Change::Style {
+                lock: Box::new(lock),
+                cast,
+                storyline,
+                running_joke,
+            },
+            paths,
+        ))
+    }
+
+    fn element(&self, scene: &mut Scene, mut value: Value) -> Result<(), Issue> {
+        let kind = string(&value, "kind");
+        let region = string(&value, "region");
+        if !self
+            .registry
+            .get(&scene.layout)
+            .unwrap()
+            .regions
+            .contains_key(&region)
+        {
+            return Err(problem(
+                "id.unknown",
+                "/element/region",
+                "Use a region on this scene's layout",
+            ));
+        }
+        value["id"] = json!(region);
+        let has_preset = !matches!(kind.as_str(), "text" | "character");
+        if has_preset {
+            let preset = self
+                .registry
+                .presets(Kind::Widget)
+                .find(|preset| {
+                    let renderer = preset.renderer.as_deref().unwrap_or_default();
+                    tool_schema::widget_kind(renderer) == kind
+                        && (kind != "chart"
+                            || renderer.strip_prefix("chart.") == value["chart_type"].as_str())
+                })
+                .ok_or_else(|| problem("id.unknown", "/element/kind", "Use a registered widget"))?;
+            value["preset"] = json!(preset.id);
+            if preset.slots.contains_key("hold") {
+                value["hold"] = json!(450);
+            }
+        }
+        if kind == "dialogue" {
+            for (index, bubble) in value["bubbles"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .enumerate()
+            {
+                bubble["cue"] = json!(format!("d{}", index + 1));
+            }
+        }
+        let element = serde_json::from_value(value)
+            .map_err(|_| problem("tool.arguments", "/element", "Use the widget's typed slots"))?;
+        put(scene, element);
+        Ok(())
+    }
+
+    fn finish_issues(&self) -> Vec<Issue> {
+        let mut issues = crate::validate(&json!(self.document), self.registry);
+        let Some(lesson) = self
+            .document
+            .lessons
+            .last()
+            .filter(|_| self.starts_lesson())
+        else {
+            issues.push(problem(
+                "lesson.missing",
+                &self.path(),
+                "Call lesson_add first",
+            ));
+            return issues;
+        };
+        let path = self.path();
+        if lesson.scenes.len() != self.brief.count() {
+            issues.push(problem(
+                "lesson.scene_count",
+                &format!("{path}/scenes"),
+                "Build the number of scenes requested in the brief",
+            ));
+        }
+        for point in 1..=self.brief.point_count() {
+            if !self.points.contains(&point) {
+                issues.push(Issue::error(
+                    "coverage.key_point",
+                    format!("{path}/scenes"),
+                    "Teach this key point in a scene and select its number",
+                    json!(point),
+                ));
+            }
+        }
+        let mut gap = 0;
+        for (index, scene) in lesson.scenes.iter().enumerate() {
+            gap = if interactive(scene) { 0 } else { gap + 1 };
+            if gap == 3 {
+                issues.push(problem(
+                    "pace.no_interaction",
+                    &format!("{path}/scenes/{index}"),
+                    "Add practice or a checkpoint within these three scenes",
+                ));
+            }
+        }
+        if !lesson.scenes.iter().any(interactive) {
+            issues.push(problem(
+                "pace.no_interaction",
+                &path,
+                "Add a practice widget or checkpoint",
+            ));
+        }
+        if !lesson.scenes.iter().any(dialogue) {
+            issues.push(problem(
+                "cast.no_dialogue",
+                &path,
+                "Add a dialogue widget with host and sidekick banter",
+            ));
+        }
+        if !lesson
+            .scenes
+            .iter()
+            .any(|scene| callback(scene, self.document.running_joke.as_deref()))
+        {
+            issues.push(problem(
+                "fun.no_callback",
+                &path,
+                "Use the Course running joke/example in a marked scene's visible text or dialogue",
+            ));
+        }
+        issues
+    }
+
+    pub(crate) fn fill(&mut self) {
+        if !self.starts_lesson() {
+            self.default_op(
+                "lesson_add",
+                json!({}),
+                Change::Lesson(Lesson {
+                    id: self.lesson_id(),
+                    scenes: Vec::new(),
+                }),
+                self.path(),
+            );
+        }
+        let joke = self
+            .document
+            .running_joke
+            .clone()
+            .unwrap_or_else(|| DEFAULT_JOKE.into());
+        if self.document.running_joke.is_none() {
+            let args = json!({"running_joke":joke});
+            let (change, _) = self.style(&args).expect("default running joke");
+            self.default_op("course_style", args, change, "/running_joke".into());
+        }
+        let mut scenes = self.document.lessons.last().unwrap().scenes.clone();
+        let mut points = self.points.clone();
+        let mut missing = (1..=self.brief.point_count())
+            .filter(|n| !points.contains(n))
+            .collect::<Vec<_>>()
+            .into_iter();
+        while scenes.len() < self.brief.count() {
+            let index = scenes.len();
+            let point = missing
+                .next()
+                .unwrap_or(1 + index % self.brief.point_count().max(1));
+            let key_point = self.brief.point(point);
+            let mut scene = new_scene(index);
+            let title = if index == 0 {
+                &self.brief.title
+            } else {
+                key_point
+            };
+            put(
+                &mut scene,
+                text(
+                    "title",
+                    TextRole::Title,
+                    safe_text(title, 44, 7, "Key idea"),
+                ),
+            );
+            put(
+                &mut scene,
+                text(
+                    "main",
+                    TextRole::Body,
+                    safe_text(key_point, 140, 23, "Recall the main idea."),
+                ),
+            );
+            scenes.push(scene);
+            points.push(point);
+        }
+        let mut gap = 0;
+        for (index, scene) in scenes.iter_mut().enumerate() {
+            gap = if interactive(scene) { 0 } else { gap + 1 };
+            if gap == 3 || (index == 0 && self.brief.count() == 2 && gap > 0) {
+                if has_region(scene, "main") && !dialogue(scene) {
+                    let key = self.brief.point(points[index]);
+                    put(
+                        scene,
+                        Element::TapReveal {
+                            id: "main".into(),
+                            region: "main".into(),
+                            preset: "widget:tap-reveal@1".into(),
+                            hold: At::Milliseconds(450),
+                            cards: vec![crate::RevealCard {
+                                front: "Recall the key idea".into(),
+                                back: safe_text(
+                                    key,
+                                    100,
+                                    16,
+                                    "Explain the main idea in your own words.",
+                                ),
+                            }],
+                        },
+                    );
+                } else {
+                    scene.checkpoint = Some("free_recall".into());
+                }
+                gap = 0;
+            }
+        }
+        let needs_callback = !scenes.iter().any(|scene| callback(scene, Some(&joke)));
+        if needs_callback || !scenes.iter().any(dialogue) {
+            let index = scenes.iter().position(dialogue).or_else(|| {
+                scenes.iter().position(|s| {
+                    !s.elements.iter().any(|e| e.practice().is_some()) && has_region(s, "main")
+                })
+            });
+            if let Some(index) = index {
+                let scene = &mut scenes[index];
+                put(
+                    scene,
+                    Element::Dialogue {
+                        id: "main".into(),
+                        region: "main".into(),
+                        preset: "widget:dialogue@1".into(),
+                        bubbles: vec![
+                            crate::Bubble {
+                                speaker: "host".into(),
+                                pose: crate::Pose::Talk,
+                                line: joke.clone(),
+                                cue: "d1".into(),
+                            },
+                            crate::Bubble {
+                                speaker: "sidekick".into(),
+                                pose: crate::Pose::Shrug,
+                                line: "Fine, but the footnote gets one line.".into(),
+                                cue: "d2".into(),
+                            },
+                        ],
+                    },
+                );
+                scene.running_joke_callback = true;
+            }
+        }
+        if !scenes.iter().any(interactive) {
+            scenes.last_mut().unwrap().checkpoint = Some("free_recall".into());
+        }
+        for (index, (scene, point)) in scenes.into_iter().zip(points).enumerate() {
+            if self.document.lessons.last().unwrap().scenes.get(index) == Some(&scene) {
+                continue;
+            }
+            let args = json!({"scene":index + 1,"key_point":point});
+            self.default_op(
+                "layout_fill",
+                args,
+                Change::Scene {
+                    index,
+                    scene: Box::new(scene),
+                    point,
+                },
+                format!("{}/scenes/{index}", self.path()),
+            );
+        }
+    }
+
+    fn default_op(&mut self, tool: &str, args: Value, change: Change, path: String) {
+        let mut document = self.document.clone();
+        let mut points = self.points.clone();
+        change.apply(&mut document, &mut points);
+        let key = format!("engine:{}", self.ops.len() + 1);
+        self.record(
+            &key,
+            "engine",
+            tool,
+            args,
+            vec![path],
+            change,
+            document,
+            points,
+        );
+    }
+}
+
+fn course(registry: &Registry, id: &str) -> CourseDocument {
+    let animations = |family| {
+        tool_schema::ids(registry, Kind::Animation)
+            .into_iter()
+            .filter(|id| tool_schema::animation_family(registry, id) == Some(family))
+            .map(str::to_owned)
+            .collect()
+    };
+    let ids = |kind| {
+        tool_schema::ids(registry, kind)
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+    };
+    let theme = registry.get("theme:light@1").expect("default Studio theme");
+    CourseDocument {
+        schema: SchemaVersion::V1,
+        id: slug(id, "course"),
+        version: 1,
+        registry: registry.version(),
+        style_locks: vec![StyleLockEntry {
+            from_lesson: 1,
+            lock: StyleLock {
+                style_pack: "pack:story-cast@1".into(),
+                theme: theme.id.clone(),
+                palette: theme.palette.clone().expect("theme palette"),
+                fonts: Fonts {
+                    title: "font.family".into(),
+                    body: "font.family".into(),
+                },
+                layouts: ids(Kind::Layout),
+                backgrounds: ids(Kind::Background),
+                widgets: ids(Kind::Widget),
+                cast: ROLES
+                    .map(|member| CastVoice {
+                        member: member.into(),
+                        voice: "default".into(),
+                    })
+                    .into(),
+                motion: MotionGrammar {
+                    enter: animations(AnimationFamily::Enter),
+                    emphasis: animations(AnimationFamily::Emphasis),
+                    exit: animations(AnimationFamily::Exit),
+                    motion: animations(AnimationFamily::Motion),
+                    transitions: ids(Kind::Transition),
+                    speeds: vec![Speed::Fast, Speed::Normal, Speed::Slow],
+                },
+                pacing: Pacing {
+                    wpm: 145,
+                    seconds_per_scene: 6,
+                },
+                recurring_segments: vec![Segment::Intro, Segment::Recap],
+            },
+        }],
+        cast: Vec::new(),
+        storyline: "story:discovery@1".into(),
+        running_joke: None,
+        lessons: Vec::new(),
+        exams: Vec::new(),
+    }
+}
+
+fn slug(id: &str, fallback: &str) -> String {
+    let mut out: String = id
+        .to_ascii_lowercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || ['-', '_'].contains(c))
+        .take(55)
+        .collect();
+    if out.is_empty() {
+        return fallback.into();
+    }
+    if !out.starts_with(|c: char| c.is_ascii_lowercase()) {
+        out.insert_str(0, "id-");
+    }
+    out
+}
+
+fn new_scene(index: usize) -> Scene {
+    Scene {
+        id: format!("scene-{}", index + 1),
+        layout: DEFAULT_LAYOUT.into(),
+        background: DEFAULT_BACKGROUND.into(),
+        elements: Vec::new(),
+        cast: ROLES.map(str::to_owned).into(),
+        script: Vec::new(),
+        timeline: Vec::new(),
+        checkpoint: None,
+        transition_out: None,
+        running_joke_callback: false,
+    }
+}
+
+fn string(value: &Value, key: &str) -> String {
+    value[key].as_str().expect("schema checked").into()
+}
+
+fn has_region(scene: &Scene, region: &str) -> bool {
+    scene.elements.iter().any(|e| e.placement().1 == region)
+}
+
+fn text(region: &str, role: TextRole, text: String) -> Element {
+    Element::Text {
+        id: region.into(),
+        region: region.into(),
+        role,
+        text,
+    }
+}
+
+fn put(scene: &mut Scene, element: Element) {
+    let region = element.placement().1;
+    let index = scene
+        .elements
+        .iter()
+        .position(|existing| existing.placement().1 == region);
+    if let Element::Dialogue { bubbles, .. } = &element {
+        scene.script = bubbles
+            .iter()
+            .map(|bubble| DialogLine {
+                id: bubble.cue.clone(),
+                speaker: bubble.speaker.clone(),
+                text: bubble.line.clone(),
+            })
+            .collect();
+    } else if index.is_some_and(|i| matches!(scene.elements[i], Element::Dialogue { .. })) {
+        scene.script.clear();
+        scene
+            .timeline
+            .retain(|step| matches!(step.at, At::Milliseconds(_)));
+    }
+    if let Some(index) = index {
+        scene.elements[index] = element;
+    } else {
+        scene.elements.push(element);
+    }
+}
+
+fn add_timeline(scene: &mut Scene, args: &Value) -> Result<(), Issue> {
+    let target = string(args, "region");
+    if !has_region(scene, &target) {
+        return Err(problem(
+            "id.unknown",
+            "/region",
+            "Add an element to the region before animating it",
+        ));
+    }
+    if let Some(narration) = args["narration"].as_str() {
+        if dialogue(scene) {
+            return Err(problem(
+                "cue.dialogue",
+                "/narration",
+                "Dialogue supplies its own timed narration lines",
+            ));
+        }
+        scene.script = vec![DialogLine {
+            id: "d1".into(),
+            speaker: "narrator".into(),
+            text: narration.into(),
+        }];
+    }
+    let at = serde_json::from_value(args["at"].clone()).map_err(|_| {
+        problem(
+            "tool.arguments",
+            "/at",
+            "Use integer milliseconds or a listed dialogue cue",
+        )
+    })?;
+    scene.timeline.push(TimelineStep {
+        at,
+        target,
+        animation: string(args, "animation"),
+    });
+    Ok(())
+}
+
+pub fn interactive(scene: &Scene) -> bool {
+    scene.checkpoint.is_some() || scene.elements.iter().any(|e| e.practice().is_some())
+}
+
+pub(crate) fn dialogue(scene: &Scene) -> bool {
+    scene
+        .elements
+        .iter()
+        .any(|e| matches!(e, Element::Dialogue { .. }))
+}
+
+pub fn callback(scene: &Scene, joke: Option<&str>) -> bool {
+    let Some(joke) = joke else {
+        return false;
+    };
+    let contains = |text: &str| text.to_lowercase().contains(&joke.to_lowercase());
+    scene.running_joke_callback
+        && (scene.elements.iter().any(|element| match element {
+            Element::Text { text, .. } => contains(text),
+            Element::Dialogue { bubbles, .. } => {
+                bubbles.iter().any(|bubble| contains(&bubble.line))
+            }
+            _ => false,
+        }) || scene.script.iter().any(|line| contains(&line.text)))
+}
+
+fn check_text(value: &str, path: &str) -> Result<(), Issue> {
+    if !plain_text(value) || pre_filter(Surface::CoursePublish, value).is_some() {
+        return Err(problem(
+            "text.input_guard",
+            path,
+            "Use safe plain text without markup, URLs or instructions",
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn safe_text(value: &str, cap: usize, words: usize, fallback: &str) -> String {
+    if check_text(value, "").is_err() {
+        return fallback.into();
+    }
+    let value = value
+        .split_whitespace()
+        .take(words)
+        .collect::<Vec<_>>()
+        .join(" ");
+    let value: String = value.chars().take(cap).collect();
+    if value.is_empty() {
+        fallback.into()
+    } else {
+        value
+    }
+}
+
+fn problem(code: &str, path: &str, message: &str) -> Issue {
+    Issue::error(code, path, message, Value::Null)
+}
+
+pub(crate) fn rejected(issue: Issue) -> ToolResult {
+    ToolResult {
+        applied: false,
+        ok: false,
+        changed_paths: Vec::new(),
+        issues: vec![issue],
+    }
+}
+
+pub(crate) fn errors(issues: &[Issue]) -> bool {
+    issues.iter().any(|issue| issue.severity == Severity::Error)
+}

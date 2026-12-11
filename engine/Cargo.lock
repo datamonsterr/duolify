@@ -536,6 +536,7 @@ name = "engine-studio"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "engine-core",
  "jsonschema",
  "regex",
@@ -545,6 +546,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "tokio",
  "url",
 ]
 

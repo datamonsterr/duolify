@@ -381,6 +381,13 @@ pub struct Completion {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transport: Option<LlmTransport>,
 }
+/// A native chat-completions tool turn and its measured provider usage.
+#[derive(Debug, Clone)]
+pub struct ToolTurn {
+    pub message: serde_json::Value,
+    pub usage: Completion,
+}
+
 #[derive(Debug, Clone)]
 pub enum StreamEvent {
     Delta(String),
@@ -425,6 +432,16 @@ pub trait LlmProvider: Send + Sync {
     }
     async fn stream_route(&self, route: &Route, input: &str) -> Result<CompletionStream> {
         self.stream(&route.model, input).await
+    }
+    /// Native function calls. The caller supplies the full role-ordered transcript.
+    async fn complete_tools(
+        &self,
+        _route: &Route,
+        _messages: &[serde_json::Value],
+        _tools: &[serde_json::Value],
+        _max_output: u32,
+    ) -> Result<ToolTurn> {
+        anyhow::bail!("this provider has no chat-completions tool endpoint")
     }
     /// Speech to text on the route's audio endpoint. The audio is borrowed for the call only.
     async fn transcribe(

@@ -1,3 +1,4 @@
+pub mod analytics;
 pub mod decisions;
 pub mod elevenlabs;
 mod llm_gateway;
@@ -8,6 +9,7 @@ use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
 use engine_core::{
     Completion, CompletionStream, GatewayError, GatewayReason, LlmProvider, Route, StreamEvent,
+    ToolTurn,
 };
 use futures::{StreamExt, stream};
 use llm_gateway::Gateway;
@@ -119,27 +121,6 @@ impl HttpProvider {
                 .collect(),
         )
     }
-    fn request(
-        &self,
-        route: &Route,
-        input: &str,
-        streaming: bool,
-        max_output: u32,
-    ) -> reqwest::RequestBuilder {
-        self.request_model(route, &route.model, input, streaming, max_output)
-    }
-    /// One request for one model id; the reasoning effort is looked up per model.
-    fn request_model(
-        &self,
-        route: &Route,
-        model: &str,
-        input: &str,
-        streaming: bool,
-        max_output: u32,
-    ) -> reqwest::RequestBuilder {
-        let body = self.body_model(route, model, input, streaming, max_output);
-        self.authorize(self.client.post(&self.url)).json(&body)
-    }
     /// The chat request body; identical on the direct and the gateway route.
     fn body_model(
         &self,
@@ -243,17 +224,22 @@ impl HttpProvider {
         streaming: bool,
         max_output: u32,
     ) -> Result<(reqwest::Response, Leg)> {
+        let body = self.body_model(route, &route.model, input, streaming, max_output);
+        self.send_body(body, route.direct).await
+    }
+
+    async fn send_body(&self, body: Value, direct: bool) -> Result<(reqwest::Response, Leg)> {
         let Some(gateway) = &self.gateway else {
             let response = self
-                .request(route, input, streaming, max_output)
+                .authorize(self.client.post(&self.url))
+                .json(&body)
                 .send()
                 .await
                 .and_then(reqwest::Response::error_for_status)
                 .map_err(reqwest::Error::without_url)?;
             return Ok((response, Leg::Plain));
         };
-        let via_gateway = !route.direct;
-        let body = self.body_model(route, &route.model, input, streaming, max_output);
+        let via_gateway = !direct;
         let request = if via_gateway {
             gateway.request()
         } else {
@@ -343,6 +329,58 @@ impl LlmProvider for HttpProvider {
         };
         self.stream_route(&route, input).await
     }
+    async fn complete_tools(
+        &self,
+        route: &Route,
+        messages: &[Value],
+        tools: &[Value],
+        max_output: u32,
+    ) -> Result<ToolTurn> {
+        anyhow::ensure!(!self.anthropic, "chat-completions route required for tools");
+        let mut body = self.body_model(route, &route.model, "", false, max_output);
+        body["messages"] = json!(messages);
+        body["tools"] = json!(tools);
+        body["tool_choice"] = json!("auto");
+        if !self.zai {
+            body["provider"]["require_parameters"] = json!(true);
+        }
+        let (response, leg) = self.send_body(body, route.direct).await?;
+        let mut value = if leg == Leg::Plain {
+            response
+                .json::<Value>()
+                .await
+                .map_err(reqwest::Error::without_url)?
+        } else {
+            llm_gateway::json(response, leg.via_gateway()).await?
+        };
+        let message = value["choices"][0]["message"].take();
+        let usage = &value["usage"];
+        let count = |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok());
+        let input = count(&usage["prompt_tokens"]);
+        let output = count(&usage["completion_tokens"]);
+        let cached = count(&usage["prompt_tokens_details"]["cached_tokens"])
+            .unwrap_or(0)
+            .min(input.unwrap_or(0));
+        Ok(ToolTurn {
+            message,
+            usage: Completion {
+                provider: self.name().into(),
+                model: value["model"].as_str().unwrap_or(&route.model).into(),
+                input_tokens: input.unwrap_or(0) - cached,
+                output_tokens: billed_output(
+                    output.unwrap_or(0),
+                    count(&usage["completion_tokens_details"]["reasoning_tokens"]).unwrap_or(0),
+                ),
+                cache_read_tokens: cached,
+                usage_unavailable: input.is_none() || output.is_none(),
+                transport: leg
+                    .via_gateway()
+                    .then_some(engine_core::LlmTransport::Gateway),
+                ..Completion::default()
+            },
+        })
+    }
+
     async fn complete_route(
         &self,
         route: &Route,

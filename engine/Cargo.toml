@@ -10,6 +10,7 @@ license = "MIT"
 engine-core = { path = "crates/engine-core" }
 engine-proto = { path = "crates/engine-proto" }
 engine-providers = { path = "crates/engine-providers" }
+engine-studio = { path = "crates/engine-studio" }
 anyhow = "=1.0.105"
 async-trait = "=0.1.92"
 futures = "=0.3.34"

@@ -617,6 +617,10 @@ pub const SOURCES: &[(&str, &str)] = &[
         include_str!("../skills/mod.rs"),
     ),
     (
+        "engine/config/skills/studio_build.toml",
+        include_str!("../../../../config/skills/studio_build.toml"),
+    ),
+    (
         "engine/config/skills/lesson_slides.toml",
         include_str!("../../../../config/skills/lesson_slides.toml"),
     ),
