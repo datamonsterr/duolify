@@ -1,7 +1,7 @@
 #[allow(dead_code)]
 mod support;
 
-use engine_studio::{AuthoringBrief, Draft, Severity};
+use engine_studio::{AuthoringBrief, Draft, Element, Severity};
 use serde_json::json;
 
 #[test]
@@ -189,4 +189,48 @@ fn scene_write_rejects_gaps_unknown_ids_and_markup_without_partial_edits() {
     assert_eq!(draft.document().lessons[0].scenes.len(), 1);
     assert_eq!(draft.ops().len(), 3);
     assert_eq!(draft.fold(), *draft.document());
+}
+
+#[test]
+fn scene_write_shortens_titles_that_would_wrap_on_phone() {
+    let brief = AuthoringBrief {
+        scene_count: 2,
+        ..Default::default()
+    };
+    let mut draft = Draft::new(support::registry(), &brief);
+    draft.call("start", "lesson_add", &json!({}));
+
+    for (number, title) in [
+        (1, "Bienvenida: falsos amigos"),
+        (2, "Hai dấu thanh đầu tiên"),
+    ] {
+        let result = draft.call(
+            &format!("scene-{number}"),
+            "scene_write",
+            &json!({"scene":number,"title":title}),
+        );
+        assert!(result.applied, "{result:?}");
+        let written = &draft.document().lessons[0].scenes[number - 1].elements[0];
+        let Element::Text { text, .. } = written else {
+            panic!("scene title should be text");
+        };
+        assert_ne!(text, title, "{title:?} should be shortened to one line");
+    }
+}
+
+#[test]
+fn tool_schema_feedback_lists_independent_argument_errors_together() {
+    let brief = AuthoringBrief {
+        scene_count: 1,
+        ..Default::default()
+    };
+    let mut draft = Draft::new(support::registry(), &brief);
+    draft.call("start", "lesson_add", &json!({}));
+    let result = draft.call(
+        "invalid",
+        "scene_write",
+        &json!({"scene":1,"title":42,"layout":"unknown","callback":"yes"}),
+    );
+    assert!(!result.ok);
+    assert!(result.issues.len() >= 3, "{:?}", result.issues);
 }

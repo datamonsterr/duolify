@@ -267,19 +267,24 @@ impl<'a> Draft<'a> {
         let Some(schema) = self.schemas.get(name) else {
             return rejected(problem("tool.unknown", "/", "Use a listed Studio tool"));
         };
-        if let Err(error) = schema.validate(args) {
-            let path = error.instance_path().to_string();
-            if path == "/scene" {
-                return rejected(self.scene_index_issue(name));
+        let argument_errors: Vec<_> = schema.iter_errors(args).take(12).collect();
+        if !argument_errors.is_empty() {
+            let mut issues = Vec::with_capacity(argument_errors.len());
+            for error in argument_errors {
+                let path = error.instance_path().to_string();
+                if path == "/scene" || (name == "scene_write" && args.get("scene").is_none()) {
+                    issues.push(self.scene_index_issue(name));
+                    break;
+                }
+                // Resolve the discriminator branch so errors point to the offending slot.
+                issues.push(
+                    self.element_argument_issue(name, args, &path)
+                        .unwrap_or_else(|| argument_issue("", &error)),
+                );
             }
-            if name == "scene_write" && args.get("scene").is_none() {
-                return rejected(self.scene_index_issue(name));
-            }
-            // Resolve the discriminator branch so errors point to the offending slot.
-            if let Some(issue) = self.element_argument_issue(name, args, &path) {
-                return rejected(issue);
-            }
-            return rejected(argument_issue("", &error));
+            issues.sort_by(|a, b| (&a.path, &a.code).cmp(&(&b.path, &b.code)));
+            issues.dedup_by(|a, b| a.path == b.path && a.code == b.code);
+            return rejected_many(issues);
         }
         if matches!(name, "finish" | "validate") {
             let issues = if name == "finish" {
@@ -604,6 +609,7 @@ impl<'a> Draft<'a> {
                 if whole_scene {
                     self.write_scene_details(&mut scene, args)?;
                 }
+                fit_scene_titles(&mut scene, self.registry);
                 scene
             }
             "element_set" | "timeline_add" => {
@@ -1078,6 +1084,9 @@ impl<'a> Draft<'a> {
                 fill_practice(&mut scenes[index], self.brief.point(points[index]), layout);
             }
         }
+        for scene in &mut scenes {
+            fit_scene_titles(scene, self.registry);
+        }
         for (index, (scene, point)) in scenes.into_iter().zip(points).enumerate() {
             if self.document.lessons.last().unwrap().scenes.get(index) == Some(&scene) {
                 continue;
@@ -1419,6 +1428,33 @@ pub(crate) fn safe_text(value: &str, cap: usize, words: usize, fallback: &str) -
 
 fn problem(code: &str, path: &str, message: &str) -> Issue {
     Issue::error(code, path, message, Value::Null)
+}
+
+fn rejected_many(issues: Vec<Issue>) -> ToolResult {
+    ToolResult {
+        applied: false,
+        ok: false,
+        changed_paths: Vec::new(),
+        issues,
+        feedback: None,
+    }
+}
+
+fn fit_scene_titles(scene: &mut Scene, registry: &Registry) {
+    let Some(layout) = registry.get(&scene.layout) else {
+        return;
+    };
+    for element in &mut scene.elements {
+        if let Element::Text {
+            role: TextRole::Title,
+            region,
+            text,
+            ..
+        } = element
+        {
+            *text = crate::fit::single_line_title(text, layout, region);
+        }
+    }
 }
 
 fn unknown_id(path: &str, valid: impl Serialize) -> Issue {

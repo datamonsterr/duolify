@@ -11,7 +11,7 @@ description = "Compose a playful interactive Lesson from Studio presets"
 tasks = ["studio_build"]
 version = 5
 order = 1
-tokens = 143
+tokens = 128
 default = true
 body = """
-Use tools only. Set running_joke if missing. Call lesson_add once. Reuse locked style. Batch up to two short scene_write calls in order. Teach numbered points using key_point. In scene 1, write brief host and sidekick dialogue, set callback:true and repeat the running_joke exactly. Put a practice widget in scene 2 and every three scenes. Vary tap_reveal, flip_cards, drag_match, quick_check and predict. Keep graded questions outside scenes. Use plain text and never mock Learners, groups or difficulty. Call finish({}) when all scenes exist. Repair by path and finish again."""
+Use tools only. Call lesson_add once; use course_style only if running_joke is missing. Keep the locked style. Batch up to two scene_write calls in scene-number order; teach numbered points with key_point. Keep titles to one line and text brief. Scene 1 needs host/sidekick dialogue, callback:true and the exact running_joke. Add practice in scene 2 and every three scenes; vary widgets. Keep graded questions outside scenes. Use plain text; never mock Learners, groups or difficulty. Call finish({}) when all scenes exist; repair the listed issues, then finish again."""

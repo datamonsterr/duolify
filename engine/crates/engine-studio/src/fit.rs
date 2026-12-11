@@ -206,6 +206,46 @@ pub(crate) fn text_overflow(
     })
 }
 
+/// Keep titles on one line at both player sizes. Browser metrics can wrap a title
+/// before the general height-based fit check reports overflow, which clips its box.
+pub(crate) fn single_line_title(title: &str, layout: &Preset, region: &str) -> String {
+    let Some(placed) = layout.regions.get(region) else {
+        return title.into();
+    };
+    let mut words: Vec<_> = title.split_whitespace().collect();
+    loop {
+        let candidate = words.join(" ");
+        let fits = [
+            (f64::from(placed.desktop.width), 60.0),
+            (f64::from(placed.phone.width), 28.0),
+        ]
+        .into_iter()
+        .all(|(width, font)| {
+            TextBox {
+                // Leave room for browser font metric differences, especially
+                // Vietnamese and accented fallback glyphs.
+                width: width * 0.85,
+                height: f64::INFINITY,
+                font,
+                line_height: 1.0,
+                anywhere: false,
+            }
+            .lines(&candidate)
+                <= 1.0
+        });
+        if fits {
+            return if candidate.is_empty() {
+                "Key idea".into()
+            } else {
+                candidate
+            };
+        }
+        if words.pop().is_none() {
+            return "Key idea".into();
+        }
+    }
+}
+
 fn practice_overflow(
     element: &Element,
     frame: TextBox,
