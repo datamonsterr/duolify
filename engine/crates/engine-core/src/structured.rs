@@ -198,26 +198,6 @@ fn portable(s: &Value) -> Value {
 /// The `lesson` route also serves retry variants, which have another shape, so lesson generation
 /// passes this explicitly instead of taking the task default.
 pub fn lesson_format() -> Value {
-    let question = |variant: bool| {
-        let mut props = json!({
-            "question_id":{"type":"string"},"topic_id":{"type":"string"},
-            "prompt":{"type":"string"},
-            "choices":{"type":"array","items":{"type":"string"},"minItems":2},
-            "answer_index":{"type":"integer"},"explanation":{"type":"string"}});
-        let mut required = vec![
-            "question_id",
-            "topic_id",
-            "prompt",
-            "choices",
-            "answer_index",
-            "explanation",
-        ];
-        if variant {
-            props["variant_of"] = json!({"type":"string"});
-            required.push("variant_of");
-        }
-        json!({"type":"object","properties":props,"required":required,"additionalProperties":false})
-    };
     let mut slide = json!({"type":"object","properties":{
         "slide_id":{"type":"string"},"html":{"type":"string"},
         "narration":{"type":"string"},"duration_ms":{"type":"integer","minimum":crate::lessontest::MIN_DURATION_MS,"maximum":crate::lessontest::MAX_DURATION_MS},
@@ -238,13 +218,48 @@ pub fn lesson_format() -> Value {
         json!({"type":"object","properties":{
             "title":{"type":"string"},
             "slides":{"type":"array","minItems":1,"items":slide},
-            "test":{"type":"array","minItems":1,"items":question(false)},
+            "test":{"type":"array","minItems":1,"items":lesson_question(false)},
             "variant_pool":{"type":"array","items":{"type":"object","properties":{
                 "topic_id":{"type":"string"},
-                "variants":{"type":"array","items":question(true)}},
+                "variants":{"type":"array","items":lesson_question(true)}},
                 "required":["topic_id","variants"],"additionalProperties":false}}},
             "required":["title","slides","test","variant_pool"],"additionalProperties":false}),
     )
+}
+
+/// Assessment-only response for a Lesson whose Slides have already been compiled.
+pub fn lesson_assessment_format() -> Value {
+    let mut format = lesson_format();
+    let schema = &mut format["json_schema"]["schema"];
+    let properties = schema["properties"]
+        .as_object_mut()
+        .expect("Lesson response object");
+    properties.remove("slides");
+    properties.remove("title");
+    schema["required"] = json!(["test", "variant_pool"]);
+    format["json_schema"]["name"] = json!("lesson_assessment");
+    format
+}
+
+fn lesson_question(variant: bool) -> Value {
+    let mut props = json!({
+            "question_id":{"type":"string"},"topic_id":{"type":"string"},
+            "prompt":{"type":"string"},
+            "choices":{"type":"array","items":{"type":"string"},"minItems":2},
+            "answer_index":{"type":"integer"},"explanation":{"type":"string"}});
+    let mut required = vec![
+        "question_id",
+        "topic_id",
+        "prompt",
+        "choices",
+        "answer_index",
+        "explanation",
+    ];
+    if variant {
+        props["variant_of"] = json!({"type":"string"});
+        required.push("variant_of");
+    }
+    json!({"type":"object","properties":props,"required":required,"additionalProperties":false})
 }
 
 /// Longest previous answer quoted back in a repair message.

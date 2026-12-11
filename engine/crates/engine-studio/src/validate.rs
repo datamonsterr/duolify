@@ -483,22 +483,7 @@ fn text_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
                     | "shared"
                     | "categories"
             ) {
-                let screen = matches!(
-                    key.as_str(),
-                    "front"
-                        | "back"
-                        | "term"
-                        | "meaning"
-                        | "left"
-                        | "right"
-                        | "prompt"
-                        | "reason"
-                        | "options"
-                        | "reveal"
-                        | "line"
-                        | "running_joke"
-                ) || key == "text" && path.contains("/choices/");
-                inspect(item, &path, screen, issues);
+                inspect(item, &path, true, issues);
             } else if key != "fonts" {
                 text_fields(item, &path, issues);
             }

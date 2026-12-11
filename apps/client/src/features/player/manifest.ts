@@ -498,7 +498,7 @@ export function sandboxDocument(
   if (origin !== "" && !validAssetOrigin(origin))
     throw new Error("invalid_manifest");
   const resource = cached || origin === "" ? "data:" : origin;
-  const csp = `default-src 'none'; script-src 'unsafe-inline' ${resource}; style-src 'unsafe-inline' ${resource}; img-src ${resource}; media-src ${resource}; font-src ${resource}; connect-src ${cached || origin === "" ? "'none'" : origin}; frame-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none';`;
+  const csp = `default-src 'none'; script-src 'unsafe-inline' ${resource}; style-src 'unsafe-inline' ${resource}; img-src ${resource}; media-src ${resource}; font-src ${resource}${resource === "data:" ? "" : " data:"}; connect-src ${cached || origin === "" ? "'none'" : origin}; frame-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none';`;
   const bridge = slide
     ? bridgeScript(
         {

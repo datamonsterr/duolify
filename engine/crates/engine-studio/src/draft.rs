@@ -22,6 +22,10 @@ pub struct AuthoringBrief {
     pub key_points: Vec<String>,
     pub scene_count: usize,
     pub previous: Option<CourseDocument>,
+    /// Stable Course seed if the transport does not yet carry a previous draft.
+    pub running_joke: Option<String>,
+    /// Playback transports without a generic checkpoint field use in-Slide practice.
+    pub in_slide_practice: bool,
 }
 
 impl AuthoringBrief {
@@ -126,11 +130,19 @@ pub struct Draft<'a> {
 
 impl<'a> Draft<'a> {
     pub fn new(registry: &'a Registry, brief: &'a AuthoringBrief) -> Self {
-        let base = brief
+        let mut base = brief
             .previous
             .clone()
             .unwrap_or_else(|| course(registry, &brief.course_id));
-        let tools = tool_schema::schemas(registry, brief.count(), brief.point_count());
+        if base.running_joke.is_none() {
+            base.running_joke = brief.running_joke.clone();
+        }
+        let tools = tool_schema::schemas(
+            registry,
+            brief.count(),
+            brief.point_count(),
+            brief.in_slide_practice,
+        );
         let schemas = tools
             .iter()
             .map(|tool| {
@@ -697,44 +709,33 @@ impl<'a> Draft<'a> {
             points.push(point);
         }
         let mut gap = 0;
-        for (index, scene) in scenes.iter_mut().enumerate() {
-            gap = if interactive(scene) { 0 } else { gap + 1 };
-            if gap == 3 || (index == 0 && self.brief.count() == 2 && gap > 0) {
-                if has_region(scene, "main") && !dialogue(scene) {
-                    let key = self.brief.point(points[index]);
-                    put(
-                        scene,
-                        Element::TapReveal {
-                            id: "main".into(),
-                            region: "main".into(),
-                            preset: "widget:tap-reveal@1".into(),
-                            hold: At::Milliseconds(450),
-                            cards: vec![crate::RevealCard {
-                                front: "Recall the key idea".into(),
-                                back: safe_text(
-                                    key,
-                                    100,
-                                    16,
-                                    "Explain the main idea in your own words.",
-                                ),
-                            }],
-                        },
-                    );
-                } else {
-                    scene.checkpoint = Some("free_recall".into());
-                }
-                gap = 0;
+        for index in 0..scenes.len() {
+            gap = if interactive(&scenes[index]) {
+                0
+            } else {
+                gap + 1
+            };
+            if gap == 3 {
+                let within_gap = index.saturating_sub(2)..=index;
+                let target = within_gap
+                    .rev()
+                    .find(|i| !dialogue(&scenes[*i]))
+                    .unwrap_or(index);
+                fill_practice(&mut scenes[target], self.brief.point(points[target]));
+                gap = index - target;
             }
         }
         let needs_callback = !scenes.iter().any(|scene| callback(scene, Some(&joke)));
         if needs_callback || !scenes.iter().any(dialogue) {
             let index = scenes.iter().position(dialogue).or_else(|| {
-                scenes.iter().position(|s| {
-                    !s.elements.iter().any(|e| e.practice().is_some()) && has_region(s, "main")
-                })
+                scenes
+                    .iter()
+                    .position(|s| !s.elements.iter().any(|e| e.practice().is_some()))
             });
             if let Some(index) = index {
                 let scene = &mut scenes[index];
+                ensure_main(scene);
+                let joke = safe_text(&joke, 90, 20, DEFAULT_JOKE);
                 put(
                     scene,
                     Element::Dialogue {
@@ -745,7 +746,7 @@ impl<'a> Draft<'a> {
                             crate::Bubble {
                                 speaker: "host".into(),
                                 pose: crate::Pose::Talk,
-                                line: joke.clone(),
+                                line: joke,
                                 cue: "d1".into(),
                             },
                             crate::Bubble {
@@ -761,7 +762,15 @@ impl<'a> Draft<'a> {
             }
         }
         if !scenes.iter().any(interactive) {
-            scenes.last_mut().unwrap().checkpoint = Some("free_recall".into());
+            let index = scenes.iter().rposition(|scene| !dialogue(scene));
+            if let Some(index) = index {
+                fill_practice(&mut scenes[index], self.brief.point(points[index]));
+            } else if scenes.len() == 1 && !self.brief.in_slide_practice {
+                scenes[0].checkpoint = Some("free_recall".into());
+            } else {
+                let index = scenes.len() - 1;
+                fill_practice(&mut scenes[index], self.brief.point(points[index]));
+            }
         }
         for (index, (scene, point)) in scenes.into_iter().zip(points).enumerate() {
             if self.document.lessons.last().unwrap().scenes.get(index) == Some(&scene) {
@@ -859,6 +868,38 @@ fn course(registry: &Registry, id: &str) -> CourseDocument {
         lessons: Vec::new(),
         exams: Vec::new(),
     }
+}
+
+fn ensure_main(scene: &mut Scene) {
+    if scene.layout != DEFAULT_LAYOUT {
+        scene.layout = DEFAULT_LAYOUT.into();
+        scene
+            .elements
+            .retain(|e| matches!(e.placement().1, "title" | "main" | "guide"));
+        scene.timeline.retain(|step| {
+            scene
+                .elements
+                .iter()
+                .any(|e| e.placement().0 == step.target)
+        });
+    }
+}
+
+fn fill_practice(scene: &mut Scene, point: &str) {
+    ensure_main(scene);
+    put(
+        scene,
+        Element::TapReveal {
+            id: "main".into(),
+            region: "main".into(),
+            preset: "widget:tap-reveal@1".into(),
+            hold: At::Milliseconds(450),
+            cards: vec![crate::RevealCard {
+                front: "Recall the key idea".into(),
+                back: safe_text(point, 100, 16, "Explain the main idea in your own words."),
+            }],
+        },
+    );
 }
 
 fn slug(id: &str, fallback: &str) -> String {

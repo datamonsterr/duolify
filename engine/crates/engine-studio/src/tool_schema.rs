@@ -88,7 +88,12 @@ pub(crate) fn animation_family(registry: &Registry, id: &str) -> Option<Animatio
 
 /// The existing document schema defines the typed payloads and nested caps. The catalogue
 /// selects the enabled renderer branches and adds their pinned limits and layout slots.
-pub(crate) fn schemas(registry: &Registry, scene_count: usize, points: usize) -> Vec<Value> {
+pub(crate) fn schemas(
+    registry: &Registry,
+    scene_count: usize,
+    points: usize,
+    in_slide_practice: bool,
+) -> Vec<Value> {
     let regions: BTreeSet<_> = registry
         .presets(Kind::Layout)
         .flat_map(|p| p.regions.keys())
@@ -157,7 +162,7 @@ pub(crate) fn schemas(registry: &Registry, scene_count: usize, points: usize) ->
         }
         variants.push(schema);
     }
-    let definitions = [
+    let mut definitions = [
         (
             "course_style",
             "Set Course theme, storyline, cast presets by role, or the recurring joke/example.",
@@ -219,6 +224,12 @@ pub(crate) fn schemas(registry: &Registry, scene_count: usize, points: usize) ->
             closed(json!({}), &[]),
         ),
     ];
+    if in_slide_practice {
+        definitions[2].2["properties"]
+            .as_object_mut()
+            .expect("scene tool properties")
+            .remove("checkpoint");
+    }
     definitions.into_iter().map(|(name, description, parameters)| json!({
         "type":"function","function":{"name":name,"description":description,"parameters":parameters}
     })).collect()

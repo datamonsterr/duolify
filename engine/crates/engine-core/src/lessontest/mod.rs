@@ -261,6 +261,17 @@ fn validate_lesson_errors(v: &serde_json::Value, decorate: bool) -> Vec<String> 
         }
     }
 
+    errors.extend(validate_assessments(v, &taught_topics, decorate));
+    errors
+}
+
+/// Validate the separate Lesson test and variant pool against the topics taught by trusted Slides.
+pub fn validate_assessments(
+    v: &serde_json::Value,
+    taught_topics: &HashSet<String>,
+    decorate: bool,
+) -> Vec<String> {
+    let mut errors = Vec::new();
     let Some(test) = v["test"].as_array() else {
         errors.push("missing test array".into());
         return errors;

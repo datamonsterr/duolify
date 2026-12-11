@@ -126,6 +126,7 @@ async fn compose(
         "key_points":brief.key_points.iter().take(brief.point_count()).enumerate()
             .map(|(i, point)| json!({"number":i + 1,"text":point})).collect::<Vec<_>>(),
         "running_joke":draft.document().running_joke,
+        "practice_in_slide":brief.in_slide_practice,
     });
     let prompt = skills::bundled().assemble(
         "studio_build",

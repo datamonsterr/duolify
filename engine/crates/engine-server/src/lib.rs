@@ -1,3 +1,5 @@
+mod studio;
+
 use engine_core::{Completion, ProviderRouter};
 use engine_proto::{self as pb, engine_service_server::EngineService};
 use futures::{Stream, StreamExt, TryStreamExt};
@@ -1754,7 +1756,14 @@ impl EngineService for Service {
         request: Request<pb::GenerateLessonRequest>,
     ) -> Result<Response<Self::GenerateLessonStream>, Status> {
         let mut req = request.into_inner();
-        self.live_model("GenerateLesson", "lesson_slides")?;
+        let studio = studio::enabled();
+        if studio {
+            self.live_model("GenerateLesson", "studio_build")?;
+            self.live_model("GenerateLesson", "studio_selfcorrect")?;
+            self.live_model("GenerateLesson", "lesson_test")?;
+        } else {
+            self.live_model("GenerateLesson", "lesson_slides")?;
+        }
         if let Some(b) = req.limits.as_mut()
             && b.deadline_unix_ms == 0
         {
@@ -1795,90 +1804,108 @@ impl EngineService for Service {
             )),
         )
         .to_string();
-        let routed = engine_core::skills::bundled().mode("lesson_slides")
-            == engine_core::skills::PromptMode::Routed;
-        let personas = if cast.is_empty() {
-            String::new()
+        let (mut attempts, generated_slides, value) = if studio {
+            let (outcome, slides) =
+                studio::generate(self, &req, &context_text, &instructions, &limits)
+                    .await
+                    .map_err(internal)?;
+            let attempts = outcome.attempts.iter().map(attempt_usage).collect();
+            let Some(completion) = outcome.completion else {
+                return Ok(lesson_events(None, attempts));
+            };
+            let mut value = content(&completion)?;
+            value["slides"] = serde_json::Value::Array(slides.iter().map(|slide| serde_json::json!({
+                "html":slide.html, "slide_id":slide.slide_id, "narration":slide.narration,
+                "duration_ms":slide.duration_ms, "topic_ids":slide.topic_ids
+            })).collect());
+            (attempts, slides, value)
         } else {
-            engine_core::characters::lesson_personas(&cast)
-                .map_err(|_| Status::invalid_argument("invalid character personas"))?
-        };
-        let neutral = "Use a neutral default narrator style for every speaker_key in character_personas; ignore persona flavour.";
-        let mut prompt_info = ("monolithic", "", 0u32);
-        let (system, prompts) = if routed {
-            let learner = req.learner.as_ref();
-            let lesson = req.lesson.as_ref();
-            let selection = engine_core::lessontest::select_lesson_skills(
-                learner.map_or("", |l| l.locale.as_str()),
-                !cast.is_empty(),
-                learner.map_or("", |l| l.level.as_str()),
-                lesson.map_or("", |l| l.title.as_str()),
-                lesson.map_or("", |l| l.goal.as_str()),
-                learner.map_or("", |l| l.topic.as_str()),
+            let routed = engine_core::skills::bundled().mode("lesson_slides")
+                == engine_core::skills::PromptMode::Routed;
+            let personas = if cast.is_empty() {
+                String::new()
+            } else {
+                engine_core::characters::lesson_personas(&cast)
+                    .map_err(|_| Status::invalid_argument("invalid character personas"))?
+            };
+            let neutral = "Use a neutral default narrator style for every speaker_key in character_personas; ignore persona flavour.";
+            let mut prompt_info = ("monolithic", "", 0u32);
+            let (system, prompts) = if routed {
+                let learner = req.learner.as_ref();
+                let lesson = req.lesson.as_ref();
+                let selection = engine_core::lessontest::select_lesson_skills(
+                    learner.map_or("", |l| l.locale.as_str()),
+                    !cast.is_empty(),
+                    learner.map_or("", |l| l.level.as_str()),
+                    lesson.map_or("", |l| l.title.as_str()),
+                    lesson.map_or("", |l| l.goal.as_str()),
+                    learner.map_or("", |l| l.topic.as_str()),
+                )
+                .await;
+                let ids = selection.ids;
+                prompt_info = ("routed", selection.source.code(), ids.len() as u32);
+                let p = engine_core::lessontest::routed_lesson_prompt(&context_text, &ids)
+                    .map_err(|e| Status::internal(e.to_string()))?;
+                let prompts = if cast.is_empty() {
+                    vec![p.user]
+                } else {
+                    // Attempt 2 regenerates with neutral default personas, still pinned keys.
+                    vec![
+                        format!("{}\n{personas}", p.user),
+                        format!("{}\n{neutral}", p.user),
+                    ]
+                };
+                (Some(p.system), prompts)
+            } else {
+                let base = engine_core::lessontest::lesson_prompt(&context_text);
+                let prompts = if cast.is_empty() {
+                    vec![base]
+                } else {
+                    let segments = " Optional per-slide segments[] {speaker_key,text,expression,start_ms,duration_ms}: plain text only, speaker_key from character_personas, expression one of idle|happy|sad|thinking|celebrate.";
+                    vec![
+                        format!("{base}{segments}\n{personas}"),
+                        format!("{base}{segments}\n{neutral}"),
+                    ]
+                };
+                (None, prompts)
+            };
+            let prompts: Vec<String> = prompts
+                .iter()
+                .map(|data| engine_core::steering::hardened_prompt(data, &instructions))
+                .collect::<anyhow::Result<_>>()
+                .map_err(|_| Status::invalid_argument("instruction bounds exceeded"))?;
+            let inputs: Vec<&str> = prompts.iter().map(String::as_str).collect();
+            // Character lessons add per-slide segments, so only plain lessons take the strict schema.
+            let shape = engine_core::eval::Shape {
+                format: cast.is_empty().then(engine_core::structured::lesson_format),
+                prepare: Some(engine_core::lessontest::prepare_lesson),
+                system,
+                ..Default::default()
+            };
+            let outcome = engine_core::eval::run_bounded_formatted(
+                &self.router,
+                "lesson",
+                &inputs,
+                &limits,
+                shape,
+                |text| engine_core::lessontest::check_generated(text, &instructions, &cast),
+                true,
             )
-            .await;
-            let ids = selection.ids;
-            prompt_info = ("routed", selection.source.code(), ids.len() as u32);
-            let p = engine_core::lessontest::routed_lesson_prompt(&context_text, &ids)
-                .map_err(|e| Status::internal(e.to_string()))?;
-            let prompts = if cast.is_empty() {
-                vec![p.user]
-            } else {
-                // Attempt 2 regenerates with neutral default personas, still pinned keys.
-                vec![
-                    format!("{}\n{personas}", p.user),
-                    format!("{}\n{neutral}", p.user),
-                ]
+            .await
+            .map_err(internal)?;
+            let mut attempts: Vec<pb::Usage> = outcome.attempts.iter().map(attempt_usage).collect();
+            for a in &mut attempts {
+                a.prompt_mode = prompt_info.0.into();
+                a.router_source = prompt_info.1.into();
+                a.skill_count = prompt_info.2;
+            }
+            let Some(c) = outcome.completion else {
+                return Ok(lesson_events(None, attempts));
             };
-            (Some(p.system), prompts)
-        } else {
-            let base = engine_core::lessontest::lesson_prompt(&context_text);
-            let prompts = if cast.is_empty() {
-                vec![base]
-            } else {
-                let segments = " Optional per-slide segments[] {speaker_key,text,expression,start_ms,duration_ms}: plain text only, speaker_key from character_personas, expression one of idle|happy|sad|thinking|celebrate.";
-                vec![
-                    format!("{base}{segments}\n{personas}"),
-                    format!("{base}{segments}\n{neutral}"),
-                ]
-            };
-            (None, prompts)
+            let generated_slides = slides(&c, true)?;
+            let value = content(&c)?;
+            (attempts, generated_slides, value)
         };
-        let prompts: Vec<String> = prompts
-            .iter()
-            .map(|data| engine_core::steering::hardened_prompt(data, &instructions))
-            .collect::<anyhow::Result<_>>()
-            .map_err(|_| Status::invalid_argument("instruction bounds exceeded"))?;
-        let inputs: Vec<&str> = prompts.iter().map(String::as_str).collect();
-        // Character lessons add per-slide segments, so only plain lessons take the strict schema.
-        let shape = engine_core::eval::Shape {
-            format: cast.is_empty().then(engine_core::structured::lesson_format),
-            prepare: Some(engine_core::lessontest::prepare_lesson),
-            system,
-            ..Default::default()
-        };
-        let outcome = engine_core::eval::run_bounded_formatted(
-            &self.router,
-            "lesson",
-            &inputs,
-            &limits,
-            shape,
-            |text| engine_core::lessontest::check_generated(text, &instructions, &cast),
-            true,
-        )
-        .await
-        .map_err(internal)?;
-        let mut attempts: Vec<pb::Usage> = outcome.attempts.iter().map(attempt_usage).collect();
-        for a in &mut attempts {
-            a.prompt_mode = prompt_info.0.into();
-            a.router_source = prompt_info.1.into();
-            a.skill_count = prompt_info.2;
-        }
-        let Some(c) = outcome.completion else {
-            return Ok(lesson_events(None, attempts));
-        };
-        let generated_slides = slides(&c, true)?;
-        let value = content(&c)?;
         let quality_warnings = engine_core::lessontest::quality_warnings(&value);
         tracing::info!(?quality_warnings, "lesson quality warnings");
         let test_questions: Vec<pb::Question> = serde_json::from_value::<
@@ -1971,9 +1998,9 @@ impl EngineService for Service {
         }
         // Post-acceptance interaction-card pass (KR-2 Option A): platform-absorbed, outside the
         // learner's charged envelope (`attempts`), and fails open to no cards.
-        let (generated_interactions, interactions_unavailable_reason) = if let Err(denial) =
-            self.live_model("GenerateLesson", "lesson_interactions")
-        {
+        let (generated_interactions, interactions_unavailable_reason) = if studio {
+            (None, "")
+        } else if let Err(denial) = self.live_model("GenerateLesson", "lesson_interactions") {
             let reason = "not_promoted";
             tracing::warn!(
                 event = "interaction_cards_unavailable",
