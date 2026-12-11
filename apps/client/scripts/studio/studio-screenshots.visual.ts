@@ -98,15 +98,15 @@ for (const kind of subdirectories(registry)) {
       for (const [slideIndex, slide] of slides.entries()) {
         for (const stage of render.STAGES) {
           expect(await render.checkSlide(page, slide, stage)).toEqual([]);
-          await render.prepareSlide(page, slide, stage);
-          await expect(page).toHaveScreenshot([
-            studio,
-            "registry",
-            kind,
-            preset,
-            "baseline",
-            `${slideIndex > 0 ? `${slide.scene}-` : ""}${stage.name}.png`,
-          ]);
+          const path = [studio, "registry", kind, preset, "baseline"];
+          const stem = `${slideIndex > 0 ? `${slide.scene}-` : ""}${stage.name}`;
+          await render.prepareSlide(page, slide, stage, async (target) => {
+            await expect(page).toHaveScreenshot([
+              ...path,
+              `${stem}-${target.slice(2)}.png`,
+            ]);
+          });
+          await expect(page).toHaveScreenshot([...path, `${stem}.png`]);
         }
       }
     });

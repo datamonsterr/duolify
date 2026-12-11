@@ -9,7 +9,7 @@ pub(crate) fn render(body: &mut String, attrs: &str, scene: &str, element: &Elem
     let (id, _) = element.placement();
     let (kind, _, _) = element.practice().expect("practice widget");
     let hold = timeline::hold_target(id);
-    write!(body, r#"<section {attrs} class="practice" data-studio-widget="{kind}" aria-label="Practice" hidden><span id="{hold}" hidden></span><div class="practice-content">"#).unwrap();
+    write!(body, r#"<section {attrs} class="practice" data-studio-widget="{kind}" aria-label="Practice" hidden><span id="{hold}" hidden></span><div class="practice-content" aria-live="polite">"#).unwrap();
     match element {
         Element::TapReveal { cards, .. } => {
             cards_markup(

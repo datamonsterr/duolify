@@ -218,7 +218,10 @@ async function mountSlide(
     document.body.getBoundingClientRect();
     await document.fonts.ready;
     window.addEventListener("message", (event) => {
-      if (event.source === parent && event.data?.type === "seek")
+      if (
+        event.source === parent &&
+        (event.data?.type === "seek" || event.data?.type === "tick")
+      )
         queueMicrotask(() => {
           document.documentElement.dataset.studioTime = String(event.data.time);
         });
@@ -246,17 +249,51 @@ async function mountSlide(
   return frame;
 }
 
-async function seek(page: Page, frame: Frame, time: number) {
-  await page.evaluate((time) => {
-    document
-      .querySelector("iframe")
-      ?.contentWindow?.postMessage({ type: "seek", time }, "*");
-  }, time);
+async function clock(
+  page: Page,
+  frame: Frame,
+  time: number,
+  type: "seek" | "tick",
+  play = false,
+) {
+  await frame.evaluate(
+    () => delete document.documentElement.dataset.studioTime,
+  );
+  await page.evaluate(
+    ({ time, type, play }) => {
+      const player = document.querySelector("iframe")?.contentWindow;
+      if (play) player?.postMessage({ type: "play" }, "*");
+      player?.postMessage({ type, time }, "*");
+    },
+    { time, type, play },
+  );
   await frame.waitForFunction(
     (time) => document.documentElement.dataset.studioTime === String(time),
     time,
     { timeout: 5000 },
   );
+}
+
+function practiceCues(steps: TimedStep[], duration: number) {
+  return steps
+    .filter(({ target }) => /^__.+-hold$/.test(target))
+    .map(({ target, at }) => ({ target, at: Math.min(at, duration - 1) }))
+    .sort((a, b) => a.at - b.at);
+}
+
+async function playPractice(
+  page: Page,
+  frame: Frame,
+  { target, at }: ReturnType<typeof practiceCues>[number],
+  capture?: (target: string) => Promise<void>,
+) {
+  await clock(page, frame, at, "tick", true);
+  const next = frame.locator(
+    `[data-studio-widget]:has(> [id="${target}"]) [data-action="continue"]`,
+  );
+  await next.waitFor({ state: "visible" });
+  await capture?.(target);
+  await next.click();
 }
 
 function contentEnd(duration: number, steps: TimedStep[]) {
@@ -273,10 +310,14 @@ export async function prepareSlide(
   page: Page,
   slide: CompiledSlide,
   stage: Stage,
+  captureHold?: (target: string) => Promise<void>,
 ): Promise<Frame> {
   const { duration, steps } = timing(slide);
   const frame = await mountSlide(page, slide, stage, duration, true, true);
-  await seek(page, frame, contentEnd(duration, steps));
+  const end = contentEnd(duration, steps);
+  const holds = practiceCues(steps, duration).filter(({ at }) => at <= end);
+  for (const hold of holds) await playPractice(page, frame, hold, captureHold);
+  await clock(page, frame, end, holds.length ? "tick" : "seek");
   return frame;
 }
 
@@ -287,6 +328,13 @@ export async function checkSlide(
 ): Promise<RenderIssue[]> {
   const { duration, steps } = timing(slide);
   const end = contentEnd(duration, steps);
+  const holds = practiceCues(steps, duration).filter(({ at }) => at <= end);
+  const studioTimes = [
+    ...holds.map(({ at }) => at),
+    ...steps
+      .filter(({ target }) => /^__.+-bubble-\d+$/.test(target))
+      .map(({ at }) => at),
+  ];
   const issues: RenderIssue[] = [];
   for (const reduced of [true, false]) {
     for (const enabled of [true, false]) {
@@ -314,8 +362,10 @@ export async function checkSlide(
             return [at, at + dur];
           })
         : [];
-      const final = enabled || castTimes.length ? end : 0;
-      const boundaries = [...new Set([0, ...castTimes, ...effects, final])]
+      const final = enabled || castTimes.length || studioTimes.length ? end : 0;
+      const boundaries = [
+        ...new Set([0, ...castTimes, ...studioTimes, ...effects, final]),
+      ]
         .filter((time) => time <= final)
         .sort((a, b) => a - b);
       const midpoints =
@@ -325,16 +375,15 @@ export async function checkSlide(
               .map((time, index) => (boundaries[index] + time) / 2)
           : [];
       const times = [...boundaries, ...midpoints].sort((a, b) => a - b);
-      for (const time of times) {
-        await seek(page, frame, time);
+      async function sample(time: number, finalContent: boolean) {
         const layout = await frame.evaluate(measureSlide);
         layout.issues.forEach(add);
-        if (time === final) {
+        if (finalContent) {
           layout.emptyRegions.forEach(add);
         }
         if (
           !layout.filled &&
-          (time === final || reduced || midpoints.includes(time))
+          (finalContent || reduced || midpoints.includes(time))
         ) {
           add({
             elementId: "root",
@@ -354,6 +403,12 @@ export async function checkSlide(
           });
           contrast.forEach(add);
         }
+      }
+      for (const time of times) {
+        for (const hold of holds.filter(({ at }) => at === time))
+          await playPractice(page, frame, hold, () => sample(time, false));
+        await clock(page, frame, time, holds.length ? "tick" : "seek");
+        await sample(time, time === final);
       }
       for (const issue of all.values())
         issues.push({ stage: stage.name, scene: slide.scene, mode, ...issue });

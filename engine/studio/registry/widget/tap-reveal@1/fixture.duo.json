@@ -18,7 +18,7 @@
           "body": "font.family"
         },
         "layouts": [
-          "layout:practice@1"
+          "layout:character-dialogue@1"
         ],
         "backgrounds": [
           "bg:lab@1"
@@ -79,7 +79,7 @@
       "scenes": [
         {
           "id": "tap-reveal",
-          "layout": "layout:practice@1",
+          "layout": "layout:character-dialogue@1",
           "background": "bg:lab@1",
           "elements": [
             {
@@ -90,9 +90,16 @@
               "text": "Tap reveal"
             },
             {
+              "kind": "character",
+              "id": "guide",
+              "region": "character",
+              "member": "host",
+              "expression": "thinking"
+            },
+            {
               "kind": "tap_reveal",
               "id": "practice",
-              "region": "main",
+              "region": "dialogue",
               "preset": "widget:tap-reveal@1",
               "hold": 450,
               "cards": [
@@ -103,7 +110,9 @@
               ]
             }
           ],
-          "cast": [],
+          "cast": [
+            "host"
+          ],
           "script": [],
           "timeline": []
         }

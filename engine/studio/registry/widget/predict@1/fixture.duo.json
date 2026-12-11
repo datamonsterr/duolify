@@ -18,7 +18,7 @@
           "body": "font.family"
         },
         "layouts": [
-          "layout:practice@1"
+          "layout:character-dialogue@1"
         ],
         "backgrounds": [
           "bg:lab@1"
@@ -79,7 +79,7 @@
       "scenes": [
         {
           "id": "predict",
-          "layout": "layout:practice@1",
+          "layout": "layout:character-dialogue@1",
           "background": "bg:lab@1",
           "elements": [
             {
@@ -90,9 +90,16 @@
               "text": "Predict"
             },
             {
+              "kind": "character",
+              "id": "guide",
+              "region": "character",
+              "member": "host",
+              "expression": "thinking"
+            },
+            {
               "kind": "predict",
               "id": "practice",
-              "region": "main",
+              "region": "dialogue",
               "preset": "widget:predict@1",
               "hold": 450,
               "prompt": "What will the budget raccoon do?",
@@ -103,7 +110,9 @@
               "reveal": "The raccoon reinvests every acorn."
             }
           ],
-          "cast": [],
+          "cast": [
+            "host"
+          ],
           "script": [],
           "timeline": []
         }

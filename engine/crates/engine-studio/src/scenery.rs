@@ -59,7 +59,7 @@ pub(crate) fn transition(id: &str) -> (&'static str, &'static str) {
 macro_rules! cards {
     ($($region:literal),+) => {
         concat!($(
-            "#root>[data-region='", $region, "']{display:flex;align-items:center;justify-content:center;text-align:center;padding:.5em;border:0;border-radius:16px;background:var(--surface);box-shadow:0 0 0 2px var(--series-0);font-size:.9em}",
+            "#root>[data-region='", $region, "']:not(.practice,.dialogue){display:flex;align-items:center;justify-content:center;text-align:center;padding:.5em;border:0;border-radius:16px;background:var(--surface);box-shadow:0 0 0 2px var(--series-0);font-size:.9em}",
         )+)
     };
 }

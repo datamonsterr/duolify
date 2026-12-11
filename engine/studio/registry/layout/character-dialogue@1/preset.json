@@ -2,7 +2,7 @@
   "id": "layout:character-dialogue@1",
   "version": 1,
   "kind": "layout",
-  "purpose": "A guide on one side speaking a short line beside them",
+  "purpose": "A Character alongside a line, timed dialogue or guided practice",
   "slots": {
     "title": {
       "type": "text",
@@ -53,39 +53,39 @@
       },
       "360x640": {
         "x": 24,
-        "y": 370,
-        "width": 160,
-        "height": 240
+        "y": 490,
+        "width": 154,
+        "height": 126
       }
     },
     "dialogue": {
       "required": true,
       "1280x720": {
         "x": 488,
-        "y": 200,
+        "y": 172,
         "width": 696,
-        "height": 300
+        "height": 426
       },
       "360x640": {
         "x": 24,
-        "y": 130,
+        "y": 122,
         "width": 312,
-        "height": 224
+        "height": 356
       }
     },
     "caption": {
       "required": false,
       "1280x720": {
         "x": 488,
-        "y": 532,
+        "y": 606,
         "width": 696,
-        "height": 100
+        "height": 80
       },
       "360x640": {
-        "x": 200,
-        "y": 400,
-        "width": 136,
-        "height": 180
+        "x": 196,
+        "y": 494,
+        "width": 140,
+        "height": 116
       }
     }
   }

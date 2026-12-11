@@ -126,12 +126,12 @@
   margin-bottom: 0.25rem;
   font-size: clamp(0.875rem, 2vw, 1.25rem);
 }
-.practice-footer [data-announcement] {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.practice[data-region="dialogue"] {
+  padding: 0.65rem;
+}
+.practice[data-region="dialogue"] .practice-options,
+.practice[data-region="dialogue"] .practice-options [role="group"] {
+  gap: 0.4rem;
 }
 @media (min-width: 601px) {
   /* The Lesson player may scale its full 1280px stage down to a phone viewport. */
@@ -151,5 +151,12 @@
   .practice-footer button {
     min-width: 160px;
     text-align: center;
+  }
+  .practice[data-region="dialogue"] .practice-prompt {
+    font-size: 1.75rem;
+  }
+  .practice[data-region="dialogue"] button {
+    font-size: 1.4rem;
+    min-height: 54px;
   }
 }

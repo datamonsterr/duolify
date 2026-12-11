@@ -18,7 +18,8 @@
           "body": "font.family"
         },
         "layouts": [
-          "layout:practice@1"
+          "layout:practice@1",
+          "layout:character-dialogue@1"
         ],
         "backgrounds": [
           "bg:lab@1"
@@ -258,7 +259,7 @@
       "scenes": [
         {
           "id": "banter",
-          "layout": "layout:practice@1",
+          "layout": "layout:character-dialogue@1",
           "background": "bg:lab@1",
           "elements": [
             {
@@ -271,14 +272,14 @@
             {
               "kind": "character",
               "id": "guide",
-              "region": "guide",
+              "region": "character",
               "member": "host",
               "expression": "happy"
             },
             {
               "kind": "dialogue",
               "id": "banter",
-              "region": "main",
+              "region": "dialogue",
               "preset": "widget:dialogue@1",
               "bubbles": [
                 {

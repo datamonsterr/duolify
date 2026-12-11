@@ -21,11 +21,6 @@
       );
     }
 
-    function announce(text) {
-      status.dataset.announcement = "";
-      status.textContent = text;
-    }
-
     function select(button) {
       if (selected) selected.setAttribute("aria-pressed", "false");
       selected = button;
@@ -82,7 +77,6 @@
           detail.hidden = !detail.hidden;
           button.setAttribute("aria-expanded", String(!detail.hidden));
           if (!detail.hidden) {
-            announce(detail.textContent);
             revealed.add(button);
             if (revealed.size === cards.length) finish("revealed");
           }
@@ -99,16 +93,11 @@
           for (const choice of choices)
             choice.setAttribute("aria-disabled", "true");
           for (const reason of feedback) reason.hidden = false;
-          announce(
-            document.getElementById(button.getAttribute("aria-controls"))
-              .textContent,
-          );
           finish("answered");
           break;
         case "continue":
           if (kind === "predict") {
             feedback[0].hidden = false;
-            announce(feedback[0].textContent);
             for (const choice of choices)
               choice.setAttribute("aria-disabled", "true");
           }

@@ -18,7 +18,7 @@
           "body": "font.family"
         },
         "layouts": [
-          "layout:practice@1"
+          "layout:character-dialogue@1"
         ],
         "backgrounds": [
           "bg:lab@1"
@@ -79,7 +79,7 @@
       "scenes": [
         {
           "id": "quick-check",
-          "layout": "layout:practice@1",
+          "layout": "layout:character-dialogue@1",
           "background": "bg:lab@1",
           "elements": [
             {
@@ -90,9 +90,16 @@
               "text": "Quick check"
             },
             {
+              "kind": "character",
+              "id": "guide",
+              "region": "character",
+              "member": "host",
+              "expression": "thinking"
+            },
+            {
               "kind": "quick_check",
               "id": "practice",
-              "region": "main",
+              "region": "dialogue",
               "preset": "widget:quick-check@1",
               "hold": 450,
               "prompt": "What happens in the second year of compounding?",
@@ -110,7 +117,9 @@
               ]
             }
           ],
-          "cast": [],
+          "cast": [
+            "host"
+          ],
           "script": [],
           "timeline": []
         }

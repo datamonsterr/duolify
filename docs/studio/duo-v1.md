@@ -32,7 +32,7 @@ Each element has a closed `kind`, an `id` unique within the scene and a `region`
 
 ### Practice and cast banter
 
-Use `layout:practice@1` for a title, a practice widget or dialogue in `main`, and an optional cast placement in `guide`. Each row below has a matching `widget:<name>@1` preset pinned in the Style Lock.
+Use `layout:practice@1` for a title, a widget in `main`, and an optional cast placement in `guide`. With `layout:character-dialogue@1`, place the widget in `dialogue` and the guide in `character`. Each row below has a matching `widget:<name>@1` preset pinned in the Style Lock.
 
 | Element kind | Fields |
 | --- | --- |
