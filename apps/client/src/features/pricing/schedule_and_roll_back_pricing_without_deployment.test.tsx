@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { api } from "../../lib/api";
 import approved from "./fixtures/approved.json";
@@ -55,11 +55,12 @@ it("shows the scheduled catalogue after a flip while accepted quote terms stay i
   );
   fireEvent.click(await screen.findByRole("button", { name: "Costs" }));
   fireEvent.click(screen.getByRole("button", { name: "Get action quote" }));
-  const version = await screen.findByText("schedule-before", {
+  const quote = within(screen.getByRole("region", { name: "Action quote" }));
+  const version = await quote.findByText("schedule-before", {
     selector: "bdi",
   });
   expect(version).not.toBeVisible();
-  fireEvent.click(screen.getByText("Pricing details"));
+  fireEvent.click(quote.getByText("Pricing details"));
   expect(version).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Accept quote terms" }));
   expect(await screen.findByText(/^Terms accepted\.$/)).toBeVisible();
