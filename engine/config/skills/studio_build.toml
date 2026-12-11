@@ -9,9 +9,9 @@ budget_tokens = 150
 id = "studio_kit"
 description = "Compose a playful interactive Lesson from Studio presets"
 tasks = ["studio_build"]
-version = 1
+version = 2
 order = 1
-tokens = 115
+tokens = 135
 default = true
 body = """
-Use only the Studio tools. Start the Lesson and build the requested scenes. Teach each numbered key point. Use short plain text. Save one running joke or example in Course memory. Reuse its exact phrase in a marked callback every Lesson. Give host and sidekick playful banter in one dialogue widget. Add practice or a checkpoint at least every third scene. Never mock the Learner, groups, or topic difficulty. Keep graded questions outside scenes. Fix tool errors using their paths. Call finish when ready."""
+Use Studio tools only. Batch a few calls per reply. Start the Lesson, add the requested scenes, then add widgets. Set a short running_joke only if missing. Set callback:true on the dialogue scene and copy the exact running_joke into a host or sidekick line. Use playful banter and short plain text. Teach all numbered key points. Place practice or a checkpoint in every three scenes. Keep graded questions outside scenes. Never mock Learners, groups, or difficulty. Call finish({}). Repair errors by path and call finish again until it succeeds."""

@@ -5,9 +5,10 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::{
-    AnimationFamily, At, CastMember, CastVoice, CourseDocument, DialogLine, Element, Fonts, Issue,
-    Kind, Lesson, MotionGrammar, Pacing, Registry, Scene, SchemaVersion, Segment, Severity, Speed,
-    StyleLock, StyleLockEntry, TextRole, TimelineStep, tool_schema, validate::plain_text,
+    AnimationFamily, At, CastMember, CastVoice, CompiledCourse, CourseDocument, DialogLine,
+    Element, Fonts, Issue, Kind, Lesson, MotionGrammar, Pacing, Registry, Scene, SchemaVersion,
+    Segment, Severity, Speed, StyleLock, StyleLockEntry, TextRole, TimelineStep, tool_schema,
+    validate::plain_text,
 };
 use tool_schema::{DEFAULT_BACKGROUND, DEFAULT_LAYOUT, ROLES};
 
@@ -248,13 +249,11 @@ impl<'a> Draft<'a> {
             return rejected(Issue::error("tool.arguments", path, &message, Value::Null));
         }
         if matches!(name, "finish" | "validate") {
-            let mut issues = self.finish_issues();
-            if name == "finish"
-                && !errors(&issues)
-                && let Err(failure) = crate::compile(&json!(self.document), self.registry)
-            {
-                issues.extend(failure.issues);
-            }
+            let issues = if name == "finish" {
+                self.checked_compile().0
+            } else {
+                self.finish_issues()
+            };
             return ToolResult {
                 applied: false,
                 ok: !errors(&issues),
@@ -273,14 +272,14 @@ impl<'a> Draft<'a> {
         if let Some(lesson) = next.lessons.get(self.base.lessons.len()) {
             issues.extend(crate::authoring_text_lints(lesson, self.base.lessons.len()));
         }
-        let fatal = issues.iter().any(|issue| {
-            issue.severity == Severity::Error
-                && !(issue.code == "schema.invalid"
-                    && (issue.path == "/lessons"
-                        || issue.path == format!("{}/scenes", self.path()))
-                    && matches!(name, "course_style" | "lesson_add"))
-        });
-        if fatal {
+        if matches!(name, "course_style" | "lesson_add") {
+            let scenes = format!("{}/scenes", self.path());
+            // Empty Lessons and scene lists are expected while starting a draft.
+            issues.retain(|issue| {
+                issue.code != "schema.invalid" || (issue.path != "/lessons" && issue.path != scenes)
+            });
+        }
+        if errors(&issues) {
             return ToolResult {
                 applied: false,
                 ok: false,
@@ -612,6 +611,20 @@ impl<'a> Draft<'a> {
         Ok(())
     }
 
+    pub(crate) fn checked_compile(&self) -> (Vec<Issue>, Option<CompiledCourse>) {
+        let mut issues = self.finish_issues();
+        if errors(&issues) {
+            return (issues, None);
+        }
+        match crate::compile(&json!(self.document), self.registry) {
+            Ok(compiled) => (issues, Some(compiled)),
+            Err(failure) => {
+                issues.extend(failure.issues);
+                (issues, None)
+            }
+        }
+    }
+
     fn finish_issues(&self) -> Vec<Issue> {
         let mut issues = crate::validate(&json!(self.document), self.registry);
         let Some(lesson) = self
@@ -679,10 +692,11 @@ impl<'a> Draft<'a> {
             .iter()
             .any(|scene| callback(scene, self.document.running_joke.as_deref()))
         {
-            issues.push(problem(
+            issues.push(Issue::error(
                 "fun.no_callback",
                 &path,
-                "Use the Course running joke/example in a marked scene's visible text or dialogue",
+                "Set scene_add.callback to true on a scene whose text or dialogue contains the exact running_joke phrase",
+                json!(self.document.running_joke),
             ));
         }
         issues

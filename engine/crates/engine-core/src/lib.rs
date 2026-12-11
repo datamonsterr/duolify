@@ -386,6 +386,15 @@ pub struct Completion {
 pub struct ToolTurn {
     pub message: serde_json::Value,
     pub usage: Completion,
+    pub finish_reason: Option<ToolFinishReason>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolFinishReason {
+    Stop,
+    ToolCalls,
+    TokenLimit,
+    ProviderError,
 }
 
 #[derive(Debug, Clone)]

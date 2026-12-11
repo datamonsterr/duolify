@@ -9,7 +9,7 @@ use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
 use engine_core::{
     Completion, CompletionStream, GatewayError, GatewayReason, LlmProvider, Route, StreamEvent,
-    ToolTurn,
+    ToolFinishReason, ToolTurn,
 };
 use futures::{StreamExt, stream};
 use llm_gateway::Gateway;
@@ -356,7 +356,20 @@ impl LlmProvider for HttpProvider {
         } else {
             llm_gateway::json(response, leg.via_gateway()).await?
         };
-        let message = value["choices"][0]["message"].take();
+        let choice = value
+            .get_mut("choices")
+            .and_then(|choices| choices.get_mut(0))
+            .context("tool completion has no choice")?;
+        let message = choice
+            .get_mut("message")
+            .map(Value::take)
+            .unwrap_or_default();
+        let finish_reason = choice["finish_reason"].as_str().map(|reason| match reason {
+            "stop" => ToolFinishReason::Stop,
+            "tool_calls" => ToolFinishReason::ToolCalls,
+            "length" | "model_context_window_exceeded" => ToolFinishReason::TokenLimit,
+            _ => ToolFinishReason::ProviderError,
+        });
         let usage = &value["usage"];
         let count = |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok());
         let input = count(&usage["prompt_tokens"]);
@@ -366,6 +379,7 @@ impl LlmProvider for HttpProvider {
             .min(input.unwrap_or(0));
         Ok(ToolTurn {
             message,
+            finish_reason,
             usage: Completion {
                 provider: self.name().into(),
                 model: value["model"].as_str().unwrap_or(&route.model).into(),

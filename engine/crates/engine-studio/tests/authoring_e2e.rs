@@ -1,20 +1,22 @@
 #[allow(dead_code)]
 mod support;
 
-use engine_core::{Completion, LlmProvider, Route, ToolTurn};
-use engine_studio::{AuthoringBrief, AuthoringBudget, author_lesson};
+use engine_core::{Completion, LlmProvider, Route, ToolFinishReason, ToolTurn};
+use engine_studio::{AuthoringBrief, AuthoringBudget, StopReason, author_lesson};
 use serde_json::{Value, json};
 use std::{collections::VecDeque, sync::Mutex};
 
 struct Script {
     turns: Mutex<VecDeque<Value>>,
     transcript: Mutex<Vec<Value>>,
+    usage: Completion,
 }
 
 fn script(turns: impl Into<VecDeque<Value>>) -> Script {
     Script {
         turns: Mutex::new(turns.into()),
         transcript: Mutex::default(),
+        usage: Completion::default(),
     }
 }
 
@@ -44,9 +46,15 @@ impl LlmProvider for Script {
         let Some(message) = next else {
             return std::future::pending().await;
         };
+        let finish_reason = if message["tool_calls"].is_array() {
+            ToolFinishReason::ToolCalls
+        } else {
+            ToolFinishReason::Stop
+        };
         Ok(ToolTurn {
             message,
-            usage: Completion::default(),
+            usage: self.usage.clone(),
+            finish_reason: Some(finish_reason),
         })
     }
 }
@@ -70,9 +78,8 @@ fn brief() -> AuthoringBrief {
     }
 }
 
-#[tokio::test]
-async fn brief_to_valid_compiled_lesson_using_only_tools() {
-    let script = script([
+fn authored_turns() -> Vec<Value> {
+    vec![
         call(
             0,
             "course_style",
@@ -109,7 +116,103 @@ async fn brief_to_valid_compiled_lesson_using_only_tools() {
             "scene_add",
             json!({"key_point":1,"title":"Same ratio","body":"Both amounts scaled by two.","checkpoint":"free_recall"}),
         ),
-        call(8, "finish", json!({})),
+    ]
+}
+
+#[tokio::test]
+async fn brief_to_valid_compiled_lesson_using_only_tools() {
+    let mut turns = authored_turns();
+    turns.push(call(8, "finish", json!({})));
+    let script = script(turns);
+    let built = author_lesson(
+        &script,
+        &Route::default(),
+        support::registry(),
+        &brief(),
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert!(!built.fallback_used);
+    assert_eq!(built.stop_reason, StopReason::Finished);
+    assert!(built.last_tool_errors.is_empty());
+    assert_eq!(built.document.lessons[0].scenes.len(), 4);
+    assert_eq!(built.compiled.report.lessons[0].scene_count, 4);
+    assert_eq!(built.compiled.report.lessons[0].widgets, 1);
+}
+
+#[tokio::test]
+async fn cumulative_input_cap_keeps_a_valid_model_draft_without_a_finish_turn() {
+    let mut turns = authored_turns();
+    // Send ten tool turns, as in the live run, with already-metered cached input included.
+    turns.insert(7, call(9, "scene_add", json!({"scene":3,"key_point":1,"title":"Check both amounts","body":"One spoon becomes two spoons."})));
+    turns.push(call(10, "validate", json!({})));
+    turns.push(call(11, "finish", json!({})));
+    let mut script = script(turns);
+    script.usage = Completion {
+        input_tokens: 6_000,
+        cache_read_tokens: 3_200,
+        output_tokens: 400,
+        ..Completion::default()
+    };
+    let built = author_lesson(
+        &script,
+        &Route::default(),
+        support::registry(),
+        &brief(),
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(built.tool_calls, 10);
+    assert_eq!(built.stop_reason, StopReason::TokenCap);
+    assert!(!built.fallback_used);
+    assert!(built.ops.iter().all(|op| op.actor == "author"));
+}
+
+#[tokio::test]
+async fn budget_preflight_uses_metered_input_with_a_long_reasoning_transcript() {
+    let mut turns = authored_turns();
+    turns.extend((8..11).map(|id| call(id, "validate", json!({}))));
+    for turn in &mut turns {
+        turn["reasoning_content"] = json!("Plan the next edit. ".repeat(150));
+    }
+    turns.push(call(11, "finish", json!({})));
+    let mut script = script(turns);
+    script.usage = Completion {
+        input_tokens: 5_000,
+        cache_read_tokens: 3_000,
+        output_tokens: 300,
+        ..Completion::default()
+    };
+    let built = author_lesson(
+        &script,
+        &Route::default(),
+        support::registry(),
+        &brief(),
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(built.stop_reason, StopReason::Finished);
+    assert_eq!(built.tool_calls, 12);
+    assert!(!built.fallback_used);
+}
+
+#[tokio::test]
+async fn text_after_batched_tool_calls_accepts_the_valid_draft() {
+    let tools: Vec<_> = authored_turns()
+        .into_iter()
+        .map(|mut turn| turn["tool_calls"][0].take())
+        .collect();
+    let mut batch = json!({"role":"assistant","content":null,"tool_calls":tools});
+    // Z.ai's reference and function-calling examples use both argument shapes.
+    batch["tool_calls"][1]["function"]["arguments"] = json!({});
+    let script = script([
+        batch,
+        json!({"role":"assistant","content":"I completed the Lesson."}),
+        json!({"role":"assistant","content":"The Lesson is ready."}),
+        json!({"role":"assistant","content":"Done."}),
     ]);
     let built = author_lesson(
         &script,
@@ -121,9 +224,10 @@ async fn brief_to_valid_compiled_lesson_using_only_tools() {
     .await
     .unwrap();
     assert!(!built.fallback_used);
-    assert_eq!(built.document.lessons[0].scenes.len(), 4);
-    assert_eq!(built.compiled.report.lessons[0].scene_count, 4);
-    assert_eq!(built.compiled.report.lessons[0].widgets, 1);
+    assert!(built.valid_first_pass);
+    assert_eq!(built.stop_reason, StopReason::NoToolCall);
+    assert_eq!(built.tool_calls, 8);
+    assert_eq!(script.turns.lock().unwrap().len(), 2);
 }
 
 #[tokio::test]
@@ -155,6 +259,7 @@ async fn cap_keeps_valid_work_and_fills_missing_scenes_and_interaction() {
     .await
     .unwrap();
     assert!(built.fallback_used);
+    assert_eq!(built.stop_reason, StopReason::CallCap);
     assert_eq!(built.tool_calls, 5);
     let scenes = &built.document.lessons[0].scenes;
     assert_eq!(scenes.len(), 5);
@@ -220,6 +325,80 @@ async fn model_reads_the_error_path_and_corrects_it_before_finishing() {
 }
 
 #[tokio::test]
+async fn callback_validation_returns_the_missing_phrase_and_accepts_the_repair() {
+    let mut turns = authored_turns();
+    turns[2] = call(
+        2,
+        "scene_add",
+        json!({"key_point":1,"title":"Keep the ratio"}),
+    );
+    turns.push(call(8, "finish", json!({})));
+    turns.push(call(
+        9,
+        "scene_add",
+        json!({"scene":1,"title":"Keep the ratio","callback":true}),
+    ));
+    turns.push(call(10, "finish", json!({})));
+    let script = script(turns);
+    let built = author_lesson(
+        &script,
+        &Route::default(),
+        support::registry(),
+        &brief(),
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(built.stop_reason, StopReason::Finished);
+    assert!(!built.fallback_used);
+    assert!(!built.valid_first_pass);
+    assert_eq!(built.self_corrections, 1);
+    assert_eq!(
+        json!(built.last_tool_errors),
+        json!([
+            {"tool":"finish","codes":["fun.no_callback"]}
+        ])
+    );
+    let transcript = script.transcript.lock().unwrap();
+    let result = transcript
+        .iter()
+        .find(|message| message["tool_call_id"] == "call-8")
+        .unwrap();
+    let feedback: Value = serde_json::from_str(result["content"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        feedback["issues"][0]["detail"],
+        "The measuring spoon demands a promotion"
+    );
+}
+
+#[tokio::test]
+async fn abandoned_invalid_finish_uses_layout_fill_and_keeps_error_codes() {
+    let mut turns = authored_turns();
+    turns.remove(3); // Omit dialogue. The scene's callback flag alone cannot pass.
+    turns.push(call(8, "finish", json!({})));
+    turns.extend((0..3).map(|_| json!({"role":"assistant","content":"Done."})));
+    let script = script(turns);
+    let built = author_lesson(
+        &script,
+        &Route::default(),
+        support::registry(),
+        &brief(),
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(built.stop_reason, StopReason::FinishInvalid);
+    assert!(built.fallback_used);
+    assert!(built.ops.iter().any(|op| op.actor == "engine"));
+    assert_eq!(
+        json!(built.last_tool_errors[0]),
+        json!({
+            "tool":"finish","codes":["cast.no_dialogue","fun.no_callback"]
+        })
+    );
+}
+
+#[tokio::test]
 async fn provider_timeout_delivers_the_layout_default() {
     let script = script(VecDeque::new());
     let brief = brief();
@@ -237,6 +416,7 @@ async fn provider_timeout_delivers_the_layout_default() {
     .await
     .unwrap();
     assert!(built.fallback_used);
+    assert_eq!(built.stop_reason, StopReason::Timeout);
     assert_eq!(built.tool_calls, 0);
     assert!(built.usage[0].usage_unavailable);
     let lesson = &built.compiled.report.lessons[0];

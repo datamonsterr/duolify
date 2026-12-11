@@ -1,4 +1,4 @@
-use std::{fmt::Write as _, fs, path::Path};
+use std::{collections::BTreeMap, fmt::Write as _, fs, path::Path};
 
 use anyhow::{Context, Result, bail, ensure};
 use engine_studio::{CourseDocument, Registry, compile_with_asset_origin};
@@ -76,6 +76,24 @@ pub fn summary(report: &EvalReport) -> Option<String> {
         report.total_cost_usd / lessons.len() as f64,
         metric("duration_ms", 50),
     ).unwrap();
+    let mut stops = BTreeMap::<_, (usize, usize)>::new();
+    for (_, lesson) in &lessons {
+        if let Some(reason) = lesson["stop_reason"].as_str() {
+            let (model_built, fallback) = stops.entry(reason).or_default();
+            if lesson["fallback"] == true {
+                *fallback += 1;
+            } else {
+                *model_built += 1;
+            }
+        }
+    }
+    if !stops.is_empty() {
+        md.push_str("| Stop reason | Model-built | Fallback |\n| --- | --- | --- |\n");
+        for (reason, (model_built, fallback)) in stops {
+            writeln!(md, "| `{reason}` | {model_built} | {fallback} |").unwrap();
+        }
+        md.push('\n');
+    }
     md.push_str("First-pass validity uses build cases. Callback coverage starts in Lesson 2. Fallback Lessons fail the model quality checks.\n");
     Some(md)
 }

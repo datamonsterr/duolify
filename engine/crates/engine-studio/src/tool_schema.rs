@@ -195,7 +195,7 @@ pub(crate) fn schemas(
         ),
         (
             "scene_add",
-            "Append a Scene or update a numbered Scene. Select its layout, background, transition, camera or timed sound cues. Default layout is practice.",
+            "Append a Scene or update a numbered Scene. Mark callback=true where visible text or dialogue repeats the exact running_joke. Default layout is practice.",
             closed(
                 json!({
             "scene":index(scene_count), "layout":enumeration(ids(registry, Kind::Layout)),
@@ -235,7 +235,7 @@ pub(crate) fn schemas(
         ),
         (
             "finish",
-            "Finish when all scenes and key points exist, the running joke is used, and practice and cast banter pass.",
+            "Call with {} to finish after composing the Lesson. Repair any returned errors and call finish again.",
             closed(json!({}), &[]),
         ),
     ];

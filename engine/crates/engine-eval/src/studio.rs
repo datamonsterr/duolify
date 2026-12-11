@@ -103,9 +103,14 @@ pub async fn evaluate(
             "cast_roles":fun.cast_roles,
             "recovered": built.self_corrections > 0 && !built.fallback_used,
             "tool_calls":built.tool_calls,
+            "model_turns":built.usage.len(),
+            "input_tokens":built.usage.iter().map(|usage| u64::from(usage.input_tokens) + u64::from(usage.cache_read_tokens) + u64::from(usage.cache_write_tokens)).sum::<u64>(),
+            "output_tokens":built.usage.iter().map(|usage| u64::from(usage.output_tokens)).sum::<u64>(),
             "duration_ms":time,
             "cost_usd":cost_usd,
             "fallback":built.fallback_used,
+            "stop_reason":built.stop_reason,
+            "last_tool_errors":built.last_tool_errors,
         }));
         let offset = attempts.len();
         attempts.extend(
@@ -279,6 +284,7 @@ impl LlmProvider for Script {
                 .pop_front()
                 .context("script ended before finish")?,
             usage: Completion::default(),
+            finish_reason: Some(engine_core::ToolFinishReason::ToolCalls),
         })
     }
 }
@@ -308,6 +314,7 @@ impl LlmProvider for InjectError<'_> {
                 message: tool_message(json!({"id":"eval-invalid-preset","type":"function",
                     "function":{"name":"scene_add","arguments":"{\"title\":\"Try it\",\"layout\":\"invalid-layout\"}"}})),
                 usage: Completion::default(),
+                finish_reason: Some(engine_core::ToolFinishReason::ToolCalls),
             });
         }
         self.provider

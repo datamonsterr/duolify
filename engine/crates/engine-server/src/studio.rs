@@ -334,6 +334,7 @@ fn capture(
             "properties":{"course_id":course,"lesson_id":lesson,"tool_calls":built.tool_calls,
                 "tokens":tokens,"self_corrections":built.self_corrections,"fallback_used":built.fallback_used,
                 "valid_first_pass":built.valid_first_pass,"duration_ms":elapsed.as_millis(),
+                "stop_reason":built.stop_reason,"last_tool_errors":built.last_tool_errors,
                 "widgets":report.widgets,"dialogues":report.dialogues,"callbacks":report.callbacks}
         }));
     }
@@ -456,6 +457,8 @@ mod tests {
             self_corrections: 0,
             valid_first_pass: true,
             fallback_used: false,
+            stop_reason: engine_studio::StopReason::Finished,
+            last_tool_errors: vec![],
         };
         let (slides, _) = project(&built, &brief, 2).unwrap();
         assert_eq!(slides.len(), 3);

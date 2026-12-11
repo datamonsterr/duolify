@@ -1,4 +1,4 @@
-use engine_core::{LlmProvider, Route};
+use engine_core::{LlmProvider, Route, ToolFinishReason};
 use engine_providers::HttpProvider;
 use serde_json::json;
 use wiremock::{
@@ -32,12 +32,13 @@ async fn zai_preserves_the_tool_turn_transcript_and_reports_usage() {
         "parameters":{"type":"object","additionalProperties":false,"properties":{}}}}),
     ];
     let reply = json!({"role":"assistant","content":null,
-        "tool_calls":[{"id":"done","type":"function","function":{"name":"finish","arguments":"{}"}}]});
+        "tool_calls":[{"id":"check","type":"function","function":{"name":"validate","arguments":{}}},
+                      {"id":"done","type":"function","function":{"name":"finish","arguments":"{}"}}]});
     Mock::given(method("POST")).and(path("/chat/completions")).and(header("authorization","Bearer test"))
         .and(body_json(json!({"model":model,"messages":messages,"tools":tools,"tool_choice":"auto",
             "stream":false,"max_tokens":321,"reasoning_effort":"low"})))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-            "model":model,"choices":[{"message":reply}],
+            "model":model,"choices":[{"message":reply,"finish_reason":"tool_calls"}],
             "usage":{"prompt_tokens":100,"completion_tokens":50,"prompt_tokens_details":{"cached_tokens":12}}
         }))).expect(1).mount(&server).await;
     let turn = provider
@@ -45,6 +46,7 @@ async fn zai_preserves_the_tool_turn_transcript_and_reports_usage() {
         .await
         .unwrap();
     assert_eq!(turn.message, reply);
+    assert_eq!(turn.finish_reason, Some(ToolFinishReason::ToolCalls));
     assert_eq!(
         (
             turn.usage.input_tokens,
@@ -54,4 +56,29 @@ async fn zai_preserves_the_tool_turn_transcript_and_reports_usage() {
         (88, 12, 50)
     );
     assert!(!turn.usage.usage_unavailable);
+}
+
+#[tokio::test]
+async fn zai_preserves_truncation_as_a_token_limit() {
+    let server = MockServer::start().await;
+    let provider = HttpProvider::zai(
+        "test".into(),
+        format!("{}/chat/completions", server.uri()),
+        None,
+    );
+    Mock::given(method("POST"))
+        .and(path("/chat/completions"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "choices":[{"message":{"role":"assistant","content":null},"finish_reason":"length"}],
+            "usage":{"prompt_tokens":100,"completion_tokens":50}
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let turn = provider
+        .complete_tools(&Route::default(), &[], &[], 50)
+        .await
+        .unwrap();
+    assert_eq!(turn.finish_reason, Some(ToolFinishReason::TokenLimit));
+    assert_eq!(turn.usage.output_tokens, 50);
 }
