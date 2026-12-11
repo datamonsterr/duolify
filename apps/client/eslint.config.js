@@ -9,6 +9,7 @@ export default tseslint.config(
       "playwright-report/**",
       "src-tauri/**",
       "public/mockServiceWorker.js",
+      "src/**/*.generated.js",
     ],
   },
   js.configs.recommended,

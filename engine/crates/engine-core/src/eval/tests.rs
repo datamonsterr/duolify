@@ -972,3 +972,59 @@ fn sanitize_error_code_ignores_non_http_5xx_numbers() {
         );
     }
 }
+
+#[tokio::test]
+async fn capped_runner_allows_a_third_attempt_and_keeps_the_first_time_slice() {
+    // Each attempt answers after 250 ms; the 600 ms budget gives the first attempt 300 ms (as
+    // under the two-attempt launch policy) and the later ones what remains.
+    let provider = Arc::new(DelayedProvider {
+        delay: Duration::from_millis(250),
+    });
+    let router = ProviderRouter::new(provider.clone(), provider).unwrap();
+    let limits = crate::credits::Limits {
+        input_tokens: 1000,
+        output_tokens: 500,
+        timeout_ms: 600,
+        max_attempts: 3,
+        max_cost_nanos: 1_000_000,
+        input_nanos: 100,
+        output_nanos: 500,
+        cache_write_nanos: 125,
+        cache_read_nanos: 10,
+        deadline_unix_ms: 0,
+    };
+    let reject = |_: &str| Err::<(), _>("missing slot".to_owned());
+    let started = std::time::Instant::now();
+    let capped = run_bounded_capped(
+        &router,
+        "preview",
+        &["p"],
+        &limits,
+        Shape::default(),
+        reject,
+        true,
+        3,
+    )
+    .await
+    .unwrap();
+    // 250 ms answer + a 175 ms slice (timed out) + the remaining 175 ms (timed out).
+    assert_eq!(capped.attempts.len(), 3);
+    assert_eq!(
+        capped.attempts[0].error_code.as_deref(),
+        Some("invalid_schema")
+    );
+    assert!(started.elapsed() < Duration::from_millis(600 + 300));
+    // The launch policy still caps every other call at two attempts.
+    let launch = run_bounded_formatted(
+        &router,
+        "preview",
+        &["p"],
+        &limits,
+        Shape::default(),
+        reject,
+        true,
+    )
+    .await
+    .unwrap();
+    assert_eq!(launch.attempts.len(), LAUNCH_MAX_ATTEMPTS as usize);
+}

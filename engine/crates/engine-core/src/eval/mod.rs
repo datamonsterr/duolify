@@ -307,6 +307,9 @@ pub struct Shape {
     pub fixed_repair: bool,
 }
 
+/// Launch policy: at most 2 attempts per call (primary + at most 1 repair/fallback).
+pub const LAUNCH_MAX_ATTEMPTS: u32 = 2;
+
 /// `run_bounded_checked` with an explicit answer shape for this call.
 pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String>>(
     router: &ProviderRouter,
@@ -316,6 +319,34 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
     shape: Shape,
     validate: F,
     reserve_fallback_time: bool,
+) -> Result<Outcome> {
+    run_bounded_capped(
+        router,
+        task,
+        inputs,
+        l,
+        shape,
+        validate,
+        reserve_fallback_time,
+        LAUNCH_MAX_ATTEMPTS,
+    )
+    .await
+}
+
+/// `run_bounded_formatted` with an explicit attempt cap for an owner-approved exception (large
+/// plan sections). Attempts after the first use the fallback route and carry the repair turn.
+/// With `reserve_fallback_time`, every attempt but the last keeps half of the remaining time, so
+/// the first attempt gets the same slice as under the two-attempt launch policy.
+#[allow(clippy::too_many_arguments)]
+pub async fn run_bounded_capped<F: Fn(&str) -> std::result::Result<(), String>>(
+    router: &ProviderRouter,
+    task: &str,
+    inputs: &[&str],
+    l: &Limits,
+    shape: Shape,
+    validate: F,
+    reserve_fallback_time: bool,
+    attempt_cap: u32,
 ) -> Result<Outcome> {
     validate_limits(l)?;
     anyhow::ensure!(!inputs.is_empty(), "input required");
@@ -362,8 +393,7 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
         ));
     }
 
-    // Launch policy: at most 2 attempts total (primary + at most 1 repair/fallback)
-    let max_attempts = l.max_attempts.min(2);
+    let max_attempts = l.max_attempts.min(attempt_cap);
     let mut repair: Option<crate::Repair> = None;
     // Behind an AI Gateway each upstream request is one of these attempts; after a gateway-side
     // failure the next one goes direct.
@@ -415,7 +445,7 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
 
         let attempt_started = Instant::now();
         let timeout_duration = if reserve_fallback_time {
-            remaining / (max_attempts - index)
+            remaining / (max_attempts - index).min(2)
         } else {
             remaining
         };

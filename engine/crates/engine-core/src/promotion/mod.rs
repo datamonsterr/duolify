@@ -88,7 +88,7 @@ pub const CANONICAL_TASKS: [&str; 6] = [
 /// Every launch AI feature's task: the engine-server `GATED` tasks plus `lesson_narration`.
 /// The ready pipeline fails when committed evidence does not promote all of them
 /// (`duolify-eval evidence --require-launch`); engine-server tests keep the lists in step.
-pub const LAUNCH_TASKS: [&str; 20] = [
+pub const LAUNCH_TASKS: [&str; 22] = [
     "course_preview",
     "course_outline",
     "lesson_slides",
@@ -100,6 +100,10 @@ pub const LAUNCH_TASKS: [&str; 20] = [
     "course_brief_chat",
     "outline_chat_change",
     "outline_replan",
+    "course_plan",
+    // CB19: ReviseLesson also needs its own revision evidence (chip adherence, kept test, fallback
+    // chain) on top of the `lesson_slides` evidence it shares its Lesson pipeline with.
+    "builder_revision",
     "steer_screen",
     "character_screen",
     "course_screen",
@@ -497,11 +501,32 @@ pub const SOURCES: &[(&str, &str)] = &[
         "services/api/internal/characters/schema/v1.json",
         include_str!("../../../../../services/api/internal/characters/schema/v1.json"),
     ),
+    // The closed v2 creator schema and species rules the Engine validates before screening (characters::spec_v2).
+    (
+        "services/api/internal/characters/schema/v2.json",
+        include_str!("../../../../../services/api/internal/characters/schema/v2.json"),
+    ),
+    (
+        "services/api/internal/characters/schema/species.v2.json",
+        include_str!("../../../../../services/api/internal/characters/schema/species.v2.json"),
+    ),
     // The persona that replaces an invalid or suppressed Character (characters::publication_runtime).
     (
         "services/api/internal/characters/schema/original.fixture.json",
         include_str!(
             "../../../../../services/api/internal/characters/schema/original.fixture.json"
+        ),
+    ),
+    // Builder output validation is part of the evaluated response boundary.
+    (
+        "services/api/internal/courses/builder_turn.schema.json",
+        include_str!("../../../../../services/api/internal/courses/builder_turn.schema.json"),
+    ),
+    // The shared schedule estimate table the builder plan policy is tested against (CB05).
+    (
+        "services/api/internal/courses/testdata/schedule_estimate.json",
+        include_str!(
+            "../../../../../services/api/internal/courses/testdata/schedule_estimate.json"
         ),
     ),
     // The gRPC contract whose Debug-rendered requests shape lesson prompts.
@@ -641,6 +666,14 @@ pub const SOURCES: &[(&str, &str)] = &[
         include_str!("../../../../config/skills/outline_chat_change.toml"),
     ),
     (
+        "engine-core/src/courses/builder_plan.rs",
+        include_str!("../courses/builder_plan.rs"),
+    ),
+    (
+        "engine-core/src/courses/lesson_revision.rs",
+        include_str!("../courses/lesson_revision.rs"),
+    ),
+    (
         "engine-core/src/courses/routed.rs",
         include_str!("../courses/routed.rs"),
     ),
@@ -667,6 +700,10 @@ pub const SOURCES: &[(&str, &str)] = &[
     (
         "engine-core/src/characters/narrate.rs",
         include_str!("../characters/narrate.rs"),
+    ),
+    (
+        "engine-core/src/characters/spec_v2.rs",
+        include_str!("../characters/spec_v2.rs"),
     ),
     (
         "engine-core/src/chat/mod.rs",

@@ -32,6 +32,8 @@ service EngineService {
   rpc GenerateLesson(GenerateLessonRequest) returns (stream GenerateLessonEvent);
   // GenerateRetryVariants produces paraphrased questions for missed topics.
   rpc GenerateRetryVariants(GenerateRetryVariantsRequest) returns (GenerateRetryVariantsResponse);
+  // Writes a complete new Lesson from an explicit immutable base Lesson and Learner feedback (CB13).
+  rpc ReviseLesson(ReviseLessonRequest) returns (stream ReviseLessonEvent);
   // Chat streams a tutor reply with course, lesson and learner context.
   rpc Chat(ChatRequest) returns (stream ChatEvent);
   // TeachBack plays a novice or grades collected explanations at platform expense.
@@ -47,6 +49,9 @@ service EngineService {
   rpc CourseBriefChat(CourseBriefChatRequest) returns (CourseBriefChatResponse);
   // OutlineChatChange proposes typed edits to an owned pre-creation draft.
   rpc OutlineChatChange(OutlineChatChangeRequest) returns (OutlineChatChangeResponse);
+  // PlanCourse proposes the complete schedule-sized outline and a concise rationale from a
+  // confirmed v2 brief (CB05). It is platform-funded and never creates a Course or spends Credits.
+  rpc PlanCourse(PlanCourseRequest) returns (PlanCourseResponse);
   // SynthesizeNarration turns stored Slide narration text into audio with character alignment (E14).
   rpc SynthesizeNarration(SynthesizeNarrationRequest) returns (SynthesizeNarrationResponse);
   // Transcribe turns one short voice recording into text (voice input). Audio lives in memory
@@ -614,6 +619,37 @@ message GenerateLessonRequest {
   repeated CourseInstruction instructions = 20;
 }
 
+// ReviseLessonRequest asks for one complete new Lesson derived from `base`. The base is data: the
+// Engine never edits it, and the API stores the result as a new immutable version.
+message ReviseLessonRequest {
+  CourseOutline outline = 1;
+  LessonRef lesson = 2;
+  LearnerProfile learner = 3;
+  UsageLimits limits = 4;
+  // The explicit base version's complete Lesson (slides and test).
+  Lesson base = 5;
+  // Allowlisted refinement chips: short, ex, simple, voice, quiz.
+  repeated string chips = 6;
+  // Free-text feedback, bounded by the API and treated as data.
+  string feedback = 7;
+  // Immutable validated JSON, data only, below trusted lesson/Course policy.
+  string character_personas_json = 8;
+  // The Course lesson length (short, medium, long; LQ-3), as on GenerateLessonRequest.
+  string lesson_length = 9;
+}
+
+// ReviseLessonEvent mirrors GenerateLessonEvent: attempts first, then the Lesson, or unavailable.
+message ReviseLessonEvent {
+  oneof event {
+    string progress = 1;
+    Slide slide = 2;
+    Lesson lesson = 3;
+    Usage usage = 4;
+    Usage attempt = 5;
+    bool unavailable = 6;
+  }
+}
+
 message GenerateLessonEvent {
   oneof event {
     string progress = 1;
@@ -847,6 +883,18 @@ message CourseBrief {
   string viewing_conditions = 7;
   string lesson_length = 8;
   string language = 9;
+  // Zero denotes a legacy v1 brief; builder confirmations use 2.
+  uint32 brief_schema_version = 10;
+  // v2: 2w, 1m, 3m or ongoing.
+  string duration = 11;
+  uint32 days_per_week = 12;
+  // v2 requires a selection, including explicit plain narration for JSON null.
+  oneof character_selection {
+    string character_id = 13;
+    bool plain_narration = 15;
+  }
+  // Unique v2 style IDs: stories, quiz, hands, visual. Empty is valid.
+  repeated string lesson_styles = 14;
 }
 
 // Limits are resolved from the selected Pricing config by the trusted API.
@@ -867,6 +915,7 @@ message CourseBriefChatRequest {
   bool skipped = 4;
   bool is_follow_up = 5;
   CourseBriefLimits limits = 6;
+  BuilderContext builder_context = 7;
 }
 
 // Failed attempts retain available usage, without prompt or completion capture.
@@ -888,6 +937,7 @@ message CourseBriefChatResponse {
   bool is_complete = 6;
   repeated BriefAttempt attempts = 7;
   bool unavailable = 8;
+  BuilderTurn builder_turn = 9;
 }
 
 // Positions are zero-based within the destination after removal. IDs never change.
@@ -913,4 +963,194 @@ message OutlineChatChangeResponse {
   repeated OutlineOperation operations = 1;
   repeated Usage attempts = 2;
   bool unavailable = 3;
+}
+
+// PlanCourseRequest binds one confirmed v2 brief to the shared estimate policy. The Engine
+// recomputes the Lesson count and refuses a mismatch; it never trusts the API's figure.
+message PlanCourseRequest {
+  string session_id = 1;
+  uint32 plan_revision = 2;
+  CourseBrief brief = 3;
+  // Version of the schedule estimate policy; only version 1 exists.
+  uint32 estimate_policy_version = 4;
+  // Exact Lesson count the learner was shown for this schedule.
+  uint32 lesson_count = 5;
+  // Platform bounds. attempt_timeout_ms is the total deadline of the call, shared by the
+  // primary attempt and its one repair or fallback; max_attempts is at most 2.
+  CourseBriefLimits limits = 6;
+}
+
+message PlanCourseResponse {
+  // Complete ordered outline: units grouped by focus topics, exactly lesson_count Lessons.
+  repeated Unit units = 1;
+  // Why this plan: one to three short bullets.
+  repeated string rationale = 2;
+  uint32 lesson_count = 3;
+  repeated BriefAttempt attempts = 4;
+  // True when no valid plan was produced within the bounds; units are then empty.
+  bool unavailable = 5;
+}
+
+// CB03: API-assigned stable IDs; opt-in builder suggestions never authorize lifecycle or spend.
+message BuilderContext {
+  string session_id = 1;
+  uint32 session_revision = 2;
+  string turn_id = 3;
+  string checkpoint_id = 4;
+}
+message BuilderTurn {
+  uint32 schema_version = 1;
+  string session_id = 2;
+  uint32 session_revision = 3;
+  string turn_id = 4;
+  repeated BuilderBlock blocks = 5;
+}
+message BuilderBlock {
+  string block_id = 1;
+  string type = 2;
+  uint32 payload_version = 3;
+  repeated BuilderAction actions = 4;
+  oneof payload {
+    BuilderTextRich text_rich = 10;
+    BuilderAskSingle ask_single = 11;
+    BuilderAskMulti ask_multi = 12;
+    BuilderAskScale ask_scale = 13;
+    BuilderAskCharacter ask_character = 14;
+    BuilderAskReceipt ask_receipt = 15;
+    BuilderPlan plan = 16;
+    BuilderProgressLive progress_live = 17;
+    BuilderConfirmCredits confirm_credits = 18;
+    BuilderPreviewLesson preview_lesson = 19;
+    BuilderPreviewDiff preview_diff = 20;
+    BuilderStatusError status_error = 21;
+    BuilderCheckpoint checkpoint = 22;
+  }
+}
+message BuilderTextRich {
+  string markdown = 1;
+}
+message BuilderAskSingle {
+  string checkpoint_id = 1;
+  string prompt = 2;
+  repeated BuilderAskSingleOptionsItem options = 3;
+  bool allow_other = 4;
+}
+message BuilderAskMulti {
+  string checkpoint_id = 1;
+  string prompt = 2;
+  repeated BuilderAskMultiOptionsItem options = 3;
+  repeated string selected_ids = 4;
+  uint32 min = 5;
+  uint32 max = 6;
+}
+message BuilderAskScale {
+  string checkpoint_id = 1;
+  string field = 2;
+  oneof value {
+    string enum_value = 3;
+    uint32 integer_value = 20;
+  }
+  repeated string choices = 4;
+  optional uint32 min = 5;
+  optional uint32 max = 6;
+  optional uint32 step = 7;
+  uint32 estimate_count = 8;
+  string estimate_policy_version = 9;
+}
+message BuilderAskCharacter {
+  string checkpoint_id = 1;
+  repeated BuilderAskCharacterCharacterRefsItem character_refs = 2;
+  optional string selected_id = 3;
+  bool has_more = 4;
+}
+message BuilderAskReceipt {
+  string checkpoint_id = 1;
+  uint32 answer_revision = 2;
+  string summary = 3;
+  bool stale = 4;
+}
+message BuilderPlan {
+  uint32 plan_revision = 1;
+  uint32 brief_revision = 2;
+  string outline_ref = 3;
+  uint32 unit_count = 4;
+  uint32 lesson_count = 5;
+  repeated BuilderPlanStepsItem steps = 6;
+  string rationale = 7;
+}
+message BuilderProgressLive {
+  string job_id = 1;
+  uint32 sequence = 2;
+  string step_id = 3;
+  uint32 completed_count = 4;
+  optional uint32 total_count = 5;
+  repeated string checkpoint_ids = 6;
+  bool can_stop = 7;
+}
+message BuilderConfirmCredits {
+  string quote_id = 1;
+  string pricing_version = 2;
+  uint32 plan_revision = 3;
+  string preview_version_id = 4;
+  uint32 max_credits = 5;
+  string expires_at = 6;
+  string approval_action_id = 7;
+}
+message BuilderPreviewLesson {
+  string course_id = 1;
+  uint32 plan_revision = 2;
+  string version_id = 3;
+  uint32 version_number = 4;
+  string manifest_ref = 5;
+  uint32 slide_count = 6;
+  uint32 duration_ms = 7;
+  bool stale = 8;
+}
+message BuilderPreviewDiff {
+  string base_version_id = 1;
+  string version_id = 2;
+  repeated BuilderPreviewDiffChangesItem changes = 3;
+}
+message BuilderStatusError {
+  optional string job_id = 1;
+  string reason_code = 2;
+  repeated string safe_checkpoint_ids = 3;
+  optional string retry_action_id = 4;
+  optional uint32 retry_after_seconds = 5;
+}
+message BuilderCheckpoint {
+  string checkpoint_id = 1;
+  string group_id = 2;
+  uint32 answer_revision = 3;
+  string state = 4;
+  bool stale = 5;
+  uint32 completed_count = 6;
+  uint32 total_count = 7;
+}
+message BuilderAction {
+  string action_id = 1;
+  string kind = 2;
+  uint32 expected_session_revision = 3;
+  repeated string target_ids = 4;
+}
+message BuilderAskSingleOptionsItem {
+  string id = 1;
+  string label = 2;
+}
+message BuilderAskMultiOptionsItem {
+  string id = 1;
+  string label = 2;
+}
+message BuilderAskCharacterCharacterRefsItem {
+  string id = 1;
+  uint32 version = 2;
+}
+message BuilderPlanStepsItem {
+  string id = 1;
+  string state = 2;
+}
+message BuilderPreviewDiffChangesItem {
+  string kind = 1;
+  repeated string slide_ids = 2;
+  string summary = 3;
 }

@@ -12,7 +12,7 @@ One term, one meaning. Use these words in code, specs and UI copy.
 | **Lesson length** | Per-course setting `short`, `medium` or `long` that sets slides and test questions per generated lesson. |
 | **Review question** | A stored question from an earlier lesson added to a lesson test. Non-gating: it never blocks a pass. |
 | **Unit** | An ordered group of lessons inside a course. |
-| **Lesson** | One short learning session. Content is a deck of slides plus a lesson test. Generated only when the learner reaches it (see *Gated generation*). |
+| **Lesson** | One short learning session. Content is a deck of slides plus a lesson test. Generated when the learner reaches it under Gated generation, except builder previews and approved builder prebuilds (ADR 0033); access still requires the preceding test pass. |
 | **Slide** | One small, self-contained Motion HTML document that plays an animation of a few seconds and can pause, replay and step. A lesson has many slides. |
 | **Motion HTML** | HTML + CSS + JS animation content, rendered live in a sandboxed webview. Never rendered to MP4. |
 | **Slide manifest** | JSON that lists a lesson's slides, durations, assets and checkpoints. It never carries assignments. |
@@ -28,8 +28,12 @@ One term, one meaning. Use these words in code, specs and UI copy.
 | **Preset registry** | Versioned catalogue of Studio presets, fixture scene documents and screenshot baselines. |
 | **Style Lock** | A Course version's Style Pack snapshot, including visual choices, cast and voices, motion grammar and pacing. Each change starts at a future Lesson. |
 | **Retry variant** | A paraphrased question on the same topic as a missed question, with paraphrased answer choices. Asked later in the same lesson test; it must be answered correctly to pass. |
-| **Gated generation** | The engine generates lesson N+1 only after the learner passes lesson N's test. |
+| **Gated generation** | The engine generates lesson N+1 only after the learner passes lesson N's test. Approved Course builder Courses may prebuild remaining Lessons (ADR 0033); access to N+1 still requires passing N. |
 | **Course preview** | Example slides and a sample outline shown before the learner commits to generating a course. |
+| **Course builder** | The four-stage Course creation flow: Guided questions, Details, Plan & create, Preview & refine. Plans, Create and bounded Lesson 1 previews/revisions are intended to be free until explicit Approve; Approve prebuilds the remaining Lessons with test-pass-gated access (ADR 0033; E12 sign-off open). |
+| **Builder session** | A learner-owned, server-authoritative record of builder answers, typed turns, Checkpoints, plan/job/Course references and selected preview version, resumable across devices. Unapproved sessions and their created Courses/previews expire after 30 days of Learner inactivity. |
+| **Lesson preview version** | An immutable complete Lesson 1 deck, test, retry pool, manifest and Cast snapshot bound to a builder plan revision, optionally derived from an explicit base version with a structured diff. Preview playback grants no completion or XP; Approve binds the explicitly selected nonstale version. |
+| **Checkpoint** | An editable builder input or milestone with authoritative answer revision, done/now/next state and dependency status. Upstream edits retain valid later answers and mark dependent outputs for re-check. |
 | **XP** | Points earned by completing lessons. Drives leagues and daily goals. |
 | **Streak** | Count of consecutive days with at least one completed lesson. |
 | **Streak freeze** | Item that preserves a streak for one missed day. Earned by effort (streak milestones), applied automatically on a missed day. |
@@ -46,7 +50,7 @@ One term, one meaning. Use these words in code, specs and UI copy.
 | **Character spec** | Versioned, schema-validated structured JSON (`CharacterSpec`) describing a Character's appearance, personality, info and voice key. Learner content is treated as data, never system instructions. |
 | **Character rig** | Duolify's original parametric SVG template that renders a Character spec with body shape, palette, eyes, mouth, accessories and the expressions idle, happy, sad, thinking and celebrate. |
 | **Cast** | The Characters selected for a Course: one main guide and optional supporting Characters, pinned to Character spec versions for each generated Lesson. The main guide is the default Tutor chat persona. |
-| **Default cast** | A small set of original built-in Characters used when a Learner has not selected a Cast or a custom Character cannot safely be used. |
+| **Default cast** | A small set of original built-in Characters used for legacy absent Cast selection or when a selected custom Character cannot safely be used. A schema-v2 builder brief with explicit character_id null uses plain narration instead. |
 | **Quick note** | Short learner note, auto-enriched by AI (summary, links, tags), easy to review. |
 | **Bookmark** | Saved pointer to a slide or lesson. |
 | **Learner profile** | Background, goals and level the learner shares; used as AI context. |

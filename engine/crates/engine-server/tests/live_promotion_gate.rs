@@ -422,6 +422,35 @@ async fn fixture_router_is_unchanged_without_evidence() {
     assert!(r.allowed);
 }
 
+/// CB19: ReviseLesson shares the Lesson pipeline (`lesson_slides`) but is also gated on its own
+/// `builder_revision` task. Its cases are pinned (revision 78560729), so a run whose
+/// `builder_revision` case fails is rejected as a whole; refused calls reach no provider.
+#[tokio::test]
+async fn revise_lesson_stays_closed_until_builder_revision_passes() {
+    let fp = engine_core::promotion::fingerprint();
+    let gate = Gate::from_report(&report(&fp, &["builder_revision"]), &fp);
+    let (svc, server) = live(gate, false).await;
+    let status = svc
+        .revise_lesson(Request::new(pb::ReviseLessonRequest {
+            lesson: Some(pb::LessonRef {
+                lesson_id: "l-1".into(),
+                title: "Stars".into(),
+                goal: "explain why stars shine".into(),
+                plan: None,
+            }),
+            limits: Some(limits()),
+            base: Some(pb::Lesson::default()),
+            chips: vec!["short".into()],
+            ..Default::default()
+        }))
+        .await
+        .err()
+        .expect("a revision without builder_revision evidence is refused");
+    // The rejected run already closes the shared Lesson pipeline, which is checked first.
+    assert_typed(&status, "promotion_evidence_rejected", "lesson_slides");
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
 #[tokio::test]
 async fn live_narration_vendor_needs_narration_evidence() {
     struct Vendor;

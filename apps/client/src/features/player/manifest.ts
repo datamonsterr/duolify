@@ -492,6 +492,7 @@ export function sandboxDocument(
   reduced: boolean,
   slide?: ManifestSlide,
   cached = false,
+  stage = false,
 ) {
   if (origin !== "" && !validAssetOrigin(origin))
     throw new Error("invalid_manifest");
@@ -503,5 +504,5 @@ export function sandboxDocument(
         motionTimelineEnabled() ? fallbackTimeline(slide) : undefined,
       )
     : "";
-  return `<!doctype html><html data-motion="${reduced ? "reduce" : "full"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><style>:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important} body {overflow-wrap:anywhere}</style>${bridge}</head><body>${html}</body></html>`;
+  return `<!doctype html><html data-motion="${reduced ? "reduce" : "full"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><style>:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important} body {overflow-wrap:anywhere}</style>${stage ? "<style>html,body{background:transparent;color:#fff;margin:0;font-family:system-ui,sans-serif}body{padding:16px 16px 76px}</style>" : ""}${bridge}</head><body>${html}</body></html>`;
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,6 +20,8 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // Client owns a reusable gRPC connection and per-call deadline.
@@ -86,6 +89,14 @@ func (c *Client) OutlineChatChange(ctx context.Context, r *enginev1.OutlineChatC
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	return c.rpc.OutlineChatChange(ctx, r)
+}
+
+// PlanCourse is platform-funded builder planning: the Engine enforces the request's total deadline
+// and its one repair or fallback, and this bound only guards a stalled transport.
+func (c *Client) PlanCourse(ctx context.Context, r *enginev1.PlanCourseRequest) (*enginev1.PlanCourseResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, 75*time.Second)
+	defer cancel()
+	return c.rpc.PlanCourse(ctx, r)
 }
 
 // Chat opens the tutor stream. The caller's context carries the reservation deadline, so no
@@ -254,7 +265,24 @@ func (c *Client) CourseBriefChat(ctx context.Context, request *enginev1.CourseBr
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
-	return c.rpc.CourseBriefChat(ctx, request)
+	response, err := c.rpc.CourseBriefChat(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	if response == nil {
+		return nil, errors.New("missing engine response")
+	}
+	if turn := response.BuilderTurn; turn != nil {
+		if err := ValidateBuilderTransport(turn); err != nil {
+			return nil, err
+		}
+		if context := request.GetBuilderContext(); context != nil && (turn.SessionId != context.SessionId || turn.SessionRevision != context.SessionRevision || turn.TurnId != context.TurnId) {
+			return nil, errors.New("builder context mismatch")
+		}
+	} else if request.GetBuilderContext() != nil {
+		return nil, errors.New("missing builder response")
+	}
+	return response, nil
 }
 
 // RPC returns the underlying EngineServiceClient.
@@ -312,4 +340,91 @@ func (c *Client) GenerateLesson(ctx context.Context, req *enginev1.GenerateLesso
 		return nil, attempts, errors.New("no lesson delivered from engine")
 	}
 	return lesson, attempts, nil
+}
+
+// ReviseLesson streams one revision of a base Lesson (CB13) and returns the complete new Lesson and
+// usage attempts. The API validates and stores it; the Engine never writes a version itself.
+func (c *Client) ReviseLesson(ctx context.Context, req *enginev1.ReviseLessonRequest) (*enginev1.Lesson, []*enginev1.Usage, error) {
+	ctx, cancel := c.quoted(ctx)
+	defer cancel()
+	stream, err := c.rpc.ReviseLesson(ctx, req)
+	if err != nil {
+		return nil, nil, err
+	}
+	var lesson *enginev1.Lesson
+	var attempts []*enginev1.Usage
+	for {
+		ev, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, attempts, err
+		}
+		switch e := ev.Event.(type) {
+		case *enginev1.ReviseLessonEvent_Lesson:
+			lesson = e.Lesson
+		case *enginev1.ReviseLessonEvent_Usage:
+			attempts = append(attempts, e.Usage)
+		case *enginev1.ReviseLessonEvent_Attempt:
+			attempts = append(attempts, e.Attempt)
+		case *enginev1.ReviseLessonEvent_Unavailable:
+			if e.Unavailable {
+				return nil, attempts, errors.New("engine unavailable")
+			}
+		}
+	}
+	if lesson == nil {
+		return nil, attempts, errors.New("no lesson delivered from engine")
+	}
+	return lesson, attempts, nil
+}
+
+// ValidateBuilderTransport rejects unknown protobuf fields and mismatched oneofs.
+// The courses boundary performs full payload/ownership validation before publication.
+func ValidateBuilderTransport(turn *enginev1.BuilderTurn) error {
+	if turn == nil || turn.SchemaVersion != 1 || len(turn.Blocks) == 0 || len(turn.Blocks) > 16 || proto.Size(turn) > 64*1024 || builderUnknownFields(turn.ProtoReflect()) {
+		return errors.New("invalid builder transport")
+	}
+	for _, block := range turn.Blocks {
+		if block == nil || block.PayloadVersion != 1 || !slices.Contains([]string{"text.rich", "ask.single", "ask.multi", "ask.scale", "ask.character", "ask.receipt", "plan", "progress.live", "confirm.credits", "preview.lesson", "preview.diff", "status.error", "checkpoint"}, block.Type) {
+			return errors.New("invalid builder payload")
+		}
+		for _, action := range block.Actions {
+			if action == nil || !slices.Contains([]string{"answer", "edit_checkpoint", "confirm_brief", "retry_plan", "create_course", "select_character", "create_character", "stop_job", "retry_job", "open_preview", "select_version", "request_revision", "approve_version", "change_details"}, action.Kind) {
+				return errors.New("unknown builder action")
+			}
+		}
+		message := block.ProtoReflect()
+		field := message.WhichOneof(message.Descriptor().Oneofs().ByName("payload"))
+		if field == nil || strings.ReplaceAll(block.Type, ".", "_") != string(field.Name()) {
+			return errors.New("unknown builder payload")
+		}
+	}
+	return nil
+}
+func builderUnknownFields(message protoreflect.Message) bool {
+	if len(message.GetUnknown()) > 0 {
+		return true
+	}
+	found := false
+	message.Range(func(field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
+		if field.Kind() != protoreflect.MessageKind {
+			return true
+		}
+		if field.IsList() {
+			list := value.List()
+			for i := 0; i < list.Len(); i++ {
+				if builderUnknownFields(list.Get(i).Message()) {
+					found = true
+					return false
+				}
+			}
+		} else if builderUnknownFields(value.Message()) {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
 }

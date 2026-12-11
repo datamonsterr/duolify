@@ -17,6 +17,8 @@ services:
   api:
     environment:
       LESSON_TEST_TRACER_ENABLED: ${E2E_LESSON_TEST_TRACER_ENABLED:-true}
+      # The course builder creates its guide Character inline (openspec course-builder-chat, CB20).
+      FEATURE_CUSTOM_CHARACTERS: "true"
       # Exercise the real SDK and learner consent with a fake key and local receiver.
       ANALYTICS_OPT_OUT: "false"
       POSTHOG_API_KEY: phc_duolify_e2e
@@ -27,6 +29,7 @@ services:
       AUTH_CODE_VERIFICATIONS_PER_IP_PER_HOUR: "100000"
   worker:
     environment:
+      FEATURE_CUSTOM_CHARACTERS: "true"
       LESSON_TEST_TRACER_ENABLED: ${E2E_LESSON_TEST_TRACER_ENABLED:-true}
   analytics:
     image: node:24-bookworm-slim

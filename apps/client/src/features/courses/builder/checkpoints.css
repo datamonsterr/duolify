@@ -1,0 +1,124 @@
+.cp-panel {
+  display: grid;
+  gap: var(--space-2);
+}
+.cp-bar {
+  block-size: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  overflow: hidden;
+}
+.cp-bar span {
+  display: block;
+  block-size: 100%;
+  background: var(--lime);
+  border-radius: var(--radius-pill);
+}
+.cp-group {
+  display: grid;
+  gap: var(--space-1);
+}
+.cp-group-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) 0 var(--space-1);
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-heavy);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cp-warn {
+  color: var(--warning);
+  background: var(--warning-bg);
+}
+.cp-link {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--size-target);
+  min-block-size: var(--size-target);
+  border: 0;
+  background: none;
+  padding: var(--space-2);
+  color: var(--bb-link, var(--info));
+  font: inherit;
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0;
+  text-transform: none;
+  text-decoration: underline;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.cp-link:focus-visible {
+  outline: var(--size-focus-width) solid var(--focus);
+  outline-offset: var(--size-focus-offset);
+}
+.cp-group-head .cp-warn + .cp-link,
+.cp-group-head b + .cp-link {
+  margin-inline-start: auto;
+}
+.cp-rows {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cp-row {
+  display: grid;
+  grid-template-columns: var(--space-6) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: 0;
+  padding: var(--space-1) 0;
+}
+.cp-dot {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--line);
+  background: var(--surface);
+  box-sizing: border-box;
+}
+.cp-dot .builder-icon {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  stroke: currentcolor;
+  fill: none;
+  stroke-width: 3;
+}
+.cp-row.done .cp-dot {
+  background: var(--success-bg);
+  border-color: var(--success);
+  color: var(--success);
+}
+.cp-row.now .cp-dot {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.cp-label {
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-strong);
+}
+.cp-value {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: var(--leading-body);
+}
+.cp-value[data-empty="true"] {
+  font-style: italic;
+}
+.cp-row .cp-link {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}

@@ -6,6 +6,7 @@ import { clearLessonCache } from "../player/cache";
 import { clearLeagueCache } from "../gamification/league-cache";
 import { clearSyncQueue } from "../player/sync";
 import { clearLocalDrafts } from "../guided-chat/drafts";
+import { clearBuilderSessionRecovery } from "../courses/builder/recovery";
 import {
   clearOfflineIdentity,
   readOfflineIdentity,
@@ -328,6 +329,7 @@ export const session = {
     void clearLessonCache().catch(() => {});
     clearSyncQueue();
     clearLocalDrafts();
+    clearBuilderSessionRecovery();
     try {
       for (const key of Object.keys(sessionStorage))
         if (

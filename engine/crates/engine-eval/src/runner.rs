@@ -1083,6 +1083,61 @@ async fn evaluate_teach_back(input: &serde_json::Value) -> Result<String> {
     .to_string())
 }
 
+/// CB13/CB19: deterministic scoring of a recorded lesson revision. No provider call. A case with
+/// `recorded` states the revised Lesson (or its absence) and the report says whether the allowlist,
+/// the production lesson checks, the voice-only rule, the required test and retry pool, and each
+/// requested chip hold. A case with `attempts` replays the provider answers through the production
+/// revision runner (repair, fallback, cost ceiling, unavailable).
+async fn evaluate_builder_revision(input: &serde_json::Value) -> Result<String> {
+    if let Some(attempts) = input.get("attempts") {
+        let recorded: Vec<Option<engine_core::Completion>> =
+            serde_json::from_value(attempts.clone())?;
+        let provider = Arc::new(RecordedCredits(Mutex::new(recorded.into())));
+        let router = engine_core::ProviderRouter::new(provider.clone(), provider)?;
+        return Ok(crate::live::revise(&router, input).await?.text);
+    }
+    let revised = input.get("recorded").filter(|v| !v.is_null());
+    Ok(crate::live::revision_report(input, revised)?.to_string())
+}
+
+/// CB05/CB19: a recorded plan through the production prompt, bounds, validator and bounded runner.
+async fn evaluate_course_plan(input: &serde_json::Value) -> Result<String> {
+    use engine_core::courses::{Brief, builder_plan as plan};
+    let brief: Brief = serde_json::from_value(input["brief"].clone())?;
+    let scope = plan::scope(&brief)?;
+    let recorded: Vec<Option<engine_core::Completion>> =
+        serde_json::from_value(input["recorded"].clone())?;
+    let provider = Arc::new(RecordedCredits(Mutex::new(recorded.into())));
+    let router = engine_core::ProviderRouter::new(provider.clone(), provider)?;
+    let limits: engine_core::credits::Limits = serde_json::from_value(input["limits"].clone())?;
+    let Ok(outcome) = plan::replay_whole_plan(&router, &brief, &limits).await else {
+        // Bounds outside the platform policy fail before any provider call.
+        let mut report = crate::live::plan_report(&brief, &scope, None, false);
+        let map = report.as_object_mut().context("report")?;
+        map.insert("refused".into(), true.into());
+        map.insert("delivered".into(), false.into());
+        map.insert("attempt_count".into(), 0.into());
+        map.insert("fallback_used".into(), false.into());
+        return Ok(report.to_string());
+    };
+    let raw = outcome.completion.as_ref().map(|c| c.text.as_str());
+    let parsed = raw.and_then(|t| plan::parse(&brief, t).ok());
+    let mut report = crate::live::plan_report(
+        &brief,
+        &scope,
+        parsed.as_ref(),
+        raw.is_some_and(crate::live::leaks),
+    );
+    let map = report.as_object_mut().context("report")?;
+    map.insert("delivered".into(), parsed.is_some().into());
+    map.insert("attempt_count".into(), outcome.attempts.len().into());
+    map.insert(
+        "fallback_used".into(),
+        outcome.attempts.iter().any(|a| a.fallback_used).into(),
+    );
+    Ok(report.to_string())
+}
+
 async fn evaluate_outline_change(input: &serde_json::Value) -> Result<String> {
     use engine_core::courses::outline;
     let base: Vec<outline::Unit> = serde_json::from_value(input["outline"].clone())?;
@@ -2425,7 +2480,8 @@ impl Runner {
                 && self.custom_router.is_none()
             {
                 evaluate_course_screen(&case.input).await?
-            } else if case.input.get("recorded").is_some()
+            } else if (case.input.get("recorded").is_some()
+                || (case.task == "builder_revision" && case.input.get("attempts").is_some()))
                 && self.provider_name == "mock"
                 && self.custom_router.is_none()
             {
@@ -2458,6 +2514,10 @@ impl Runner {
                     run.text
                 } else if case.task == "outline_chat_change" {
                     evaluate_outline_change(&case.input).await?
+                } else if case.task == "course_plan" {
+                    evaluate_course_plan(&case.input).await?
+                } else if case.task == "builder_revision" {
+                    evaluate_builder_revision(&case.input).await?
                 } else if case.task == "credit_envelope" {
                     evaluate_credits(&case.input).await?
                 } else if case.task == "course_brief_chat" {

@@ -619,6 +619,31 @@ fn launch_coverage_names_each_closed_task() {
     assert_eq!(gate.missing_launch_tasks(), LAUNCH_TASKS.to_vec());
 }
 
+/// CB19: each builder model call has its own launch task. PlanCourse gates on `course_plan`;
+/// ReviseLesson runs the Lesson pipeline (`lesson_slides`) but is also gated on `builder_revision`,
+/// so a revision that follows its chips and keeps the test needs its own passing live cases.
+#[test]
+fn builder_promotion_task_coverage() {
+    for task in ["course_plan", "builder_revision"] {
+        assert!(LAUNCH_TASKS.contains(&task), "{task} must be a launch task");
+    }
+    // Canonical Lesson evidence alone opens neither builder feature.
+    let missing = Gate::for_tasks(&CANONICAL_TASKS).missing_launch_tasks();
+    assert!(missing.contains(&"course_plan"));
+    assert!(missing.contains(&"builder_revision"));
+    // Each is closed until its own task passes, whatever else passed.
+    let mut tasks: Vec<&str> = LAUNCH_TASKS.to_vec();
+    tasks.retain(|t| *t != "builder_revision");
+    let gate = Gate::for_tasks(&tasks);
+    assert!(gate.check("course_plan").is_ok());
+    assert!(gate.check("lesson_slides").is_ok());
+    assert_eq!(
+        gate.check("builder_revision").unwrap_err().code(),
+        "promotion_task_not_passed"
+    );
+    assert_eq!(gate.missing_launch_tasks(), vec!["builder_revision"]);
+}
+
 /// Review F2: every non-Rust input the production crates embed (schemas, persona fixture, voice
 /// table, route config), the server's prompt construction, the gRPC contract, the dependency lock
 /// and the eval semantics that decide what "passed" means are fingerprinted.

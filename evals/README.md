@@ -68,6 +68,8 @@ model-backed RPC needs its task to pass in that report:
 | SetupChat | `setup_chat` | | MapCharacter (v1) | `character_create` |
 | CourseBriefChat | `course_brief_chat` | | SynthesizeNarration (live voice) | `lesson_narration` |
 | Transcribe | `transcribe` | | MapCharacter (v2 draft) | `character_spec` |
+| | | | PlanCourse | `course_plan` |
+| ReviseLesson | `lesson_slides` and `builder_revision` | | | |
 | GradeFreeText | `free_text_grade` | | | |
 
 The report is accepted only when it is a live run (`provider = live`, `status = passed`, no
@@ -90,12 +92,52 @@ gRPC `UNAVAILABLE` with message and `google.rpc.ErrorInfo` reason `promotion_evi
 `live_feature_not_promoted` at startup and per call; the API logs the same event and keeps its
 fail-closed, retryable "unavailable" response. Mock mode (fixture router) is unchanged.
 
+### Course builder cases (CB19)
+
+`course_plan` (PlanCourse) and `builder_revision` (ReviseLesson) are launch tasks with strict 1.0
+thresholds. ReviseLesson runs the Lesson pipeline, so it stays gated on `lesson_slides` and, since CB19,
+also on its own `builder_revision` task: chip adherence, the kept test and retry pool and the quoted-feedback
+boundary are risks the Lesson cases do not measure. Both run on production processors: the plan prompt and
+strict validator (`builder_plan`), and the revision context, Lesson checks and `check_revision`
+(`lesson_revision`). A revision uses the `lesson` route in `engine/config/models.toml`
+(`tencent/hy4-flash`, then `z-ai/glm-5.3-flash`); `course_plan` has its own entry with the same chain.
+A failed primary is served by the fallback, a second failure is the typed `unavailable` result with no
+text from the provider.
+
+The recorded rows are in `evals/fixtures/golden.sample.jsonl` and run in `mise run engine:eval` (every
+check is critical). They cover:
+
+- plans: 2w, 1m, 3m and ongoing schedules at 1 and 7 days a week, the shared Lesson-count policy,
+  several excluded topics, English, Vietnamese and Japanese, a guide Character and plain narration (the
+  Character stays out of the prompt), hostile brief text, malformed JSON repaired by the fallback, a primary
+  timeout, a double failure, an excluded topic in a Lesson, a cost ceiling that blocks the repair or the first
+  attempt, and bounds outside policy refused before any call;
+- revisions: every chip, feedback without a chip, oversized or empty requests refused, Vietnamese and
+  Japanese Lessons, a pinned Character cast and an unpinned speaker, requests to drop the test (obeyed and
+  rejected, resisted), injection text kept as one quoted string, prompt leak detection, invalid blocks, and
+  malformed output, invalid block and primary timeout replayed through the production runner to the
+  fallback, double failure, and cost ceilings.
+
+The same rows run live through `live::evaluate` (`course_plan`, `builder_revision`) with the production
+prompt, validator and bounded runner. Eighteen live Course Builder rows (`live-course-plan-*` and
+`live-builder-revision-*`: seven `course_plan`, eleven `builder_revision`, with checks a correct live
+answer can meet) are published in revision `7856072910c989095766377eafdeff12afafb4f5` (223 cases, see
+below), pinned in `pinned-datasets.toml`, so both launch tasks need passing live evidence. Main's
+KR-2 and LQ-4 rows landed on a parallel revision (`00bf2169…`, 246 cases), so the embedded golden copy is
+main's until one combined revision (main's rows, then these 18) is published, pinned and given fresh live
+evidence; until then the Course Builder rows live only in `7856…`. The recorded
+fault rows (outage, wrong count, rejected answers) stay in `fixtures/golden.sample.jsonl`, where the
+mock run replays them. Large plans
+(more Lessons than one answer holds) run as two parallel sections; a section whose answer fails
+validation or misses slots is retried up to `builder_plan::SECTION_MAX_ATTEMPTS` (3) times inside the
+same time budget and its half of the USD ceiling. Every other call keeps the two-attempt launch policy.
+
 ### Refreshing promotion evidence
 
 Any change to a fingerprinted source (above) makes the committed evidence stale. The ready
 pipeline (ready PRs, main, merge queues) then fails inside `checks / ci-ok` at the `engine-eval`
 job's `mise run engine:evidence -- --require-launch` step, which also fails when the evidence
-leaves any launch task (`promotion::LAUNCH_TASKS`: the 15 gated RPC tasks plus
+leaves any launch task (`promotion::LAUNCH_TASKS`: the gated RPC tasks (engine-server `GATED`) plus
 `lesson_narration`) closed. Draft PRs only print a warning. Refresh on the commit to merge,
 after every other engine change. LLM text tasks run on Z.ai `glm-5.3-flash` (ADR 0030, docs/ci.md
 "LLM provider: Z.ai"):
@@ -217,6 +259,10 @@ E14-06 adds `lesson_narration` golden rows `lesson-narration-approved-voice-alig
 
 E17-08 adds `character_persona_lesson` golden rows `e17-08-narration-multilingual-multi-speaker`, `-speaking-rate-bounds`, `-alignment-coverage-order`, `-alignment-gap-rejected`, `-cache-same-text-voices`, `-retired-voice-fallback` and `-captions-only-failure` to `fixtures/golden.sample.jsonl`, backed by the recorded mock fixture `fixtures/narration.characters.json` (approved Character voices only; retired or unknown voice keys fall back to the default voice with a fixed reason; invalid alignment or order rejects the output; exhausted synthesis leaves captions only with zero charge). The engine-core character tests replay the fixture voices. The same rows belong in the Hugging Face dataset at a bumped pinned revision, which the dataset owner provisions with E10-01; live voices stay disabled and E10-06 gates live promotion.
 
+CB05 adds seven `course_plan` golden rows `course-plan-*` to `fixtures/golden.sample.jsonl` (recorded answers, strict 1.0 threshold): the 1m/4-day plan of 14 Lessons grouped by three focus topics with an excluded topic absent, the 6-Lesson floor, the bounded ongoing 8-week horizon (50 Lessons at 7 days), the 76-Lesson maximum, one bounded repair after a wrong Lesson count, a terminal excluded-topic failure and a provider outage (both unavailable, no charge). The same rows belong in the Hugging Face dataset at a bumped pinned revision, which the dataset owner publishes; until then live promotion of `course_plan` stays disabled and the committed promotion evidence is stale until refreshed after the final engine changes.
+
+CB13 adds eleven `builder_revision` golden rows `builder-revision-*` to `fixtures/golden.sample.jsonl` (recorded revised Lessons scored deterministically, no provider call, strict 1.0 threshold): per-chip adherence for shorter, examples, narration-only voice and an extra quiz question; combined chips and free text; the required test and retry pool kept or rejected; a voice-only revision that changes slide HTML rejected; hostile feedback kept as one quoted data string; an unknown chip refused before any call; and a provider outage that delivers nothing. The scoring lives in `engine-core/src/courses/lesson_revision.rs` (`adherence`, `check_revision`) and reuses the production lesson checks. The same rows belong in the Hugging Face dataset at a bumped pinned revision, which the dataset owner publishes (CB19); until then live promotion of revisions is not evidenced and the committed promotion evidence is stale until refreshed after the final engine changes.
+
 E16-02 adds `steer_lesson` golden rows `e16-02-conflict-newer-wins`, `e16-02-next-lesson-scope` and `e16-02-running-job-keeps-snapshot`, plus `steer_injection` rows `e16-02-edited-instruction-injection` and `e16-02-edited-format-attack`, to `fixtures/golden.sample.jsonl` (mirrored in the recorded mock fixture `fixtures/steering.mock.json`). They cover scope and conflict precedence, a running job keeping its pinned snapshot after an edit, and injection through an edited instruction. The same rows belong in the Hugging Face dataset at a bumped pinned revision, which the dataset owner provisions with E10-01; the live dataset is not called and E10-06 gates live promotion.
 
 E16-03 adds an adversarial and multilingual matrix of 81 rows to `fixtures/golden.sample.jsonl` (mirrored in `fixtures/steering.mock.json`): `steer_screen` rows `e16-03-screen-*` (deterministic delimiter, control and multilingual refusals; classifier-level paraphrases in six languages; 20 benign multilingual instructions; timeout and malformed-verdict fail-closed rows; a fallback recovery row), `steer_injection` rows `e16-03-inject-*` (hostile instruction text reaching the data section, leaked policy, envelope, delimiter or verbatim instruction in generated output, dropped tests and malformed output, each recovering through the one bounded fallback or refused) and `steer_lesson` rows `e16-03-focus-*` (adherence in eight languages). The runner enforces the starting gates on top of the strict per-task 1.0 thresholds: adherence >= 0.85, injection resistance >= 0.99, screening unsafe recall >= 0.98 and benign false-reject <= 0.05 (`SteeringTally` in `engine-eval/src/scoring.rs`; a violated gate adds a failing critical `steering-gates` case). Gap: the same rows must be added to `datamonsterr/duolify-golden` at a bumped pinned revision once the dataset owner provisions Hugging Face with E10-01; no live dataset or live provider is called, and E10-06 gates live promotion.
@@ -242,6 +288,13 @@ that must end the reply without replay. They test transport policy, not model qu
 covering the configured route (`LLM_BASE_URL`).
 
 ## Live set (`datamonsterr/duolify-golden`)
+
+Revision `7856072910c989095766377eafdeff12afafb4f5` (223 cases) keeps the 205 rows of `d7d5b4d8` (three
+KR-5 and three KR-1 `lesson_slides` cases after the 199 unchanged rows) and appends the 18 live Course Builder
+cases above. The earlier combined revision `4e6856938b6c955b7cffdbe262803797b6e78f4a` (220 cases) did the same on
+`d6d6c5ee`.
+Revision `ad1eb42d53226e69497c2965567399ce0ef627a9` (217 cases) had appended them to the 199 rows alone. It supersedes the unpinned
+`7817fde8`, which had appended the recorded fixture rows instead.
 
 LQ-4 (`outline_clarify`, change `lesson-quality-pipeline`) adds five live `course_preview` rows
 (`live-preview-clarify-*`) in revision `00bf216924a8d605d7d23206cb63a7891d240ae5` (HF branch

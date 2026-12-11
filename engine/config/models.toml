@@ -59,7 +59,7 @@ model = "tencent/hy4-flash"
 fallback_models = ["z-ai/glm-5.3-flash"]
 reasoning_effort = "low"
 
-# The API still quotes the outline action for Course planning.
+# Immutable Lesson planning and the schedule-sized Course Builder share this route.
 [tasks.course_plan]
 model = "tencent/hy4-flash"
 fallback_models = ["z-ai/glm-5.3-flash"]

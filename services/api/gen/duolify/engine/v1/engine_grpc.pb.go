@@ -31,6 +31,7 @@ const (
 	EngineService_GenerateCourseOutline_FullMethodName = "/duolify.engine.v1.EngineService/GenerateCourseOutline"
 	EngineService_GenerateLesson_FullMethodName        = "/duolify.engine.v1.EngineService/GenerateLesson"
 	EngineService_GenerateRetryVariants_FullMethodName = "/duolify.engine.v1.EngineService/GenerateRetryVariants"
+	EngineService_ReviseLesson_FullMethodName          = "/duolify.engine.v1.EngineService/ReviseLesson"
 	EngineService_Chat_FullMethodName                  = "/duolify.engine.v1.EngineService/Chat"
 	EngineService_TeachBack_FullMethodName             = "/duolify.engine.v1.EngineService/TeachBack"
 	EngineService_GradeFreeText_FullMethodName         = "/duolify.engine.v1.EngineService/GradeFreeText"
@@ -38,6 +39,7 @@ const (
 	EngineService_SetupChat_FullMethodName             = "/duolify.engine.v1.EngineService/SetupChat"
 	EngineService_CourseBriefChat_FullMethodName       = "/duolify.engine.v1.EngineService/CourseBriefChat"
 	EngineService_OutlineChatChange_FullMethodName     = "/duolify.engine.v1.EngineService/OutlineChatChange"
+	EngineService_PlanCourse_FullMethodName            = "/duolify.engine.v1.EngineService/PlanCourse"
 	EngineService_SynthesizeNarration_FullMethodName   = "/duolify.engine.v1.EngineService/SynthesizeNarration"
 	EngineService_Transcribe_FullMethodName            = "/duolify.engine.v1.EngineService/Transcribe"
 )
@@ -74,6 +76,8 @@ type EngineServiceClient interface {
 	GenerateLesson(ctx context.Context, in *GenerateLessonRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[GenerateLessonEvent], error)
 	// GenerateRetryVariants produces paraphrased questions for missed topics.
 	GenerateRetryVariants(ctx context.Context, in *GenerateRetryVariantsRequest, opts ...grpc.CallOption) (*GenerateRetryVariantsResponse, error)
+	// Writes a complete new Lesson from an explicit immutable base Lesson and Learner feedback (CB13).
+	ReviseLesson(ctx context.Context, in *ReviseLessonRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ReviseLessonEvent], error)
 	// Chat streams a tutor reply with course, lesson and learner context.
 	Chat(ctx context.Context, in *ChatRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ChatEvent], error)
 	// TeachBack plays a novice or grades collected explanations at platform expense.
@@ -89,6 +93,9 @@ type EngineServiceClient interface {
 	CourseBriefChat(ctx context.Context, in *CourseBriefChatRequest, opts ...grpc.CallOption) (*CourseBriefChatResponse, error)
 	// OutlineChatChange proposes typed edits to an owned pre-creation draft.
 	OutlineChatChange(ctx context.Context, in *OutlineChatChangeRequest, opts ...grpc.CallOption) (*OutlineChatChangeResponse, error)
+	// PlanCourse proposes the complete schedule-sized outline and a concise rationale from a
+	// confirmed v2 brief (CB05). It is platform-funded and never creates a Course or spends Credits.
+	PlanCourse(ctx context.Context, in *PlanCourseRequest, opts ...grpc.CallOption) (*PlanCourseResponse, error)
 	// SynthesizeNarration turns stored Slide narration text into audio with character alignment (E14).
 	SynthesizeNarration(ctx context.Context, in *SynthesizeNarrationRequest, opts ...grpc.CallOption) (*SynthesizeNarrationResponse, error)
 	// Transcribe turns one short voice recording into text (voice input). Audio lives in memory
@@ -235,9 +242,28 @@ func (c *engineServiceClient) GenerateRetryVariants(ctx context.Context, in *Gen
 	return out, nil
 }
 
+func (c *engineServiceClient) ReviseLesson(ctx context.Context, in *ReviseLessonRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ReviseLessonEvent], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &EngineService_ServiceDesc.Streams[1], EngineService_ReviseLesson_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[ReviseLessonRequest, ReviseLessonEvent]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type EngineService_ReviseLessonClient = grpc.ServerStreamingClient[ReviseLessonEvent]
+
 func (c *engineServiceClient) Chat(ctx context.Context, in *ChatRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ChatEvent], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &EngineService_ServiceDesc.Streams[1], EngineService_Chat_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &EngineService_ServiceDesc.Streams[2], EngineService_Chat_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -314,6 +340,16 @@ func (c *engineServiceClient) OutlineChatChange(ctx context.Context, in *Outline
 	return out, nil
 }
 
+func (c *engineServiceClient) PlanCourse(ctx context.Context, in *PlanCourseRequest, opts ...grpc.CallOption) (*PlanCourseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlanCourseResponse)
+	err := c.cc.Invoke(ctx, EngineService_PlanCourse_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *engineServiceClient) SynthesizeNarration(ctx context.Context, in *SynthesizeNarrationRequest, opts ...grpc.CallOption) (*SynthesizeNarrationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SynthesizeNarrationResponse)
@@ -366,6 +402,8 @@ type EngineServiceServer interface {
 	GenerateLesson(*GenerateLessonRequest, grpc.ServerStreamingServer[GenerateLessonEvent]) error
 	// GenerateRetryVariants produces paraphrased questions for missed topics.
 	GenerateRetryVariants(context.Context, *GenerateRetryVariantsRequest) (*GenerateRetryVariantsResponse, error)
+	// Writes a complete new Lesson from an explicit immutable base Lesson and Learner feedback (CB13).
+	ReviseLesson(*ReviseLessonRequest, grpc.ServerStreamingServer[ReviseLessonEvent]) error
 	// Chat streams a tutor reply with course, lesson and learner context.
 	Chat(*ChatRequest, grpc.ServerStreamingServer[ChatEvent]) error
 	// TeachBack plays a novice or grades collected explanations at platform expense.
@@ -381,6 +419,9 @@ type EngineServiceServer interface {
 	CourseBriefChat(context.Context, *CourseBriefChatRequest) (*CourseBriefChatResponse, error)
 	// OutlineChatChange proposes typed edits to an owned pre-creation draft.
 	OutlineChatChange(context.Context, *OutlineChatChangeRequest) (*OutlineChatChangeResponse, error)
+	// PlanCourse proposes the complete schedule-sized outline and a concise rationale from a
+	// confirmed v2 brief (CB05). It is platform-funded and never creates a Course or spends Credits.
+	PlanCourse(context.Context, *PlanCourseRequest) (*PlanCourseResponse, error)
 	// SynthesizeNarration turns stored Slide narration text into audio with character alignment (E14).
 	SynthesizeNarration(context.Context, *SynthesizeNarrationRequest) (*SynthesizeNarrationResponse, error)
 	// Transcribe turns one short voice recording into text (voice input). Audio lives in memory
@@ -434,6 +475,9 @@ func (UnimplementedEngineServiceServer) GenerateLesson(*GenerateLessonRequest, g
 func (UnimplementedEngineServiceServer) GenerateRetryVariants(context.Context, *GenerateRetryVariantsRequest) (*GenerateRetryVariantsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GenerateRetryVariants not implemented")
 }
+func (UnimplementedEngineServiceServer) ReviseLesson(*ReviseLessonRequest, grpc.ServerStreamingServer[ReviseLessonEvent]) error {
+	return status.Error(codes.Unimplemented, "method ReviseLesson not implemented")
+}
 func (UnimplementedEngineServiceServer) Chat(*ChatRequest, grpc.ServerStreamingServer[ChatEvent]) error {
 	return status.Error(codes.Unimplemented, "method Chat not implemented")
 }
@@ -454,6 +498,9 @@ func (UnimplementedEngineServiceServer) CourseBriefChat(context.Context, *Course
 }
 func (UnimplementedEngineServiceServer) OutlineChatChange(context.Context, *OutlineChatChangeRequest) (*OutlineChatChangeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method OutlineChatChange not implemented")
+}
+func (UnimplementedEngineServiceServer) PlanCourse(context.Context, *PlanCourseRequest) (*PlanCourseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PlanCourse not implemented")
 }
 func (UnimplementedEngineServiceServer) SynthesizeNarration(context.Context, *SynthesizeNarrationRequest) (*SynthesizeNarrationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SynthesizeNarration not implemented")
@@ -691,6 +738,17 @@ func _EngineService_GenerateRetryVariants_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EngineService_ReviseLesson_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(ReviseLessonRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(EngineServiceServer).ReviseLesson(m, &grpc.GenericServerStream[ReviseLessonRequest, ReviseLessonEvent]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type EngineService_ReviseLessonServer = grpc.ServerStreamingServer[ReviseLessonEvent]
+
 func _EngineService_Chat_Handler(srv interface{}, stream grpc.ServerStream) error {
 	m := new(ChatRequest)
 	if err := stream.RecvMsg(m); err != nil {
@@ -810,6 +868,24 @@ func _EngineService_OutlineChatChange_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EngineService_PlanCourse_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PlanCourseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).PlanCourse(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_PlanCourse_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).PlanCourse(ctx, req.(*PlanCourseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EngineService_SynthesizeNarration_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SynthesizeNarrationRequest)
 	if err := dec(in); err != nil {
@@ -922,6 +998,10 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _EngineService_OutlineChatChange_Handler,
 		},
 		{
+			MethodName: "PlanCourse",
+			Handler:    _EngineService_PlanCourse_Handler,
+		},
+		{
 			MethodName: "SynthesizeNarration",
 			Handler:    _EngineService_SynthesizeNarration_Handler,
 		},
@@ -934,6 +1014,11 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "GenerateLesson",
 			Handler:       _EngineService_GenerateLesson_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "ReviseLesson",
+			Handler:       _EngineService_ReviseLesson_Handler,
 			ServerStreams: true,
 		},
 		{

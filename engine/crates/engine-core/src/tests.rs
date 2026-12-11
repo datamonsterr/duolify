@@ -73,6 +73,20 @@ fn routes_carry_chain_and_per_model_reasoning() {
     assert_eq!(legacy.fallback_models, ["b"]);
 }
 
+/// CB19: PlanCourse runs `course_plan` and ReviseLesson runs the `lesson` route (engine-eval maps
+/// the `builder_revision` task to it): each names one primary and exactly one fallback, so a
+/// failed primary is served by the fallback and a second failure is the typed unavailable result.
+#[test]
+fn builder_routes_name_one_primary_then_one_fallback() {
+    let config: Models = toml::from_str(include_str!("../../../config/models.toml")).unwrap();
+    for task in ["course_plan", "lesson"] {
+        let route = &config.tasks[task];
+        assert_eq!(route.model, "tencent/hy4-flash", "{task}");
+        assert_eq!(route.fallback_models, ["z-ai/glm-5.3-flash"], "{task}");
+        assert_ne!(route.model, route.fallback_model, "{task}");
+    }
+}
+
 #[test]
 fn slide_rejects_invalid_documents() {
     assert!(slide::validate("<div id=\"root\">hello</div>", &[]).is_ok());

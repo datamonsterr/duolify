@@ -204,6 +204,13 @@ func previewText(r *enginev1.PreviewCourseRequest) string {
 	return strings.TrimSpace(strings.Join([]string{r.GetTopic(), b.GetTopic(), b.GetGoal(), b.GetIncludeTopics(), b.GetSkipTopics()}, "\n"))
 }
 
+// CheckInput runs the input guard for learner free text a caller sends to the Engine outside this
+// client's own methods (CB13b: builder revision feedback, checked before any reservation). A refusal
+// is a *BlockedError; nothing is returned while the guard is off.
+func (c *Client) CheckInput(ctx context.Context, surface, text, topic string) error {
+	return c.check(ctx, surface, text, topic)
+}
+
 // GuardedRPC is the raw engine client with the guard in front of note enrichment, for services that
 // take an EngineServiceClient (notes). Other methods pass through untouched.
 func (c *Client) GuardedRPC() enginev1.EngineServiceClient { return guardedRPC{c.rpc, c} }

@@ -77,6 +77,10 @@ func (c *client) Close() error {
 var voiceLanguage = regexp.MustCompile(`^[a-z]{2,3}$`)
 
 func allowlisted(event string) bool {
+	if e, ok := builderEvents[event]; ok {
+		// Client-owned builder events go to PostHog from the app and never through this boundary.
+		return !e.client
+	}
 	switch event {
 	case "course_replan_quoted", "course_replan_proposed", "course_replan_confirmed", "course_replan_discarded", "course_replan_failed":
 		return true
@@ -242,6 +246,10 @@ func safeProperties(event string, input map[string]any) map[string]any {
 			"voice_insufficient_credits", "narration_off":
 			out["reason_code"] = input["reason_code"]
 		}
+	}
+	if _, ok := builderEvents[event]; ok {
+		builderProperties(event, input, out)
+		return out
 	}
 	switch event {
 	case "action_quote_accepted":
@@ -807,6 +815,13 @@ func safeProperties(event string, input map[string]any) map[string]any {
 		}
 		if len(warnings) > 0 {
 			out["quality_warnings"] = warnings
+		}
+		// CB18: who funded the attempt, as a closed ID, and the request that owns it (an opaque UUID).
+		if v, ok := input["funding_mode"].(string); ok && (v == "platform" || v == "approval") {
+			out["funding_mode"] = v
+		}
+		if v, ok := input["request_id"].(string); ok && builderUUID.MatchString(v) {
+			out["request_id"] = v
 		}
 		for legacy, canonical := range map[string]string{"input_tokens": "$ai_input_tokens", "output_tokens": "$ai_output_tokens", "provider": "$ai_provider", "model": "$ai_model", "task": "feature"} {
 			if out[canonical] == nil && out[legacy] != nil {

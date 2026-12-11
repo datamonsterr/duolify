@@ -12,7 +12,7 @@ pub const CANONICAL_TASKS: [&str; 6] = [
 pub fn canonical_task_name(task: &str) -> String {
     match task {
         "preview" | "course_preview" => "course_preview".to_string(),
-        "outline" | "course_outline" | "course_plan" => "course_outline".to_string(),
+        "outline" | "course_outline" => "course_outline".to_string(),
         "lesson" | "slides" | "lesson_slides" => "lesson_slides".to_string(),
         "test" | "lesson_test" => "lesson_test".to_string(),
         "chat" | "tutor_chat" => "tutor_chat".to_string(),
@@ -36,6 +36,8 @@ pub fn model_route_for_task(task: &str) -> String {
         "course_brief_chat" => "course_brief_chat".to_string(),
         "setup_chat" => "setup_chat".to_string(),
         "outline_chat_change" => "outline_chat_change".to_string(),
+        "course_plan" => "course_plan".to_string(),
+        "builder_revision" => "lesson".to_string(),
         "credit_envelope" => "preview".to_string(),
         "variants" | "lesson_test_variant" => "lesson".to_string(),
         "narration" | "lesson_narration" => "lesson".to_string(),
@@ -64,6 +66,8 @@ impl Default for TaskRegistry {
         registered_extensions.insert("setup_chat".to_string());
         registered_extensions.insert("course_brief_chat".to_string());
         registered_extensions.insert("outline_chat_change".to_string());
+        registered_extensions.insert("course_plan".to_string());
+        registered_extensions.insert("builder_revision".to_string());
         registered_extensions.insert("credit_envelope".to_string());
         registered_extensions.insert("lesson_narration".to_string());
         registered_extensions.insert("lesson_test_variant".to_string());
@@ -133,6 +137,7 @@ mod tests {
     fn test_canonical_mapping() {
         assert_eq!(canonical_task_name("preview"), "course_preview");
         assert_eq!(canonical_task_name("outline"), "course_outline");
+        assert_eq!(canonical_task_name("course_plan"), "course_plan");
         assert_eq!(canonical_task_name("lesson"), "lesson_slides");
         assert_eq!(canonical_task_name("slides"), "lesson_slides");
         assert_eq!(canonical_task_name("test"), "lesson_test");

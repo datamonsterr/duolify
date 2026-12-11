@@ -142,6 +142,49 @@ type Bookmark struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
+type BuilderSession struct {
+	ID                       pgtype.UUID        `json:"id"`
+	LearnerID                pgtype.UUID        `json:"learner_id"`
+	CreationKey              string             `json:"creation_key"`
+	SchemaVersion            int32              `json:"schema_version"`
+	Revision                 int32              `json:"revision"`
+	State                    string             `json:"state"`
+	Answers                  []byte             `json:"answers"`
+	CheckpointRevisions      []byte             `json:"checkpoint_revisions"`
+	PlanRevision             int32              `json:"plan_revision"`
+	PlanID                   pgtype.UUID        `json:"plan_id"`
+	JobID                    pgtype.UUID        `json:"job_id"`
+	CourseID                 pgtype.UUID        `json:"course_id"`
+	SelectedPreviewVersionID pgtype.UUID        `json:"selected_preview_version_id"`
+	ApprovedAt               pgtype.Timestamptz `json:"approved_at"`
+	CreatedAt                pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt                pgtype.Timestamptz `json:"updated_at"`
+	ExpiresAt                pgtype.Timestamptz `json:"expires_at"`
+}
+
+type BuilderSessionDocument struct {
+	ID        pgtype.UUID        `json:"id"`
+	LearnerID pgtype.UUID        `json:"learner_id"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	Document  []byte             `json:"document"`
+}
+
+type BuilderSessionOperation struct {
+	SessionID      pgtype.UUID `json:"session_id"`
+	LearnerID      pgtype.UUID `json:"learner_id"`
+	IdempotencyKey string      `json:"idempotency_key"`
+	RequestHash    string      `json:"request_hash"`
+	Response       []byte      `json:"response"`
+}
+
+type BuilderSessionTurn struct {
+	SessionID pgtype.UUID `json:"session_id"`
+	LearnerID pgtype.UUID `json:"learner_id"`
+	Sequence  int32       `json:"sequence"`
+	TurnID    string      `json:"turn_id"`
+	Envelope  []byte      `json:"envelope"`
+}
+
 type Character struct {
 	ID             pgtype.UUID        `json:"id"`
 	LearnerID      pgtype.UUID        `json:"learner_id"`
@@ -247,12 +290,13 @@ type Course struct {
 }
 
 type CourseBriefRevision struct {
-	ID          pgtype.UUID        `json:"id"`
-	LearnerID   pgtype.UUID        `json:"learner_id"`
-	Brief       []byte             `json:"brief"`
-	ContentHash string             `json:"content_hash"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	ID                 pgtype.UUID        `json:"id"`
+	LearnerID          pgtype.UUID        `json:"learner_id"`
+	Brief              []byte             `json:"brief"`
+	ContentHash        string             `json:"content_hash"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt          pgtype.Timestamptz `json:"expires_at"`
+	BriefSchemaVersion int32              `json:"brief_schema_version"`
 }
 
 type CourseCast struct {
