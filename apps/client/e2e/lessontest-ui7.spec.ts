@@ -102,6 +102,11 @@ const variants = [
     viewport: { width: 1280, height: 900 },
     dark: false,
   },
+  {
+    name: "desktop dark",
+    viewport: { width: 1440, height: 900 },
+    dark: true,
+  },
   { name: "phone dark", viewport: { width: 390, height: 844 }, dark: true },
 ];
 
@@ -165,9 +170,8 @@ for (const v of variants) {
     await page.getByRole("button", { name: "Continue", exact: true }).click();
 
     // Finish: brand line, N3 tiles, one green Continue.
-    await expect(
-      page.getByRole("heading", { name: "One idea clearer." }),
-    ).toBeVisible();
+    const finish = page.getByRole("heading", { name: "One idea clearer." });
+    await expect(finish).toBeVisible();
     const tiles = page.locator("[data-stat-tile]");
     await expect(tiles).toHaveCount(3);
     await expect(tiles.nth(0)).toContainText("+15 XP");
@@ -181,9 +185,20 @@ for (const v of variants) {
     await expect(
       page.getByRole("link", { name: "Continue", exact: true }),
     ).toHaveCSS("background-color", filled.primary);
-    await expect(
-      page.getByRole("link", { name: "Back to learn path" }),
-    ).toBeVisible();
+    const back = page.getByRole("link", { name: "Back to learn path" });
+    await expect(back).toBeVisible();
+    const finishColors = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--text)";
+      probe.style.backgroundColor = "var(--surface)";
+      document.body.append(probe);
+      const style = getComputedStyle(probe);
+      const colors = { text: style.color, surface: style.backgroundColor };
+      probe.remove();
+      return colors;
+    });
+    await expect(finish).toHaveCSS("color", finishColors.text);
+    await expect(back).toHaveCSS("background-color", finishColors.surface);
     await expect(page.locator('[data-motion="static"]')).toHaveCount(1);
 
     if (v.viewport.width < 600) {
