@@ -1,7 +1,7 @@
 //! Lesson and test validation rules.
 use anyhow::{Result, bail};
 use regex::Regex;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub const MIN_CHOICES: usize = 2;
@@ -291,7 +291,7 @@ fn validate_lesson_errors(v: &serde_json::Value, decorate: bool) -> Vec<String> 
             errors.push("question must have a non-empty topic_id".into());
         } else if !taught_topics.contains(topic_id) {
             errors.push(format!(
-                "question topic '{topic_id}' is not taught by any slide in the lesson (slide topic_ids: {sorted_topics:?})"
+                "question topic '{topic_id}' is not taught by any slide in the lesson (slide topic_ids: {sorted_topics:?}); tag the slide that actually teaches the answer with this exact topic_id or use an unused matching taught topic_id in test and variant_pool"
             ));
         }
 
@@ -305,11 +305,15 @@ fn validate_lesson_errors(v: &serde_json::Value, decorate: bool) -> Vec<String> 
         let answer_index = q["answer_index"].as_u64().unwrap_or(0) as u32;
         let explanation = q["explanation"].as_str().unwrap_or_default();
         if let Err(e) = validate_question(prompt, &choices, answer_index, explanation) {
-            errors.push(if id.trim().is_empty() {
+            let mut error = if id.trim().is_empty() {
                 e.to_string()
             } else {
                 format!("question {id:?}: {e}")
-            });
+            };
+            if decorate && error.contains("choices must not contain duplicates") {
+                error.push_str(" (supply unique answer options and check that the marked choice answers the question, then copy those choices into its variant in a different order)");
+            }
+            errors.push(error);
         }
 
         if !topic_id.trim().is_empty() {
@@ -325,8 +329,14 @@ fn validate_lesson_errors(v: &serde_json::Value, decorate: bool) -> Vec<String> 
 
     // Validate variant pool if present
     if let Some(pool) = v["variant_pool"].as_array() {
+        let mut pool_topics = HashSet::new();
         for tp in pool {
             let pool_topic = tp["topic_id"].as_str().unwrap_or_default();
+            if !pool_topics.insert(pool_topic) {
+                errors.push(format!(
+                    "variant pool topic {pool_topic:?} is repeated; put all distinct variants of its source question in one pool entry"
+                ));
+            }
             if !taught_topics.contains(pool_topic) {
                 errors.push(format!(
                     "variant pool topic '{pool_topic}' is not taught by any slide"
@@ -403,7 +413,9 @@ fn validate_lesson_errors(v: &serde_json::Value, decorate: bool) -> Vec<String> 
                                 .unwrap_or_default()
                         );
                         if decorate && msg.contains("semantically equal") {
-                            msg.push_str(" (reuse the source question's exact correct choice text in each variant)");
+                            msg.push_str(" (rewrite the prompt to test the same fact and reuse the source question's exact correct choice text in each variant)");
+                        } else if decorate && msg.contains("choices must not contain duplicates") {
+                            msg.push_str(" (give the source distinct choices and copy those exact strings once each in a different order for its variant)");
                         }
                         errors.push(msg);
                     }
@@ -953,6 +965,231 @@ struct SplitTopic {
     topic_id: String,
 }
 
+fn topic_words(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// An omitted tag can be restored when a unique slide names the concept and has the
+/// strongest overlap with the question. Never link a question by position or use an
+/// unrelated taught ID as a fallback: topic recaps load the tagged slides verbatim.
+fn attach_untaught_topics(lesson: &mut Value) -> bool {
+    let (Some(slides), Some(test)) = (lesson["slides"].as_array(), lesson["test"].as_array())
+    else {
+        return false;
+    };
+    let taught: HashSet<String> = slides
+        .iter()
+        .filter_map(|slide| slide["topic_ids"].as_array())
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect();
+    let slide_words: Vec<_> = slides
+        .iter()
+        .map(|slide| {
+            let visible = visible_text(slide["html"].as_str().unwrap_or_default());
+            let spoken = slide["narration"].as_str().unwrap_or_default();
+            topic_words(&format!("{visible} {spoken}"))
+                .into_iter()
+                .collect::<HashSet<_>>()
+        })
+        .collect();
+    let mut additions = BTreeMap::new();
+    for question in test {
+        let Some(topic) = question["topic_id"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+        else {
+            continue;
+        };
+        if taught.contains(topic) {
+            continue;
+        }
+        let label = topic_words(topic);
+        if label.is_empty() || !label.iter().any(|word| word.chars().count() >= 3) {
+            continue;
+        }
+        let correct = question["answer_index"]
+            .as_u64()
+            .and_then(|i| usize::try_from(i).ok())
+            .and_then(|i| question["choices"].get(i))
+            .and_then(Value::as_str);
+        let evidence: HashSet<String> = [question["explanation"].as_str(), correct]
+            .into_iter()
+            .flatten()
+            .flat_map(topic_words)
+            .filter(|word| word.chars().count() >= 4 && !label.contains(word))
+            .collect();
+        let mut best = None;
+        let mut best_score = 0;
+        for (index, words) in slide_words.iter().enumerate() {
+            if !label.iter().all(|word| words.contains(word))
+                || !slides[index]["topic_ids"].as_array().is_some_and(|ids| {
+                    ids.iter()
+                        .all(|id| id.as_str().is_some_and(|s| !s.trim().is_empty()))
+                })
+            {
+                continue;
+            }
+            let score = words.intersection(&evidence).count();
+            if score > best_score {
+                best = Some(index);
+                best_score = score;
+            } else if score == best_score {
+                best = None;
+            }
+        }
+        // Multiple questions can share the missing ID. Only attach it if they
+        // independently identify the same teaching slide.
+        additions
+            .entry(topic.to_owned())
+            .and_modify(|previous| {
+                if *previous != best {
+                    *previous = None;
+                }
+            })
+            .or_insert(best);
+    }
+    let slides = lesson["slides"]
+        .as_array_mut()
+        .expect("checked slide array");
+    let mut changed = false;
+    for (topic, index) in additions {
+        let Some(index) = index else { continue };
+        slides[index]["topic_ids"]
+            .as_array_mut()
+            .expect("checked topic array")
+            .push(json!(topic));
+        changed = true;
+    }
+    changed
+}
+
+/// Allow a spelling-only difference in retry metadata when variant_of uniquely identifies
+/// the source. A pool spanning distinct sources still needs the duplicate-topic split.
+fn align_variant_topics(lesson: &mut Value) -> bool {
+    let Some(test) = lesson["test"].as_array() else {
+        return false;
+    };
+    let mut sources = HashMap::new();
+    for question in test {
+        let (Some(id), Some(topic)) = (
+            question["question_id"].as_str(),
+            question["topic_id"].as_str(),
+        ) else {
+            return false;
+        };
+        if id.trim().is_empty() || sources.insert(id.to_owned(), topic.to_owned()).is_some() {
+            return false;
+        }
+    }
+    let known_topics: HashSet<String> = lesson["slides"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|slide| slide["topic_ids"].as_array())
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .chain(sources.values().cloned())
+        .collect();
+    let Some(pools) = lesson.get_mut("variant_pool").and_then(Value::as_array_mut) else {
+        return false;
+    };
+    let mut pool_spellings = HashMap::new();
+    for pool in pools.iter() {
+        if let Some(topic) = pool["topic_id"].as_str() {
+            *pool_spellings.entry(topic_words(topic)).or_insert(0) += 1;
+        }
+    }
+    let mut changed = false;
+    for pool in pools {
+        let (Some(original), Some(variants)) =
+            (pool["topic_id"].as_str(), pool["variants"].as_array())
+        else {
+            continue;
+        };
+        let Some(topic) = variants
+            .first()
+            .and_then(|variant| sources.get(variant["variant_of"].as_str()?))
+        else {
+            continue;
+        };
+        let label = topic_words(topic);
+        let same_spelling = |candidate: &str| {
+            candidate == topic
+                || (!known_topics.contains(candidate) && topic_words(candidate) == label)
+        };
+        if label.is_empty()
+            || !same_spelling(original)
+            || (original != topic && pool_spellings[&label] != 1)
+            || !variants.iter().all(|variant| {
+                variant["variant_of"]
+                    .as_str()
+                    .and_then(|id| sources.get(id))
+                    == Some(topic)
+                    && variant["topic_id"].as_str().is_some_and(same_spelling)
+            })
+        {
+            continue;
+        }
+        changed |= original != topic;
+        pool["topic_id"] = json!(topic);
+        for variant in pool["variants"].as_array_mut().expect("checked variants") {
+            changed |= variant["topic_id"] != *topic;
+            variant["topic_id"] = json!(topic);
+        }
+    }
+    changed
+}
+
+/// Drop repeated identical options only when the variant explicitly marked the source's
+/// exact answer and two distinct choices remain. Source questions still require a rewrite
+/// when they have duplicate choices.
+fn dedupe_variant_choices(variant: &mut Value, correct: &Value) -> bool {
+    let Some(choices) = variant["choices"].as_array() else {
+        return false;
+    };
+    let Some(answer) = variant["answer_index"]
+        .as_u64()
+        .and_then(|i| usize::try_from(i).ok())
+    else {
+        return false;
+    };
+    if !correct.is_string() || choices.get(answer) != Some(correct) {
+        return false;
+    }
+    let mut distinct = Vec::new();
+    let mut normalized = HashSet::new();
+    for choice in choices {
+        let Some(text) = choice.as_str() else {
+            return false;
+        };
+        if !distinct.contains(&choice) {
+            if text.trim().is_empty() || !normalized.insert(text.trim().to_lowercase()) {
+                return false;
+            }
+            distinct.push(choice);
+        }
+    }
+    if distinct.len() < MIN_CHOICES
+        || distinct.len() >= choices.len()
+        || distinct.len() > MAX_CHOICES
+    {
+        return false;
+    }
+    let index = distinct
+        .iter()
+        .position(|choice| *choice == correct)
+        .expect("answer retained");
+    variant["choices"] = json!(distinct);
+    variant["answer_index"] = json!(index);
+    true
+}
+
 /// Keep the first source on the original topic. Give each later source a new ID and teach it on
 /// every slide that already teaches the original. The plan is built before mutating provider JSON.
 fn split_duplicate_question_topics(lesson: &mut Value) -> Option<()> {
@@ -1054,7 +1291,6 @@ fn split_variant_pools(
     splits: &HashMap<String, Vec<SplitTopic>>,
 ) -> Option<Vec<Value>> {
     let mut repaired = Vec::new();
-    let mut pool_topics = HashSet::new();
     for pool in pools {
         let topic = pool["topic_id"].as_str().unwrap_or_default();
         let Some(sources) = splits.get(topic) else {
@@ -1084,10 +1320,6 @@ fn split_variant_pools(
             by_topic.insert(topic, Vec::new());
         }
         for (target, variants) in by_topic {
-            // API persistence takes one pool per topic. Leave ambiguous pool rows to validation.
-            if !pool_topics.insert(target) {
-                return None;
-            }
             let mut pool = pool.clone();
             pool["topic_id"] = Value::String(target.to_owned());
             pool["variants"] = Value::Array(variants);
@@ -1097,8 +1329,61 @@ fn split_variant_pools(
     Some(repaired)
 }
 
-/// Deterministic fix-up before acceptance: duplicate source question topic IDs are split across
-/// test, slide metadata and retry pools; each slide's `duration_ms` is raised to 400 ms per
+/// Persistence stores only one retry pool per topic. Fold repeated rows only when their
+/// variants all point to the same source and have unique identities and prompts.
+fn merge_variant_pools(lesson: &mut Value) -> bool {
+    let Some(pools) = lesson.get_mut("variant_pool").and_then(Value::as_array_mut) else {
+        return false;
+    };
+    let mut merged: Vec<Value> = Vec::new();
+    let mut positions: HashMap<String, usize> = HashMap::new();
+    for pool in pools.iter() {
+        let Some(topic) = pool["topic_id"].as_str().filter(|s| !s.trim().is_empty()) else {
+            merged.push(pool.clone());
+            continue;
+        };
+        let Some(&index) = positions.get(topic) else {
+            positions.insert(topic.to_owned(), merged.len());
+            merged.push(pool.clone());
+            continue;
+        };
+        let (Some(first), Some(extra)) = (
+            merged[index]["variants"].as_array(),
+            pool["variants"].as_array(),
+        ) else {
+            return false;
+        };
+        let variants = first.iter().chain(extra);
+        let source = variants
+            .clone()
+            .next()
+            .and_then(|v| v["variant_of"].as_str());
+        let mut ids = HashSet::new();
+        let mut prompts = HashSet::new();
+        if source.is_none_or(|s| s.trim().is_empty())
+            || !variants.clone().all(|v| {
+                v["topic_id"].as_str() == Some(topic)
+                    && v["variant_of"].as_str() == source
+                    && v["question_id"].as_str().is_some_and(|id| ids.insert(id))
+                    && v["prompt"]
+                        .as_str()
+                        .is_some_and(|prompt| prompts.insert(prompt.trim().to_lowercase()))
+            })
+        {
+            return false;
+        }
+        merged[index]["variants"] = Value::Array(variants.cloned().collect());
+    }
+    if merged.len() == pools.len() {
+        return false;
+    }
+    *pools = merged;
+    true
+}
+
+/// Deterministic fix-up before acceptance: omitted topic tags are attached to teaching slides,
+/// and duplicate source question topic IDs are split across test, slides and retry pools.
+/// Region metadata and timeline cues are aligned with the slide. Each slide's `duration_ms` is raised to 400 ms per
 /// narration word (at most the 60 s slide maximum); unambiguous HTML entities in `slide.html` are
 /// decoded to characters; whole-word `fetch`/`fetches`/`fetched`/`fetching` in `slide.html` text
 /// nodes (outside tags, comments, and `<code>`/`<pre>`/`<script>`/`<style>`) are rewritten to
@@ -1124,7 +1409,10 @@ pub fn prepare_lesson(text: &str) -> Option<String> {
                 ))
             })
             .collect();
-    let mut changed = split_duplicate_question_topics(&mut v).is_some();
+    let mut changed = attach_untaught_topics(&mut v);
+    changed |= align_variant_topics(&mut v);
+    changed |= split_duplicate_question_topics(&mut v).is_some();
+    changed |= merge_variant_pools(&mut v);
     // Speaking time is arithmetic, not judgement: raise each slide to the rate the prompt asks for.
     let slides = v
         .get_mut("slides")
@@ -1168,6 +1456,8 @@ pub fn prepare_lesson(text: &str) -> Option<String> {
             slide["duration_ms"] = serde_json::json!(wanted);
             changed = true;
         }
+        changed |= timeline::clamp_cues(slide, words);
+        changed |= crate::regions::prepare(slide);
     }
     // Provider JSON is unvalidated here: only non-panicking accessors (`get_mut`), so a
     // malformed pool is left for `validate_lesson` to reject.
@@ -1186,6 +1476,7 @@ pub fn prepare_lesson(text: &str) -> Option<String> {
             else {
                 continue;
             };
+            changed |= dedupe_variant_choices(var, correct);
             // A reordered copy of the source choices must mark the source's correct text.
             let sorted = |c: &serde_json::Value| {
                 let mut c: Vec<String> = serde_json::from_value(c.clone()).unwrap_or_default();
@@ -1236,6 +1527,9 @@ pub fn check_generated(
     cast: &str,
 ) -> std::result::Result<(), String> {
     if let Some(code) = crate::steering::lesson_output_violation(text, instructions) {
+        if code == "malformed_output" {
+            return Err("the lesson was rejected as malformed_output (return one complete lesson JSON object; shorten slide HTML if the previous completion was cut off)".into());
+        }
         return Err(format!("the lesson was rejected as {code}"));
     }
     let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;

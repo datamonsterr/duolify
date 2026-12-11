@@ -1,5 +1,91 @@
 use super::*;
 
+#[test]
+fn preparation_reassigns_conflicting_blocks_and_preserves_html_ids_and_windows() {
+    let mut s = slide(
+        r#"<div id="root"><h1 data-slot="top">Circuit</h1><p id="diagram" data-slot='body'>Wires</p><p id="label" data-slot=left>Battery</p></div>"#,
+        json!([
+            region("top", "title", "Circuit"),
+            region("body", "diagram", "Wires"),
+            region("left", "explanation", "Battery"),
+        ]),
+    );
+    s["regions"][2]["start_ms"] = json!(100);
+    s["regions"][2]["end_ms"] = json!(1500);
+    let original = s.clone();
+    assert!(slide_regions(&s).is_err());
+    assert!(prepare(&mut s));
+    let fixed = slide_regions(&s).unwrap();
+    assert_eq!(fixed[0].slot, "top");
+    assert_eq!(fixed[1].slot, "right");
+    assert_eq!(fixed[2].slot, "left");
+    assert_eq!(fixed[2].window, Some((100, 1500)));
+    assert_eq!(
+        s["html"].as_str().unwrap(),
+        original["html"]
+            .as_str()
+            .unwrap()
+            .replace("'body'", "'right'")
+    );
+    assert!(!prepare(&mut s));
+
+    let mut ambiguous = original.clone();
+    ambiguous["html"] = json!(
+        original["html"]
+            .as_str()
+            .unwrap()
+            .replace("</div>", "<span data-slot='body'>More wiring</span></div>",)
+    );
+    assert!(!prepare(&mut ambiguous));
+    assert!(
+        slide_regions(&ambiguous)
+            .unwrap_err()
+            .contains("more than one element")
+    );
+
+    let mut sequential = original;
+    sequential["regions"][1]["start_ms"] = json!(0);
+    sequential["regions"][1]["end_ms"] = json!(100);
+    assert!(slide_regions(&sequential).is_ok());
+    assert!(!prepare(&mut sequential));
+}
+
+#[test]
+fn preparation_unwraps_only_plain_description_formatting_and_clamps_window_end() {
+    let mut s = slide(
+        r#"<div id="root"><p data-slot="body">Water cycle</p></div>"#,
+        json!([region(
+            "body",
+            "explanation",
+            "<strong><em>Water cycle</em></strong>"
+        )]),
+    );
+    let duration = s["duration_ms"].as_u64().unwrap();
+    s["regions"][0]["start_ms"] = json!(100);
+    s["regions"][0]["end_ms"] = json!(duration + 1);
+    assert!(slide_regions(&s).is_err());
+    assert!(prepare(&mut s));
+    let fixed = slide_regions(&s).unwrap();
+    assert_eq!(fixed[0].description, "Water cycle");
+    assert_eq!(fixed[0].window, Some((100, duration as u32)));
+    assert!(!prepare(&mut s));
+
+    for unsafe_description in [
+        "<strong>Water cycle</em>",
+        "<strong class='label'>Water cycle</strong>",
+        "<script>Water cycle</script>",
+        "<em>&lt;Water cycle</em>",
+    ] {
+        s["regions"][0]["description"] = json!(unsafe_description);
+        s["regions"][0]["start_ms"] = json!(duration);
+        s["regions"][0]["end_ms"] = json!(duration + 1);
+        assert!(!prepare(&mut s));
+        let error = slide_regions(&s).unwrap_err();
+        assert!(error.contains("description must be plain text without markup"));
+        assert!(error.contains("start_ms and end_ms must be"));
+    }
+}
+
 fn slide(html: &str, regions: Value) -> Value {
     json!({"slide_id":"s1","html":html,"duration_ms":8000,"narration":"n","topic_ids":["t"],"regions":regions})
 }

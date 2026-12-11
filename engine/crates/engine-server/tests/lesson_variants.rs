@@ -153,6 +153,119 @@ async fn duplicate_ser_estar_topic_delivers_with_linked_pools_on_first_attempt()
 }
 
 #[tokio::test]
+async fn lesson_repairs_replay_live_rejection_shapes_through_generate_lesson() {
+    use futures::StreamExt;
+    use pb::generate_lesson_event::Event;
+    use serde_json::Value;
+
+    let rows: Vec<Value> = include_str!("../../../../evals/fixtures/golden.sample.jsonl")
+        .lines()
+        .filter(|line| line.starts_with(r#"{"id":"lesson-repair-584-"#))
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(rows.len(), 8);
+    for row in rows {
+        let case = row["id"].as_str().unwrap();
+        let recorded = row["input"]["recorded"].as_array().unwrap();
+        let mut completions: Vec<String> = recorded
+            .iter()
+            .map(|completion| completion["text"].as_str().unwrap().to_owned())
+            .collect();
+        let error = engine_core::lessontest::check_generated(&completions[0], &[], "")
+            .expect_err("unprepared fixture should reproduce a rejection");
+        if let Some(excerpt) = row["input"]["evidence"]["rejection_excerpt"].as_str() {
+            let diagnostic = match case {
+                "lesson-repair-584-untaught-topic" => "not taught by any slide",
+                "lesson-repair-584-overlap" => "overlap while both are visible",
+                "lesson-repair-584-word-cue" => "must be a zero-based narration word index",
+                "lesson-repair-584-region-window" => "start_ms and end_ms must be",
+                "lesson-repair-584-duplicate-slot-retry" => "more than one element has it",
+                _ => panic!("missing diagnostic for {case}"),
+            };
+            assert!(excerpt.contains(diagnostic), "{case}: {excerpt}");
+            assert!(error.contains(diagnostic), "{case}: {error}");
+        }
+        completions.push(cards());
+        let (server, provider) = service(completions);
+        let events = server
+            .generate_lesson(Request::new(pb::GenerateLessonRequest {
+                limits: Some(limits()),
+                ..Default::default()
+            }))
+            .await
+            .unwrap()
+            .into_inner()
+            .map(|event| event.unwrap().event.unwrap())
+            .collect::<Vec<_>>()
+            .await;
+        let attempts: Vec<_> = events
+            .iter()
+            .filter_map(|event| match event {
+                Event::Attempt(attempt) => Some(attempt.delivered),
+                _ => None,
+            })
+            .collect();
+        let expected = if recorded.len() == 1 {
+            vec![true]
+        } else {
+            vec![false, true]
+        };
+        assert_eq!(attempts, expected, "{case}");
+        let Some(Event::Lesson(lesson)) = events.last() else {
+            panic!("expected to deliver {case}, got {events:?}");
+        };
+        let slide = &lesson.slides[0];
+        let question = &lesson.test[0];
+        let pool = &lesson.variant_pool[0];
+        let variant = &pool.variants[0];
+        assert!(slide.topic_ids.contains(&question.topic_id), "{case}");
+        assert_eq!(pool.topic_id, question.topic_id, "{case}");
+        assert_eq!(variant.topic_id, question.topic_id, "{case}");
+        assert_eq!(variant.variant_of, question.question_id, "{case}");
+        assert_eq!(
+            variant.choices[variant.answer_index as usize],
+            question.choices[question.answer_index as usize],
+            "{case}"
+        );
+        match case {
+            "lesson-repair-584-overlap" => {
+                assert_eq!(slide.regions[0].region_id, "left");
+                assert_eq!(slide.regions[1].region_id, "right");
+                assert!(slide.html.contains(r#"id="diagram" data-slot="left""#));
+                assert_eq!(slide.timeline[0].target, "diagram");
+            }
+            "lesson-repair-584-word-cue" => {
+                assert_eq!(
+                    slide.timeline[0].at,
+                    Some(pb::motion_step::At::CueWordIndex(6))
+                );
+            }
+            "lesson-repair-584-region-window" => {
+                assert_eq!(
+                    slide.regions[0].window.as_ref().unwrap().end_ms,
+                    slide.duration_ms
+                );
+            }
+            "lesson-repair-584-injected-markup" => {
+                assert_eq!(
+                    slide.regions[0].description,
+                    "open switch interrupts the circuit"
+                );
+            }
+            "lesson-repair-584-duplicate-variant-pool" => {
+                assert_eq!(lesson.variant_pool.len(), 1);
+                assert_eq!(pool.variants.len(), 2);
+            }
+            "lesson-repair-584-duplicate-slot-retry" => {
+                let calls = provider.calls.lock().unwrap();
+                assert!(calls[1].contains("give sibling blocks separate slots"));
+            }
+            _ => {}
+        }
+    }
+}
+
+#[tokio::test]
 async fn paraphrase_calls_provider_and_repairs_once() {
     let (s, p) = service(vec!["{}".into(), variant()]);
     let r = s
