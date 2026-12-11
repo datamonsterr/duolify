@@ -837,6 +837,11 @@ impl LlmProvider for MockProvider {
                 })
                 .to_string()
             }
+        } else if let Some(value) = data
+            .as_ref()
+            .filter(|value| value["task"] == "studio_assessment")
+        {
+            lessontest::mock_studio_assessment(value).to_string()
         } else if data.as_ref().is_some_and(|v| {
             v["task"] == "lesson_test_variant" || v.get("source_question").is_some()
         }) {

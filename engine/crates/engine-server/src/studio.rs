@@ -223,7 +223,7 @@ fn project(
     }
     Ok((
         slides,
-        json!({"lesson_data":brief.context,"slides":assessment}),
+        json!({"task":"studio_assessment","lesson_data":brief.context,"slides":assessment}),
     ))
 }
 
@@ -350,6 +350,56 @@ fn capture(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn mock_generation_delivers_the_compiled_lesson_and_separate_assessment() {
+        use std::sync::Arc;
+        let service = Service::new(
+            Arc::new(
+                engine_providers::router_with("mock", &engine_core::LlmConfig::openrouter())
+                    .unwrap(),
+            ),
+            Arc::new(engine_core::narration::MockSpeechProvider),
+        );
+        let req = pb::GenerateLessonRequest {
+            lesson: Some(pb::LessonRef {
+                lesson_id: "ratios".into(),
+                title: "Ratios".into(),
+                goal: "Scale both quantities.".into(),
+                ..Default::default()
+            }),
+            lesson_length: "short".into(),
+            ..Default::default()
+        };
+        let limits = Limits {
+            input_tokens: 8000,
+            output_tokens: 4000,
+            timeout_ms: 10000,
+            max_attempts: 2,
+            max_cost_nanos: 100_000_000,
+            input_nanos: 150,
+            output_nanos: 500,
+            cache_write_nanos: 150,
+            cache_read_nanos: 30,
+            deadline_unix_ms: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as u64
+                + 10000,
+        };
+        let (assessment, slides) = generate(&service, &req, "Scale both quantities.", &[], &limits)
+            .await
+            .unwrap();
+        assert_eq!(slides.len(), 3);
+        assert!(
+            slides
+                .iter()
+                .any(|slide| slide.html.contains("data-studio-widget"))
+        );
+        let assessment: Value = serde_json::from_str(&assessment.completion.unwrap().text).unwrap();
+        assert_eq!(assessment["test"].as_array().unwrap().len(), 2);
+        assert_eq!(assessment["variant_pool"].as_array().unwrap().len(), 2);
+    }
 
     #[test]
     fn compiled_studio_slides_fit_the_generated_lesson_transport() {
