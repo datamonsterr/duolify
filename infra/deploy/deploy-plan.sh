@@ -85,11 +85,25 @@ if ((template == 0)); then
   if [[ -n $placeholders ]]; then bad "template placeholders left in $(basename "$env_file") (GENERATED, CHANGE_ME, ACCOUNT_ID) on lines: $placeholders"; fi
 fi
 
-config=$(docker compose --project-directory "$dir" --file "$dir/compose.yml" --file "$dir/compose.prod.yml" \
+# Let Compose parse the provider settings from the env file without caller overrides.
+config=$(env -u ENGINE_PROVIDER_MODE -u LLM_PROVIDER -u ZAI_API_KEY -u OPENROUTER_API_KEY \
+  docker compose --project-directory "$dir" --file "$dir/compose.yml" --file "$dir/compose.prod.yml" \
   --env-file "$env_file" --profile '*' config --format json) || { bad "compose config failed (a required variable is unset or the files are invalid; see above)"; config=''; }
 if [[ -z $config ]]; then # nothing below can be checked without the rendered config
   printf 'deploy-plan: %s\n' "${problems[@]}" >&2
   exit 1
+fi
+
+# The Engine trims the text provider name, defaults to Z.ai, and requires a key only in live mode.
+provider=$(jq -r '.services.engine.environment.LLM_PROVIDER // "" | gsub("^\\s+|\\s+$"; ""; "s") | ascii_downcase' <<<"$config")
+case $provider in
+  "" | zai) provider_key=ZAI_API_KEY ;;
+  openrouter) provider_key=OPENROUTER_API_KEY ;;
+  *) provider_key=; bad "unknown LLM_PROVIDER in $(basename "$env_file") (expected zai or openrouter)" ;;
+esac
+if [[ -n $provider_key ]] && jq -e '.services.engine.environment.ENGINE_PROVIDER_MODE == "live"' <<<"$config" >/dev/null &&
+  ! jq -e --arg key "$provider_key" '.services.engine.environment[$key] // "" | test("\\S")' <<<"$config" >/dev/null; then
+  bad "$provider_key missing or empty in $(basename "$env_file")"
 fi
 
 # The API owns generated-object deletion and must actually receive both application credentials.

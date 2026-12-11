@@ -14,6 +14,7 @@ failures=0
 fill_env() {
   sed -i -e 's#^BACKUP_AGE_RECIPIENT=.*#BACKUP_AGE_RECIPIENT=age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p#' \
     -e 's#^S3_ACCESS_KEY_ID=.*#S3_ACCESS_KEY_ID=app-key-id#' -e 's#^BACKUP_S3_ACCESS_KEY_ID=.*#BACKUP_S3_ACCESS_KEY_ID=backup-key-id#' \
+    -e 's#^ZAI_API_KEY=.*#ZAI_API_KEY=test-zai-key#' \
     -e 's#=GENERATED$#=0123456789abcdef#' -e 's#ACCOUNT_ID#abc123#g' "$1"
 }
 
@@ -90,6 +91,18 @@ expect_reject missing-region S3_REGION sed -i '/^S3_REGION=/d' env
 expect_reject missing-alert alert sed -i 's#DuolifyDRCopyStale#Renamed#' alerts.yml
 expect_reject no-absent-rule absent sed -i 's#absent(duolify_base_last_success_timestamp_seconds)#vector(0)#' alerts.yml
 expect_reject replication-lag-alert DuolifyReplicationLag sh -c "printf '      - alert: DuolifyReplicationLag\n        expr: duolify_pg_replication_lag_bytes > 1\n' >>alerts.yml"
+
+# Live mode requires the selected text provider's key. Mock mode runs without keys.
+expect_reject live-zai-missing-key ZAI_API_KEY sed -i '/^ZAI_API_KEY=/d' env
+ENGINE_PROVIDER_MODE=mock LLM_PROVIDER=openrouter ZAI_API_KEY=test-shell-key \
+  expect_reject live-default-provider-empty-key ZAI_API_KEY sed -i -e '/^LLM_PROVIDER=/d' -e 's/^ZAI_API_KEY=.*/ZAI_API_KEY=/' env
+expect_reject live-zai-blank-key ZAI_API_KEY sed -i 's/^ZAI_API_KEY=.*/ZAI_API_KEY="  "/' env
+expect_reject live-openrouter-missing-key OPENROUTER_API_KEY sed -i -e 's/^LLM_PROVIDER=.*/LLM_PROVIDER=openrouter/' -e '/^OPENROUTER_API_KEY=/d' env
+expect_accept live-zai-with-key sed -i '/^OPENROUTER_API_KEY=/d' env
+expect_accept live-openrouter-with-key sed -i -e 's/^LLM_PROVIDER=.*/LLM_PROVIDER=" OpenRouter "/' -e 's/^OPENROUTER_API_KEY=.*/OPENROUTER_API_KEY=test-openrouter-key/' -e '/^ZAI_API_KEY=/d' env
+expect_accept mock-without-keys sed -i -e 's/^ENGINE_PROVIDER_MODE=.*/ENGINE_PROVIDER_MODE=mock/' -e '/^ZAI_API_KEY=/d' -e '/^OPENROUTER_API_KEY=/d' env
+expect_reject live-unknown-provider 'unknown LLM_PROVIDER' sed -i 's/^LLM_PROVIDER=.*/LLM_PROVIDER=other/' env
+expect_reject mock-unknown-provider 'unknown LLM_PROVIDER' sed -i -e 's/^ENGINE_PROVIDER_MODE=.*/ENGINE_PROVIDER_MODE=mock/' -e 's/^LLM_PROVIDER=.*/LLM_PROVIDER=other/' env
 
 # The API refuses to start when the backup writer shares the application key; fail before pulling images.
 expect_reject same-backup-key "separate credentials" sed -i 's#^BACKUP_S3_ACCESS_KEY_ID=.*#BACKUP_S3_ACCESS_KEY_ID=app-key-id#' env
