@@ -1,15 +1,27 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
+import { useUiPreferences } from "../design/localization/Preferences";
 import { readLearnerSettings } from "./learner-settings";
 import { session } from "./session";
 
-/** Loads the Learner's guide preference once per sign-in so every placement shows it (applies via readSettings). */
+/** Restores the Learner's saved guide and motion choices once per sign-in. */
 export function MascotSync() {
   useSyncExternalStore(session.subscribe, session.snapshot);
   const owner = session.current()?.id;
   const signedIn = Boolean(owner && !session.expired());
+  const { restoreMotion } = useUiPreferences();
+  const applyMotion = useEffectEvent(restoreMotion);
   useEffect(() => {
-    if (signedIn && navigator.onLine)
-      void readLearnerSettings().catch(() => {});
+    if (!signedIn || !navigator.onLine) return;
+    let active = true;
+    void readLearnerSettings()
+      .then((settings) => {
+        if (active && session.current()?.id === owner)
+          applyMotion(settings.motion === "reduce");
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [owner, signedIn]);
   return null;
 }

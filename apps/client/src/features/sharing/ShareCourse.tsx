@@ -18,6 +18,7 @@ import { drafts } from "./drafts";
 import { CharacterExportConfirmation } from "../characters/CharacterExportConfirmation";
 import { BirthDatePrompt, publisherAgeError } from "./BirthDatePrompt";
 import { CloseButton } from "../design/sheet/CloseButton";
+import { closeWithSheetMotion } from "../design/sheet/sheetMotion";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import { FooterSlot, FooterSlotProvider } from "../design/sheet/FooterSlot";
 import { Button } from "../design/Button";
@@ -198,6 +199,7 @@ export function ShareCoursePanel({
     }
   }
 
+  const requestClose = () => closeWithSheetMotion(dialog.current, onClose);
   const shared = state?.visibility === "link" && state.active;
   const savedVisibility = shared ? "link" : "private";
   const selected = selection ?? savedVisibility;
@@ -214,15 +216,15 @@ export function ShareCoursePanel({
   return (
     <dialog
       ref={dialog}
-      className="sharing-sheet"
+      className="sharing-sheet motion-dialog"
       aria-labelledby={`${id}-title`}
       data-testid="share-course-panel"
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        requestClose();
       }}
       onKeyDown={(event) => {
-        closeOnEscape(event, () => onClose());
+        closeOnEscape(event, requestClose);
         if (event.key !== "Tab") return;
         const items = [
           ...event.currentTarget.querySelectorAll<HTMLElement>(
@@ -245,7 +247,7 @@ export function ShareCoursePanel({
         <div className="sharing-body">
           <header className="sharing-head">
             <h2 id={`${id}-title`}>Share course</h2>
-            <CloseButton ref={close} onClick={onClose} />
+            <CloseButton ref={close} onClick={requestClose} />
           </header>
           {loading && (
             <p role="status">
@@ -431,7 +433,7 @@ export function ShareCoursePanel({
         </div>
       </FooterSlotProvider>
       <ActionFooter className="sharing-footer">
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" onClick={requestClose}>
           {t("common.cancel")}
         </Button>
         {state && state.visibility !== "public" && (!newVersion || changed) && (

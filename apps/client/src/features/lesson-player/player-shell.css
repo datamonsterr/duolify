@@ -189,11 +189,6 @@
     inset: 0;
     display: flex;
     align-items: flex-end;
-    background: color-mix(
-      in srgb,
-      var(--canvas) calc(var(--opacity-overlay) * 100%),
-      transparent
-    );
   }
   .player .panel-sheet .adaptive-panel {
     inline-size: 100%;

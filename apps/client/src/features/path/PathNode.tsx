@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { applyPathCompletionMotion } from "./completionMotion";
 import { Icon } from "../design/Icon";
 import { useUiPreferences } from "../design/localization/Preferences";
 import {
@@ -24,12 +25,16 @@ export function PathNode({
   lesson,
   index,
   ctx,
+  owner,
+  courseId,
   returnTo,
   onPrepare,
 }: {
   lesson: PathLesson;
   index: number;
   ctx: NodeContext;
+  owner: string;
+  courseId: string;
   returnTo: string;
   onPrepare: (lessonId: string) => void;
 }) {
@@ -51,12 +56,25 @@ export function PathNode({
     node = (
       <Link
         className={cls}
+        ref={(element) => {
+          if (element)
+            applyPathCompletionMotion(
+              element,
+              owner,
+              courseId,
+              lesson.id,
+              kind,
+            );
+        }}
         to="/lesson/$lessonId"
         params={{ lessonId: lesson.id }}
         search={{ returnTo }}
         aria-label={label}
       >
         {icon}
+        {kind === "current" && (
+          <Icon name="lock" className="path-motion-lock" />
+        )}
       </Link>
     );
   } else if (kind === "needs-credits") {

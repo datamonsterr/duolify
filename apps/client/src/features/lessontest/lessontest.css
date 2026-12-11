@@ -43,11 +43,8 @@
   border-radius: var(--radius-pill);
   background: var(--border-decorative);
 }
-.lt-progress-fill {
-  block-size: 100%;
-  border-radius: var(--radius-pill);
+.lt-progress .progress-fill {
   background: var(--lime);
-  transition: inline-size var(--duration-fast) var(--ease-standard);
 }
 .lt-meta {
   display: flex;
@@ -250,9 +247,16 @@
   gap: var(--space-3);
 }
 .lt-feedback[data-feedback] {
+  animation: lt-feedback-rise var(--duration-fast) var(--ease-enter);
   margin-block-end: var(--space-4);
   padding: var(--space-4);
   border-radius: var(--radius-md);
+}
+@keyframes lt-feedback-rise {
+  from {
+    transform: translateY(var(--space-2));
+    opacity: 0;
+  }
 }
 .lt-feedback[data-feedback="success"] {
   background: var(--success-bg);
@@ -369,17 +373,16 @@
 }
 @keyframes lt-pop {
   from {
-    transform: scale(0.6);
+    transform: scale(0.9);
     opacity: 0;
   }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
 }
-@media (prefers-reduced-motion: reduce) {
-  .lt-medallion[data-motion] {
-    animation: none;
+.lt-xp-count {
+  animation: lt-xp-count var(--duration-slow) var(--ease-standard) both;
+}
+@keyframes lt-xp-count {
+  from {
+    opacity: 0.8;
   }
 }
 .lt-finish-title {

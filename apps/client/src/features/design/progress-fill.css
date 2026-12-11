@@ -1,0 +1,16 @@
+.progress-fill {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  transform: scaleX(var(--progress-fraction));
+  transform-origin: left;
+  transition: transform var(--duration-normal) var(--ease-standard);
+}
+.progress-fill:dir(rtl) {
+  transform-origin: right;
+}
+@starting-style {
+  .progress-fill {
+    transform: scaleX(0);
+  }
+}

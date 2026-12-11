@@ -67,20 +67,22 @@ it("uses learner-safe terms, records quote availability once, and accepts check-
   const details = container.querySelector("details")!;
   const summary = within(details).getByText("Pricing details");
   expect(details).not.toHaveAttribute("open");
-  expect(capture).toHaveBeenCalledWith(
-    "action_quote_shown",
-    expect.objectContaining({
-      feature: "outline",
-      pricing_version: "approved-fixture-001",
-    }),
-  );
-  expect(capture).toHaveBeenCalledWith(
-    "pricing_version_exposed",
-    expect.objectContaining({
-      surface: "quote",
-      pricing_version: "approved-fixture-001",
-    }),
-  );
+  await waitFor(() => {
+    expect(capture).toHaveBeenCalledWith(
+      "action_quote_shown",
+      expect.objectContaining({
+        feature: "outline",
+        pricing_version: "approved-fixture-001",
+      }),
+    );
+    expect(capture).toHaveBeenCalledWith(
+      "pricing_version_exposed",
+      expect.objectContaining({
+        surface: "quote",
+        pricing_version: "approved-fixture-001",
+      }),
+    );
+  });
   fireEvent.click(summary);
   expect(
     capture.mock.calls.filter(([event]) => event === "action_quote_shown"),

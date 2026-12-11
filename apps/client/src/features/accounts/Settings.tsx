@@ -71,8 +71,6 @@ function applyVisualPreferences(settings: LearnerSettings) {
   const root = document.documentElement;
   if (settings.appearance === "system") root.removeAttribute("data-theme");
   else root.dataset.theme = settings.appearance;
-  if (settings.motion === "system") root.removeAttribute("data-motion");
-  else root.dataset.motion = settings.motion;
   root.style.fontSize = `${settings.text_size * 100}%`;
 }
 

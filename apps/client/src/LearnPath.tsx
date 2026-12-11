@@ -506,6 +506,8 @@ export function LearnPath({ courseId }: { courseId: string }) {
                   <PathNode
                     lesson={lesson}
                     index={index}
+                    owner={owner}
+                    courseId={courseId}
                     returnTo={returnTo}
                     onPrepare={handlePrepareLesson}
                     ctx={{

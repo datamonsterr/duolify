@@ -1,0 +1,61 @@
+.motion-dialog {
+  --sheet-offset: scale(0.97);
+}
+.adaptive-panel.motion-dialog {
+  position: relative;
+  --sheet-offset: translateY(100%);
+}
+@media (width < 48rem) {
+  .motion-dialog {
+    --sheet-offset: translateY(100%);
+  }
+}
+.motion-dialog[open],
+.motion-dialog[data-sheet-open] {
+  animation: sheet-enter var(--duration-normal) var(--ease-enter) both;
+}
+.motion-dialog[data-sheet-closing] {
+  animation: sheet-exit var(--duration-fast) var(--ease-standard) both;
+  pointer-events: none;
+}
+.panel-sheet:has(> [data-sheet-open])::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background: color-mix(
+    in srgb,
+    var(--canvas) calc(var(--opacity-overlay) * 100%),
+    transparent
+  );
+}
+.motion-dialog[open]::backdrop,
+.panel-sheet:has(> [data-sheet-open])::before {
+  animation: sheet-backdrop-enter var(--duration-normal) var(--ease-enter) both;
+}
+.motion-dialog[data-sheet-closing]::backdrop,
+.panel-sheet:has(> [data-sheet-closing])::before {
+  animation: sheet-backdrop-exit var(--duration-fast) var(--ease-standard) both;
+}
+@keyframes sheet-enter {
+  from {
+    transform: var(--sheet-offset);
+    opacity: 0;
+  }
+}
+@keyframes sheet-exit {
+  to {
+    transform: var(--sheet-offset);
+    opacity: 0;
+  }
+}
+@keyframes sheet-backdrop-enter {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet-backdrop-exit {
+  to {
+    opacity: 0;
+  }
+}
