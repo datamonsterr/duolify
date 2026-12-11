@@ -19,6 +19,26 @@ fn inputs() -> (Value, Registry) {
 }
 
 #[test]
+fn highlighted_body_text_uses_a_content_sized_background() {
+    let (mut document, registry) = inputs();
+    document["lessons"][0]["scenes"][1]["timeline"] = json!([
+        {"at":0,"target":"definition","animation":"anim:highlight@1"}
+    ]);
+    let output = compile(&document, &registry).unwrap();
+    let manifest: Value =
+        serde_json::from_slice(&output.files["lessons/basics/manifest.json"]).unwrap();
+    let hash = manifest["slides"][1]["html_sha256"].as_str().unwrap();
+    let html =
+        std::str::from_utf8(&output.files[&format!("lessons/studio/html/{hash}.html")]).unwrap();
+    assert!(html.contains(
+        "#root>[data-region='main']>[id='definition']{height:auto;max-height:100%;width:100%}"
+    ));
+    assert!(html.contains(
+        r#"<div data-region="main" data-duo-region="main" data-duo-required="true"><p id="definition" class="body" data-duo-text>Simple interest uses the starting balance each time.</p></div>"#
+    ));
+}
+
+#[test]
 fn line_value_labels_follow_their_points_when_series_cross() {
     let (mut document, registry) = inputs();
     let series = &mut document["lessons"][0]["scenes"][3]["elements"][1]["series"];

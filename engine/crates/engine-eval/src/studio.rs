@@ -271,11 +271,16 @@ struct FunChecks {
     dialogue: bool,
     callback: Option<bool>,
     cast_roles: bool,
+    staging_free: bool,
 }
 
 impl FunChecks {
     fn passed(&self) -> bool {
-        self.interaction_pacing && self.dialogue && self.callback.unwrap_or(true) && self.cast_roles
+        self.interaction_pacing
+            && self.dialogue
+            && self.callback.unwrap_or(true)
+            && self.cast_roles
+            && self.staging_free
     }
 }
 
@@ -301,6 +306,48 @@ fn fun_checks(document: &CourseDocument, authored: bool) -> FunChecks {
                 _ => true,
             })
     });
+    let staging_free = scenes.iter().all(|scene| {
+        let chart = scene
+            .elements
+            .iter()
+            .any(|element| matches!(element, Element::Chart { .. }));
+        let diagram = scene
+            .elements
+            .iter()
+            .any(|element| matches!(element, Element::Diagram { .. }));
+        scene.elements.iter().all(|element| match element {
+            Element::Text { text, .. } => {
+                let lower = text.to_lowercase();
+                ![
+                    "the narrator",
+                    "the host",
+                    "the slide",
+                    "this slide",
+                    "the scene",
+                    "this visual",
+                    "walks through",
+                    "we will see",
+                    "veremos",
+                    "la diapositiva",
+                    "el narrador",
+                    "người dẫn",
+                    "trang chiếu này",
+                    "chúng ta sẽ thấy",
+                ]
+                .iter()
+                .any(|phrase| lower.contains(phrase))
+                    && (!(["chart", "graph", "scatter", "gráfico", "biểu đồ"]
+                        .iter()
+                        .any(|word| lower.contains(word))
+                        && !chart)
+                        && !(["diagram", "diagrama", "sơ đồ"]
+                            .iter()
+                            .any(|word| lower.contains(word))
+                            && !diagram))
+            }
+            _ => true,
+        })
+    });
     FunChecks {
         interaction_pacing: authored && pacing,
         dialogue: authored && dialogue,
@@ -311,6 +358,7 @@ fn fun_checks(document: &CourseDocument, authored: bool) -> FunChecks {
                     .any(|scene| callback(scene, document.running_joke.as_deref()))
         }),
         cast_roles: authored && cast,
+        staging_free: authored && staging_free,
     }
 }
 

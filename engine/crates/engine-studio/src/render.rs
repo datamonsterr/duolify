@@ -154,6 +154,10 @@ impl<'a> Renderer<'a> {
             );
             match element {
                 Element::Text { role, text, .. } => {
+                    let highlighted_body = *role == TextRole::Body
+                        && steps.iter().any(|step| {
+                            step.target == id && matches!(step.effect, Effect::Highlight)
+                        });
                     let (tag, class) = match role {
                         TextRole::Title => ("h1", "title"),
                         TextRole::Body => ("p", "body"),
@@ -171,11 +175,23 @@ impl<'a> Renderer<'a> {
                         )
                         .unwrap();
                     }
-                    write!(
-                        body,
-                        r#"<{tag} {attrs} class="{class}" data-duo-text>{text}</{tag}>"#
-                    )
-                    .unwrap();
+                    if highlighted_body {
+                        let (_, region_attrs) = attrs
+                            .split_once(' ')
+                            .expect("text attributes include an id and region");
+                        write!(
+                            styles,
+                            "#root>[data-region='{region}']>[id='{id}']{{height:auto;max-height:100%;width:100%}}"
+                        )
+                        .unwrap();
+                        write!(body, r#"<div {region_attrs}><p id="{id}" class="{class}" data-duo-text>{text}</p></div>"#).unwrap();
+                    } else {
+                        write!(
+                            body,
+                            r#"<{tag} {attrs} class="{class}" data-duo-text>{text}</{tag}>"#
+                        )
+                        .unwrap();
+                    }
                 }
                 Element::Chart {
                     chart_type,

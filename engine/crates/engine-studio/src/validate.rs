@@ -104,6 +104,56 @@ pub(crate) fn escape(key: &str) -> String {
     key.replace('~', "~0").replace('/', "~1")
 }
 
+fn stage_direction(text: &str, has_chart: bool, has_diagram: bool) -> bool {
+    let text = text.to_lowercase();
+    let phrases = [
+        "the narrator",
+        "a narrator",
+        "narrator walks",
+        "narrator explains",
+        "the host",
+        "the slide",
+        "this slide",
+        "the scene",
+        "this scene",
+        "this visual",
+        "walks through",
+        "we will see",
+        "veremos",
+        "la diapositiva",
+        "el narrador",
+        "la narradora",
+        "el anfitrión",
+        "la anfitriona",
+        "muestra este gráfico",
+        "người dẫn",
+        "trang chiếu này",
+        "cảnh này",
+        "hình ảnh này",
+        "chúng ta sẽ thấy",
+        "đi qua ví dụ",
+        "sẽ đi qua",
+    ];
+    if phrases.iter().any(|phrase| text.contains(phrase)) {
+        return true;
+    }
+    let promised_chart = [
+        "chart",
+        "graph",
+        "scatter",
+        "gráfico",
+        "grafica",
+        "gráfica",
+        "biểu đồ",
+    ]
+    .iter()
+    .any(|word| text.contains(word));
+    let promised_diagram = ["diagram", "diagrama", "sơ đồ"]
+        .iter()
+        .any(|word| text.contains(word));
+    (promised_chart && !has_chart) || (promised_diagram && !has_diagram)
+}
+
 /// Validate raw JSON first so unknown fields and structural errors retain their JSON Pointers.
 pub fn validate(document: &Value, registry: &Registry) -> Vec<Issue> {
     let mut issues = Vec::new();
@@ -800,9 +850,27 @@ impl<'a> Lint<'a> {
             + usize::from(scene.transition_out.is_some())
             + usize::from(scene.camera.is_some());
         let element_ids: BTreeSet<_> = scene.elements.iter().map(|e| e.placement().0).collect();
+        let has_chart = scene
+            .elements
+            .iter()
+            .any(|e| matches!(e, Element::Chart { .. }));
+        let has_diagram = scene
+            .elements
+            .iter()
+            .any(|e| matches!(e, Element::Diagram { .. }));
         for (i, element) in scene.elements.iter().enumerate() {
             let path = format!("{path}/elements/{i}");
             let (id, region) = element.placement();
+            if let Element::Text { text, .. } = element
+                && stage_direction(text, has_chart, has_diagram)
+            {
+                self.issues.push(Issue::warning(
+                    "content.stage_direction",
+                    format!("{path}/elements/{i}/text"),
+                    "Put the real content on screen, or add the matching chart or diagram widget.",
+                    json!({"text": text}),
+                ));
+            }
             if !elements.insert(id) {
                 duplicate(self.issues, format!("{path}/id"), id);
             }
@@ -1200,5 +1268,43 @@ mod tests {
             course["$defs"]["step"]["properties"]["at"]["anyOf"][0]["maximum"],
             json!(engine_core::lessontest::MAX_DURATION_MS),
         );
+    }
+
+    #[test]
+    fn stage_direction_lint_covers_english_spanish_vietnamese_and_matching_widgets() {
+        assert!(stage_direction(
+            "The narrator walks through this slide",
+            false,
+            false
+        ));
+        assert!(stage_direction("We will see a scatter plot", false, false));
+        assert!(!stage_direction(
+            "The graph rises from zero to ten",
+            true,
+            false
+        ));
+        assert!(!stage_direction("A real example: 2 + 2 = 4", false, false));
+        assert!(stage_direction(
+            "El narrador explica este diagrama",
+            false,
+            false
+        ));
+        assert!(stage_direction("Veremos el gráfico", false, false));
+        assert!(!stage_direction(
+            "El gráfico sube de cero a diez",
+            true,
+            false
+        ));
+        assert!(stage_direction(
+            "Người dẫn sẽ đi qua ví dụ này",
+            false,
+            false
+        ));
+        assert!(stage_direction("Chúng ta sẽ thấy biểu đồ", false, false));
+        assert!(!stage_direction(
+            "Biểu đồ tăng từ không đến mười",
+            true,
+            false
+        ));
     }
 }

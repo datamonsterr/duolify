@@ -116,6 +116,7 @@ pub(crate) fn render(
             body.push_str("</figure>");
         }
         Element::Callout {
+            id,
             tone,
             title,
             body: text,
@@ -127,9 +128,12 @@ pub(crate) fn render(
                 Tone::Warning => ("warning", Icon::Flag),
                 Tone::Success => ("success", Icon::Check),
             };
+            let (_, region_attrs) = attrs
+                .split_once(' ')
+                .expect("callout attributes include an id and region");
             write!(
                 body,
-                r#"<aside {attrs} class="callout-card" data-tone="{name}"><div>"#
+                r#"<aside {region_attrs} class="callout-card" data-tone="{name}"><div id="{id}">"#
             )
             .unwrap();
             icon(body, symbol);

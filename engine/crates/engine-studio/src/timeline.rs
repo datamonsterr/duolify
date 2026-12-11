@@ -15,7 +15,7 @@ pub(crate) enum MotionAt {
 pub(crate) struct MotionStep {
     pub(crate) at: MotionAt,
     pub(crate) target: String,
-    effect: Effect,
+    pub(crate) effect: Effect,
     dur: u32,
 }
 
