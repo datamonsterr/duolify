@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, bail};
 use serde_json::json;
 
-pub const SYSTEM_OPERATIONAL_UUID: &str = "00000000-0000-4000-8000-000000000011";
+pub use engine_providers::analytics::SYSTEM_OPERATIONAL_UUID;
 
 pub fn validate_structural_privacy(properties: &serde_json::Value) -> Result<()> {
     const ALLOWLISTED_KEYS: &[&str] = &[
@@ -99,26 +99,9 @@ pub async fn emit_eval_run_completed(
     // Structural privacy guard: allowlisted keys only
     validate_structural_privacy(&properties)?;
 
-    let batch = json!({
-        "api_key": api_key,
-        "batch": [{
-            "distinct_id": SYSTEM_OPERATIONAL_UUID,
-            "event": "eval_run_completed",
-            "properties": properties
-        }]
-    });
-
-    let endpoint = format!("{}/batch", host.trim_end_matches('/'));
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(10))
-        .build()?;
-    let res = client.post(&endpoint).json(&batch).send().await?;
-
-    if !res.status().is_success() {
-        bail!("failed to emit eval_run_completed: status {}", res.status());
-    }
-
-    Ok(true)
+    engine_providers::analytics::send(host, api_key, &[json!({
+        "distinct_id": SYSTEM_OPERATIONAL_UUID, "event": "eval_run_completed", "properties": properties,
+    })]).await
 }
 
 /// Cost alert for a live eval run that stopped at its budget. Same opt-out, key and privacy rules
@@ -146,26 +129,9 @@ pub async fn emit_ai_cost_budget_alert(
         "app_version": app_version
     });
     validate_structural_privacy(&properties)?;
-    let batch = json!({
-        "api_key": api_key,
-        "batch": [{
-            "distinct_id": SYSTEM_OPERATIONAL_UUID,
-            "event": "ai_cost_budget_alert",
-            "properties": properties
-        }]
-    });
-    let endpoint = format!("{}/batch", host.trim_end_matches('/'));
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(10))
-        .build()?;
-    let res = client.post(&endpoint).json(&batch).send().await?;
-    if !res.status().is_success() {
-        bail!(
-            "failed to emit ai_cost_budget_alert: status {}",
-            res.status()
-        );
-    }
-    Ok(true)
+    engine_providers::analytics::send(host, api_key, &[json!({
+        "distinct_id": SYSTEM_OPERATIONAL_UUID, "event": "ai_cost_budget_alert", "properties": properties,
+    })]).await
 }
 
 #[cfg(test)]

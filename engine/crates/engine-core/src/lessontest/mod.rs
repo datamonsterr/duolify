@@ -261,6 +261,17 @@ fn validate_lesson_errors(v: &serde_json::Value, decorate: bool) -> Vec<String> 
         }
     }
 
+    errors.extend(validate_assessments(v, &taught_topics, decorate));
+    errors
+}
+
+/// Validate the separate Lesson test and variant pool against the topics taught by trusted Slides.
+pub fn validate_assessments(
+    v: &serde_json::Value,
+    taught_topics: &HashSet<String>,
+    decorate: bool,
+) -> Vec<String> {
+    let mut errors = Vec::new();
     let Some(test) = v["test"].as_array() else {
         errors.push("missing test array".into());
         return errors;
@@ -1263,6 +1274,32 @@ pub fn check_generated(
         joined.push_str(err);
     }
     Err(joined)
+}
+
+/// Deterministic assessment for the mock provider's compiled Studio Lessons.
+pub(crate) fn mock_studio_assessment(input: &serde_json::Value) -> serde_json::Value {
+    use serde_json::json;
+    let topics: std::collections::BTreeMap<_, _> = input["slides"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|slide| Some((slide["topic_id"].as_str()?, slide["narration"].as_str()?)))
+        .collect();
+    let mut questions = Vec::new();
+    let mut pools = Vec::new();
+    for (index, (topic, explanation)) in topics.into_iter().enumerate() {
+        let id = format!("q{}", index + 1);
+        let other = "Skip the lesson's key idea.";
+        questions.push(json!({"question_id":id,"topic_id":topic,
+            "prompt":"Which statement matches the Slide's explanation?",
+            "choices":[explanation,other],"answer_index":0,"explanation":explanation}));
+        pools.push(json!({"topic_id":topic,"variants":[{
+            "question_id":format!("{id}-retry"),"topic_id":topic,"variant_of":id,
+            "prompt":"What would you tell someone who missed the Slide?",
+            "choices":[other,explanation],"answer_index":1,"explanation":explanation
+        }]}));
+    }
+    json!({"test":questions,"variant_pool":pools})
 }
 
 pub fn validate_history(history: &[String]) -> Result<()> {

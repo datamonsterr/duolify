@@ -1,3 +1,4 @@
+pub mod analytics;
 pub mod decisions;
 pub mod elevenlabs;
 mod llm_gateway;
@@ -8,6 +9,7 @@ use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
 use engine_core::{
     Completion, CompletionStream, GatewayError, GatewayReason, LlmProvider, Route, StreamEvent,
+    ToolFinishReason, ToolProviderError, ToolTurn,
 };
 use futures::{StreamExt, stream};
 use llm_gateway::Gateway;
@@ -119,27 +121,6 @@ impl HttpProvider {
                 .collect(),
         )
     }
-    fn request(
-        &self,
-        route: &Route,
-        input: &str,
-        streaming: bool,
-        max_output: u32,
-    ) -> reqwest::RequestBuilder {
-        self.request_model(route, &route.model, input, streaming, max_output)
-    }
-    /// One request for one model id; the reasoning effort is looked up per model.
-    fn request_model(
-        &self,
-        route: &Route,
-        model: &str,
-        input: &str,
-        streaming: bool,
-        max_output: u32,
-    ) -> reqwest::RequestBuilder {
-        let body = self.body_model(route, model, input, streaming, max_output);
-        self.authorize(self.client.post(&self.url)).json(&body)
-    }
     /// The chat request body; identical on the direct and the gateway route.
     fn body_model(
         &self,
@@ -220,6 +201,10 @@ impl HttpProvider {
         }
         body
     }
+    fn request(&self, body: &Value) -> reqwest::RequestBuilder {
+        self.authorize(self.client.post(&self.url)).json(body)
+    }
+
     /// The provider's own credentials; the gateway token travels separately.
     fn authorize(&self, req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
         if self.anthropic {
@@ -243,17 +228,32 @@ impl HttpProvider {
         streaming: bool,
         max_output: u32,
     ) -> Result<(reqwest::Response, Leg)> {
+        let body = self.body_model(route, &route.model, input, streaming, max_output);
+        self.send_body(body, route.direct).await
+    }
+
+    async fn send_body(&self, body: Value, direct: bool) -> Result<(reqwest::Response, Leg)> {
+        let (response, leg) = self.send_unchecked(&body, direct).await?;
+        let response = if leg == Leg::Plain {
+            response
+                .error_for_status()
+                .map_err(reqwest::Error::without_url)?
+        } else {
+            llm_gateway::check(response, leg.via_gateway()).await?
+        };
+        Ok((response, leg))
+    }
+
+    async fn send_unchecked(&self, body: &Value, direct: bool) -> Result<(reqwest::Response, Leg)> {
         let Some(gateway) = &self.gateway else {
             let response = self
-                .request(route, input, streaming, max_output)
+                .request(body)
                 .send()
                 .await
-                .and_then(reqwest::Response::error_for_status)
                 .map_err(reqwest::Error::without_url)?;
             return Ok((response, Leg::Plain));
         };
-        let via_gateway = !route.direct;
-        let body = self.body_model(route, &route.model, input, streaming, max_output);
+        let via_gateway = !direct;
         let request = if via_gateway {
             gateway.request()
         } else {
@@ -261,7 +261,7 @@ impl HttpProvider {
         };
         let response = self
             .authorize(request)
-            .json(&body)
+            .json(body)
             .send()
             .await
             .map_err(|error| llm_gateway::send_error(&error, via_gateway))?;
@@ -270,7 +270,7 @@ impl HttpProvider {
         } else {
             Leg::Direct
         };
-        Ok((llm_gateway::check(response, via_gateway).await?, leg))
+        Ok((response, leg))
     }
 }
 
@@ -288,6 +288,59 @@ impl Leg {
     fn via_gateway(self) -> bool {
         self == Self::Gateway
     }
+}
+
+/// Map the provider's response to a fixed description. Its free text can echo any part
+/// of the request, including credentials or prompts, so it only selects known categories.
+fn tool_provider_error(status: u16, body: &Value, zai: bool) -> ToolProviderError {
+    let error = body.get("error").unwrap_or(body);
+    let code = error["code"]
+        .as_u64()
+        .and_then(|code| u16::try_from(code).ok())
+        .or_else(|| error["code"].as_str()?.parse().ok());
+    let message = error["message"]
+        .as_str()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let request_validation = matches!(status, 400 | 422)
+        && (!zai || matches!(code, None | Some(1210 | 1213 | 1214 | 1261)));
+    let field = [
+        ("tool_call_id", "Rejected tool result ID in history"),
+        ("arguments", "Rejected function arguments in history"),
+        ("tool_calls", "Rejected assistant tool calls in history"),
+        ("messages", "Rejected chat messages"),
+    ]
+    .into_iter()
+    .find(|(field, _)| message.contains(field));
+    let invalid_history = request_validation && (field.is_some() || code == Some(1261));
+    let message = match (status, code, field) {
+        (_, _, Some((_, description))) if invalid_history => description,
+        (_, Some(1261), _) if zai => "Prompt too long",
+        (_, Some(1301), _) if zai => "Provider safety check rejected the request",
+        (_, Some(1210 | 1213 | 1214), _) if zai => "Invalid or missing request parameter",
+        (401 | 403, _, _) => "Provider authorization failed",
+        (429, _, _) => "Provider rate or quota limit",
+        (500..=599, _, _) => "Provider service failed",
+        (400..=499, _, _) => "Provider rejected the request",
+        _ => "Provider returned an error response",
+    };
+    ToolProviderError {
+        status: Some(status),
+        code,
+        message,
+        invalid_history,
+    }
+}
+
+async fn tool_error_body(mut response: reqwest::Response) -> Value {
+    let mut bytes = Vec::new();
+    while let Ok(Some(chunk)) = response.chunk().await {
+        if bytes.len() + chunk.len() > 16 * 1024 {
+            return Value::Null;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&bytes).unwrap_or_default()
 }
 
 /// OpenRouter answers audio on its own path under the same API root as chat completions.
@@ -343,6 +396,89 @@ impl LlmProvider for HttpProvider {
         };
         self.stream_route(&route, input).await
     }
+    async fn complete_tools(
+        &self,
+        route: &Route,
+        messages: &[Value],
+        tools: &[Value],
+        max_output: u32,
+    ) -> Result<ToolTurn> {
+        anyhow::ensure!(!self.anthropic, "chat-completions route required for tools");
+        let mut body = self.body_model(route, &route.model, "", false, max_output);
+        body["messages"] = json!(messages);
+        body["tools"] = json!(tools);
+        body["tool_choice"] = json!("auto");
+        if !self.zai {
+            body["provider"]["require_parameters"] = json!(true);
+        }
+        let (response, leg) = self.send_unchecked(&body, route.direct).await?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(tool_provider_error(
+                status.as_u16(),
+                &tool_error_body(response).await,
+                self.zai,
+            )
+            .into());
+        }
+        let mut value = if leg == Leg::Plain {
+            response
+                .json::<Value>()
+                .await
+                .map_err(reqwest::Error::without_url)?
+        } else {
+            llm_gateway::json(response, leg.via_gateway()).await?
+        };
+        if value.get("error").is_some()
+            || value.get("code").is_some() && value.get("choices").is_none()
+        {
+            return Err(tool_provider_error(status.as_u16(), &value, self.zai).into());
+        }
+        let choice = value
+            .get_mut("choices")
+            .and_then(|choices| choices.get_mut(0))
+            .context("tool completion has no choice")?;
+        let message = choice
+            .get_mut("message")
+            .map(Value::take)
+            .unwrap_or_default();
+        let finish_reason = choice["finish_reason"].as_str().map(|reason| match reason {
+            "stop" => ToolFinishReason::Stop,
+            "tool_calls" => ToolFinishReason::ToolCalls,
+            "length" => ToolFinishReason::TokenLimit,
+            "model_context_window_exceeded" => ToolFinishReason::ContextLimit,
+            "sensitive" => ToolFinishReason::Sensitive,
+            "network_error" => ToolFinishReason::NetworkError,
+            _ => ToolFinishReason::ProviderError,
+        });
+        let usage = &value["usage"];
+        let count = |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok());
+        let input = count(&usage["prompt_tokens"]);
+        let output = count(&usage["completion_tokens"]);
+        let cached = count(&usage["prompt_tokens_details"]["cached_tokens"])
+            .unwrap_or(0)
+            .min(input.unwrap_or(0));
+        Ok(ToolTurn {
+            message,
+            finish_reason,
+            usage: Completion {
+                provider: self.name().into(),
+                model: value["model"].as_str().unwrap_or(&route.model).into(),
+                input_tokens: input.unwrap_or(0) - cached,
+                output_tokens: billed_output(
+                    output.unwrap_or(0),
+                    count(&usage["completion_tokens_details"]["reasoning_tokens"]).unwrap_or(0),
+                ),
+                cache_read_tokens: cached,
+                usage_unavailable: input.is_none() || output.is_none(),
+                transport: leg
+                    .via_gateway()
+                    .then_some(engine_core::LlmTransport::Gateway),
+                ..Completion::default()
+            },
+        })
+    }
+
     async fn complete_route(
         &self,
         route: &Route,
@@ -1012,7 +1148,7 @@ mod zai_tests {
 
     fn body(p: &HttpProvider, route: &Route) -> (reqwest::Request, Value) {
         let req = p
-            .request(route, "{\"task\":\"chat\"}", false, 300)
+            .request(&p.body_model(route, &route.model, "{\"task\":\"chat\"}", false, 300))
             .build()
             .unwrap();
         let body = serde_json::from_slice(req.body().unwrap().as_bytes().unwrap()).unwrap();

@@ -469,12 +469,14 @@ dependencies = [
  "engine-core",
  "engine-proto",
  "engine-providers",
+ "engine-studio",
  "futures",
  "regex",
  "reqwest",
  "ring",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "toml",
  "wiremock",
@@ -515,9 +517,11 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "base64 0.23.1",
  "engine-core",
  "engine-proto",
  "engine-providers",
+ "engine-studio",
  "futures",
  "serde_json",
  "tokio",
@@ -536,6 +540,7 @@ name = "engine-studio"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "engine-core",
  "jsonschema",
  "regex",
@@ -545,6 +550,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "tokio",
  "url",
 ]
 

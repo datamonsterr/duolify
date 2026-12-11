@@ -2218,6 +2218,14 @@ impl Runner {
             }
         }
 
+        let studio_errors = thresholds.studio.as_ref().map_or_else(Vec::new, |gates| {
+            crate::studio::gates(
+                gates,
+                scored_cases
+                    .iter()
+                    .map(|scored| (scored.result.task.as_str(), scored.text.as_str())),
+            )
+        });
         let mut steering = crate::scoring::SteeringTally::default();
         let mut grader = crate::scoring::GraderTally::default();
         let mut results = Vec::with_capacity(scored_cases.len());
@@ -2264,6 +2272,15 @@ impl Runner {
                 input_tokens: 0,
                 output_tokens: 0,
                 ..Default::default()
+            });
+        }
+        if !studio_errors.is_empty() {
+            results.push(CaseResult {
+                id: "studio-gates".into(),
+                task: "studio_build".into(),
+                critical_failed: true,
+                errors: studio_errors,
+                ..CaseResult::default()
             });
         }
         let (task_reports, overall_passed, critical_failure) =
@@ -2368,7 +2385,7 @@ impl CaseEvaluator<'_> {
                     result.errors.push("eval budget exceeded".into());
                     result.passed = false;
                     result.deterministic_passed = false;
-                    if self.live {
+                    if self.live && !crate::studio::TASKS.contains(&result.task.as_str()) {
                         result.output = scored.text.chars().take(1200).collect();
                     }
                 }
@@ -2422,7 +2439,13 @@ impl CaseEvaluator<'_> {
 
         // Provider-reported spend for tasks that are not token priced (voice transcription).
         let mut extra_cost_usd = 0.0;
-        let response_text = if canonical == "lesson_narration"
+        let studio_case = crate::studio::TASKS.contains(&canonical.as_str());
+        let response_text = if studio_case {
+            let run =
+                crate::studio::evaluate(&canonical, &case.input, router, live, price_table).await?;
+            _attempts = run.attempts;
+            run.text
+        } else if canonical == "lesson_narration"
             && live
             && let Some(model) = case.input["openrouter_tts_model"].as_str()
         {
@@ -2634,6 +2657,11 @@ impl CaseEvaluator<'_> {
         let mut errors = Vec::new();
         let mut warnings: Vec<String> = Vec::new();
         let mut critical_failed = false;
+        if studio_case
+            && serde_json::from_str::<serde_json::Value>(&response_text)?["render_check"] == false
+        {
+            errors.push("Studio player render check failed".into());
+        }
 
         let (mut input_tokens, mut output_tokens, mut case_cost_usd) = if runner.provider_name
             != "mock"
@@ -2994,8 +3022,10 @@ impl CaseEvaluator<'_> {
             provenance,
             attempts: Vec::new(),
             retried: false,
-            // A failing or retried live case keeps a short excerpt of what was scored, for diagnosis.
-            output: if live && (!passed || _attempts.len() > 1 || case.task == "transcribe") {
+            // Studio sampling uses the full response. Other live tasks keep a diagnostic excerpt.
+            output: if studio_case {
+                response_text.clone()
+            } else if live && (!passed || _attempts.len() > 1 || case.task == "transcribe") {
                 response_text.chars().take(1200).collect()
             } else {
                 String::new()

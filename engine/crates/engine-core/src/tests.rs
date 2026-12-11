@@ -5,7 +5,7 @@ fn config_has_all_tasks() {
     const HY4: &str = "tencent/hy4-flash";
     const GLM: &str = "z-ai/glm-5.3-flash";
     let config: Models = toml::from_str(include_str!("../../../config/models.toml")).unwrap();
-    assert_eq!(config.tasks.len(), 18);
+    assert_eq!(config.tasks.len(), 19);
     let transcribe = &config.tasks["transcribe"];
     assert_eq!(transcribe.model, "qwen/qwen3-asr-0.6b");
     assert_eq!(
@@ -210,7 +210,7 @@ fn llm_config_reads_overrides_and_rejects_unknown_provider() {
 #[test]
 fn llm_model_pins_every_text_task_but_not_transcribe() {
     let models = Models::embedded().unwrap().with_llm(&llm_env(&[]).unwrap());
-    assert_eq!(models.tasks.len(), 18);
+    assert_eq!(models.tasks.len(), 19);
     for (task, route) in &models.tasks {
         if task == "transcribe" {
             assert_eq!(route.model, "qwen/qwen3-asr-0.6b");

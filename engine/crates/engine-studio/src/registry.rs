@@ -232,6 +232,32 @@ fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
 }
 
 impl Registry {
+    /// Load the shipped registry (checkout, workspace or Engine image).
+    pub fn bundled() -> Result<&'static Self> {
+        static REGISTRY: std::sync::OnceLock<Result<Registry>> = std::sync::OnceLock::new();
+        REGISTRY
+            .get_or_init(|| {
+                let tokens =
+                    serde_json::from_str(include_str!("../../../../docs/design/tokens.json"))?;
+                let manifest_dir = std::env::var_os("CARGO_MANIFEST_DIR")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+                let checkout = manifest_dir.join("../../studio/registry");
+                let root = [
+                    PathBuf::from("/app/engine/studio/registry"),
+                    PathBuf::from("studio/registry"),
+                    PathBuf::from("engine/studio/registry"),
+                    checkout,
+                ]
+                .into_iter()
+                .find(|path| path.join("registry.json").is_file())
+                .context("Studio preset registry was not found")?;
+                Self::load(&root, &tokens)
+            })
+            .as_ref()
+            .map_err(|error| anyhow::anyhow!("{error:#}"))
+    }
+
     pub fn load(root: &Path, design_tokens: &Value) -> Result<Self> {
         let manifest: Manifest = read_json(&root.join("registry.json"))?;
         ensure!(
@@ -308,6 +334,14 @@ impl Registry {
                 variants: &preset.variants,
             })
             .collect()
+    }
+
+    /// Preset catalogue in stable id order.
+    pub fn presets(&self, kind: Kind) -> impl Iterator<Item = &Preset> + Clone {
+        self.entries
+            .values()
+            .map(|entry| &entry.preset)
+            .filter(move |preset| preset.kind == kind)
     }
 
     pub(crate) fn has_style_pack(&self, id: &str) -> bool {

@@ -85,6 +85,16 @@ fn models_config_uses_only_the_allowlisted_openrouter_ids() {
     let models: crate::Models =
         toml::from_str(include_str!("../../../../config/models.toml")).unwrap();
     for (task, model) in &models.tasks {
+        if task == "studio_build" {
+            // A tool conversation falls back to layout defaults on provider failure.
+            assert_eq!(model.model, "z-ai/glm-5.3-flash");
+            assert_eq!(
+                model.reasoning.get(&model.model).map(String::as_str),
+                Some("low")
+            );
+            assert!(model.fallback_models.is_empty());
+            continue;
+        }
         assert!(
             !model.fallback_models.is_empty(),
             "task {task} needs a fallback"

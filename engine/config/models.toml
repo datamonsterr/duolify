@@ -102,3 +102,9 @@ reasoning_effort = "none"
 model = "tencent/hy4-flash"
 fallback_models = ["z-ai/glm-5.3-flash"]
 reasoning_effort = "none"
+
+# Course Studio function calling. The default Z.ai route resolves this to glm-5.3-flash.
+[tasks.studio_build]
+model = "z-ai/glm-5.3-flash"
+reasoning_effort = "low"
+data_collection = "deny"

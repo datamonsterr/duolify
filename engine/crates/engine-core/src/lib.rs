@@ -381,6 +381,48 @@ pub struct Completion {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transport: Option<LlmTransport>,
 }
+/// A native chat-completions tool turn and its measured provider usage.
+#[derive(Debug, Clone)]
+pub struct ToolTurn {
+    pub message: serde_json::Value,
+    pub usage: Completion,
+    pub finish_reason: Option<ToolFinishReason>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolFinishReason {
+    Stop,
+    ToolCalls,
+    /// The response reached the per-request output limit.
+    TokenLimit,
+    ContextLimit,
+    Sensitive,
+    NetworkError,
+    ProviderError,
+}
+
+/// A provider failure safe for reports. The message is a fixed, redacted description.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ToolProviderError {
+    pub status: Option<u16>,
+    pub code: Option<u16>,
+    pub message: &'static str,
+    #[serde(skip)]
+    pub invalid_history: bool,
+}
+
+impl std::fmt::Display for ToolProviderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} (HTTP {:?}, code {:?})",
+            self.message, self.status, self.code
+        )
+    }
+}
+
+impl std::error::Error for ToolProviderError {}
+
 #[derive(Debug, Clone)]
 pub enum StreamEvent {
     Delta(String),
@@ -425,6 +467,16 @@ pub trait LlmProvider: Send + Sync {
     }
     async fn stream_route(&self, route: &Route, input: &str) -> Result<CompletionStream> {
         self.stream(&route.model, input).await
+    }
+    /// Native function calls. The caller supplies the full role-ordered transcript.
+    async fn complete_tools(
+        &self,
+        _route: &Route,
+        _messages: &[serde_json::Value],
+        _tools: &[serde_json::Value],
+        _max_output: u32,
+    ) -> Result<ToolTurn> {
+        anyhow::bail!("this provider has no chat-completions tool endpoint")
     }
     /// Speech to text on the route's audio endpoint. The audio is borrowed for the call only.
     async fn transcribe(
@@ -820,6 +872,11 @@ impl LlmProvider for MockProvider {
                 })
                 .to_string()
             }
+        } else if let Some(value) = data
+            .as_ref()
+            .filter(|value| value["task"] == "studio_assessment")
+        {
+            lessontest::mock_studio_assessment(value).to_string()
         } else if data.as_ref().is_some_and(|v| {
             v["task"] == "lesson_test_variant" || v.get("source_question").is_some()
         }) {

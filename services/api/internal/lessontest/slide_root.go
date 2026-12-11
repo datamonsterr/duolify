@@ -1,6 +1,9 @@
 package lessontest
 
 import (
+	"crypto/sha256"
+	"fmt"
+	"io"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -56,7 +59,8 @@ func validSlideRoot(document string) bool {
 	return foundRoot
 }
 
-// Studio emits a complete document with the stage as the sole element in the body.
+// Studio emits a complete document with the stage followed by the optional practice runtime.
+// validateGeneratedLesson checks the runtime's digest separately.
 func validCompiledSlideRoot(document string) bool {
 	root, err := html.Parse(strings.NewReader(document))
 	if err != nil || root.FirstChild == nil || root.FirstChild.Type != html.DoctypeNode || root.FirstChild.Data != "html" {
@@ -69,6 +73,9 @@ func validCompiledSlideRoot(document string) bool {
 		var stage *html.Node
 		for child := range node.ChildNodes() {
 			if child.Type == html.TextNode && strings.TrimSpace(child.Data) == "" {
+				continue
+			}
+			if stage != nil && child.Type == html.ElementNode && child.DataAtom == atom.Script {
 				continue
 			}
 			if stage != nil || child.Type != html.ElementNode || child.DataAtom != atom.Main {
@@ -87,4 +94,34 @@ func validCompiledSlideRoot(document string) bool {
 		return hasRootID && hasBackground
 	}
 	return false
+}
+
+// Only the compiled Studio practice runtime is executable in a generated Slide.
+// TestGeneratedStudioSlidePublishesOnlyThePinnedPracticeRuntime ties this digest
+// to engine-studio/src/practice.js. Update both sides in one release when it changes.
+const studioPracticeSHA256 = "756821fcfa1014be37914a8ee2d3245fb0562bc068f65e14cdd19e55b94c9ba8"
+
+func validStudioPracticeRuntime(document string) bool {
+	tokens := html.NewTokenizer(strings.NewReader(document))
+	found := false
+	for {
+		switch tokens.Next() {
+		case html.ErrorToken:
+			return found && tokens.Err() == io.EOF
+		case html.StartTagToken, html.SelfClosingTagToken:
+			tag, _ := tokens.TagName()
+			if string(tag) != "script" {
+				continue
+			}
+			if found || string(tokens.Raw()) != "<script>" || tokens.Next() != html.TextToken {
+				return false
+			}
+			digest := sha256.Sum256(tokens.Raw())
+			if fmt.Sprintf("%x", digest) != studioPracticeSHA256 ||
+				tokens.Next() != html.EndTagToken || string(tokens.Raw()) != "</script>" {
+				return false
+			}
+			found = true
+		}
+	}
 }

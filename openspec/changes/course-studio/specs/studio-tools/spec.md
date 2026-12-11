@@ -51,6 +51,12 @@ The Studio agent loop SHALL have a hard cap on tool calls and tokens per Lesson.
 - **WHEN** the tool-call cap is reached before all scenes exist
 - **THEN** missing scenes use layout defaults and the Lesson still passes validation
 
+#### Scenario: Whole-scene write
+- **WHEN** the Lesson author writes a numbered scene with its elements, script and timeline
+- **THEN** Studio validates the complete scene and appends one replayable op on success
+- **AND** a rejected write leaves the draft and op log unchanged and returns the path and applicable choices
+- **AND** multiple writes in a model response run in order, with new scenes numbered from one without gaps
+
 ### Requirement: Validator stages one to three
 `validate` SHALL run, cheapest first, schema (documents and ids at pinned versions), lint (words per region, at most 40 visible words per Slide per ADR 0027, dialog length, at least one visual or character per scene, cues exist, no overflow or overlap from `preview.render`, contrast, duration band, hook-explain-example-check-summary) and coverage (every Lesson plan key point in at least one scene, misconceptions used as distractors, no answer key in scene text). From M4, stage 3 MUST also enforce objective coverage from `studio-exams` (every objective has at least one test or exam item); before M4 that check is absent from `validate`. Blockers MUST stop `publish`; warnings MUST appear in the report.
 
@@ -78,6 +84,8 @@ The op log SHALL live in Postgres, join the nightly backup, export and erasure, 
 
 ### Requirement: Studio tools model testing and reliability
 The Golden set SHALL include tool-use cases (`studio_build`, `studio_selfcorrect`) over the 20 brief cases. Tool calls per Lesson p95 MUST be at most 60, tool errors MUST be recoverable in the same loop in at least 90% of cases, time to first playable Lesson p50 MUST be at most 120 seconds and cost per Lesson at most USD 0.02 (both provisional until the M6 rollout), and a model timeout MUST fall back to layout defaults. Thresholds MUST fail `mise run engine:eval`.
+
+Studio authoring targets at most 50,000 total input tokens per Lesson at p95 on the inexpensive route, including cached tokens. The offline request-size test MUST exercise a representative Lesson against the bundled registry. Compaction affects only model requests. Tool ops, backup and retention, metering, and analytics continue to use their existing records.
 
 #### Scenario: Tool-call budget exceeded in eval
 - **WHEN** p95 tool calls per Lesson exceeds 60 in an eval run

@@ -64,6 +64,36 @@ func TestCompiledStudioCodeSlide(t *testing.T) {
 			t.Fatal("the model preview path accepted a Studio document")
 		}
 	})
+	t.Run("flagged generated lesson", func(t *testing.T) {
+		// The flagged RPC projects the compiler document into the generated Slide body fragment.
+		_, styled, _ := strings.Cut(document, "<style>")
+		style, body, _ := strings.Cut(styled, "</style></head><body>")
+		body, _, _ = strings.Cut(body, "</main>")
+		fragment := "<style data-duolify-regions>" + style + "</style><div " +
+			strings.TrimPrefix(body, "<main ") + "</div>"
+		// A literal protocol-relative URL in a comment remains inert after HTML decoding.
+		fragment = strings.Replace(fragment, "</code>", `<span data-literal>&#47;&#47;&#101;&#120;&#97;&#109;&#112;&#108;&#101;&#46;&#116;&#101;&#115;&#116;</span></code>`, 1)
+		flagged := &enginev1.Lesson{
+			Slides: []*enginev1.Slide{{
+				SlideId: slide.SlideId, Html: fragment, DurationMs: slide.DurationMs,
+				Narration: slide.Narration, TopicIds: slide.TopicIds,
+			}},
+			Test: lesson.Test,
+		}
+		if err := lessontest.ValidateGeneratedLesson(flagged); err != nil {
+			t.Fatal(err)
+		}
+		_, _, err := player.GeneratedObjects("lessons/generated/flagged-code", []player.GeneratedSlide{{
+			ID: slide.SlideId, HTML: fragment, DurationMS: int(slide.DurationMs), Narration: slide.Narration,
+		}}, origin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		active := strings.Replace(fragment, "<span data-literal>&#47;", `<img src="&#47;&#47;example.test/a"><span data-literal>&#47;`, 1)
+		if err := player.ValidateHTML(active, origin); err == nil {
+			t.Fatal("a URL in an attribute must still fail")
+		}
+	})
 	t.Run("player object", func(t *testing.T) {
 		prefix := "lessons/generated/studio-code"
 		_, docs, err := player.GeneratedObjects(prefix, []player.GeneratedSlide{{

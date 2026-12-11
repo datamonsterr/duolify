@@ -520,6 +520,50 @@ pub const SOURCES: &[(&str, &str)] = &[
         "engine-server/src/main.rs",
         include_str!("../../../engine-server/src/main.rs"),
     ),
+    (
+        "engine-server/src/studio.rs",
+        include_str!("../../../engine-server/src/studio.rs"),
+    ),
+    (
+        "engine-eval/src/studio.rs",
+        include_str!("../../../engine-eval/src/studio.rs"),
+    ),
+    (
+        "engine-studio/src/authoring_lint.rs",
+        include_str!("../../../engine-studio/src/authoring_lint.rs"),
+    ),
+    (
+        "engine-studio/src/authoring.rs",
+        include_str!("../../../engine-studio/src/authoring.rs"),
+    ),
+    (
+        "engine-studio/src/draft.rs",
+        include_str!("../../../engine-studio/src/draft.rs"),
+    ),
+    (
+        "engine-studio/src/tool_schema.rs",
+        include_str!("../../../engine-studio/src/tool_schema.rs"),
+    ),
+    (
+        "engine-studio/src/validate.rs",
+        include_str!("../../../engine-studio/src/validate.rs"),
+    ),
+    (
+        "engine-studio/src/compile.rs",
+        include_str!("../../../engine-studio/src/compile.rs"),
+    ),
+    (
+        "engine-studio/src/render.rs",
+        include_str!("../../../engine-studio/src/render.rs"),
+    ),
+    (
+        "engine-studio/src/registry.rs",
+        include_str!("../../../engine-studio/src/registry.rs"),
+    ),
+    (
+        "engine/studio/schema/course-v1.schema.json",
+        include_str!("../../../../studio/schema/course-v1.schema.json"),
+    ),
     // The eval semantics that decide what a passing live case means.
     (
         "engine-eval/src/live.rs",
@@ -615,6 +659,10 @@ pub const SOURCES: &[(&str, &str)] = &[
     (
         "engine-core/src/skills/mod.rs",
         include_str!("../skills/mod.rs"),
+    ),
+    (
+        "engine/config/skills/studio_build.toml",
+        include_str!("../../../../config/skills/studio_build.toml"),
     ),
     (
         "engine/config/skills/lesson_slides.toml",
@@ -773,11 +821,14 @@ pub const EXCLUDED_SOURCES: &[&str] = &[
     "engine-core/src/promotion/mod.rs",
     // Redis cache and breaker for router decisions: they bound spend, never the prompt text.
     "engine-providers/src/state.rs",
+    // Analytics transport does not change prompts, model routing or eval scores.
+    "engine-providers/src/analytics.rs",
     // engine-eval: command line, report writing and analytics rows decide nothing about whether a
     // case passed.
     "engine-eval/src/lib.rs",
     "engine-eval/src/main.rs",
     "engine-eval/src/report.rs",
+    "engine-eval/src/studio_evidence.rs",
     "engine-eval/src/analytics.rs",
     "engine-eval/src/compare.rs",
     // Guard parity harness: compares two guard arms, never decides a case.

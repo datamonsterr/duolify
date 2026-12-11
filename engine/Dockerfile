@@ -45,5 +45,6 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry cargo build --release --
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=probe /grpc_health_probe /grpc_health_probe
 COPY --from=builder /app/engine/target/release/duolify-engine /duolify-engine
+COPY --from=builder /app/engine/studio/registry /app/engine/studio/registry
 EXPOSE 50051
 ENTRYPOINT ["/duolify-engine"]

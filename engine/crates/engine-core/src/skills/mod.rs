@@ -10,6 +10,10 @@ use std::fmt;
 /// Embedded skill files, listed here and in `promotion::SOURCES`.
 pub const BUNDLED: &[(&str, &str)] = &[
     (
+        "engine/config/skills/studio_build.toml",
+        include_str!("../../../../config/skills/studio_build.toml"),
+    ),
+    (
         "engine/config/skills/lesson_slides.toml",
         include_str!("../../../../config/skills/lesson_slides.toml"),
     ),
@@ -41,7 +45,7 @@ pub const MAX_BODY_TOKENS: u32 = 150;
 const DRIFT: f64 = 0.10;
 /// Tasks a skill file may name: the launch tasks and the consolidated input guard.
 fn known_task(t: &str) -> bool {
-    t == "input_guard" || crate::promotion::LAUNCH_TASKS.contains(&t)
+    matches!(t, "input_guard" | "studio_build") || crate::promotion::LAUNCH_TASKS.contains(&t)
 }
 
 /// Estimated tokens of `text` (4 characters each, rounded up): cheap, deterministic, and close

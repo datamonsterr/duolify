@@ -151,7 +151,7 @@ func validateGeneratedLesson(lesson *enginev1.Lesson, validRoot func(string) boo
 		if !validRoot(slide.Html) {
 			return fmt.Errorf("slide %d HTML missing slide root", i)
 		}
-		if strings.Contains(strings.ToLower(slide.Html), "<script") {
+		if strings.Contains(strings.ToLower(slide.Html), "<script") && !validStudioPracticeRuntime(slide.Html) {
 			return fmt.Errorf("slide %d HTML contains forbidden script element", i)
 		}
 		if len(slide.TopicIds) == 0 {

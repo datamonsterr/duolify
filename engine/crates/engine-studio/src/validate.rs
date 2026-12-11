@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 use serde_path_to_error::Segment;
 
 use crate::{
-    AnimationFamily, At, CourseDocument, Element, Kind, Preset, Registry, Scene, StyleLock, fit,
-    registry::pinned_parts, visual,
+    AnimationFamily, At, CourseDocument, Element, Kind, Preset, Registry, Scene, StyleLock,
+    TextRole, fit, registry::pinned_parts, visual,
 };
 
 pub const COURSE_SCHEMA: &str = include_str!("../../../studio/schema/course-v1.schema.json");
@@ -102,6 +102,56 @@ pub(crate) fn sort_issues(issues: &mut [Issue]) {
 
 pub(crate) fn escape(key: &str) -> String {
     key.replace('~', "~0").replace('/', "~1")
+}
+
+fn stage_direction(text: &str, has_chart: bool, has_diagram: bool) -> bool {
+    let text = text.to_lowercase();
+    let phrases = [
+        "the narrator",
+        "a narrator",
+        "narrator walks",
+        "narrator explains",
+        "the host",
+        "the slide",
+        "this slide",
+        "the scene",
+        "this scene",
+        "this visual",
+        "walks through",
+        "we will see",
+        "veremos",
+        "la diapositiva",
+        "el narrador",
+        "la narradora",
+        "el anfitrión",
+        "la anfitriona",
+        "muestra este gráfico",
+        "người dẫn",
+        "trang chiếu này",
+        "cảnh này",
+        "hình ảnh này",
+        "chúng ta sẽ thấy",
+        "đi qua ví dụ",
+        "sẽ đi qua",
+    ];
+    if phrases.iter().any(|phrase| text.contains(phrase)) {
+        return true;
+    }
+    let promised_chart = [
+        "chart",
+        "graph",
+        "scatter",
+        "gráfico",
+        "grafica",
+        "gráfica",
+        "biểu đồ",
+    ]
+    .iter()
+    .any(|word| text.contains(word));
+    let promised_diagram = ["diagram", "diagrama", "sơ đồ"]
+        .iter()
+        .any(|word| text.contains(word));
+    (promised_chart && !has_chart) || (promised_diagram && !has_diagram)
 }
 
 /// Validate raw JSON first so unknown fields and structural errors retain their JSON Pointers.
@@ -483,22 +533,7 @@ fn text_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
                     | "shared"
                     | "categories"
             ) {
-                let screen = matches!(
-                    key.as_str(),
-                    "front"
-                        | "back"
-                        | "term"
-                        | "meaning"
-                        | "left"
-                        | "right"
-                        | "prompt"
-                        | "reason"
-                        | "options"
-                        | "reveal"
-                        | "line"
-                        | "running_joke"
-                ) || key == "text" && path.contains("/choices/");
-                inspect(item, &path, screen, issues);
+                inspect(item, &path, true, issues);
             } else if key != "fonts" {
                 text_fields(item, &path, issues);
             }
@@ -510,8 +545,20 @@ fn text_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
     }
 }
 
-fn missing_local(issues: &mut Vec<Issue>, path: String, id: &str, message: &str) {
-    issues.push(Issue::error("id.unknown", path, message, json!(id)));
+fn missing_local(
+    issues: &mut Vec<Issue>,
+    path: String,
+    id: &str,
+    message: &str,
+    valid_ids: impl Serialize,
+) {
+    let valid_ids = serde_json::to_value(valid_ids).unwrap_or(Value::Null);
+    issues.push(Issue::error(
+        "id.unknown",
+        path,
+        &format!("{message}. Valid ids: {valid_ids}"),
+        json!({"id":id,"valid_ids":valid_ids}),
+    ));
 }
 
 fn duplicate(issues: &mut Vec<Issue>, path: String, id: &str) {
@@ -555,6 +602,10 @@ impl<'a> Lint<'a> {
                         path,
                         id,
                         "Preset does not exist at that version and kind",
+                        self.registry
+                            .presets(kind)
+                            .map(|preset| &preset.id)
+                            .collect::<Vec<_>>(),
                     );
                 }
                 None
@@ -709,6 +760,7 @@ impl<'a> Lint<'a> {
                     format!("{path}/{field}"),
                     token,
                     "Design token does not exist with this type",
+                    Value::Null,
                 );
             }
         }
@@ -798,33 +850,104 @@ impl<'a> Lint<'a> {
             + usize::from(scene.transition_out.is_some())
             + usize::from(scene.camera.is_some());
         let element_ids: BTreeSet<_> = scene.elements.iter().map(|e| e.placement().0).collect();
+        let has_chart = scene
+            .elements
+            .iter()
+            .any(|e| matches!(e, Element::Chart { .. }));
+        let has_diagram = scene
+            .elements
+            .iter()
+            .any(|e| matches!(e, Element::Diagram { .. }));
         for (i, element) in scene.elements.iter().enumerate() {
             let path = format!("{path}/elements/{i}");
             let (id, region) = element.placement();
+            if let Element::Text { text, .. } = element
+                && stage_direction(text, has_chart, has_diagram)
+            {
+                self.issues.push(Issue::warning(
+                    "content.stage_direction",
+                    format!("{path}/elements/{i}/text"),
+                    "Put the real content on screen, or add the matching chart or diagram widget.",
+                    json!({"text": text}),
+                ));
+            }
             if !elements.insert(id) {
                 duplicate(self.issues, format!("{path}/id"), id);
             }
             if let Some(layout) = layout
                 && !layout.regions.contains_key(region)
             {
+                let valid_regions: Vec<_> = layout.regions.keys().collect();
                 self.issues.push(Issue::error(
                     "id.unknown",
                     format!("{path}/region"),
-                    "Region does not exist on this layout",
-                    json!({ "id": region, "layout": layout.id }),
+                    &format!(
+                        "Region does not exist on this layout. Valid regions: {valid_regions:?}."
+                    ),
+                    json!({ "id": region, "layout": layout.id, "valid_ids":valid_regions }),
                 ));
             }
             steps += self.element(element, &path, lock, &scene.cast);
-            if let Some(layout) = layout
-                && let Some(placed) = layout.regions.get(region)
-                && fit::estimate(element, layout, region).is_some_and(|fit| !fit.fits(placed))
-            {
-                self.issues.push(Issue::error(
-                    "layout.region_too_small",
-                    format!("{path}/region"),
-                    "The content would be unreadably small here. Use a larger region or less content",
-                    json!({ "id": region }),
-                ));
+            if let Some(layout) = layout {
+                if let Some(overflow) = fit::text_overflow(element, layout, region) {
+                    let (message, detail) = if matches!(
+                        element,
+                        Element::Text {
+                            role: TextRole::Title,
+                            ..
+                        }
+                    ) {
+                        (
+                            format!(
+                                "The full title cannot fit at the minimum readable sizes. This region holds at most {} characters in up to two lines at 36px desktop and 16px phone; shorten it to this count or use a larger title region.",
+                                overflow.character_budget
+                            ),
+                            json!({
+                                "region": region, "stage": overflow.stage,
+                                "character_budget": overflow.character_budget,
+                                "max_character_count": overflow.character_budget,
+                                "word_budget": overflow.word_budget,
+                                "minimum_font_size_px": {"desktop":36,"phone":16},
+                                "max_lines":2
+                            }),
+                        )
+                    } else {
+                        (
+                            format!(
+                                "At {}, this region supports about {} characters ({} words) at the current text size; shorten to that budget or use a larger region.",
+                                overflow.stage, overflow.character_budget, overflow.word_budget
+                            ),
+                            json!({
+                                "region": region, "stage": overflow.stage,
+                                "character_budget": overflow.character_budget,
+                                "word_budget": overflow.word_budget
+                            }),
+                        )
+                    };
+                    self.issues.push(Issue::error(
+                        "layout.region_too_small",
+                        format!("{path}{}", overflow.path),
+                        &message,
+                        detail,
+                    ));
+                } else if let Some(placed) = layout.regions.get(region)
+                    && let Some(fit) = fit::estimate(element, layout, region)
+                    && !fit.fits(placed)
+                {
+                    let (desktop_px, phone_px) = fit.available_sizes(placed);
+                    self.issues.push(Issue::error(
+                        "layout.region_too_small",
+                        format!("{path}/region"),
+                        &format!(
+                            "This content would need {desktop_px:.1}px desktop and {phone_px:.1}px phone text here, below the readable minimum; use a larger region or a shorter content form."
+                        ),
+                        json!({
+                            "id": region,
+                            "available_font_size_px":{"desktop":desktop_px,"phone":phone_px},
+                            "valid_regions":layout.regions.keys().collect::<Vec<_>>()
+                        }),
+                    ));
+                }
             }
             for (i, term) in visual::terms(element).iter().enumerate() {
                 if !targets.insert(term.id.clone()) {
@@ -872,6 +995,12 @@ impl<'a> Lint<'a> {
                     format!("{path}/script/{i}/speaker"),
                     &line.speaker,
                     "Speaker is missing from the scene cast",
+                    scene
+                        .cast
+                        .iter()
+                        .map(String::as_str)
+                        .chain(["narrator"])
+                        .collect::<Vec<_>>(),
                 );
             }
         }
@@ -904,6 +1033,11 @@ impl<'a> Lint<'a> {
                     format!("{path}/target"),
                     &step.target,
                     "Timeline target must be in this scene",
+                    elements
+                        .iter()
+                        .copied()
+                        .chain(targets.iter().map(String::as_str))
+                        .collect::<Vec<_>>(),
                 );
             }
             if let At::Cue(cue) = &step.at {
@@ -961,6 +1095,7 @@ impl<'a> Lint<'a> {
                         format!("{path}/member"),
                         member,
                         "Character is missing from the scene cast",
+                        cast,
                     );
                 }
                 return 0;
@@ -988,6 +1123,7 @@ impl<'a> Lint<'a> {
                             format!("{path}/bubbles/{i}/speaker"),
                             &bubble.speaker,
                             "Speaker is missing from the scene cast",
+                            cast,
                         );
                     }
                 }
@@ -1046,6 +1182,15 @@ impl<'a> Lint<'a> {
                 preset_path,
                 id,
                 "Widget preset must match the element renderer",
+                lock.widgets
+                    .iter()
+                    .filter(|id| {
+                        self.registry
+                            .get(id)
+                            .and_then(|preset| preset.renderer.as_deref())
+                            == Some(renderer)
+                    })
+                    .collect::<Vec<_>>(),
             );
         }
         automatic_steps + visual::lint(element, path, &self.registry.formula_commands, self.issues)
@@ -1123,5 +1268,43 @@ mod tests {
             course["$defs"]["step"]["properties"]["at"]["anyOf"][0]["maximum"],
             json!(engine_core::lessontest::MAX_DURATION_MS),
         );
+    }
+
+    #[test]
+    fn stage_direction_lint_covers_english_spanish_vietnamese_and_matching_widgets() {
+        assert!(stage_direction(
+            "The narrator walks through this slide",
+            false,
+            false
+        ));
+        assert!(stage_direction("We will see a scatter plot", false, false));
+        assert!(!stage_direction(
+            "The graph rises from zero to ten",
+            true,
+            false
+        ));
+        assert!(!stage_direction("A real example: 2 + 2 = 4", false, false));
+        assert!(stage_direction(
+            "El narrador explica este diagrama",
+            false,
+            false
+        ));
+        assert!(stage_direction("Veremos el gráfico", false, false));
+        assert!(!stage_direction(
+            "El gráfico sube de cero a diez",
+            true,
+            false
+        ));
+        assert!(stage_direction(
+            "Người dẫn sẽ đi qua ví dụ này",
+            false,
+            false
+        ));
+        assert!(stage_direction("Chúng ta sẽ thấy biểu đồ", false, false));
+        assert!(!stage_direction(
+            "Biểu đồ tăng từ không đến mười",
+            true,
+            false
+        ));
     }
 }

@@ -1,9 +1,407 @@
-//! Scale-to-fit for widgets. Each widget's content is estimated in `em` for the wide and
-//! the phone stage. The Slide sizes its text with container units so the content fits the
-//! region it was placed in, and the validator refuses a placement that would need text
-//! too small to read. Estimates assume wide glyphs, so real text takes less room.
+//! Fit checks at the two player stage sizes. Fixed text follows slide.css and practice.css.
+//! Fitted widgets also use these estimates to set their CSS container units.
 
-use crate::{DiagramType, Element, Preset, Region, RegionBox, scenery};
+use crate::{DiagramType, Element, Preset, Region, RegionBox, TextRole, scenery};
+
+pub(crate) struct TextOverflow {
+    pub path: String,
+    pub stage: &'static str,
+    pub character_budget: usize,
+    pub word_budget: usize,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct TitleFit {
+    pub desktop_px: u8,
+    pub phone_px: u8,
+}
+
+#[derive(Clone, Copy)]
+struct TextBox {
+    width: f64,
+    height: f64,
+    font: f64,
+    line_height: f64,
+    anywhere: bool,
+}
+
+impl TextBox {
+    fn lines(self, text: &str) -> f64 {
+        let limit = self.width / self.font;
+        let mut used = 0.0;
+        let mut count = 0;
+        for word in text.split_whitespace() {
+            let width: f64 = word.chars().map(glyph_width).sum();
+            if width > limit && !self.anywhere && !word.chars().any(east_asian_wide) {
+                return f64::INFINITY;
+            }
+            if used == 0.0 || used + 0.25 + width > limit {
+                count += 1;
+                used = 0.0;
+            } else {
+                used += 0.25;
+            }
+            if width > limit && limit > 0.0 {
+                // East Asian text wraps between glyphs. Buttons and callout cards
+                // also use overflow-wrap: anywhere.
+                let extra = (width / limit).ceil() - 1.0;
+                count += extra as u32;
+                used += width - extra * limit;
+            } else {
+                used += width;
+            }
+        }
+        f64::from(count)
+    }
+
+    fn text_height(self, text: &str) -> f64 {
+        if self.width <= 0.0 {
+            return f64::INFINITY;
+        }
+        self.lines(text) * self.font * self.line_height
+    }
+
+    fn overflow(
+        self,
+        text: &str,
+        path: impl Into<String>,
+        stage: &'static str,
+    ) -> Option<TextOverflow> {
+        if text.is_empty() || self.text_height(text) <= self.height + 0.5 {
+            return None;
+        }
+        // A budget for ordinary prose. A single wide word may need to be shorter.
+        let lines = (self.height / (self.font * self.line_height))
+            .floor()
+            .max(0.0);
+        let characters = (self.width / (self.font * 0.56)).floor().max(0.0);
+        let character_budget = (characters * lines) as usize;
+        Some(TextOverflow {
+            path: path.into(),
+            stage,
+            character_budget,
+            word_budget: character_budget / 6,
+        })
+    }
+}
+
+// Approximate advances in em for the pinned Nunito face, including wide fallback glyphs.
+fn glyph_width(ch: char) -> f64 {
+    match ch {
+        'i' | 'l' | 'I' | '.' | ',' | '\'' | '!' | ':' | ';' | '|' => 0.29,
+        'M' | 'W' | 'm' | 'w' | '@' => 0.86,
+        'A'..='Z' => 0.68,
+        c if east_asian_wide(c) => 1.0,
+        '\u{1f000}'..='\u{1faff}' => 1.0,
+        _ => 0.53,
+    }
+}
+
+fn east_asian_wide(ch: char) -> bool {
+    matches!(ch, '\u{2e80}'..='\u{9fff}' | '\u{ac00}'..='\u{d7af}' | '\u{f900}'..='\u{faff}' | '\u{ff00}'..='\u{ffef}' | '\u{20000}'..='\u{323af}')
+}
+
+pub(crate) fn text_overflow(
+    element: &Element,
+    layout: &Preset,
+    region: &str,
+) -> Option<TextOverflow> {
+    let placed = layout.regions.get(region)?;
+    [
+        (&placed.desktop, false, "1280x720"),
+        (&placed.phone, true, "360x640"),
+    ]
+    .into_iter()
+    .find_map(|(bounds, phone, stage)| {
+        let width = f64::from(bounds.width);
+        let height = f64::from(bounds.height);
+        let frame = TextBox {
+            width,
+            height,
+            font: 16.0,
+            line_height: 1.2,
+            anywhere: false,
+        };
+        match element {
+            Element::Text { role, text, .. } => {
+                if *role == TextRole::Title {
+                    return title_fit(text, layout, region).is_none().then(|| {
+                        let max_characters = title_character_capacity(layout, region);
+                        TextOverflow {
+                            path: "/text".into(),
+                            stage: "1280x720 and 360x640",
+                            character_budget: max_characters,
+                            word_budget: max_characters / 6,
+                        }
+                    });
+                }
+                let base = if phone { 16.0 } else { 36.0 };
+                let (font, line_height) = match role {
+                    TextRole::Title => unreachable!("title fit handled above"),
+                    TextRole::Caption | TextRole::Callout => ((base * 0.7_f64).max(14.0), 1.2),
+                    TextRole::Body => (base, 1.2),
+                };
+                let (font, padding_x, padding_y) = match (layout.id.as_str(), region) {
+                    ("layout:big-number@1", "number") => {
+                        (if phone { 72.0 } else { 190.0 }, 0.0, 0.0)
+                    }
+                    ("layout:quote@1", "quote") => (if phone { 32.0 } else { 76.0 }, 0.0, 0.0),
+                    _ if scenery::layout(&layout.id)
+                        .contains(&format!("[data-region='{region}']:not")) =>
+                    {
+                        (base * 0.9, base * 0.9, base * 0.9)
+                    }
+                    _ if *role == TextRole::Callout => (font, 1.38 * font, 0.64 * font),
+                    _ => (font, 0.0, 0.0),
+                };
+                TextBox {
+                    width: width - padding_x,
+                    height: height - padding_y,
+                    font,
+                    line_height,
+                    ..frame
+                }
+                .overflow(text, "/text", stage)
+            }
+            Element::Dialogue { bubbles, .. } => {
+                // The caption and avatar share the card. Only one bubble is visible at a time.
+                let (avatar, gap, padding, font, speaker) = if phone {
+                    (48.0, 8.0, 12.8, 16.0, 14.0)
+                } else {
+                    (112.0, 16.0, 32.0, 40.0, 28.0)
+                };
+                let inner_height = height - (2.0 * padding + 4.0);
+                let text = TextBox {
+                    width: width.min(736.0) - avatar - gap - (2.0 * padding + 4.0),
+                    height: if inner_height >= avatar {
+                        inner_height - speaker * 1.2 - 4.0
+                    } else {
+                        0.0
+                    },
+                    font,
+                    ..frame
+                };
+                bubbles.iter().enumerate().find_map(|(i, bubble)| {
+                    text.overflow(&bubble.line, format!("/bubbles/{i}/line"), stage)
+                })
+            }
+            Element::Callout { title, body, .. } => {
+                let fit = estimate(element, layout, region)?;
+                let need = if phone { fit.phone } else { fit.wide };
+                let font = need.size(bounds).max(need.minimum);
+                let text = TextBox {
+                    width: width - 2.35 * font,
+                    height: height - 2.1 * font,
+                    font,
+                    line_height: 1.25,
+                    anywhere: true,
+                };
+                let heading = TextBox {
+                    width: text.width - 1.9 * font,
+                    ..text
+                };
+                let title_height = heading.text_height(title).max(1.5 * font);
+                let body_height = text.text_height(body);
+                TextBox {
+                    height: text.height - title_height,
+                    ..text
+                }
+                .overflow(body, "/body", stage)
+                .or_else(|| {
+                    TextBox {
+                        height: text.height - body_height,
+                        ..heading
+                    }
+                    .overflow(title, "/title", stage)
+                })
+            }
+            _ if element.practice().is_some() => {
+                practice_overflow(element, frame, phone, region, stage)
+            }
+            _ => None,
+        }
+    })
+}
+
+/// Find the largest title size that preserves the complete text at both player stages.
+/// Each stage may use up to two lines when the region height permits it.
+pub(crate) fn title_fit(title: &str, layout: &Preset, region: &str) -> Option<TitleFit> {
+    let placed = layout.regions.get(region)?;
+    let desktop_px = title_size(title, &placed.desktop, 60, 36)?;
+    let phone_px = title_size(title, &placed.phone, 28, 16)?;
+    Some(TitleFit {
+        desktop_px,
+        phone_px,
+    })
+}
+
+fn title_size(title: &str, region: &RegionBox, base: u8, floor: u8) -> Option<u8> {
+    (floor..=base).rev().find(|size| {
+        let box_ = TextBox {
+            // Keep a modest safety margin for browser font metrics and diacritics.
+            width: f64::from(region.width) * 0.9,
+            height: f64::from(region.height),
+            font: f64::from(*size),
+            line_height: 1.06,
+            anywhere: true,
+        };
+        let max_lines = (box_.height / (box_.font * box_.line_height))
+            .floor()
+            .clamp(1.0, 2.0);
+        box_.lines(title) <= max_lines && box_.text_height(title) <= box_.height + 0.5
+    })
+}
+
+fn title_character_capacity(layout: &Preset, region: &str) -> usize {
+    let Some(placed) = layout.regions.get(region) else {
+        return 0;
+    };
+    let capacity = |bounds: &RegionBox, floor: f64| {
+        let lines = (f64::from(bounds.height) / (floor * 1.06))
+            .floor()
+            .clamp(1.0, 2.0);
+        (f64::from(bounds.width) * 0.9 / (floor * 0.56) * lines).floor() as usize
+    };
+    capacity(&placed.desktop, 36.0).min(capacity(&placed.phone, 16.0))
+}
+
+fn practice_overflow(
+    element: &Element,
+    frame: TextBox,
+    phone: bool,
+    region: &str,
+    stage: &'static str,
+) -> Option<TextOverflow> {
+    let compact = region == "dialogue";
+    let padding = if compact {
+        10.4
+    } else if phone {
+        12.0
+    } else {
+        24.0
+    };
+    let (prompt_size, button_size, detail_size, button_height) = match (phone, compact) {
+        (true, _) => (16.0, 14.0, 14.0, 44.0),
+        (false, true) => (28.0, 22.4, 28.0, 54.0),
+        (false, false) => (40.0, 28.0, 28.0, 86.0),
+    };
+    let gap = if compact { 6.4 } else { 10.4 };
+    // Border, padding, content insets, stable scrollbar gutter and Continue footer.
+    let mut content = TextBox {
+        width: frame.width - 2.0 * padding - 4.0 - 8.0 - 15.0,
+        height: frame.height - 2.0 * padding - 4.0 - 8.0 - button_height - 13.0,
+        font: prompt_size,
+        ..frame
+    };
+    let prompt = match element {
+        Element::QuickCheck { prompt, .. } | Element::Predict { prompt, .. } => prompt,
+        Element::DragMatch { .. } => "Choose an item in each column to make a pair.",
+        _ => "",
+    };
+    let prompt_height = if prompt.is_empty() {
+        0.0
+    } else {
+        content.text_height(prompt) + 12.0
+    };
+    let mut labels = Vec::new();
+    let mut details = Vec::new();
+    match element {
+        Element::TapReveal { cards, .. } => {
+            for (i, card) in cards.iter().enumerate() {
+                labels.push((card.front.as_str(), format!("/cards/{i}/front")));
+                details.push((card.back.as_str(), format!("/cards/{i}/back")));
+            }
+        }
+        Element::FlipCards { pairs, .. } => {
+            for (i, pair) in pairs.iter().enumerate() {
+                labels.push((pair.term.as_str(), format!("/pairs/{i}/term")));
+                details.push((pair.meaning.as_str(), format!("/pairs/{i}/meaning")));
+            }
+        }
+        Element::DragMatch { pairs, .. } => {
+            for (i, pair) in pairs.iter().enumerate() {
+                labels.push((pair.left.as_str(), format!("/pairs/{i}/left")));
+                labels.push((pair.right.as_str(), format!("/pairs/{i}/right")));
+            }
+        }
+        Element::QuickCheck { choices, .. } => {
+            for (i, choice) in choices.iter().enumerate() {
+                labels.push((choice.text.as_str(), format!("/choices/{i}/text")));
+                details.push((choice.reason.as_str(), format!("/choices/{i}/reason")));
+            }
+        }
+        Element::Predict {
+            options, reveal, ..
+        } => {
+            labels.extend(
+                options
+                    .iter()
+                    .enumerate()
+                    .map(|(i, text)| (text.as_str(), format!("/options/{i}"))),
+            );
+            details.push((reveal.as_str(), "/reveal".into()));
+        }
+        _ => return None,
+    }
+    let rows = labels.len().div_ceil(2);
+    let minimum_choices = rows as f64 * button_height + rows.saturating_sub(1) as f64 * gap;
+    if !matches!(element, Element::DragMatch { .. })
+        && let Some(issue) = (TextBox {
+            height: content.height - minimum_choices - 12.0,
+            ..content
+        })
+        .overflow(prompt, "/prompt", stage)
+    {
+        return Some(issue);
+    }
+    content.height -= prompt_height;
+    let column = (content.width - gap) / 2.0;
+    let button = TextBox {
+        width: column - 26.0,
+        font: button_size,
+        anywhere: true,
+        ..content
+    };
+    let mut total_height = 0.0;
+    for row in labels.chunks(2) {
+        let height = |text: &str| (button.text_height(text) + 19.6).max(button_height);
+        let (label, path) = row
+            .iter()
+            .max_by(|(a, _), (b, _)| height(a).total_cmp(&height(b)))
+            .unwrap();
+        let used = height(label);
+        if used > content.height - total_height {
+            return (TextBox {
+                height: content.height - total_height - 19.6,
+                ..button
+            })
+            .overflow(label, path, stage)
+            .or_else(|| {
+                Some(TextOverflow {
+                    path: path.clone(),
+                    stage,
+                    character_budget: 0,
+                    word_budget: 0,
+                })
+            });
+        }
+        total_height += used + gap;
+    }
+    let width = if matches!(element, Element::Predict { .. }) {
+        content.width
+    } else {
+        column
+    };
+    let detail = TextBox {
+        width: width - 6.4,
+        height: content.height - total_height + gap - 17.6,
+        font: detail_size,
+        ..content
+    };
+    details
+        .into_iter()
+        .find_map(|(line, path)| detail.overflow(line, path, stage))
+}
 
 /// Content size in `em`, with the largest and smallest text size in pixels.
 #[derive(Debug, Clone, Copy)]
@@ -36,6 +434,13 @@ pub(crate) struct Fit {
 impl Fit {
     pub(crate) fn fits(&self, region: &Region) -> bool {
         self.wide.fits(&region.desktop) && self.phone.fits(&region.phone)
+    }
+
+    pub(crate) fn available_sizes(&self, region: &Region) -> (f64, f64) {
+        (
+            self.wide.size(&region.desktop),
+            self.phone.size(&region.phone),
+        )
     }
 
     /// Attributes that let the stylesheet size the text from the region's real box.

@@ -175,6 +175,7 @@ async fn critical_safety_ledger_cost_violations_are_rejected() {
         tasks: HashMap::new(),
         quality: HashMap::new(),
         preview_output_limit: None,
+        studio: None,
     };
 
     let report = runner.run_cases(vec![case], &thresholds).await.unwrap();
