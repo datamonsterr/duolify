@@ -52,6 +52,7 @@ jobs:
       api: ${{ github.event_name != 'pull_request' || steps.paths.outputs.api == 'true' }}
       engine: ${{ github.event_name != 'pull_request' || steps.paths.outputs.engine == 'true' }}
       client: ${{ github.event_name != 'pull_request' || steps.paths.outputs.client == 'true' }}
+      studio: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || steps.paths.outputs.studio == 'true' }}
       edge: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || steps.paths.outputs.edge == 'true' }}
       infra: ${{ github.event_name != 'pull_request' || steps.paths.outputs.infra == 'true' }}
       stack: ${{ steps.paths.outputs.stack }}
@@ -108,6 +109,29 @@ jobs:
               - '.mise/tasks/client.toml'
               - '.mise/tasks/client-stack.toml'
               - '.mise/tasks/mobile.toml'
+              - *tooling
+              - *tasks
+              - *github
+              - *scripts
+            studio:
+              - 'engine/studio/**'
+              - 'engine/crates/engine-studio/**'
+              - 'apps/client/e2e/studio-render-*.node.mjs'
+              - 'apps/client/e2e/studio-fixture-course.spec.ts'
+              - 'apps/client/scripts/studio/**'
+              - 'apps/client/playwright.studio*.config.ts'
+              - 'apps/client/vitest.studio.config.ts'
+              - 'apps/client/src/features/lesson-player/{bridge,timeline,slide-document}.ts'
+              - 'apps/client/src/features/lesson-player/LessonPlayer.tsx'
+              - 'apps/client/src/features/player/{cache,manifest}.ts'
+              - 'apps/client/src/features/characters/**'
+              - 'apps/client/src/assets/fonts/nunito-*.woff2'
+              - 'docs/design/tokens.json'
+              - 'docs/design/characters/**'
+              - 'pnpm-lock.yaml'
+              - 'engine/Cargo.lock'
+              - '.mise/tasks/{client,engine,qa,studio-render}.toml'
+              - 'scripts/qa/**'
               - *tooling
               - *tasks
               - *github
@@ -665,37 +689,8 @@ jobs:
         with:
           tools: go
           area: pricing-e2e
-      - uses: actions/cache@v6
-        id: browsers
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - name: Identify Playwright apt cache
-        id: playwright-apt-key
-        run: mise run ci:playwright-apt-key
-      - name: Restore Playwright apt archives
-        id: playwright-apt
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            ~/.cache/playwright-apt-archives
-            ~/.cache/playwright-apt-lists
-          key: ${{ steps.playwright-apt-key.outputs.key }}
-      - name: mise run ci:playwright-deps
-        run: mise run ci:playwright-deps
-        timeout-minutes: 8
-      - name: Save Playwright apt archives
-        if: steps.playwright-apt.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            ~/.cache/playwright-apt-archives
-            ~/.cache/playwright-apt-lists
-          key: ${{ steps.playwright-apt.outputs.cache-primary-key }}
-      - name: mise run client:e2e-setup
-        if: steps.browsers.outputs.cache-hit != 'true'
-        run: mise run client:e2e-setup
-        timeout-minutes: 3
+      - uses: ./.github/actions/setup-playwright
+        timeout-minutes: 11
       # client:e2e depends on client:build (with the tracer env the tests need).
       - name: mise run client:e2e (shard ${{ matrix.shard }}/3)
         run: mise run client:e2e
@@ -711,6 +706,38 @@ jobs:
             apps/client/test-results
           if-no-files-found: ignore
           retention-days: 7
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: mise run ci:summary
+
+  studio-render:
+    needs: changes
+    if: inputs.tier == 'full' && needs.changes.outputs.studio == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-client
+      - uses: ./.github/actions/setup-playwright
+        timeout-minutes: 11
+      - uses: ./.github/actions/setup-tools
+        with:
+          tools: rust protoc
+          area: studio-playwright
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine -> target
+          shared-key: studio-playwright
+      - name: Check Studio render rules
+        run: mise run qa:run -- mise run studio:render-test
+        timeout-minutes: 10
+      - name: Compare Studio screenshot baselines
+        run: mise run qa:run -- mise run studio:screenshots
+        timeout-minutes: 8
       - name: Summary
         if: always()
         env:
@@ -1005,37 +1032,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-client
-      - uses: actions/cache@v6
-        id: browsers
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - name: Identify Playwright apt cache
-        id: playwright-apt-key
-        run: mise run ci:playwright-apt-key
-      - name: Restore Playwright apt archives
-        id: playwright-apt
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            ~/.cache/playwright-apt-archives
-            ~/.cache/playwright-apt-lists
-          key: ${{ steps.playwright-apt-key.outputs.key }}
-      - name: mise run ci:playwright-deps
-        run: mise run ci:playwright-deps
-        timeout-minutes: 8
-      - name: Save Playwright apt archives
-        if: steps.playwright-apt.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            ~/.cache/playwright-apt-archives
-            ~/.cache/playwright-apt-lists
-          key: ${{ steps.playwright-apt.outputs.cache-primary-key }}
-      - name: mise run client:e2e-setup
-        if: steps.browsers.outputs.cache-hit != 'true'
-        run: mise run client:e2e-setup
-        timeout-minutes: 3
+      - uses: ./.github/actions/setup-playwright
+        timeout-minutes: 11
       - name: mise run client:e2e-stack-up
         run: mise run client:e2e-stack-up
         timeout-minutes: 40
@@ -1192,6 +1190,7 @@ jobs:
       - api-integration-c
       - restore-drill
       - playwright
+      - studio-render
       - tauri
       - images
       - engine-eval-live

@@ -19,6 +19,41 @@ fn inputs() -> (Value, Registry) {
 }
 
 #[test]
+fn line_value_labels_follow_their_points_when_series_cross() {
+    let (mut document, registry) = inputs();
+    let series = &mut document["lessons"][0]["scenes"][3]["elements"][1]["series"];
+    series[0]["values"] = json!([110, 121, 126]);
+    series[1]["values"] = json!([110, 120, 130]);
+    let output = compile(&document, &registry).unwrap();
+    let manifest: Value =
+        serde_json::from_slice(&output.files["lessons/basics/manifest.json"]).unwrap();
+    let hash = manifest["slides"][3]["html_sha256"].as_str().unwrap();
+    let html =
+        std::str::from_utf8(&output.files[&format!("lessons/studio/html/{hash}.html")]).unwrap();
+    let y = |series: u32, point: u32| -> f64 {
+        html.split_once(&format!(r#"id="__balances-value-{series}-{point}""#))
+            .unwrap()
+            .1
+            .split_once(r#" y=""#)
+            .unwrap()
+            .1
+            .split_once('"')
+            .unwrap()
+            .0
+            .parse()
+            .unwrap()
+    };
+    assert!(
+        y(0, 1) < y(1, 1),
+        "Compound label belongs above Simple at year two"
+    );
+    assert!(
+        y(1, 2) < y(0, 2),
+        "Simple label belongs above Compound at year three"
+    );
+}
+
+#[test]
 fn cue_indices_follow_kr1_whitespace_and_missing_words_fall_back() {
     let (mut document, registry) = inputs();
     let scene = &mut document["lessons"][0]["scenes"][2];

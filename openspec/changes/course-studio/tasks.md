@@ -22,15 +22,15 @@ M0b spike (#522) ---------------------+--> 8 (M8 tool families + Style Packs)
 
 ## 1. Format, compiler and preset library (engine, client; M1; #498 format and compiler, #499 preset library; extends the KR-1 runtime from #444)
 
-- [ ] 1.1 E2E: the fixture course compiles byte-stable twice and plays in the existing player (play, pause, seek, ends), including a `d2.word:<w>` cue and reduced motion. Gate: KR-1 timeline runtime merged.
-- [ ] 1.2 Integration: registry check (minimum counts, fixture and screenshot per preset), compile of every layout fixture, publication keys match across runs.
-- [ ] 1.3 Unit: schema v1 validator (markup, URL, unknown id, unpinned id, exam content rejected), cue resolution and fallback, compiler determinism.
-- [ ] 1.4 Code: JSON Schema v1, preset registry v1 (Designer bot authors presets against `docs/design`), compiler, timeline lowering on the KR-1 runtime with cues `d2.start`, `d2.end`, `d2.word:<w>`.
-- [ ] 1.5 Golden-set cases for `.duo` generation (20 briefs), eval thresholds, fallback and timeout tests.
-- [ ] 1.6 Analytics events `studio_scene_compiled`, `studio_compile_failed`; data inventory and backup notes for scene documents.
-- [ ] 1.7 E2E: render check on compiled Slides at 1280x720 and 360x640 blocks the three M0 gallery defects (clipped title, chart label over bar values, "Compound vs Simple" chart with one series) and passes their fixed versions.
-- [ ] 1.8 Integration and unit: render check rules (overflow, clipping, overlapping text in the same time window, contrast below 4.5:1, empty required region), `chart.title_data_mismatch`, KaTeX strict mode and allowed-command list for `formula.add` and `formula.steps`, `table.add` and `table.compare` limits, Style Lock rule `style.off_lock`.
-- [ ] 1.9 Code: render check stage, chart title and data rule, KaTeX formula presets (server-side render), table presets, Course Style Lock data model (tools land in M2 and M5).
+- [x] 1.1 E2E: the fixture course compiles byte-stable twice and plays in the existing player (play, pause, seek, ends), including a `d2.word:<w>` cue and reduced motion. Gate: KR-1 timeline runtime merged.
+- [x] 1.2 Integration: registry check (minimum counts, fixture and screenshot per preset), compile of every layout fixture, publication keys match across runs.
+- [x] 1.3 Unit: schema v1 validator (markup, URL, unknown id, unpinned id, exam content rejected), cue resolution and fallback, compiler determinism.
+- [x] 1.4 Code: JSON Schema v1, preset registry v1 (Designer bot authors presets against `docs/design`), compiler, timeline lowering on the KR-1 runtime with cues `d2.start`, `d2.end`, `d2.word:<w>`.
+- [x] 1.5 Golden-set cases for `.duo` generation (20 briefs), eval thresholds, fallback and timeout tests.
+- [x] 1.6 Analytics events `studio_scene_compiled`, `studio_compile_failed`; data inventory and backup notes for scene documents.
+- [x] 1.7 E2E: render check on compiled Slides at 1280x720 and 360x640 blocks the three M0 gallery defects (clipped title, chart label over bar values, "Compound vs Simple" chart with one series) and passes their fixed versions.
+- [x] 1.8 Integration and unit: render check rules (overflow, clipping, overlapping text in the same time window, contrast below 4.5:1, empty required region), `chart.title_data_mismatch`, KaTeX strict mode and allowed-command list for `formula.add` and `formula.steps`, `table.add` and `table.compare` limits, Style Lock rule `style.off_lock`.
+- [x] 1.9 Code: render check stage, chart title and data rule, KaTeX formula presets (server-side render), table presets, Course Style Lock data model (tools land in M2 and M5).
 - [ ] 1.10 Open-source notices page generated from the lockfile; licence allowlist check in CI per design.md section 6 (fails on GPL code or grammar).
 
 ## 1b. Fun kit: practice widgets, cast slots, dialogue (engine, client; M1b #499 and M2 #500; spec `studio-fun-kit`, ADR 0032)

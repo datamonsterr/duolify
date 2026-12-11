@@ -51,7 +51,7 @@
           ],
           "cast": [],
           "script": [{"id": "d1", "speaker": "narrator", "text": "Apply the rule."}],
-          "timeline": [{"at": "d1.start", "target": "term:amount", "animation": "anim:underline@1"}]
+          "timeline": [{"at": 8000, "target": "term:amount", "animation": "anim:underline@1"}]
         }
       ]
     }
