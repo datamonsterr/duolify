@@ -77,3 +77,6 @@ One term, one meaning. Use these words in code, specs and UI copy.
 | **Skill** | A small, versioned prompt module (at most 150 tokens, one example) loaded on top of a task's always-on core when the request needs it. Stored in `engine/config/skills/<task>.toml`. |
 | **Router** | The component that selects which Skills a request loads: rules, then cache, then a decision model, then a safe default set. It sees structured fields only. |
 | **Input guard** | The single screening policy for learner-supplied text (core plus per-surface skills): blocks attacks and abuse, flags PII, and answers self-harm text with a safe response instead of a model call. |
+| **Primary destination** | One of the five app-wide navigation targets: Learn, Courses, Friends, Notes, Profile. Shown as sidebar entries on desktop and bottom tabs on phones. |
+| **Profile hub** | The list at the top of Profile that opens Credits, Settings and Moderation notices. |
+| **Click depth** | Clicks or taps from Home to a main function, counted by the click-depth e2e test; at most 4. |
