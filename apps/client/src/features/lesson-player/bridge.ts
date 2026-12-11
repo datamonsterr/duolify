@@ -1,4 +1,26 @@
 import { motionTimeline } from "./timeline";
+import { studioTimeline } from "./studio-timeline";
+
+const practiceWidgets = [
+  "tap-reveal",
+  "flip-cards",
+  "drag-match",
+  "quick-check",
+  "predict",
+] as const;
+export type PracticeWidget = (typeof practiceWidgets)[number];
+export type WidgetOutcome = "revealed" | "matched" | "answered" | "skipped";
+const widgetOutcomes: Record<PracticeWidget, WidgetOutcome> = {
+  "tap-reveal": "revealed",
+  "flip-cards": "revealed",
+  "drag-match": "matched",
+  "quick-check": "answered",
+  predict: "answered",
+};
+type WidgetMessage = { widget: PracticeWidget; slide_index: number } & (
+  | { type: "hold"; at_ms: number }
+  | { type: "widget_interacted"; outcome: WidgetOutcome }
+);
 
 export type SlideCommand =
   | { type: "play" | "pause" }
@@ -10,6 +32,7 @@ export type SlideCommand =
   | { type: "set_expression"; speaker?: string; expression: string };
 export type SlideMessage =
   | { type: "ended" }
+  | WidgetMessage
   | { type: "checkpoint"; name: string }
   | {
       type: "character_rendered";
@@ -33,6 +56,7 @@ export function isSlideMessage(
   event: MessageEvent,
   frame: Window | null,
   checkpoints?: readonly string[],
+  slideIndex?: number,
 ): event is MessageEvent<SlideMessage> {
   if (
     !frame ||
@@ -42,6 +66,24 @@ export function isSlideMessage(
     typeof event.data !== "object"
   )
     return false;
+  const { data } = event;
+  if (data.type === "hold" || data.type === "widget_interacted") {
+    const widget = data.widget as PracticeWidget;
+    return (
+      !Array.isArray(data) &&
+      Object.keys(data).length === 4 &&
+      Number.isSafeInteger(data.slide_index) &&
+      data.slide_index >= 0 &&
+      data.slide_index < 100 &&
+      data.slide_index === slideIndex &&
+      practiceWidgets.includes(widget) &&
+      (data.type === "hold"
+        ? Number.isSafeInteger(data.at_ms) &&
+          data.at_ms >= 0 &&
+          data.at_ms <= 64_000
+        : data.outcome === "skipped" || data.outcome === widgetOutcomes[widget])
+    );
+  }
   return (
     (event.data.type === "ended" && Object.keys(event.data).length === 1) ||
     (event.data.type === "asset_error" &&
@@ -79,6 +121,7 @@ export function sendCommand(frame: Window | null, command: SlideCommand) {
 type BridgeConfig = {
   duration: number;
   checkpoints: { id: string; at_ms: number }[];
+  slideIndex?: number;
 };
 // Installed ahead of generated markup. Only the host can control this frame;
 // its parent must still validate every incoming event against the active frame.
@@ -86,6 +129,9 @@ function motionBridge(
   config: BridgeConfig,
   installTimeline?: () => ReturnType<typeof motionTimeline>,
   times: number[] = [],
+  installStudio?: (
+    send: (message: object) => void,
+  ) => ReturnType<typeof studioTimeline>,
 ) {
   let playing = false,
     rate = 1,
@@ -93,8 +139,10 @@ function motionBridge(
     ended = false;
   const seen = new Set<string>();
   let refreshTimeline: ReturnType<typeof motionTimeline> | undefined;
+  let studio: ReturnType<typeof studioTimeline> | undefined;
   let reduced = false;
   const apply = () => {
+    studio?.draw(time, times);
     for (const animation of document.getAnimations()) {
       animation.pause();
       animation.playbackRate = rate;
@@ -129,6 +177,7 @@ function motionBridge(
   document.addEventListener("DOMContentLoaded", () => {
     reduced = document.documentElement.dataset.motion === "reduce";
     refreshTimeline = installTimeline?.();
+    studio = installStudio?.((message) => parent.postMessage(message, "*"));
     refreshTimeline?.(reduced, times);
     apply();
   });
@@ -142,23 +191,29 @@ function motionBridge(
       return;
     const value = event.data;
     const keys = Object.keys(value).length;
-    if ((value.type === "play" || value.type === "pause") && keys === 1)
+    if ((value.type === "play" || value.type === "pause") && keys === 1) {
       playing = value.type === "play";
-    else if (
+      if (playing) studio?.resume();
+    } else if (
       (value.type === "seek" || value.type === "tick") &&
       keys === 2 &&
       Number.isFinite(value.time) &&
       value.time >= 0 &&
       value.time <= config.duration
     ) {
-      time = value.time;
       if (value.type === "seek") {
+        time = value.time;
+        studio?.seek(time, times);
         ended = false;
         seen.clear();
         config.checkpoints
           .filter((c) => c.at_ms < time)
           .forEach((c) => seen.add(c.id));
       } else {
+        if (studio?.held()) return;
+        const hold = playing ? studio?.tick(value.time, times) : undefined;
+        time = hold ?? value.time;
+        if (hold !== undefined) playing = false;
         for (const checkpoint of config.checkpoints) {
           if (time >= checkpoint.at_ms && !seen.has(checkpoint.id)) {
             seen.add(checkpoint.id);
@@ -215,10 +270,20 @@ function motionBridge(
 export function bridgeScript(
   config: BridgeConfig,
   steps?: Parameters<typeof motionTimeline>[0],
+  animate = true,
 ) {
   // The JSON contains authored ids. Escape the HTML script delimiter before parsing.
-  const timeline = steps?.length
-    ? `,()=>(${motionTimeline.toString()})(${JSON.stringify(steps).replace(/</g, "\\u003c")}),${JSON.stringify(steps.map(({ at }) => at))}`
-    : "";
-  return `<script>(${motionBridge.toString()})(${JSON.stringify(config)}${timeline})</script>`;
+  const json = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
+  const timeline =
+    animate && steps?.length
+      ? `()=>(${motionTimeline.toString()})(${json(steps)})`
+      : "undefined";
+  const targets = (steps ?? []).map(({ target }) => target);
+  const studio =
+    config.slideIndex !== undefined &&
+    targets.some((id) => /^__.+-(?:hold|bubble-\d+)$/.test(id))
+      ? `(send)=>(${studioTimeline.toString()})(${json(targets)},${config.slideIndex},${config.duration},send)`
+      : "undefined";
+  const times = (steps ?? []).map(({ at }) => at);
+  return `<script>(${motionBridge.toString()})(${json(config)},${timeline},${json(times)},${studio})</script>`;
 }

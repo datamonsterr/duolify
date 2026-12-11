@@ -1,0 +1,48 @@
+{
+  "id": "story:challenge@1",
+  "version": 1,
+  "kind": "storyline",
+  "purpose": "Set a goal, let the learner try, then show the winning move",
+  "slots": {
+    "goal": {
+      "type": "text",
+      "required": true
+    },
+    "attempt": {
+      "type": "text",
+      "required": true
+    },
+    "strategy": {
+      "type": "text",
+      "required": true
+    },
+    "victory": {
+      "type": "text",
+      "required": true
+    }
+  },
+  "limits": {},
+  "variants": [],
+  "beats": [
+    {
+      "name": "goal",
+      "goal": "Dare the learner with a clear goal",
+      "layout": "layout:centered-card@1"
+    },
+    {
+      "name": "attempt",
+      "goal": "Walk into the obvious first attempt",
+      "layout": "layout:two-column@1"
+    },
+    {
+      "name": "strategy",
+      "goal": "Lay out the winning steps",
+      "layout": "layout:timeline-row@1"
+    },
+    {
+      "name": "victory",
+      "goal": "Celebrate the result",
+      "layout": "layout:big-number@1"
+    }
+  ]
+}

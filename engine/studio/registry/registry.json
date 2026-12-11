@@ -5,7 +5,7 @@
   ],
   "enforce": {
     "baselines": true,
-    "v1_minimums": false
+    "v1_minimums": true
   },
-  "comment": "Enable v1_minimums when #499 fills out the catalogue."
+  "comment": "Require screenshot baselines and the complete v1 catalogue."
 }

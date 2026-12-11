@@ -1,0 +1,10 @@
+{
+  "id": "sfx:whoosh@1",
+  "version": 1,
+  "kind": "sfx",
+  "purpose": "Airy whoosh for a slide or scene change",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "renderer": "sfx.whoosh"
+}

@@ -1,0 +1,139 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "interest",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:light@1",
+        "palette": {
+          "canvas": "color.light.canvas",
+          "ink": "color.light.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:chart@1"
+        ],
+        "backgrounds": [
+          "bg:lab@1"
+        ],
+        "widgets": [
+          "widget:diagram-sequence@1"
+        ],
+        "cast": [],
+        "motion": {
+          "enter": [],
+          "emphasis": [
+            "anim:highlight@1"
+          ],
+          "transitions": [],
+          "speeds": [
+            "normal",
+            "fast"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 12
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    }
+  ],
+  "cast": [],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "basics",
+      "scenes": [
+        {
+          "id": "show",
+          "layout": "layout:chart@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Who says what"
+            },
+            {
+              "kind": "diagram",
+              "id": "visual",
+              "region": "main",
+              "preset": "widget:diagram-sequence@1",
+              "diagram_type": "sequence",
+              "title": "Signing in",
+              "nodes": [
+                {
+                  "id": "user",
+                  "label": "You"
+                },
+                {
+                  "id": "app",
+                  "label": "App"
+                },
+                {
+                  "id": "server",
+                  "label": "Server"
+                }
+              ],
+              "messages": [
+                {
+                  "id": "m1",
+                  "from": "user",
+                  "to": "app",
+                  "label": "Enter password"
+                },
+                {
+                  "id": "m2",
+                  "from": "app",
+                  "to": "server",
+                  "label": "Check it"
+                },
+                {
+                  "id": "m3",
+                  "from": "server",
+                  "to": "app",
+                  "label": "Send a token"
+                },
+                {
+                  "id": "m4",
+                  "from": "app",
+                  "to": "user",
+                  "label": "Welcome back"
+                }
+              ]
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "You type a password."
+            }
+          ],
+          "timeline": [
+            {
+              "at": "d1.start",
+              "target": "visual",
+              "animation": "anim:highlight@1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exams": []
+}

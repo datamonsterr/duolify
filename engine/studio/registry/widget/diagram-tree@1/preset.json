@@ -1,0 +1,29 @@
+{
+  "id": "widget:diagram-tree@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Show a hierarchy with one root and two levels below it",
+  "slots": {
+    "diagram_type": {
+      "type": "enum",
+      "required": true
+    },
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "nodes": {
+      "type": "list",
+      "required": true
+    }
+  },
+  "limits": {
+    "nodes": 9,
+    "children": 4,
+    "grandchildren": 2,
+    "title": 60,
+    "label": 24
+  },
+  "variants": [],
+  "renderer": "diagram.tree"
+}

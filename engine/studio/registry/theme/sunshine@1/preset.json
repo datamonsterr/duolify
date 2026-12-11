@@ -1,0 +1,13 @@
+{
+  "id": "theme:sunshine@1",
+  "version": 1,
+  "kind": "theme",
+  "purpose": "Warm cream and cocoa for cheerful, everyday topics",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "palette": {
+    "canvas": "color.light.warning-bg",
+    "ink": "color.light.warning"
+  }
+}

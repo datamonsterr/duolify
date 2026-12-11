@@ -1,0 +1,14 @@
+{
+  "id": "transition:curtain@1",
+  "version": 1,
+  "kind": "transition",
+  "purpose": "Close side curtains to end a story or a reveal",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "reveal",
+    "dur": 600,
+    "speed": "normal"
+  }
+}

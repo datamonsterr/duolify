@@ -1,5 +1,10 @@
 import { appVersion, clientPlatform } from "./client-build";
 import { posthog } from "./posthog";
+import type {
+  PracticeWidget,
+  WidgetOutcome,
+} from "../features/lesson-player/bridge";
+
 import type { ShortcutId } from "../features/hotkeys/registry";
 import {
   navigation,
@@ -871,6 +876,29 @@ export {
   resetCharacterRenderDeduplication,
 } from "../features/characters/analytics";
 
+export function trackStudioWidgetInteracted(value: {
+  course_id: string;
+  lesson_id: string;
+  slide_index: number;
+  widget: PracticeWidget;
+  outcome: WidgetOutcome;
+}) {
+  if (!identity || identity.optedOut || !uuid.test(identity.learnerId)) return;
+  try {
+    if (!posthog.has_opted_out_capturing()) {
+      const { course_id, lesson_id, slide_index, widget, outcome } = value;
+      posthog.capture("studio_widget_interacted", {
+        course_id,
+        lesson_id,
+        slide_index,
+        widget,
+        outcome,
+      });
+    }
+  } catch {
+    // Analytics never interrupts playback.
+  }
+}
 // E3-01 catalogue: authorized-lesson-manifest/specs/lesson-player/spec.md.
 // Deliberately closed projection: no captions, titles, drafts, HTML or URLs.
 export function trackPlayer(

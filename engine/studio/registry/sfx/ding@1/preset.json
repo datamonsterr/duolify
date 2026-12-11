@@ -1,0 +1,10 @@
+{
+  "id": "sfx:ding@1",
+  "version": 1,
+  "kind": "sfx",
+  "purpose": "Bright bell when a key fact lands",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "renderer": "sfx.ding"
+}

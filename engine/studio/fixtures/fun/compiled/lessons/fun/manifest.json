@@ -1,0 +1,134 @@
+{
+  "asset_origin": "https://assets.example.test",
+  "course_id": "studio-fun",
+  "lesson_id": "fun",
+  "slides": [
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2"
+      ],
+      "checkpoints": [],
+      "duration_ms": 6000,
+      "html_sha256": "192139f2a3d5cb752956b2ae58791ce2d575b173309d9da2160f5d4aa880a79f",
+      "html_url": "/v1/lessons/fun/slides/tap-reveal",
+      "narration_status": "disabled",
+      "narration_text": "",
+      "slide_id": "tap-reveal",
+      "timeline": [
+        {
+          "at": 450,
+          "dur": 100,
+          "effect": "reveal",
+          "target": "__practice-hold"
+        }
+      ]
+    },
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2"
+      ],
+      "checkpoints": [],
+      "duration_ms": 6000,
+      "html_sha256": "4b388b43a3ca0d1ea1c72b1df10abd0de791088609a6be3d9a0547e8e6d1e67b",
+      "html_url": "/v1/lessons/fun/slides/flip-cards",
+      "narration_status": "disabled",
+      "narration_text": "",
+      "slide_id": "flip-cards",
+      "timeline": [
+        {
+          "at": 450,
+          "dur": 100,
+          "effect": "reveal",
+          "target": "__practice-hold"
+        }
+      ]
+    },
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2"
+      ],
+      "checkpoints": [],
+      "duration_ms": 6000,
+      "html_sha256": "6b18ee333ec44fc1bf8c9c0ae5e2dbb938329c0a356a8f2693ea5c37c449d6fa",
+      "html_url": "/v1/lessons/fun/slides/drag-match",
+      "narration_status": "disabled",
+      "narration_text": "",
+      "slide_id": "drag-match",
+      "timeline": [
+        {
+          "at": 450,
+          "dur": 100,
+          "effect": "reveal",
+          "target": "__practice-hold"
+        }
+      ]
+    },
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2"
+      ],
+      "checkpoints": [],
+      "duration_ms": 6000,
+      "html_sha256": "2f893ab77cee35eb7c6260ce6ac8035a9377a879e6e2d1b1683306289ed191f1",
+      "html_url": "/v1/lessons/fun/slides/quick-check",
+      "narration_status": "disabled",
+      "narration_text": "",
+      "slide_id": "quick-check",
+      "timeline": [
+        {
+          "at": 450,
+          "dur": 100,
+          "effect": "reveal",
+          "target": "__practice-hold"
+        }
+      ]
+    },
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2"
+      ],
+      "checkpoints": [],
+      "duration_ms": 6000,
+      "html_sha256": "927a16922126ed49bd9f51b8d7ac544c4c121ba561fde6c5b823ff9b24fbde2c",
+      "html_url": "/v1/lessons/fun/slides/predict",
+      "narration_status": "disabled",
+      "narration_text": "",
+      "slide_id": "predict",
+      "timeline": [
+        {
+          "at": 450,
+          "dur": 100,
+          "effect": "reveal",
+          "target": "__practice-hold"
+        }
+      ]
+    }
+  ],
+  "title": "Tap reveal",
+  "version": 1
+}

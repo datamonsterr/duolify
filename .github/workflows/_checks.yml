@@ -789,8 +789,16 @@ jobs:
         run: mise run qa:run -- mise run studio:render-test
         timeout-minutes: 10
       - name: Compare Studio screenshot baselines
-        run: mise run qa:run -- mise run studio:screenshots
+        run: mise run qa:run -- mise run studio:screenshots -- --output=test-results/studio-screenshots
         timeout-minutes: 8
+      - name: Upload Studio screenshot failures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: studio-screenshot-failures
+          path: apps/client/test-results/studio-screenshots/
+          if-no-files-found: ignore
+          retention-days: 5
       - name: Summary
         if: always()
         env:

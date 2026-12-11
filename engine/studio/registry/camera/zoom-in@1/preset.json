@@ -1,0 +1,14 @@
+{
+  "id": "camera:zoom-in@1",
+  "version": 1,
+  "kind": "camera",
+  "purpose": "Push the camera in and ease back to stress a moment",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "pulse",
+    "dur": 4000,
+    "speed": "slow"
+  }
+}

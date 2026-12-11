@@ -96,8 +96,12 @@ impl FontAssets {
         let css = FONT_RULE
             .replace_all(KATEX_CSS, |rule: &Captures| {
                 let css = rule.get(0).unwrap().as_str();
-                if rule[1].trim() != "@font-face" {
-                    return css.to_owned();
+                match rule[1].trim() {
+                    ".katex" => {
+                        return css.replace("KaTeX_Main,math,Times New Roman,serif", "KaTeX_Main");
+                    }
+                    "@font-face" => {}
+                    _ => return css.to_owned(),
                 }
                 if !families.contains(&rule[2]) {
                     return String::new();

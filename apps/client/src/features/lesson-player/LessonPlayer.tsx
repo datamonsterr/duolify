@@ -40,6 +40,7 @@ import {
   trackNarrationMuted,
   trackNarrationSpeedChanged,
   trackCaptionsToggled,
+  trackStudioWidgetInteracted,
 } from "../../lib/analytics";
 import { availableOffline, preparedDocument } from "../player/cache";
 import { getDownloadedCourses } from "../player/library";
@@ -76,7 +77,12 @@ import {
   type Position,
 } from "../player/position";
 import { PlaybackClock } from "../player/playback";
-import { isSlideMessage, nextSlide, sendCommand } from "./bridge";
+import {
+  isSlideMessage,
+  nextSlide,
+  sendCommand,
+  type PracticeWidget,
+} from "./bridge";
 import { alignedTimelineTimes, motionTimelineEnabled } from "./timeline";
 import {
   PanelLayout,
@@ -987,6 +993,7 @@ function SlidePlayback({
     hasPendingSync(owner, lessonId),
   );
   const [checkpoint, setCheckpoint] = useState(false);
+  const heldWidget = useRef<PracticeWidget | null>(null);
   const command = useCallback(
     (value: Parameters<typeof sendCommand>[1]) =>
       sendCommand(frame.current?.contentWindow ?? null, value),
@@ -1319,10 +1326,11 @@ function SlidePlayback({
   const pause = useCallback(() => {
     const wasPlaying = clock.snapshot().playing;
     clock.pause(performance.now());
-    command({
-      type: wasPlaying ? "tick" : "seek",
-      time: clock.snapshot().time,
-    });
+    if (!heldWidget.current)
+      command({
+        type: wasPlaying ? "tick" : "seek",
+        time: clock.snapshot().time,
+      });
     command({ type: "pause" });
     if (wasPlaying)
       trackPlayer("slide_paused", {
@@ -1334,6 +1342,7 @@ function SlidePlayback({
   }, [clock, command, index, lessonId, slide.slide_id, persist]);
   const seek = useCallback(
     (time: number) => {
+      heldWidget.current = null;
       clock.seek(time, performance.now());
       command({ type: "seek", time: clock.snapshot().time });
       command({ type: clock.snapshot().playing ? "play" : "pause" });
@@ -1345,11 +1354,13 @@ function SlidePlayback({
     if (cardRef.current) return;
     if (clock.snapshot().playing) pause();
     else if (!document.hidden && !panel) {
+      heldWidget.current = null;
       clock.play(performance.now());
       command({ type: "play" });
     }
   }, [clock, pause, panel, command]);
   const replay = () => {
+    heldWidget.current = null;
     viewed.current = false;
     reached.current.clear();
     setCheckpoint(false);
@@ -1463,9 +1474,46 @@ function SlidePlayback({
           event,
           frame.current?.contentWindow ?? null,
           slide.checkpoints.map((c) => c.id),
+          slide.timeline?.some((step) => /^__.+-hold$/.test(step.target))
+            ? index
+            : undefined,
         )
       )
         return;
+      if (event.data.type === "hold") {
+        const { at_ms, widget } = event.data;
+        const state = clock.snapshot();
+        if (
+          heldWidget.current === null &&
+          at_ms <= state.time &&
+          at_ms < slide.duration_ms
+        ) {
+          heldWidget.current = widget;
+          const now = performance.now();
+          clock.pause(now);
+          clock.seek(at_ms, now);
+          command({ type: "pause" });
+        }
+        return;
+      }
+      if (event.data.type === "widget_interacted") {
+        const { widget, outcome, slide_index } = event.data;
+        if (heldWidget.current === widget) {
+          heldWidget.current = null;
+          trackStudioWidgetInteracted({
+            course_id: manifest.course_id,
+            lesson_id: lessonId,
+            slide_index,
+            widget,
+            outcome,
+          });
+          if (!document.hidden && !panel && !cardRef.current) {
+            clock.play(performance.now());
+            command({ type: "play" });
+          }
+        }
+        return;
+      }
       if (event.data.type === "asset_error") {
         setAssetError(true);
         trackPlayer("lesson_player_error", {
@@ -1559,6 +1607,8 @@ function SlidePlayback({
     cardsFor,
     openCard,
     initialTime,
+    manifest.course_id,
+    panel,
   ]);
   useEffect(() => {
     if (!playback.ended) return;
@@ -1862,9 +1912,12 @@ function SlidePlayback({
                   reducedMotion,
                   availableOffline(manifest.lesson_id),
                   typeof navigator !== "undefined" && !navigator.onLine,
+                  undefined,
+                  index,
                 )}
                 referrerPolicy="no-referrer"
                 onLoad={() => {
+                  heldWidget.current = null;
                   setReady(true);
                   onStart();
                   command({ type: "set_motion", reduced: reducedMotion });

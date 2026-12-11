@@ -1,0 +1,26 @@
+{
+  "id": "widget:progress@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Show how far along a numbered journey the Learner is",
+  "slots": {
+    "label": {
+      "type": "text",
+      "required": true
+    },
+    "current": {
+      "type": "number",
+      "required": true
+    },
+    "total": {
+      "type": "number",
+      "required": true
+    }
+  },
+  "limits": {
+    "label": 40,
+    "total": 12
+  },
+  "variants": [],
+  "renderer": "progress.steps"
+}

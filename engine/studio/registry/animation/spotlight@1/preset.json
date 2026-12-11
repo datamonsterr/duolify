@@ -1,0 +1,15 @@
+{
+  "id": "anim:spotlight@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Dim everything else so one element takes the spotlight",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "dim_others",
+    "dur": 500,
+    "speed": "normal",
+    "family": "emphasis"
+  }
+}

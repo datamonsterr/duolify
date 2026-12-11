@@ -1,0 +1,15 @@
+{
+  "id": "anim:count-up@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Count a whole number up from zero; target text must be digits",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "count_up",
+    "dur": 1200,
+    "speed": "normal",
+    "family": "enter"
+  }
+}

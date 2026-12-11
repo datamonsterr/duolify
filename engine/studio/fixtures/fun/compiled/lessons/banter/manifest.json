@@ -1,0 +1,52 @@
+{
+  "asset_origin": "https://assets.example.test",
+  "course_id": "studio-fun",
+  "lesson_id": "banter",
+  "slides": [
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2"
+      ],
+      "checkpoints": [],
+      "duration_ms": 6000,
+      "html_sha256": "a60a14b3d3c32380823e7d6adf15e6d024fecb0dde5b709600fb402b4e04b294",
+      "html_url": "/v1/lessons/banter/slides/banter",
+      "narration_status": "disabled",
+      "narration_text": "The budget raccoon is ready for an audit. Do acorns count as liquid assets? Only when it rains.",
+      "slide_id": "banter",
+      "timeline": [
+        {
+          "at": {
+            "cue": 0
+          },
+          "dur": 100,
+          "effect": "reveal",
+          "target": "__banter-bubble-0"
+        },
+        {
+          "at": {
+            "cue": 8
+          },
+          "dur": 100,
+          "effect": "reveal",
+          "target": "__banter-bubble-1"
+        },
+        {
+          "at": {
+            "cue": 14
+          },
+          "dur": 100,
+          "effect": "reveal",
+          "target": "__banter-bubble-2"
+        }
+      ]
+    }
+  ],
+  "title": "The audit",
+  "version": 1
+}

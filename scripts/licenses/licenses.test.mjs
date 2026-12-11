@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  cargoEntries, declaredLicense, goEntries, goVersionFromMod, lockImporters, lockPackages, lockPlatforms,
+  cargoEntries, declaredLicense, goEntries, goVersionFromMod, lockImporters, lockPackages, lockPlatforms, studioVendorEntries,
   mergeGo, npmFromLock, parseLockGraph, readGrammarMeta, readTexts, reach,
 } from "./collect.mjs";
 import {
@@ -354,6 +354,30 @@ test("readTexts picks licence and NOTICE files and ignores source files named li
   assert.deepEqual(notices.map((t) => t.file), ["NOTICE"]);
 });
 
+test("Studio vendor assets require metadata and a licence file, and become policy-checked notice entries", () => {
+  const cleanRoot = here("../../licenses/test-fixtures/vendors/clean");
+  const clean = studioVendorEntries(cleanRoot);
+  assert.deepEqual(clean.problems, []);
+  assert.equal(clean.entries.length, 1);
+  assert.equal(clean.entries[0].licenseTexts[0].file, "LICENSE");
+  assert.equal(runCheck({ inventory: clean.entries }, policy, realGrammars).failed, 0);
+  const page = buildNotices({ inventory: clean.entries }, policy, {}, realGrammars);
+  assert.match(page, /Studio asset/);
+  assert.match(page, /https:\/\/example\.test\/demo/);
+  assert.match(page, /Copyright 2024 Demo Authors/);
+  assert.match(page, /Permission is hereby granted/);
+
+  const missingMetadata = studioVendorEntries(here("../../licenses/test-fixtures/vendors/missing-metadata"));
+  assert.match(missingMetadata.problems.join("\n"), /demo-1\.2\.3 is missing vendor\.json/);
+  const missingLicense = studioVendorEntries(here("../../licenses/test-fixtures/vendors/missing-license"));
+  assert.match(missingLicense.problems.join("\n"), /demo-1\.2\.3 is missing a LICENSE file/);
+
+  for (const license of ["GPL-3.0-only", "NOASSERTION"]) {
+    const rejected = runCheck({ inventory: [{ ...clean.entries[0], license }] }, policy, realGrammars);
+    assert.equal(rejected.failed, 1, `${license} should fail the existing policy`);
+  }
+});
+
 // ---------- notices ----------
 
 const CANON = { "MPL-2.0": "Mozilla Public License Version 2.0", MIT: "MIT License\n\nCopyright (c) <year> <copyright holders>\n\nPermission is hereby granted, free of charge" };
@@ -533,6 +557,7 @@ test("the committed snapshot passes the policy and regenerates the committed not
   assert.ok(stored, "licenses/inventory.json is committed");
   const inventory = hydrate(stored.snapshot, stored.blobs);
   assert.equal(checkInventory(inventory, policy).violations.length, 0);
-  const page = buildNotices({ inventory }, policy, canonicalTexts(here("../..")), realGrammars);
+  const vendors = studioVendorEntries(here("../..")).entries;
+  const page = buildNotices({ inventory: [...inventory, ...vendors] }, policy, canonicalTexts(here("../..")), realGrammars);
   assert.equal(page, readFileSync(here("../../apps/client/public/open-source-notices.html"), "utf8"));
 });

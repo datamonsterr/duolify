@@ -11,7 +11,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { collectAll, lockPlatforms } from "./collect.mjs";
+import { collectAll, lockPlatforms, studioVendorEntries } from "./collect.mjs";
 import { buildSnapshot, worldFromSnapshot, writeSnapshot } from "./snapshot.mjs";
 import { checkDockerGoInstalls, checkGrammars, checkInventory, checkMplIntegrity, renderNotices } from "./lib.mjs";
 
@@ -27,7 +27,11 @@ function normaliseWorld(w) {
 async function loadWorld(root, policy, args) {
   const i = args.indexOf("--world");
   if (i >= 0) return normaliseWorld(JSON.parse(readFileSync(args[i + 1], "utf8")));
-  return normaliseWorld(args.includes("--live") ? await collectAll(root, policy) : worldFromSnapshot(root, policy));
+  const world = normaliseWorld(args.includes("--live") ? await collectAll(root, policy) : worldFromSnapshot(root, policy));
+  const vendors = studioVendorEntries(root);
+  world.inventory.push(...vendors.entries);
+  world.problems.push(...vendors.problems);
+  return world;
 }
 
 export function canonicalTexts(root) {
@@ -86,7 +90,8 @@ export async function main(argv, root = resolve(process.env.LICENSES_ROOT ?? "."
     }
     writeSnapshot(root, buildSnapshot(world, root, policy));
     console.log(`wrote licenses/inventory.json (${world.inventory.length} entries)`);
-    const { failed, text } = runCheck(world, policy, grammars);
+    const vendors = studioVendorEntries(root);
+    const { failed, text } = runCheck({ ...world, inventory: [...world.inventory, ...vendors.entries], problems: [...world.problems, ...vendors.problems] }, policy, grammars);
     console.log(text);
     return failed ? 1 : 0;
   }

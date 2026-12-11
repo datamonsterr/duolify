@@ -1,0 +1,10 @@
+{
+  "id": "sfx:boing@1",
+  "version": 1,
+  "kind": "sfx",
+  "purpose": "Springy boing for a joke or wrong guess",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "renderer": "sfx.boing"
+}

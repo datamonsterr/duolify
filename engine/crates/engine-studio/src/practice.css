@@ -1,0 +1,162 @@
+.practice[hidden],
+.practice [hidden],
+.dialogue [hidden] {
+  display: none;
+}
+.practice {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 1rem;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  overflow: hidden;
+}
+.practice-content {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  scrollbar-gutter: stable;
+  padding: 0.25rem;
+}
+.practice-prompt {
+  font-weight: 800;
+  font-size: clamp(1rem, 2.1vw, 1.25rem);
+  margin: 0 0 0.75rem;
+}
+.practice-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.65rem;
+}
+.practice-options [role="group"] {
+  display: grid;
+  gap: 0.65rem;
+}
+.practice button {
+  font: inherit;
+  font-size: clamp(0.875rem, 1.7vw, 1.25rem);
+  font-weight: 800;
+  min-height: 44px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--canvas);
+  border: 1px solid var(--ink);
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  width: 100%;
+}
+.practice button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.practice button[aria-expanded="true"],
+.practice button[aria-pressed="true"],
+.practice button[data-selected] {
+  background: color-mix(in srgb, var(--series-2) 25%, var(--surface));
+  border-style: dashed;
+}
+.practice button[data-matched],
+.practice button[data-marked][aria-disabled="true"] {
+  background: color-mix(in srgb, var(--series-0) 24%, var(--surface));
+}
+.practice button[data-matched]::after {
+  content: " ✓";
+}
+.practice button[aria-disabled="true"] {
+  cursor: default;
+}
+.practice-detail {
+  font-size: clamp(0.875rem, 1.6vw, 1rem);
+  margin: 0.45rem 0.2rem 0.65rem;
+}
+.practice-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.25rem 0.2rem;
+  border-top: 1px solid var(--ink);
+}
+.practice-footer p {
+  margin: 0;
+  font-size: clamp(0.875rem, 1.5vw, 1rem);
+  max-width: 70%;
+}
+.practice-footer button {
+  width: auto;
+  margin-left: auto;
+  color: var(--canvas);
+  background: var(--ink);
+}
+.practice-footer button[aria-disabled="true"] {
+  color: var(--ink);
+  background: var(--surface);
+}
+.dialogue {
+  display: grid;
+  place-items: center;
+}
+.dialogue-bubble {
+  box-sizing: border-box;
+  width: min(100%, 46rem);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(0.5rem, 2vw, 1rem);
+  padding: clamp(0.8rem, 3vw, 2rem);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 1rem;
+}
+.dialogue-bubble svg {
+  display: block;
+  width: clamp(3rem, 12vw, 7rem);
+  height: auto;
+}
+.dialogue-bubble p {
+  margin: 0;
+  font-size: clamp(1rem, 3vw, 1.75rem);
+}
+.dialogue-bubble strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: clamp(0.875rem, 2vw, 1.25rem);
+}
+.practice[data-region="dialogue"] {
+  padding: 0.65rem;
+}
+.practice[data-region="dialogue"] .practice-options,
+.practice[data-region="dialogue"] .practice-options [role="group"] {
+  gap: 0.4rem;
+}
+@media (min-width: 601px) {
+  /* The Lesson player may scale its full 1280px stage down to a phone viewport. */
+  .practice-prompt,
+  .dialogue-bubble p {
+    font-size: 2.5rem;
+  }
+  .practice button,
+  .practice-detail,
+  .practice-footer p,
+  .dialogue-bubble strong {
+    font-size: 1.75rem;
+  }
+  .practice button {
+    min-height: 86px;
+  }
+  .practice-footer button {
+    min-width: 160px;
+    text-align: center;
+  }
+  .practice[data-region="dialogue"] .practice-prompt {
+    font-size: 1.75rem;
+  }
+  .practice[data-region="dialogue"] button {
+    font-size: 1.4rem;
+    min-height: 54px;
+  }
+}

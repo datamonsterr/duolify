@@ -1,0 +1,15 @@
+{
+  "id": "anim:drift@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Drift an element sideways into its place",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "move_to",
+    "dur": 1600,
+    "speed": "slow",
+    "family": "motion"
+  }
+}

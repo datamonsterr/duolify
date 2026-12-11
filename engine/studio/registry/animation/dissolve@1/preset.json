@@ -1,0 +1,15 @@
+{
+  "id": "anim:dissolve@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Dissolve an element slowly, for a myth being disproved",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "fade_out",
+    "dur": 1200,
+    "speed": "slow",
+    "family": "exit"
+  }
+}

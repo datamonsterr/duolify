@@ -1,0 +1,35 @@
+{
+  "id": "widget:image@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Show one built-in illustration with a short description",
+  "slots": {
+    "illustration": {
+      "type": "enum",
+      "required": true
+    },
+    "alt": {
+      "type": "text",
+      "required": true
+    },
+    "caption": {
+      "type": "text",
+      "required": false
+    }
+  },
+  "limits": {
+    "alt": 120,
+    "caption": 80
+  },
+  "variants": [
+    "city-skyline",
+    "idea-lamp",
+    "mountain-summit",
+    "open-book",
+    "piggy-bank",
+    "plant-growth",
+    "rocket-launch",
+    "solar-system"
+  ],
+  "renderer": "image.library"
+}

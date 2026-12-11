@@ -1,0 +1,115 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "preset-demo",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:light@1",
+        "palette": {
+          "canvas": "color.light.canvas",
+          "ink": "color.light.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:character-dialogue@1"
+        ],
+        "backgrounds": [
+          "bg:lab@1"
+        ],
+        "widgets": [],
+        "cast": [
+          {
+            "member": "sidekick",
+            "voice": "default"
+          }
+        ],
+        "motion": {
+          "enter": [],
+          "emphasis": [],
+          "transitions": [],
+          "speeds": [
+            "fast",
+            "normal",
+            "slow"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 8
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    }
+  ],
+  "cast": [
+    {
+      "id": "sidekick",
+      "character": "char:moss@1"
+    }
+  ],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "demo",
+      "scenes": [
+        {
+          "id": "demo",
+          "layout": "layout:character-dialogue@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "title",
+              "region": "title",
+              "role": "title",
+              "text": "Moss has a question"
+            },
+            {
+              "kind": "character",
+              "id": "guide",
+              "region": "character",
+              "member": "sidekick",
+              "expression": "thinking"
+            },
+            {
+              "kind": "text",
+              "id": "dialogue",
+              "region": "dialogue",
+              "role": "callout",
+              "text": "What happens to the ice if we add salt?"
+            },
+            {
+              "kind": "text",
+              "id": "caption",
+              "region": "caption",
+              "role": "caption",
+              "text": "Make a guess first"
+            }
+          ],
+          "cast": [
+            "sidekick"
+          ],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Take a look at this one."
+            }
+          ],
+          "timeline": []
+        }
+      ]
+    }
+  ],
+  "exams": []
+}

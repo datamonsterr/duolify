@@ -1,0 +1,14 @@
+{
+  "id": "transition:stripes@1",
+  "version": 1,
+  "kind": "transition",
+  "purpose": "Roll in a striped band before a challenge",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "reveal",
+    "dur": 450,
+    "speed": "normal"
+  }
+}

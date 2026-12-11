@@ -1,0 +1,36 @@
+{
+  "id": "widget:code@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Walk through short source code, focusing lines one step at a time",
+  "slots": {
+    "language": {
+      "type": "enum",
+      "required": true
+    },
+    "lines": {
+      "type": "list",
+      "required": true
+    },
+    "focus": {
+      "type": "list",
+      "required": false
+    }
+  },
+  "limits": {
+    "lines": 18,
+    "line": 44,
+    "focus_steps": 8
+  },
+  "variants": [
+    "plain",
+    "python",
+    "javascript",
+    "typescript",
+    "rust",
+    "go",
+    "sql",
+    "shell"
+  ],
+  "renderer": "code.focus"
+}

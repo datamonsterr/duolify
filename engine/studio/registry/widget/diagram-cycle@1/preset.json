@@ -1,0 +1,27 @@
+{
+  "id": "widget:diagram-cycle@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Show three to six stages that repeat in a loop",
+  "slots": {
+    "diagram_type": {
+      "type": "enum",
+      "required": true
+    },
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "nodes": {
+      "type": "list",
+      "required": true
+    }
+  },
+  "limits": {
+    "nodes": 6,
+    "title": 60,
+    "label": 24
+  },
+  "variants": [],
+  "renderer": "diagram.cycle"
+}

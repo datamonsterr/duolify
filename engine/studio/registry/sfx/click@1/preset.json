@@ -1,0 +1,10 @@
+{
+  "id": "sfx:click@1",
+  "version": 1,
+  "kind": "sfx",
+  "purpose": "Soft click for stepping through a list",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "renderer": "sfx.click"
+}

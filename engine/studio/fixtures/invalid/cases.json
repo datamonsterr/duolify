@@ -15,7 +15,7 @@
     "issue_path": "/lessons/0/scenes/2/elements/1/chart_type",
     "schema_valid": false,
     "serde_valid": false,
-    "value": "pie"
+    "value": "histogram"
   },
   {
     "id": "schema_version",
@@ -737,7 +737,7 @@
   {
     "id": "unknown_kind",
     "path": "/lessons/0/scenes/0/elements/0/kind",
-    "value": "image",
+    "value": "video",
     "code": "schema.invalid",
     "issue_path": "/lessons/0/scenes/0/elements/0/kind",
     "schema_valid": false,
@@ -1588,7 +1588,7 @@
     "schema_valid": true,
     "serde_valid": true,
     "value": [],
-    "detail_contains": "moss"
+    "detail_contains": "sidekick"
   },
   {
     "id": "style_pack_unpinned",

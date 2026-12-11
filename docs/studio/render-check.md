@@ -12,6 +12,8 @@ The check emits JSON to stdout and exits 0 on success, 1 for rule failures, or 2
 
 Chromium renders the same sandbox document as the player at 1280×720 and 360×640 CSS pixels. It checks full and reduced motion with the timeline flag both on and off. With the flag on, it samples the KR-1 timeline at effect boundaries and within intervening windows. It checks slide-in and move-to near their greatest displacement and pulse at its greatest scale. The last sample precedes the outgoing transition, or reaches the Slide endpoint if there is no transition. With the flag off, authored elements share the initial layout. The compiler displays the final formula state as a static fallback. If the manifest carries a generated cast, the check includes its artwork and captions at dialogue boundaries in all four modes.
 
+In all four modes, the render check samples Studio dialogue at each bubble cue. It plays each practice hold and checks the interactive state, then presses Continue and checks the continued state.
+
 | Code | Blocks when |
 |---|---|
 | `render.overflow` | A text box’s scroll width or height exceeds its client size. |
@@ -35,9 +37,11 @@ mise run qa:run -- mise run studio:screenshots-update
 
 Review the PNG changes after updating. Registry baselines live in each preset version’s `baseline/` directory. The fixture Course baselines live in `engine/studio/fixtures/course/screens/`. Captures use reduced motion with the timeline enabled, paused at the final content state. Screenshot comparison preserves the paused animation state.
 
-Playwright counts pixels that differ beyond a perceptual color threshold of 0.15. At most 0.1% of the image can contain differing pixels. PNG captures use the client’s pinned Chromium and one physical pixel per CSS pixel. The compiler bundles the same pinned Nunito and KaTeX font bytes for the check and player. [Playwright visual comparisons](https://playwright.dev/docs/test-snapshots)
+Interactive preset fixtures also capture `<stage>-<widget-id>-hold.png` while the Slide clock is held. The final `<stage>.png` shows the state after Continue.
 
-The full CI tier runs a dedicated `studio-render` job when Studio render inputs change and on scheduled and manually dispatched runs. It uses the shared Playwright setup and runs the Studio tasks through `qa:run`. Every registry fixture must pass both stages before its screenshot comparison. The browser suite runs explicitly in `studio:render-test`.
+Playwright counts pixels that differ beyond a perceptual color threshold of 0.15. At most 0.1% of the image can contain differing pixels. PNG captures use the client’s pinned Chromium, grayscale text antialiasing and one physical pixel per CSS pixel. The compiler bundles the same pinned Nunito, KaTeX and [Roboto Mono](../../engine/studio/vendor/roboto-mono-5.0.18/README.md) font bytes for the check and player. [Playwright visual comparisons](https://playwright.dev/docs/test-snapshots)
+
+The full CI tier runs a dedicated `studio-render` job when Studio render inputs change and on scheduled and manually dispatched runs. It uses the shared Playwright setup and runs the Studio tasks through `qa:run`. Every registry fixture must pass both stages before its screenshot comparison. If a comparison fails, download `studio-screenshot-failures` from the run to see the actual, expected and diff PNGs. The browser suite runs explicitly in `studio:render-test`.
 
 ## M1a fixtures
 

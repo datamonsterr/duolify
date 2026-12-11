@@ -1,0 +1,15 @@
+{
+  "id": "anim:type-slow@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Type a line slowly to build suspense before an answer",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "typewriter",
+    "dur": 1800,
+    "speed": "slow",
+    "family": "enter"
+  }
+}

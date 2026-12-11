@@ -1,0 +1,48 @@
+{
+  "id": "story:mystery@1",
+  "version": 1,
+  "kind": "storyline",
+  "purpose": "Open with a puzzle, gather clues, then reveal the answer",
+  "slots": {
+    "puzzle": {
+      "type": "text",
+      "required": true
+    },
+    "clues": {
+      "type": "text",
+      "required": true
+    },
+    "reveal": {
+      "type": "text",
+      "required": true
+    },
+    "explain": {
+      "type": "text",
+      "required": true
+    }
+  },
+  "limits": {},
+  "variants": [],
+  "beats": [
+    {
+      "name": "puzzle",
+      "goal": "Pose a strange fact with no explanation yet",
+      "layout": "layout:quote@1"
+    },
+    {
+      "name": "clues",
+      "goal": "Show clues one at a time",
+      "layout": "layout:timeline-row@1"
+    },
+    {
+      "name": "reveal",
+      "goal": "Reveal the answer with a bang",
+      "layout": "layout:big-number@1"
+    },
+    {
+      "name": "explain",
+      "goal": "Explain why the clues pointed there",
+      "layout": "layout:title-body@1"
+    }
+  ]
+}

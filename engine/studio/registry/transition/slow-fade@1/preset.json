@@ -1,0 +1,14 @@
+{
+  "id": "transition:slow-fade@1",
+  "version": 1,
+  "kind": "transition",
+  "purpose": "Fade out slowly to let a big idea sink in",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "fade_out",
+    "dur": 1200,
+    "speed": "slow"
+  }
+}

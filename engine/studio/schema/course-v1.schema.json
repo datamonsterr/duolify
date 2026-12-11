@@ -23,6 +23,7 @@
     "style_locks": {"type": "array", "items": {"$ref": "#/$defs/lock_event"}, "minItems": 1, "maxItems": 256},
     "cast": {"type": "array", "items": {"$ref": "#/$defs/cast_member"}, "maxItems": 16},
     "storyline": {"$ref": "#/$defs/preset"},
+    "running_joke": {"$ref": "#/$defs/practice_line"},
     "lessons": {"type": "array", "items": {"$ref": "#/$defs/lesson"}, "minItems": 1, "maxItems": 256},
     "exams": {"type": "array", "items": {"$ref": "#/$defs/id"}, "maxItems": 2, "uniqueItems": true}
   },
@@ -53,11 +54,14 @@
         "layout": {"$ref": "#/$defs/preset"},
         "background": {"$ref": "#/$defs/preset"},
         "elements": {"type": "array", "items": {"$ref": "#/$defs/element"}, "minItems": 1, "maxItems": 64},
-        "cast": {"type": "array", "items": {"$ref": "#/$defs/id"}, "maxItems": 16, "uniqueItems": true},
+        "cast": {"type": "array", "items": {"$ref": "#/$defs/cast_role"}, "maxItems": 3, "uniqueItems": true},
         "script": {"type": "array", "items": {"$ref": "#/$defs/dialog"}, "maxItems": 48},
         "timeline": {"type": "array", "items": {"$ref": "#/$defs/step"}, "maxItems": 24},
         "checkpoint": {"$ref": "#/$defs/id"},
-        "transition_out": {"$ref": "#/$defs/preset"}
+        "running_joke_callback": {"type": "boolean"},
+        "transition_out": {"$ref": "#/$defs/preset"},
+        "camera": { "$ref": "#/$defs/preset" },
+        "sfx": { "type": "array", "items": { "$ref": "#/$defs/sound_cue" }, "maxItems": 4 }
       }
     },
     "dialog": {
@@ -66,10 +70,11 @@
       "required": ["id", "speaker", "text"],
       "properties": {
         "id": {"type": "string", "pattern": "^d[1-9][0-9]*$", "maxLength": 12},
-        "speaker": {"$ref": "#/$defs/id"},
+        "speaker": {"enum": ["narrator", "host", "sidekick", "guest"]},
         "text": {"type": "string", "minLength": 1, "maxLength": 200}
       }
     },
+    "sound_cue": {"type": "object", "additionalProperties": false, "required": ["at", "sound"], "properties": {"at": {"anyOf": [{"$ref": "#/$defs/integer", "minimum": 0, "maximum": 60000}, {"type": "string", "minLength": 0, "maxLength": 96}]}, "sound": {"$ref": "#/$defs/preset"}}},
     "step": {
       "type": "object",
       "additionalProperties": false,
@@ -91,7 +96,7 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["text", "chart", "formula", "formula_steps", "table", "table_compare", "character"]
+          "enum": ["text", "chart", "formula", "formula_steps", "table", "table_compare", "character", "tap_reveal", "flip_cards", "drag_match", "quick_check", "predict", "dialogue", "diagram", "code", "number_counter", "icon_set", "image", "callout", "progress"]
         }
       },
       "allOf": [
@@ -122,8 +127,192 @@
         {
           "if": {"properties": {"kind": {"const": "character"}}, "required": ["kind"]},
           "then": {"$ref": "#/$defs/character"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "tap_reveal"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/tap_reveal"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "flip_cards"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/flip_cards"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "drag_match"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/drag_match"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "quick_check"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/quick_check"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "predict"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/predict"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "dialogue"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/dialogue"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "diagram"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/diagram"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "code"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/code"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "number_counter"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/number_counter"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "icon_set"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/icon_set"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "image"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/image"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "callout"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/callout"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "progress"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/progress"}
         }
       ]
+    },
+    "cast_role": {"enum": ["host", "sidekick", "guest"]},
+    "practice_label": {"type": "string", "minLength": 1, "maxLength": 60, "pattern": "\\S"},
+    "practice_line": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S"},
+    "hold": {"anyOf": [{"$ref": "#/$defs/integer", "minimum": 0, "maximum": 60000}, {"type": "string", "minLength": 1, "maxLength": 96}]},
+    "reveal_card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["front", "back"],
+      "properties": {
+        "front": {"$ref": "#/$defs/practice_label"},
+        "back": {"$ref": "#/$defs/practice_line"}
+      }
+    },
+    "flip_pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["term", "meaning"],
+      "properties": {
+        "term": {"$ref": "#/$defs/practice_label"},
+        "meaning": {"$ref": "#/$defs/practice_line"}
+      }
+    },
+    "match_pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["left", "right"],
+      "properties": {
+        "left": {"$ref": "#/$defs/practice_label"},
+        "right": {"$ref": "#/$defs/practice_label"}
+      }
+    },
+    "practice_choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "marked", "reason"],
+      "properties": {
+        "text": {"$ref": "#/$defs/practice_label"},
+        "marked": {"type": "boolean"},
+        "reason": {"$ref": "#/$defs/practice_line"}
+      }
+    },
+    "bubble": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["speaker", "pose", "line", "cue"],
+      "properties": {
+        "speaker": {"$ref": "#/$defs/cast_role"},
+        "pose": {"enum": ["idle", "talk", "point", "think", "celebrate", "wave", "shrug"]},
+        "line": {"type": "string", "minLength": 1, "maxLength": 90, "pattern": "\\S"},
+        "cue": {"type": "string", "pattern": "^d[1-9][0-9]*$", "maxLength": 12}
+      }
+    },
+    "tap_reveal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "hold", "cards"],
+      "properties": {
+        "kind": {"const": "tap_reveal"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "hold": {"$ref": "#/$defs/hold"},
+        "cards": {"type": "array", "items": {"$ref": "#/$defs/reveal_card"}, "minItems": 1, "maxItems": 4}
+      }
+    },
+    "flip_cards": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "hold", "pairs"],
+      "properties": {
+        "kind": {"const": "flip_cards"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "hold": {"$ref": "#/$defs/hold"},
+        "pairs": {"type": "array", "items": {"$ref": "#/$defs/flip_pair"}, "minItems": 2, "maxItems": 6}
+      }
+    },
+    "drag_match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "hold", "pairs"],
+      "properties": {
+        "kind": {"const": "drag_match"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "hold": {"$ref": "#/$defs/hold"},
+        "pairs": {"type": "array", "items": {"$ref": "#/$defs/match_pair"}, "minItems": 3, "maxItems": 5}
+      }
+    },
+    "quick_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "hold", "prompt", "choices"],
+      "properties": {
+        "kind": {"const": "quick_check"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "hold": {"$ref": "#/$defs/hold"},
+        "prompt": {"$ref": "#/$defs/practice_line"},
+        "choices": {"type": "array", "items": {"$ref": "#/$defs/practice_choice"}, "minItems": 2, "maxItems": 4}
+      }
+    },
+    "predict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "hold", "prompt", "options", "reveal"],
+      "properties": {
+        "kind": {"const": "predict"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "hold": {"$ref": "#/$defs/hold"},
+        "prompt": {"$ref": "#/$defs/practice_line"},
+        "options": {"type": "array", "items": {"$ref": "#/$defs/practice_label"}, "minItems": 2, "maxItems": 4},
+        "reveal": {"$ref": "#/$defs/practice_line"}
+      }
+    },
+    "dialogue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "bubbles"],
+      "properties": {
+        "kind": {"const": "dialogue"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "bubbles": {"type": "array", "items": {"$ref": "#/$defs/bubble"}, "minItems": 2, "maxItems": 6}
+      }
     },
     "axis": {
       "type": "object",
@@ -140,7 +329,8 @@
       "required": ["name", "values"],
       "properties": {
         "name": {"type": "string", "minLength": 1, "maxLength": 40},
-        "values": {"type": "array", "items": {"type": "number"}, "minItems": 1, "maxItems": 128}
+        "values": {"type": "array", "items": {"type": "number"}, "minItems": 1, "maxItems": 128},
+        "x": {"type": "array", "items": {"type": "number"}, "minItems": 1, "maxItems": 128}
       }
     },
     "term": {
@@ -234,13 +424,13 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["member", "voice"],
-      "properties": {"member": {"$ref": "#/$defs/id"}, "voice": {"$ref": "#/$defs/id"}}
+      "properties": {"member": {"$ref": "#/$defs/cast_role"}, "voice": {"$ref": "#/$defs/id"}}
     },
     "cast_member": {
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "character"],
-      "properties": {"id": {"$ref": "#/$defs/id"}, "character": {"$ref": "#/$defs/preset"}}
+      "properties": {"id": {"$ref": "#/$defs/cast_role"}, "character": {"$ref": "#/$defs/preset"}}
     },
     "motion": {
       "type": "object",
@@ -299,7 +489,8 @@
         "id": {"$ref": "#/$defs/id"},
         "region": {"$ref": "#/$defs/id"},
         "preset": {"$ref": "#/$defs/preset"},
-        "chart_type": {"type": "string", "enum": ["bar", "line"]},
+        "chart_type": {"type": "string", "enum": ["bar", "line", "pie", "scatter", "area"]},
+        "categories": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 20}, "maxItems": 6, "uniqueItems": true},
         "title": {"$ref": "#/$defs/title"},
         "x_axis": {"$ref": "#/$defs/axis"},
         "y_axis": {"$ref": "#/$defs/axis"},
@@ -386,8 +577,107 @@
         "kind": {"const": "character"},
         "id": {"$ref": "#/$defs/id"},
         "region": {"$ref": "#/$defs/id"},
-        "member": {"$ref": "#/$defs/id"},
+        "member": {"$ref": "#/$defs/cast_role"},
         "expression": {"type": "string", "enum": ["idle", "happy", "sad", "thinking", "celebrate"]}
+      }
+    },
+    "diagram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "diagram_type", "title", "nodes"],
+      "properties": {
+        "kind": {"const": "diagram"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "diagram_type": {"type": "string", "enum": ["flow", "tree", "cycle", "venn", "sequence"]},
+        "title": {"$ref": "#/$defs/title"},
+        "nodes": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"$ref": "#/$defs/id"}, "label": {"type": "string", "minLength": 1, "maxLength": 24}, "parent": {"$ref": "#/$defs/id"}}}, "minItems": 1, "maxItems": 9},
+        "messages": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "from", "to", "label"], "properties": {"id": {"$ref": "#/$defs/id"}, "from": {"$ref": "#/$defs/id"}, "to": {"$ref": "#/$defs/id"}, "label": {"type": "string", "minLength": 1, "maxLength": 22}}}, "minItems": 0, "maxItems": 8},
+        "shared": {"type": "string", "minLength": 1, "maxLength": 12}
+      }
+    },
+    "code": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "language", "lines"],
+      "properties": {
+        "kind": {"const": "code"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "language": {"type": "string", "enum": ["plain", "python", "javascript", "typescript", "rust", "go", "sql", "shell"]},
+        "lines": {"type": "array", "items": {"type": "string", "minLength": 0, "maxLength": 44}, "minItems": 1, "maxItems": 18},
+        "focus": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/integer", "minimum": 1, "maximum": 18}, "minItems": 1, "maxItems": 18}, "minItems": 0, "maxItems": 8}
+      }
+    },
+    "number_counter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "value", "label"],
+      "properties": {
+        "kind": {"const": "number_counter"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "value": {"$ref": "#/$defs/integer", "minimum": 0, "maximum": 999999999},
+        "label": {"type": "string", "minLength": 1, "maxLength": 60},
+        "prefix": {"type": "string", "minLength": 0, "maxLength": 4},
+        "suffix": {"type": "string", "minLength": 0, "maxLength": 8}
+      }
+    },
+    "icon_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "items"],
+      "properties": {
+        "kind": {"const": "icon_set"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "items": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "icon", "label"], "properties": {"id": {"$ref": "#/$defs/id"}, "icon": {"type": "string", "enum": ["bolt", "book", "bulb", "chart", "chat", "check", "clock", "cross", "flag", "gear", "globe", "heart", "key", "leaf", "lock", "person", "rocket", "search", "shield", "star"]}, "label": {"type": "string", "minLength": 1, "maxLength": 24}}}, "minItems": 1, "maxItems": 6}
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "illustration", "alt"],
+      "properties": {
+        "kind": {"const": "image"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "illustration": {"type": "string", "enum": ["city-skyline", "idea-lamp", "mountain-summit", "open-book", "piggy-bank", "plant-growth", "rocket-launch", "solar-system"]},
+        "alt": {"type": "string", "minLength": 1, "maxLength": 120},
+        "caption": {"type": "string", "minLength": 0, "maxLength": 80}
+      }
+    },
+    "callout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "tone", "title", "body"],
+      "properties": {
+        "kind": {"const": "callout"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "tone": {"type": "string", "enum": ["info", "tip", "warning", "success"]},
+        "title": {"type": "string", "minLength": 1, "maxLength": 40},
+        "body": {"type": "string", "minLength": 1, "maxLength": 160}
+      }
+    },
+    "progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "label", "current", "total"],
+      "properties": {
+        "kind": {"const": "progress"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "label": {"type": "string", "minLength": 1, "maxLength": 40},
+        "current": {"$ref": "#/$defs/integer", "minimum": 0, "maximum": 12},
+        "total": {"$ref": "#/$defs/integer", "minimum": 1, "maximum": 12}
       }
     }
   }

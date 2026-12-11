@@ -1,0 +1,15 @@
+{
+  "id": "anim:type-fast@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Type a short line quickly, like a chat message",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "typewriter",
+    "dur": 400,
+    "speed": "fast",
+    "family": "enter"
+  }
+}

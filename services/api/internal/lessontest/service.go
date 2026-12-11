@@ -118,6 +118,16 @@ func generatedTimeline(slide *enginev1.Slide) []player.MotionStep {
 
 // ValidateGeneratedLesson ensures slides and test questions conform to contract and Motion HTML constraints.
 func ValidateGeneratedLesson(lesson *enginev1.Lesson) error {
+	return validateGeneratedLesson(lesson, validSlideRoot)
+}
+
+// ValidateCompiledLesson takes a Lesson whose HTML came from the Studio compiler.
+// Callers must establish that provenance independently of the HTML bytes.
+func ValidateCompiledLesson(lesson *enginev1.Lesson) error {
+	return validateGeneratedLesson(lesson, validCompiledSlideRoot)
+}
+
+func validateGeneratedLesson(lesson *enginev1.Lesson, validRoot func(string) bool) error {
 	if lesson == nil {
 		return errors.New("lesson is nil")
 	}
@@ -138,8 +148,8 @@ func ValidateGeneratedLesson(lesson *enginev1.Lesson) error {
 		if strings.TrimSpace(slide.Narration) == "" {
 			return fmt.Errorf("slide %d has empty narration", i)
 		}
-		if !validSlideRoot(slide.Html) {
-			return fmt.Errorf("slide %d HTML missing root div element", i)
+		if !validRoot(slide.Html) {
+			return fmt.Errorf("slide %d HTML missing slide root", i)
 		}
 		if strings.Contains(strings.ToLower(slide.Html), "<script") {
 			return fmt.Errorf("slide %d HTML contains forbidden script element", i)

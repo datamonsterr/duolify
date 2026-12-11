@@ -1,0 +1,13 @@
+{
+  "id": "theme:arcade@1",
+  "version": 1,
+  "kind": "theme",
+  "purpose": "Neon lavender on deep purple for games and challenges",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "palette": {
+    "canvas": "color.dark.credit-bg",
+    "ink": "color.dark.credit"
+  }
+}

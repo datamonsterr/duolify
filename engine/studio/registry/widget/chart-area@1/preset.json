@@ -1,0 +1,34 @@
+{
+  "id": "widget:chart-area@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Show how amounts build up over ordered steps",
+  "slots": {
+    "chart_type": {
+      "type": "enum",
+      "required": true
+    },
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "x_axis": {
+      "type": "object",
+      "required": true
+    },
+    "y_axis": {
+      "type": "object",
+      "required": true
+    },
+    "series": {
+      "type": "list",
+      "required": true
+    }
+  },
+  "limits": {
+    "series": 4,
+    "title": 60
+  },
+  "variants": [],
+  "renderer": "chart.area"
+}

@@ -14,7 +14,7 @@
         "layouts": ["layout:title@1"],
         "backgrounds": ["bg:lab@2"],
         "widgets": [],
-        "cast": [{"member": "moss", "voice": "default"}],
+        "cast": [{"member": "sidekick", "voice": "default"}],
         "motion": {
           "enter": ["anim:reveal@1"],
           "emphasis": [],
@@ -26,7 +26,7 @@
       }
     }
   ],
-  "cast": [{"id": "moss", "character": "char:moss@1"}],
+  "cast": [{"id": "sidekick", "character": "char:moss@1"}],
   "storyline": "story:discovery@1",
   "lessons": [
     {
@@ -48,12 +48,12 @@
               "kind": "character",
               "id": "guide",
               "region": "guide",
-              "member": "moss",
+              "member": "sidekick",
               "expression": "happy"
             }
           ],
-          "cast": ["moss"],
-          "script": [{"id": "d1", "speaker": "moss", "text": "Start with the same balance."}],
+          "cast": ["sidekick"],
+          "script": [{"id": "d1", "speaker": "sidekick", "text": "Start with the same balance."}],
           "timeline": [{"at": 0, "target": "guide", "animation": "anim:reveal@1"}],
           "transition_out": "transition:fade@1"
         }

@@ -1,0 +1,10 @@
+{
+  "id": "sfx:drumroll@1",
+  "version": 1,
+  "kind": "sfx",
+  "purpose": "Short drumroll before revealing an answer",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "renderer": "sfx.drumroll"
+}

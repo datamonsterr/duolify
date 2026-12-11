@@ -3,7 +3,46 @@
   "version": 1,
   "kind": "storyline",
   "purpose": "Introduce a rule, demonstrate it, then recap",
-  "slots": {},
+  "slots": {
+    "hook": {
+      "type": "text",
+      "required": true
+    },
+    "rule": {
+      "type": "text",
+      "required": true
+    },
+    "example": {
+      "type": "text",
+      "required": true
+    },
+    "recap": {
+      "type": "text",
+      "required": true
+    }
+  },
   "limits": {},
-  "variants": []
+  "variants": [],
+  "beats": [
+    {
+      "name": "hook",
+      "goal": "Ask something the learner wants answered",
+      "layout": "layout:centered-card@1"
+    },
+    {
+      "name": "rule",
+      "goal": "State the rule in plain words",
+      "layout": "layout:title-body@1"
+    },
+    {
+      "name": "example",
+      "goal": "Apply the rule to a concrete case",
+      "layout": "layout:two-column@1"
+    },
+    {
+      "name": "recap",
+      "goal": "Repeat the one thing to remember",
+      "layout": "layout:centered-card@1"
+    }
+  ]
 }

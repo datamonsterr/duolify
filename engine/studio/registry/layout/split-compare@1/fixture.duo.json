@@ -1,0 +1,103 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "preset-demo",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:light@1",
+        "palette": {
+          "canvas": "color.light.canvas",
+          "ink": "color.light.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:split-compare@1"
+        ],
+        "backgrounds": [
+          "bg:lab@1"
+        ],
+        "widgets": [],
+        "cast": [],
+        "motion": {
+          "enter": [],
+          "emphasis": [],
+          "transitions": [],
+          "speeds": [
+            "fast",
+            "normal",
+            "slow"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 8
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    }
+  ],
+  "cast": [],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "demo",
+      "scenes": [
+        {
+          "id": "demo",
+          "layout": "layout:split-compare@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "title",
+              "region": "title",
+              "role": "title",
+              "text": "Mass or weight?"
+            },
+            {
+              "kind": "text",
+              "id": "left",
+              "region": "left",
+              "role": "callout",
+              "text": "Mass is how much matter you have."
+            },
+            {
+              "kind": "text",
+              "id": "right",
+              "region": "right",
+              "role": "callout",
+              "text": "Weight is how hard gravity pulls it."
+            },
+            {
+              "kind": "text",
+              "id": "verdict",
+              "region": "verdict",
+              "role": "body",
+              "text": "On the Moon only weight changes."
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Take a look at this one."
+            }
+          ],
+          "timeline": []
+        }
+      ]
+    }
+  ],
+  "exams": []
+}

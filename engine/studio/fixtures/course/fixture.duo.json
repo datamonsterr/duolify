@@ -31,7 +31,7 @@
         ],
         "cast": [
           {
-            "member": "moss",
+            "member": "sidekick",
             "voice": "default"
           }
         ],
@@ -93,7 +93,7 @@
         ],
         "cast": [
           {
-            "member": "moss",
+            "member": "sidekick",
             "voice": "default"
           }
         ],
@@ -130,7 +130,7 @@
   ],
   "cast": [
     {
-      "id": "moss",
+      "id": "sidekick",
       "character": "char:moss@1"
     }
   ],
@@ -155,17 +155,17 @@
               "kind": "character",
               "id": "guide",
               "region": "guide",
-              "member": "moss",
+              "member": "sidekick",
               "expression": "happy"
             }
           ],
           "cast": [
-            "moss"
+            "sidekick"
           ],
           "script": [
             {
               "id": "d1",
-              "speaker": "moss",
+              "speaker": "sidekick",
               "text": "Start with the same balance."
             }
           ],

@@ -1,0 +1,15 @@
+{
+  "id": "anim:nudge@1",
+  "version": 1,
+  "kind": "animation",
+  "purpose": "Nudge an element sideways to react or disagree",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "move_to",
+    "dur": 250,
+    "speed": "fast",
+    "family": "motion"
+  }
+}

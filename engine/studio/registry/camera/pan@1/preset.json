@@ -1,0 +1,14 @@
+{
+  "id": "camera:pan@1",
+  "version": 1,
+  "kind": "camera",
+  "purpose": "Pan the stage into place to open a new setting",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "move_to",
+    "dur": 900,
+    "speed": "normal"
+  }
+}

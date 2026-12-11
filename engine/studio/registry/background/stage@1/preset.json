@@ -1,0 +1,9 @@
+{
+  "id": "bg:stage@1",
+  "version": 1,
+  "kind": "background",
+  "purpose": "Spotlit stage for reveals, results and celebrations",
+  "slots": {},
+  "limits": {},
+  "variants": []
+}

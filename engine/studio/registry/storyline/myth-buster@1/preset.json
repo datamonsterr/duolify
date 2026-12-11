@@ -1,0 +1,48 @@
+{
+  "id": "story:myth-buster@1",
+  "version": 1,
+  "kind": "storyline",
+  "purpose": "State a popular myth, test it, then give the truth",
+  "slots": {
+    "myth": {
+      "type": "text",
+      "required": true
+    },
+    "test": {
+      "type": "text",
+      "required": true
+    },
+    "verdict": {
+      "type": "text",
+      "required": true
+    },
+    "truth": {
+      "type": "text",
+      "required": true
+    }
+  },
+  "limits": {},
+  "variants": [],
+  "beats": [
+    {
+      "name": "myth",
+      "goal": "Quote the myth as people say it",
+      "layout": "layout:quote@1"
+    },
+    {
+      "name": "test",
+      "goal": "Compare the claim with the evidence",
+      "layout": "layout:split-compare@1"
+    },
+    {
+      "name": "verdict",
+      "goal": "Deliver the verdict in a few characters",
+      "layout": "layout:big-number@1"
+    },
+    {
+      "name": "truth",
+      "goal": "Say what is true instead",
+      "layout": "layout:title-body@1"
+    }
+  ]
+}

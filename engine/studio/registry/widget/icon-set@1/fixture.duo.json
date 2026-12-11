@@ -1,0 +1,119 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "interest",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:light@1",
+        "palette": {
+          "canvas": "color.light.canvas",
+          "ink": "color.light.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:chart@1"
+        ],
+        "backgrounds": [
+          "bg:lab@1"
+        ],
+        "widgets": [
+          "widget:icon-set@1"
+        ],
+        "cast": [],
+        "motion": {
+          "enter": [],
+          "emphasis": [
+            "anim:highlight@1"
+          ],
+          "transitions": [],
+          "speeds": [
+            "normal",
+            "fast"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 12
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    }
+  ],
+  "cast": [],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "basics",
+      "scenes": [
+        {
+          "id": "show",
+          "layout": "layout:chart@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Four ways to learn"
+            },
+            {
+              "kind": "icon_set",
+              "id": "visual",
+              "region": "main",
+              "preset": "widget:icon-set@1",
+              "items": [
+                {
+                  "id": "read",
+                  "icon": "book",
+                  "label": "Read it"
+                },
+                {
+                  "id": "think",
+                  "icon": "bulb",
+                  "label": "Think it over"
+                },
+                {
+                  "id": "try",
+                  "icon": "rocket",
+                  "label": "Try it"
+                },
+                {
+                  "id": "check",
+                  "icon": "check",
+                  "label": "Check yourself"
+                }
+              ]
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Reading comes first."
+            }
+          ],
+          "timeline": [
+            {
+              "at": "d1.start",
+              "target": "visual",
+              "animation": "anim:highlight@1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exams": []
+}

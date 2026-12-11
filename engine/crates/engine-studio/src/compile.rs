@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 use url::Url;
 
 use crate::{
-    CourseDocument, Element, Issue, Registry, Severity, TextRole, render::Renderer, timeline,
-    validate, validate::sort_issues,
+    CourseDocument, Element, Issue, Registry, Severity, StudioCast, TextRole, cast::BoundCast,
+    practice, render::Renderer, timeline, validate, validate::sort_issues,
 };
 
 pub const DEFAULT_ASSET_ORIGIN: &str = "https://assets.example.test";
@@ -35,6 +35,9 @@ pub struct CompiledLesson {
     pub schema_version: u32,
     pub registry_version: u32,
     pub manifest_key: String,
+    pub widgets: usize,
+    pub dialogues: usize,
+    pub callbacks: usize,
 }
 
 impl CompiledLesson {
@@ -45,6 +48,11 @@ impl CompiledLesson {
             "scene_count": self.scene_count, "schema_version": self.schema_version,
             "registry_version": self.registry_version, "duration_ms": duration_ms,
         })
+    }
+
+    /// Fun kit properties for the Studio build event. These contain only counts.
+    pub fn lesson_built_counts(&self) -> Value {
+        json!({"widgets": self.widgets, "dialogues": self.dialogues, "callbacks": self.callbacks})
     }
 }
 
@@ -112,6 +120,23 @@ pub fn compile_with_asset_origin(
     registry: &Registry,
     asset_origin: &str,
 ) -> Result<CompiledCourse, CompileFailure> {
+    compile_with_cast_and_asset_origin(course, registry, &StudioCast::new(), asset_origin)
+}
+
+pub fn compile_with_cast(
+    course: &Value,
+    registry: &Registry,
+    cast: &StudioCast,
+) -> Result<CompiledCourse, CompileFailure> {
+    compile_with_cast_and_asset_origin(course, registry, cast, DEFAULT_ASSET_ORIGIN)
+}
+
+pub fn compile_with_cast_and_asset_origin(
+    course: &Value,
+    registry: &Registry,
+    cast: &StudioCast,
+    asset_origin: &str,
+) -> Result<CompiledCourse, CompileFailure> {
     let mut issues = validate(course, registry);
     let host = asset_host(asset_origin);
     if host.is_none() {
@@ -135,7 +160,7 @@ pub fn compile_with_asset_origin(
         serde_json::from_value(course.clone()).expect("validated course");
     let host = host.expect("validated origin");
     let mut files = BTreeMap::new();
-    let mut renderer = Renderer::new(registry, &document.cast, asset_origin);
+    let mut renderer = Renderer::new(registry, BoundCast::new(&document.cast, cast), asset_origin);
 
     for (lesson_index, lesson) in document.lessons.iter().enumerate() {
         if lesson.scenes.len() > MAX_SLIDES_PER_LESSON {
@@ -172,18 +197,20 @@ pub fn compile_with_asset_origin(
                     )],
                 ));
             }
+            if !scene.sfx.is_empty() {
+                report.warnings.push(Issue::warning(
+                    "sfx.playback_pending",
+                    format!("{path}/sfx"),
+                    "The player cannot play sound effects yet, so this Slide is silent",
+                    Value::Null,
+                ));
+            }
             let duration = timeline::duration(scene, registry, lock);
             let mut steps = timeline::authored(scene, registry, &path, &mut report.warnings);
             let rendered = renderer
                 .render(scene, lock, &path, duration, &mut steps)
                 .map_err(|issue| refusal(course, vec![issue]))?;
-            let html = rendered.html;
-            engine_core::slide::validate(&html, &[&host]).map_err(|message| {
-                refusal(
-                    course,
-                    vec![Issue::error("slide.invalid", &path, message, Value::Null)],
-                )
-            })?;
+            let mut html = rendered.html;
             let timeline = serde_json::to_value(steps).expect("timeline JSON");
             engine_core::lessontest::timeline::steps(&json!({
                 "html": html, "narration": narration, "timeline": timeline, "duration_ms": duration,
@@ -197,6 +224,18 @@ pub fn compile_with_asset_origin(
                         &error.to_string(),
                         Value::Null,
                     )],
+                )
+            })?;
+            // KR-1 checks the generated markup while it is still script-free. The only
+            // executable bytes added by Studio are the compiler's own bundled practice runtime.
+            if rendered.has_practice {
+                let end = html.rfind("</body>").expect("rendered document body");
+                html.insert_str(end, &format!("<script>{}</script>", practice::SCRIPT));
+            }
+            engine_core::slide::validate_compiled(&html, &[&host]).map_err(|message| {
+                refusal(
+                    course,
+                    vec![Issue::error("slide.invalid", &path, message, Value::Null)],
                 )
             })?;
             let hash = sha256(html.as_bytes());
@@ -246,6 +285,7 @@ pub fn compile_with_asset_origin(
             manifest_bytes.clone(),
         );
         files.insert(manifest_key.clone(), manifest_bytes);
+        let elements = || lesson.scenes.iter().flat_map(|scene| &scene.elements);
         report.lessons.push(CompiledLesson {
             course_id: document.id.clone(),
             lesson_id: lesson.id.clone(),
@@ -253,6 +293,17 @@ pub fn compile_with_asset_origin(
             schema_version: 1,
             registry_version: document.registry,
             manifest_key,
+            widgets: elements()
+                .filter(|element| element.practice().is_some())
+                .count(),
+            dialogues: elements()
+                .filter(|element| matches!(element, Element::Dialogue { .. }))
+                .count(),
+            callbacks: lesson
+                .scenes
+                .iter()
+                .filter(|scene| document.running_joke.is_some() && scene.running_joke_callback)
+                .count(),
         });
     }
     sort_issues(&mut report.warnings);

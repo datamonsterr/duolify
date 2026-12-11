@@ -4,28 +4,57 @@ use engine_core::lessontest::timeline::Effect;
 use serde_json::{Value, json};
 
 use crate::{
-    Axis, CastMember, Cell, ChartType, Element, Expression, Issue, RegionBox, Registry, Reveal,
-    Scene, Series, StyleLock, Term, TextRole, TimelineStep,
+    Axis, Cell, ChartType, Element, Issue, RegionBox, Registry, Reveal, Scene, Series, StyleLock,
+    Term, TextRole, TimelineStep,
+    cast::{self, BoundCast},
     compile::sha256,
+    fit,
     formula::{FontAssets, FormulaEngine},
+    practice, scenery,
     timeline::{MotionAt, MotionStep},
+    visual, widgets,
 };
 
 const STYLES: &str = include_str!("slide.css");
-const NUNITO: &[(u16, &[u8])] = &[
+const NUNITO: &[(u16, &str, &[u8])] = &[
     (
         600,
+        "normal",
         include_bytes!("../../../../apps/client/src/assets/fonts/nunito-latin-600-normal.woff2"),
     ),
     (
         800,
+        "normal",
         include_bytes!("../../../../apps/client/src/assets/fonts/nunito-latin-800-normal.woff2"),
+    ),
+];
+const ROBOTO_MONO: &[(u16, &str, &[u8])] = &[
+    (
+        400,
+        "normal",
+        include_bytes!(
+            "../../../studio/vendor/roboto-mono-5.0.18/roboto-mono-latin-400-normal.woff2"
+        ),
+    ),
+    (
+        400,
+        "italic",
+        include_bytes!(
+            "../../../studio/vendor/roboto-mono-5.0.18/roboto-mono-latin-400-italic.woff2"
+        ),
+    ),
+    (
+        700,
+        "normal",
+        include_bytes!(
+            "../../../studio/vendor/roboto-mono-5.0.18/roboto-mono-latin-700-normal.woff2"
+        ),
     ),
 ];
 
 pub(crate) struct Renderer<'a> {
     registry: &'a Registry,
-    cast: &'a [CastMember],
+    cast: BoundCast<'a>,
     asset_origin: &'a str,
     formula: Option<FormulaEngine>,
 }
@@ -33,14 +62,11 @@ pub(crate) struct Renderer<'a> {
 pub(crate) struct RenderedSlide {
     pub(crate) html: String,
     pub(crate) assets: Vec<(String, &'static [u8])>,
+    pub(crate) has_practice: bool,
 }
 
 impl<'a> Renderer<'a> {
-    pub(crate) fn new(
-        registry: &'a Registry,
-        cast: &'a [CastMember],
-        asset_origin: &'a str,
-    ) -> Self {
+    pub(crate) fn new(registry: &'a Registry, cast: BoundCast<'a>, asset_origin: &'a str) -> Self {
         Self {
             registry,
             cast,
@@ -72,18 +98,42 @@ impl<'a> Renderer<'a> {
             layout_rule(&mut styles, name, &region.phone, 360, 640);
         }
         styles.push('}');
+        styles.push_str(scenery::layout(&layout.id));
 
         let mut body = format!(r#"<main id="root" data-background="{}">"#, background.id);
+        // Added per slide so Slides without these presets keep their published bytes.
+        if let Some(art) = scenery::background(&background.id) {
+            styles.push_str(scenery::STYLE);
+            write!(
+                body,
+                r#"<svg class="scenery" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMax slice" aria-hidden="true">{}</svg>"#,
+                art.trim()
+            )
+            .unwrap();
+        }
+        let fitted = |element: &Element| fit::estimate(element, layout, element.placement().1);
+        if scene
+            .elements
+            .iter()
+            .any(|element| uses_widget_styles(element) || fitted(element).is_some())
+        {
+            styles.push_str(widgets::STYLE);
+        }
         let mut has_formula = false;
         let mut unfilled_required: BTreeSet<_> = layout
             .regions
             .iter()
             .filter_map(|(name, slot)| slot.required.then_some(name.as_str()))
             .collect();
+        let mut has_practice = false;
+        let mut has_dialogue = false;
         let mut terms: BTreeSet<_> = scene
             .elements
             .iter()
-            .map(|element| element.placement().0.to_owned())
+            .flat_map(|element| {
+                std::iter::once(element.placement().0.to_owned())
+                    .chain(visual::parts(element).into_iter().map(|(_, id)| id))
+            })
             .collect();
         for (index, element) in scene.elements.iter().enumerate() {
             let (id, region) = element.placement();
@@ -96,10 +146,11 @@ impl<'a> Renderer<'a> {
                     Value::Null,
                 ));
             }
+            let fit = fitted(element).map_or_else(String::new, |fit| fit.attributes());
             let required = layout.regions[region].required;
             unfilled_required.remove(region);
             let attrs = format!(
-                r#"id="{id}" data-region="{region}" data-duo-region="{region}" data-duo-required="{required}""#
+                r#"id="{id}" data-region="{region}"{fit} data-duo-region="{region}" data-duo-required="{required}""#
             );
             match element {
                 Element::Text { role, text, .. } => {
@@ -122,9 +173,19 @@ impl<'a> Renderer<'a> {
                     y_axis,
                     series,
                     legend,
+                    categories,
                     ..
-                } => {
-                    chart(
+                } => match chart_type {
+                    ChartType::Pie => pie(&mut body, &attrs, title, y_axis, &series[0], categories),
+                    ChartType::Scatter => scatter(
+                        &mut body,
+                        (&attrs, id),
+                        title,
+                        [x_axis, y_axis],
+                        series,
+                        legend,
+                    ),
+                    ChartType::Bar | ChartType::Line | ChartType::Area => chart(
                         &mut body,
                         (&attrs, id),
                         *chart_type,
@@ -132,17 +193,48 @@ impl<'a> Renderer<'a> {
                         [x_axis, y_axis],
                         series,
                         legend,
-                    );
+                    ),
+                },
+                Element::Diagram { .. }
+                | Element::Code { .. }
+                | Element::NumberCounter { .. }
+                | Element::IconSet { .. }
+                | Element::Image { .. }
+                | Element::Callout { .. }
+                | Element::Progress { .. } => {
+                    widgets::render(&mut body, &attrs, element, duration, steps);
                 }
                 Element::Character {
                     member, expression, ..
                 } => {
-                    let preset = self
-                        .cast
-                        .iter()
-                        .find(|cast| cast.id == *member)
-                        .expect("validated cast");
-                    character(&mut body, &attrs, &preset.character, *expression);
+                    cast::placement(
+                        &mut body,
+                        &attrs,
+                        id,
+                        self.cast.art(member, *expression, None),
+                    );
+                }
+                Element::Dialogue { bubbles, .. } => {
+                    has_dialogue = true;
+                    write!(body, r#"<section {attrs} class="dialogue" aria-live="polite" aria-atomic="true" data-studio-dialogue>"#).unwrap();
+                    for (index, bubble) in bubbles.iter().enumerate() {
+                        let target = crate::timeline::bubble_target(id, index);
+                        let art = self.cast.art(
+                            &bubble.speaker,
+                            bubble.pose.expression(),
+                            Some(bubble.pose),
+                        );
+                        write!(body, r#"<div class="dialogue-bubble" id="{target}" hidden><span aria-hidden="true">{}</span><p><strong>{}</strong>{}</p></div>"#, cast::embedded_svg(art, &target), art.name, bubble.line).unwrap();
+                    }
+                    body.push_str("</section>");
+                }
+                Element::TapReveal { .. }
+                | Element::FlipCards { .. }
+                | Element::DragMatch { .. }
+                | Element::QuickCheck { .. }
+                | Element::Predict { .. } => {
+                    has_practice = true;
+                    practice::render(&mut body, &attrs, &scene.id, element);
                 }
                 Element::Table {
                     columns,
@@ -255,15 +347,26 @@ impl<'a> Renderer<'a> {
             .unwrap();
         }
         if let Some(motion) = scene
-            .transition_out
+            .camera
             .as_ref()
             .and_then(|id| self.registry.get(id))
             .and_then(|preset| preset.motion.as_ref())
         {
+            // Pushed after the widget steps, which index into the authored timeline.
+            steps.push(MotionStep::timed(0, "root", motion.effect, motion.dur));
+        }
+        if let Some((id, motion)) = scene.transition_out.as_ref().and_then(|id| {
+            let motion = self.registry.get(id)?.motion.as_ref()?;
+            Some((id, motion))
+        }) {
             let target = if matches!(motion.effect, Effect::Reveal) {
-                body.push_str(
-                    r#"<div id="__transition" class="transition" aria-hidden="true"></div>"#,
-                );
+                let (class, style) = scenery::transition(id);
+                styles.push_str(style);
+                write!(
+                    body,
+                    r#"<div id="__transition" class="transition{class}" aria-hidden="true"></div>"#
+                )
+                .unwrap();
                 "__transition"
             } else {
                 "root"
@@ -276,16 +379,16 @@ impl<'a> Renderer<'a> {
             ));
         }
         body.push_str("</main>");
-        let mut assets = Vec::new();
-        for &(weight, bytes) in NUNITO {
-            let key = format!("lessons/studio/fonts/{}.woff2", sha256(bytes));
-            write!(
-                styles,
-                "@font-face{{font-family:Nunito;font-style:normal;font-weight:{weight};src:url({}/{key}) format('woff2')}}",
-                self.asset_origin
-            )
-            .unwrap();
-            assets.push((key, bytes));
+        if has_practice || has_dialogue {
+            styles.push_str(practice::STYLES);
+        }
+        let mut assets = self.font_assets(&mut styles, "Nunito", NUNITO);
+        if scene
+            .elements
+            .iter()
+            .any(|element| matches!(element, Element::Code { .. }))
+        {
+            assets.extend(self.font_assets(&mut styles, "Roboto Mono", ROBOTO_MONO));
         }
         if has_formula {
             let fonts = FontAssets::new(self.asset_origin, &body);
@@ -297,7 +400,26 @@ impl<'a> Renderer<'a> {
                 "<!doctype html><html><head><meta charset=\"utf-8\"><style>{styles}</style></head><body>{body}</body></html>\n"
             ),
             assets,
+            has_practice,
         })
+    }
+
+    fn font_assets(
+        &self,
+        styles: &mut String,
+        family: &str,
+        faces: &[(u16, &str, &'static [u8])],
+    ) -> Vec<(String, &'static [u8])> {
+        faces.iter().map(|&(weight, style, bytes)| {
+            let key = format!("lessons/studio/fonts/{}.woff2", sha256(bytes));
+            write!(
+                styles,
+                "@font-face{{font-family:{family};font-style:{style};font-weight:{weight};src:url({}/{key}) format('woff2')}}",
+                self.asset_origin
+            )
+            .unwrap();
+            (key, bytes)
+        }).collect()
     }
 
     fn formula(&mut self) -> Result<&FormulaEngine, String> {
@@ -321,10 +443,8 @@ impl<'a> Renderer<'a> {
             .get(&lock.theme)
             .and_then(|preset| preset.palette.as_ref())
             .unwrap_or(&lock.palette);
-        let mode = palette
-            .canvas
-            .strip_suffix(".canvas")
-            .ok_or_else(token_issue)?;
+        // Sibling roles come from the canvas token's mode group, such as color.light.
+        let (mode, _) = palette.canvas.rsplit_once('.').ok_or_else(token_issue)?;
         styles.push_str("#root{");
         for (name, token) in [
             ("canvas", palette.canvas.clone()),
@@ -348,31 +468,38 @@ impl<'a> Renderer<'a> {
             write!(styles, "--{name}:{color};").unwrap();
         }
         for (name, token) in [("title", &lock.fonts.title), ("body", &lock.fonts.body)] {
+            // Shared design tokens include fallbacks for the app. Slides use the bundled face.
             let font = self
                 .registry
                 .token(token, "fontFamily")
                 .and_then(Value::as_array)
+                .and_then(|families| {
+                    families
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .find(|&family| family == "Nunito")
+                })
                 .ok_or_else(token_issue)?;
-            write!(styles, "--{name}-font:").unwrap();
-            for (index, family) in font.iter().enumerate() {
-                let family = family
-                    .as_str()
-                    .filter(|value| {
-                        !value.is_empty()
-                            && value
-                                .bytes()
-                                .all(|byte| byte.is_ascii_alphanumeric() || b" -".contains(&byte))
-                    })
-                    .ok_or_else(token_issue)?;
-                if index > 0 {
-                    styles.push(',');
-                }
-                styles.push_str(family);
-            }
-            styles.push(';');
+            write!(styles, "--{name}-font:{font};").unwrap();
         }
         styles.push('}');
         Ok(())
+    }
+}
+
+fn uses_widget_styles(element: &Element) -> bool {
+    match element {
+        Element::Chart { chart_type, .. } => {
+            matches!(chart_type, ChartType::Pie | ChartType::Area)
+        }
+        Element::Diagram { .. }
+        | Element::Code { .. }
+        | Element::NumberCounter { .. }
+        | Element::IconSet { .. }
+        | Element::Image { .. }
+        | Element::Callout { .. }
+        | Element::Progress { .. } => true,
+        _ => false,
     }
 }
 
@@ -389,36 +516,6 @@ fn layout_rule(styles: &mut String, name: &str, region: &RegionBox, width: u32, 
     .unwrap();
 }
 
-fn character(body: &mut String, attrs: &str, preset: &str, expression: Expression) {
-    let rig = match (preset, expression) {
-        ("char:moss@1", Expression::Idle) => {
-            include_str!("../../../../docs/design/characters/default-cast/moss-idle.svg")
-        }
-        ("char:moss@1", Expression::Happy) => {
-            include_str!("../../../../docs/design/characters/default-cast/moss-happy.svg")
-        }
-        ("char:moss@1", Expression::Sad) => {
-            include_str!("../../../../docs/design/characters/default-cast/moss-sad.svg")
-        }
-        ("char:moss@1", Expression::Thinking) => {
-            include_str!("../../../../docs/design/characters/default-cast/moss-thinking.svg")
-        }
-        ("char:moss@1", Expression::Celebrate) => {
-            include_str!("../../../../docs/design/characters/default-cast/moss-celebrate.svg")
-        }
-        _ => "",
-    };
-    let label = if rig.is_empty() { "Character" } else { "Moss" };
-    let rig = rig
-        .trim()
-        .replace(r#" xmlns="http://www.w3.org/2000/svg""#, "");
-    write!(
-        body,
-        r#"<div {attrs} class="character" role="img" aria-label="{label}">{rig}</div>"#
-    )
-    .unwrap();
-}
-
 fn chart(
     body: &mut String,
     (attrs, id): (&str, &str),
@@ -428,7 +525,12 @@ fn chart(
     series: &[Series],
     legend: &[String],
 ) {
-    write!(body, r#"<figure {attrs} class="chart"><figcaption id="__{id}-title" data-duo-text>{title}</figcaption>"#).unwrap();
+    let class = if kind == ChartType::Area {
+        "chart area"
+    } else {
+        "chart"
+    };
+    write!(body, r#"<figure {attrs} class="{class}"><figcaption id="__{id}-title" data-duo-text>{title}</figcaption>"#).unwrap();
     chart_plot(body, id, kind, title, axes, series, false);
     chart_plot(
         body,
@@ -439,18 +541,8 @@ fn chart(
         series,
         true,
     );
-    body.push_str("<div class=\"legend\">");
-    for (index, group) in series.iter().enumerate() {
-        if legend.is_empty() || legend.contains(&group.name) {
-            write!(
-                body,
-                r#"<span id="__{id}-legend-{index}" data-duo-text><i style="background:var(--series-{index})"></i>{}</span>"#,
-                group.name
-            )
-            .unwrap();
-        }
-    }
-    body.push_str("</div></figure>");
+    legend_row(body, id, series, legend);
+    body.push_str("</figure>");
 }
 
 fn chart_plot(
@@ -498,7 +590,19 @@ fn chart_plot(
     for (series_index, group) in series.iter().enumerate() {
         let offset = (series_index as f64 - (series.len() - 1) as f64 / 2.0) * bar;
         let color = format!("var(--series-{series_index})");
-        if kind == ChartType::Line {
+        if kind == ChartType::Area {
+            write!(
+                body,
+                r#"<polygon fill="{color}" fill-opacity=".2" points="{:.2},{zero:.2} "#,
+                center(0)
+            )
+            .unwrap();
+            for (index, value) in group.values.iter().enumerate() {
+                write!(body, "{:.2},{:.2} ", center(index), y(*value)).unwrap();
+            }
+            write!(body, r#"{:.2},{zero:.2}"/>"#, center(count - 1)).unwrap();
+        }
+        if kind != ChartType::Bar {
             write!(
                 body,
                 r#"<polyline fill="none" stroke="{color}" stroke-width="3" points=""#
@@ -529,7 +633,7 @@ fn chart_plot(
                         },
                     )
                 }
-                ChartType::Line => {
+                _ => {
                     write!(
                         body,
                         r#"<circle cx="{base:.2}" cy="{point:.2}" r="3.5" fill="{color}"/>"#
@@ -552,13 +656,178 @@ fn chart_plot(
                     (base, point + displacement)
                 }
             };
-            let label = format!("{value:.2}");
-            let label = label.trim_end_matches('0').trim_end_matches('.');
-            let label = if label == "-0" { "0" } else { label };
+            let label = number(*value);
             write!(body, r#"<text id="__{id}-value-{series_index}-{index}" data-duo-text x="{x:.2}" y="{label_y:.2}" text-anchor="middle" fill="color-mix(in srgb, {color} 38%, var(--ink))" font-size="13" font-weight="700">{label}</text>"#).unwrap();
         }
     }
     body.push_str("</svg>");
+}
+
+/// A value rounded to two places, without trailing zeros or a negative zero.
+fn number(value: f64) -> String {
+    let label = format!("{value:.2}");
+    let label = label.trim_end_matches('0').trim_end_matches('.');
+    if label == "-0" { "0" } else { label }.to_owned()
+}
+
+fn legend_row(body: &mut String, id: &str, series: &[Series], legend: &[String]) {
+    body.push_str("<div class=\"legend\">");
+    for (index, group) in series.iter().enumerate() {
+        if legend.is_empty() || legend.contains(&group.name) {
+            write!(
+                body,
+                r#"<span id="__{id}-legend-{index}" data-duo-text><i style="background:var(--series-{index})"></i>{}</span>"#,
+                group.name
+            )
+            .unwrap();
+        }
+    }
+    body.push_str("</div>");
+}
+
+/// Slice colors. The fifth and sixth are lighter shades; the legend names every slice.
+const SLICES: [&str; 6] = [
+    "var(--series-0)",
+    "var(--series-1)",
+    "var(--series-2)",
+    "var(--series-3)",
+    "color-mix(in srgb,var(--series-0) 45%,var(--canvas))",
+    "color-mix(in srgb,var(--series-1) 45%,var(--canvas))",
+];
+
+fn pie(
+    body: &mut String,
+    attrs: &str,
+    title: &str,
+    measure: &Axis,
+    series: &Series,
+    categories: &[String],
+) {
+    write!(body, r#"<figure {attrs} class="chart pie"><figcaption>{title}</figcaption><div class="pie-body"><svg viewBox="0 0 200 200" role="img"><title>{title}</title>"#).unwrap();
+    // Divide before summing so very large values stay finite.
+    let scale = series
+        .values
+        .iter()
+        .copied()
+        .fold(f64::MIN_POSITIVE, f64::max);
+    let total: f64 = series.values.iter().map(|value| value / scale).sum();
+    let share = |value: f64| value / scale / total;
+    let point = |turn: f64| {
+        let angle = std::f64::consts::TAU * (turn - 0.25);
+        (100.0 + 96.0 * angle.cos(), 100.0 + 96.0 * angle.sin())
+    };
+    let mut start = 0.0;
+    for (value, color) in series.values.iter().zip(SLICES) {
+        let part = share(*value);
+        if part >= 0.99999 {
+            write!(body, r#"<circle cx="100" cy="100" r="96" fill="{color}"/>"#).unwrap();
+        } else if part > 0.0 {
+            let (x1, y1) = point(start);
+            let (x2, y2) = point(start + part);
+            let large = u8::from(part > 0.5);
+            write!(body, r#"<path d="M 100 100 L {x1:.2} {y1:.2} A 96 96 0 {large} 1 {x2:.2} {y2:.2} Z" fill="{color}" stroke="var(--canvas)" stroke-width="2"/>"#).unwrap();
+        }
+        start += part;
+    }
+    body.push_str("</svg><ul>");
+    for ((value, name), color) in series.values.iter().zip(categories).zip(SLICES) {
+        write!(
+            body,
+            r#"<li><i style="background:{color}"></i>{name}: {} ({:.0}%)</li>"#,
+            number(*value),
+            share(*value) * 100.0
+        )
+        .unwrap();
+    }
+    write!(
+        body,
+        "</ul></div><p>{} ({})</p></figure>",
+        measure.label, measure.unit
+    )
+    .unwrap();
+}
+
+/// Each series has its own marker shape, so color is not the only difference.
+fn scatter(
+    body: &mut String,
+    (attrs, id): (&str, &str),
+    title: &str,
+    axes: [&Axis; 2],
+    series: &[Series],
+    legend: &[String],
+) {
+    write!(body, r#"<figure {attrs} class="chart"><figcaption id="__{id}-title" data-duo-text>{title}</figcaption>"#).unwrap();
+    scatter_plot(body, id, title, axes, series, false);
+    scatter_plot(body, &format!("{id}-phone"), title, axes, series, true);
+    legend_row(body, id, series, legend);
+    body.push_str("</figure>");
+}
+
+fn scatter_plot(
+    body: &mut String,
+    id: &str,
+    title: &str,
+    axes: [&Axis; 2],
+    series: &[Series],
+    phone: bool,
+) {
+    let [x_axis, y_axis] = axes;
+    let (width, left, right, class) = if phone {
+        (300.0, 36.0, 288.0, "chart-phone")
+    } else {
+        (600.0, 56.0, 574.0, "chart-desktop")
+    };
+    let middle = width / 2.0;
+    write!(body, r#"<svg class="{class}" viewBox="0 0 {width} 300" role="img"><title>{title}</title><text id="__{id}-axis-y" data-duo-text x="{left}" y="20" fill="currentColor" font-size="15">{} ({})</text><text id="__{id}-axis-x" data-duo-text x="{middle}" y="287" text-anchor="middle" fill="currentColor" font-size="15">{} ({})</text><path d="M {left} 34 V 245 H {right}" fill="none" stroke="currentColor"/>"#, y_axis.label, y_axis.unit, x_axis.label, x_axis.unit).unwrap();
+    let range = |(low, high): (f64, f64), value: f64| (low.min(value), high.max(value));
+    let initial = (f64::INFINITY, f64::NEG_INFINITY);
+    let xs = series
+        .iter()
+        .flat_map(|s| s.x.iter().flatten().copied())
+        .fold(initial, range);
+    let ys = series
+        .iter()
+        .flat_map(|s| s.values.iter().copied())
+        .fold(initial, range);
+    // Halve before subtracting so opposite extremes stay finite.
+    let place = |value: f64, (low, high): (f64, f64)| {
+        let span = high / 2.0 - low / 2.0;
+        if span > 0.0 {
+            (value / 2.0 - low / 2.0) / span
+        } else {
+            0.5
+        }
+    };
+    let across = |value| left + 20.0 + (right - left - 40.0) * place(value, xs);
+    let up = |value| 228.0 - 180.0 * place(value, ys);
+    for (index, value) in chart_extremes(xs).enumerate() {
+        write!(body, r#"<text id="__{id}-tick-x-{index}" data-duo-text x="{:.2}" y="263" text-anchor="middle" fill="currentColor" font-size="13">{}</text>"#, across(value), number(value)).unwrap();
+    }
+    for (index, value) in chart_extremes(ys).enumerate() {
+        write!(body, r#"<text id="__{id}-tick-y-{index}" data-duo-text x="{}" y="{:.2}" text-anchor="end" fill="currentColor" font-size="13">{}</text>"#, left - 8.0, up(value) + 4.0, number(value)).unwrap();
+    }
+    for (index, group) in series.iter().enumerate() {
+        let shape = [
+            "M -5 0 a 5 5 0 1 0 10 0 a 5 5 0 1 0 -10 0",
+            "M -4.5 -4.5 h 9 v 9 h -9 z",
+            "M 0 -6.5 L 6.5 0 L 0 6.5 L -6.5 0 z",
+            "M 0 -6 L 6 5 H -6 z",
+        ][index];
+        for (x, y) in group.x.iter().flatten().zip(&group.values) {
+            write!(
+                body,
+                r#"<path transform="translate({:.2} {:.2})" d="{shape}" fill="var(--series-{index})"/>"#,
+                across(*x),
+                up(*y)
+            )
+            .unwrap();
+        }
+    }
+    body.push_str("</svg>");
+}
+
+fn chart_extremes((low, high): (f64, f64)) -> impl Iterator<Item = f64> {
+    std::iter::once(low).chain((high != low).then_some(high))
 }
 
 struct Table<'a> {

@@ -1,0 +1,10 @@
+{
+  "id": "sfx:success@1",
+  "version": 1,
+  "kind": "sfx",
+  "purpose": "Three rising notes to celebrate a win",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "renderer": "sfx.success"
+}

@@ -8,6 +8,7 @@ use std::{
 };
 
 use engine_studio::compile;
+use ring::digest::{SHA256, digest};
 use serde_json::{Value, json};
 use support::{course, registry, root};
 
@@ -45,6 +46,41 @@ fn every_registered_layout_fixture_compiles_to_publishable_html() {
                 "{key}"
             );
         }
+    }
+}
+
+#[test]
+fn compiled_code_widget_matches_publication_fixture() {
+    let document = serde_json::from_str(include_str!(
+        "../../../studio/registry/widget/code@1/fixture.duo.json"
+    ))
+    .unwrap();
+    let output = compile(&document, registry()).unwrap();
+    let actual = output
+        .files
+        .iter()
+        .find_map(|(key, bytes)| key.ends_with(".html").then_some(bytes.as_slice()))
+        .unwrap();
+    let expected = include_bytes!("../../../studio/registry/widget/code@1/compiled.html");
+    assert!(
+        actual == expected,
+        "recompile the code preset's publication fixture"
+    );
+
+    let html = std::str::from_utf8(actual).unwrap();
+    for (weight, style) in [(400, "normal"), (400, "italic"), (700, "normal")] {
+        let face = format!(
+            "@font-face{{font-family:Roboto Mono;font-style:{style};font-weight:{weight};src:url(https://assets.example.test/"
+        );
+        let key = html.split_once(&face).unwrap().1.split_once(')').unwrap().0;
+        let bytes = &output.files[key];
+        assert!(bytes.starts_with(b"wOF2"));
+        let hash: String = digest(&SHA256, bytes)
+            .as_ref()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(key, format!("lessons/studio/fonts/{hash}.woff2"));
     }
 }
 
@@ -157,7 +193,7 @@ fn compiler_refuses_documents_beyond_publication_limits() {
     );
     let mut too_long = course();
     too_long["lessons"][0]["scenes"][0]["script"] = Value::Array(
-        (1..=48).map(|index| json!({"id": format!("d{index}"), "speaker": "moss", "text": "字".repeat(200)})).collect(),
+        (1..=48).map(|index| json!({"id": format!("d{index}"), "speaker": "sidekick", "text": "字".repeat(200)})).collect(),
     );
     for (document, code, path) in [
         (too_many, "manifest.too_many_slides", "/lessons/0/scenes"),
@@ -167,7 +203,11 @@ fn compiler_refuses_documents_beyond_publication_limits() {
             "/lessons/0/scenes/0/script",
         ),
     ] {
-        assert!(engine_studio::validate(&document, registry()).is_empty());
+        assert!(
+            engine_studio::validate(&document, registry())
+                .iter()
+                .all(|issue| issue.severity == engine_studio::Severity::Warning)
+        );
         let error = compile(&document, registry()).expect_err("unpublishable document compiled");
         assert!(
             error

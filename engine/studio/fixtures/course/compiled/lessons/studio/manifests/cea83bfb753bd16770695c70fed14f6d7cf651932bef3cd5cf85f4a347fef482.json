@@ -1,0 +1,133 @@
+{
+  "asset_origin": "https://assets.example.test",
+  "course_id": "interest",
+  "lesson_id": "basics",
+  "slides": [
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2"
+      ],
+      "checkpoints": [],
+      "duration_ms": 12000,
+      "html_sha256": "3f2a55b0159a6a75cb483ebabfe84d83ff23de7602adb2ba7d0839e74ffa903c",
+      "html_url": "/v1/lessons/basics/slides/open",
+      "narration_status": "disabled",
+      "narration_text": "Start with the same balance.",
+      "slide_id": "open",
+      "timeline": [
+        {
+          "at": 0,
+          "dur": 250,
+          "effect": "reveal",
+          "target": "guide"
+        },
+        {
+          "at": 11650,
+          "dur": 350,
+          "effect": "fade_out",
+          "target": "root"
+        }
+      ]
+    },
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2"
+      ],
+      "checkpoints": [],
+      "duration_ms": 12000,
+      "html_sha256": "cd9ed0c954f757e48b5d7587099aaa018fc0bcd76356921957c0bca6e103292e",
+      "html_url": "/v1/lessons/basics/slides/define",
+      "narration_status": "disabled",
+      "narration_text": "Interest grows a balance.",
+      "slide_id": "define",
+      "timeline": [
+        {
+          "at": {
+            "cue": 0
+          },
+          "dur": 400,
+          "effect": "slide_in",
+          "target": "definition"
+        },
+        {
+          "at": {
+            "cue": 3
+          },
+          "dur": 800,
+          "effect": "typewriter",
+          "target": "tip"
+        }
+      ]
+    },
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2"
+      ],
+      "checkpoints": [
+        {
+          "at_ms": 12000,
+          "id": "balances-check"
+        }
+      ],
+      "duration_ms": 12000,
+      "html_sha256": "902fcdfa9262a930caf8a9befb7f0a7ad5e606a0c97ed4245d9b493e6c948cfd",
+      "html_url": "/v1/lessons/basics/slides/compare",
+      "narration_status": "disabled",
+      "narration_text": "Read the balances from left to right. Compare compound interest. At a café, simple interest grows steadily.",
+      "slide_id": "compare",
+      "timeline": [
+        {
+          "at": {
+            "cue": 8
+          },
+          "dur": 300,
+          "effect": "highlight",
+          "target": "balances"
+        },
+        {
+          "at": {
+            "cue": 13
+          },
+          "dur": 300,
+          "effect": "highlight",
+          "target": "heading"
+        }
+      ]
+    },
+    {
+      "asset_sha256": {
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2": "2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2": "45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573"
+      },
+      "assets": [
+        "https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2",
+        "https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2"
+      ],
+      "checkpoints": [],
+      "duration_ms": 12000,
+      "html_sha256": "d71e4fc18424c8582e14a7a909c0ebe1736ab827a80cd1d79fa41eaabec6bd0f",
+      "html_url": "/v1/lessons/basics/slides/trend",
+      "narration_status": "disabled",
+      "narration_text": "Read the balances from left to right. Compare compound interest with simple interest.",
+      "slide_id": "trend",
+      "timeline": []
+    }
+  ],
+  "title": "Two ways to earn interest",
+  "version": 1
+}

@@ -44,6 +44,7 @@ fn formula_slides_ship_nunito_and_only_the_katex_families_they_use() {
         .truncate(1);
     let output = compile(&document, registry()).unwrap();
     let html = slide_html(&output, "practice", 0);
+    assert!(html.contains("font:normal 1.21em KaTeX_Main;"));
     let families: Vec<_> = html
         .split("@font-face{")
         .skip(1)

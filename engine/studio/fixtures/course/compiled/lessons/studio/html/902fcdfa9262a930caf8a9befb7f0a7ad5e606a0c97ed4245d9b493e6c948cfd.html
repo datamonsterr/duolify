@@ -1,0 +1,74 @@
+<!doctype html><html><head><meta charset="utf-8"><style>* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; }
+
+#root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--canvas);
+  color: var(--ink);
+  font: clamp(16px, 3.25vw, 36px) var(--body-font);
+}
+#root[data-background='bg:lab@1'] {
+  background: radial-gradient(ellipse at 12% 12%, var(--surface), var(--canvas) 68%);
+}
+#root[data-background='bg:lab@2'] {
+  background: linear-gradient(125deg, var(--surface), var(--canvas) 72%);
+}
+#root[data-background='bg:desk@1'] {
+  background: linear-gradient(165deg, var(--canvas) 65%, var(--surface));
+}
+#root > [data-region] { position: absolute; margin: 0; }
+h1 { font: 800 clamp(24px, 5vw, 60px)/1.06 var(--title-font); }
+.caption, .callout { font-size: max(14px, .7em); }
+.callout {
+  padding: .32em .6em;
+  border-inline-start: .18em solid var(--series-0);
+  background: var(--surface);
+}
+.character { display: grid; place-items: center; }
+.character svg { width: 100%; height: 100%; max-height: 100%; }
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: .28em;
+  padding: .5em;
+  border-radius: .6em;
+  font-size: clamp(14px, 2.1vw, 28px);
+  line-height: 1.15;
+}
+.chart figcaption { font-weight: 800; }
+.chart svg { min-height: 0; max-width: 100%; flex: 1; width: 100%; }
+.chart .chart-phone { display: none; }
+.legend { display: flex; flex-wrap: wrap; gap: .4em 1em; font-size: max(14px, .7em); }
+.legend i { display: inline-block; width: .75em; height: .75em; margin-inline-end: .3em; }
+.table { font-size: clamp(14px, 1.55vw, 22px); }
+table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+th, td {
+  padding: .3em .5em;
+  border-bottom: 1px solid var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+thead th, .cell-highlight { background: var(--surface); }
+.reveal-column { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.accessible-table { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.formula { display: grid; place-items: center; font-size: 38px; }
+.formula-state { grid-area: 1/1; }
+[data-motion-timeline="off"] .formula-state:not(:last-child),
+[data-motion-timeline="off"] .transition { display: none; }
+.transition {
+  position: absolute;
+  inset: auto 0 0;
+  height: .18em;
+  background: var(--series-0);
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  h1 { font-size: 28px; }
+  .formula { font-size: 24px; }
+  .chart { justify-content: center; gap: .6em; }
+  .chart .chart-desktop { display: none; }
+  .chart .chart-phone { display: block; aspect-ratio: 1; flex: 0 1 auto; }
+}
+#root{--canvas:#f7f9f4;--ink:#2b2b2b;--surface:#ffffff;--series-0:#1f7a0d;--series-1:#1667ab;--series-2:#ffc233;--series-3:#b3261e;--title-font:Nunito;--body-font:Nunito;}#root>[data-region='main']{left:7.50000%;top:22.36111%;width:85.00000%;height:68.05556%}#root>[data-region='title']{left:7.50000%;top:6.25000%;width:85.00000%;height:12.77778%}@media(max-width:600px){#root>[data-region='main']{left:6.66667%;top:20.62500%;width:86.66667%;height:70.31250%}#root>[data-region='title']{left:6.66667%;top:5.62500%;width:86.66667%;height:12.18750%}}@font-face{font-family:Nunito;font-style:normal;font-weight:600;src:url(https://assets.example.test/lessons/studio/fonts/45f437de32ff5973eb5616b43c1308bf9fe897442f3d78a603c4cd0a06d66573.woff2) format('woff2')}@font-face{font-family:Nunito;font-style:normal;font-weight:800;src:url(https://assets.example.test/lessons/studio/fonts/2363d3ed037283ebb961e8c4b4917e40a8bc8853cf9965cf1ea7b4daa1df630a.woff2) format('woff2')}</style></head><body><main id="root" data-background="bg:lab@1"><h1 id="heading" data-region="title" data-duo-region="title" data-duo-required="true" class="title" data-duo-text>Compare the balances</h1><figure id="balances" data-region="main" data-duo-region="main" data-duo-required="true" class="chart"><figcaption id="__balances-title" data-duo-text>Compound vs Simple</figcaption><svg class="chart-desktop" viewBox="0 0 600 300" role="img"><title>Compound vs Simple</title><text id="__balances-axis-y" data-duo-text x="52" y="20" fill="currentColor" font-size="15">Balance (USD)</text><text id="__balances-axis-x" data-duo-text x="300" y="287" text-anchor="middle" fill="currentColor" font-size="15">Time (years)</text><path d="M 52 33 V 240 M 52 220.00 H 572" fill="none" stroke="currentColor"/><text id="__balances-tick-0" data-duo-text x="138.67" y="263" text-anchor="middle" fill="currentColor" font-size="13">1</text><text id="__balances-tick-1" data-duo-text x="312.00" y="263" text-anchor="middle" fill="currentColor" font-size="13">2</text><text id="__balances-tick-2" data-duo-text x="485.33" y="263" text-anchor="middle" fill="currentColor" font-size="13">3</text><rect x="75.11" y="86.12" width="54.89" height="133.88" fill="var(--series-0)"/><text id="__balances-value-0-0" data-duo-text x="102.56" y="81.12" text-anchor="middle" fill="color-mix(in srgb, var(--series-0) 38%, var(--ink))" font-size="13" font-weight="700">110</text><rect x="248.44" y="72.73" width="54.89" height="147.27" fill="var(--series-0)"/><text id="__balances-value-0-1" data-duo-text x="275.89" y="67.73" text-anchor="middle" fill="color-mix(in srgb, var(--series-0) 38%, var(--ink))" font-size="13" font-weight="700">121</text><rect x="421.78" y="58.00" width="54.89" height="162.00" fill="var(--series-0)"/><text id="__balances-value-0-2" data-duo-text x="449.22" y="53.00" text-anchor="middle" fill="color-mix(in srgb, var(--series-0) 38%, var(--ink))" font-size="13" font-weight="700">133.1</text><rect x="147.33" y="86.12" width="54.89" height="133.88" fill="var(--series-1)"/><text id="__balances-value-1-0" data-duo-text x="174.78" y="81.12" text-anchor="middle" fill="color-mix(in srgb, var(--series-1) 38%, var(--ink))" font-size="13" font-weight="700">110</text><rect x="320.67" y="73.94" width="54.89" height="146.06" fill="var(--series-1)"/><text id="__balances-value-1-1" data-duo-text x="348.11" y="68.94" text-anchor="middle" fill="color-mix(in srgb, var(--series-1) 38%, var(--ink))" font-size="13" font-weight="700">120</text><rect x="494.00" y="61.77" width="54.89" height="158.23" fill="var(--series-1)"/><text id="__balances-value-1-2" data-duo-text x="521.44" y="56.77" text-anchor="middle" fill="color-mix(in srgb, var(--series-1) 38%, var(--ink))" font-size="13" font-weight="700">130</text></svg><svg class="chart-phone" viewBox="0 0 300 300" role="img"><title>Compound vs Simple</title><text id="__balances-phone-axis-y" data-duo-text x="18" y="20" fill="currentColor" font-size="15">Balance (USD)</text><text id="__balances-phone-axis-x" data-duo-text x="150" y="287" text-anchor="middle" fill="currentColor" font-size="15">Time (years)</text><path d="M 18 33 V 240 M 18 220.00 H 282" fill="none" stroke="currentColor"/><text id="__balances-phone-tick-0" data-duo-text x="62.00" y="263" text-anchor="middle" fill="currentColor" font-size="13">1</text><text id="__balances-phone-tick-1" data-duo-text x="150.00" y="263" text-anchor="middle" fill="currentColor" font-size="13">2</text><text id="__balances-phone-tick-2" data-duo-text x="238.00" y="263" text-anchor="middle" fill="currentColor" font-size="13">3</text><rect x="29.73" y="86.12" width="27.87" height="133.88" fill="var(--series-0)"/><text id="__balances-phone-value-0-0" data-duo-text x="43.67" y="81.12" text-anchor="middle" fill="color-mix(in srgb, var(--series-0) 38%, var(--ink))" font-size="13" font-weight="700">110</text><rect x="117.73" y="72.73" width="27.87" height="147.27" fill="var(--series-0)"/><text id="__balances-phone-value-0-1" data-duo-text x="131.67" y="67.73" text-anchor="middle" fill="color-mix(in srgb, var(--series-0) 38%, var(--ink))" font-size="13" font-weight="700">121</text><rect x="205.73" y="58.00" width="27.87" height="162.00" fill="var(--series-0)"/><text id="__balances-phone-value-0-2" data-duo-text x="219.67" y="53.00" text-anchor="middle" fill="color-mix(in srgb, var(--series-0) 38%, var(--ink))" font-size="13" font-weight="700">133.1</text><rect x="66.40" y="86.12" width="27.87" height="133.88" fill="var(--series-1)"/><text id="__balances-phone-value-1-0" data-duo-text x="80.33" y="81.12" text-anchor="middle" fill="color-mix(in srgb, var(--series-1) 38%, var(--ink))" font-size="13" font-weight="700">110</text><rect x="154.40" y="73.94" width="27.87" height="146.06" fill="var(--series-1)"/><text id="__balances-phone-value-1-1" data-duo-text x="168.33" y="68.94" text-anchor="middle" fill="color-mix(in srgb, var(--series-1) 38%, var(--ink))" font-size="13" font-weight="700">120</text><rect x="242.40" y="61.77" width="27.87" height="158.23" fill="var(--series-1)"/><text id="__balances-phone-value-1-2" data-duo-text x="256.33" y="56.77" text-anchor="middle" fill="color-mix(in srgb, var(--series-1) 38%, var(--ink))" font-size="13" font-weight="700">130</text></svg><div class="legend"><span id="__balances-legend-0" data-duo-text><i style="background:var(--series-0)"></i>Compound</span><span id="__balances-legend-1" data-duo-text><i style="background:var(--series-1)"></i>Simple</span></div></figure></main></body></html>

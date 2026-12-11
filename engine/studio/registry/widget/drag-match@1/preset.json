@@ -1,0 +1,23 @@
+{
+  "id": "widget:drag-match@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Pair related items in two columns",
+  "slots": {
+    "hold": {
+      "type": "cue",
+      "required": true
+    },
+    "pairs": {
+      "type": "list",
+      "required": true
+    }
+  },
+  "limits": {
+    "pairs_max": 5,
+    "label_chars": 60,
+    "line_chars": 120
+  },
+  "variants": [],
+  "renderer": "drag-match"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "sfx:pop@1",
+  "version": 1,
+  "kind": "sfx",
+  "purpose": "Bubbly pop as an item appears",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "renderer": "sfx.pop"
+}

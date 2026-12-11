@@ -111,6 +111,21 @@ pub fn url_match(html: &str) -> Option<String> {
 /// Elements whose content a browser reads as text until the closing tag.
 const RAW_TEXT: [&str; 5] = ["textarea", "title", "noscript", "xmp", "noembed"];
 
+/// A `span`, `b` or `em` marked `data-literal` that holds nothing but decimal character
+/// references. A parser can only read its content as text.
+const LITERAL_TEXT: &str = r"<span data-literal>(?:&#[0-9]{1,7};)*</span>|<b data-literal>(?:&#[0-9]{1,7};)*</b>|<em data-literal>(?:&#[0-9]{1,7};)*</em>";
+
+/// `validate` for HTML written by a trusted compiler, never for model-written HTML. Text
+/// shown exactly as typed, such as a code listing, may be spelled as decimal references
+/// inside `data-literal` elements. Everything else passes the same checks.
+pub fn validate_compiled(html: &str, allow_hosts: &[&str]) -> Result<(), &'static str> {
+    if html.len() > MAX_BYTES {
+        return Err("slide exceeds size limit");
+    }
+    let literal = Regex::new(LITERAL_TEXT).unwrap();
+    validate(&literal.replace_all(html, ""), allow_hosts)
+}
+
 pub fn validate(html: &str, allow_hosts: &[&str]) -> Result<(), &'static str> {
     if html.len() > MAX_BYTES {
         return Err("slide exceeds size limit");
@@ -148,7 +163,7 @@ pub fn validate(html: &str, allow_hosts: &[&str]) -> Result<(), &'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{url_match, validate};
+    use super::{url_match, validate, validate_compiled};
 
     #[test]
     fn svg_and_xlink_namespace_declarations_pass() {
@@ -226,6 +241,31 @@ mod tests {
         ];
         for html in ok {
             assert_eq!(validate(html, &[]), Ok(()), "{html}");
+        }
+    }
+
+    #[test]
+    fn compiled_slides_may_spell_literal_text_as_decimal_references() {
+        // "\ //x <a" as the Studio compiler writes it.
+        let literal = r#"<div id="root"><code><span data-literal>&#92;&#32;&#47;&#47;&#120;&#32;&#60;&#97;</span><b data-literal>&#105;</b><em data-literal></em></code></div>"#;
+        assert!(validate(literal, &[]).is_err(), "model HTML stays strict");
+        assert_eq!(validate_compiled(literal, &[]), Ok(()));
+        for bad in [
+            // References outside a literal element.
+            r#"<div id="root">&#60;</div>"#,
+            r#"<div id="root"><span>&#60;</span></div>"#,
+            // Anything but decimal references inside one.
+            r#"<div id="root"><span data-literal>&#60;<img src="//evil.example/a"></span></div>"#,
+            r#"<div id="root"><span data-literal>&#x3c;</span></div>"#,
+            r#"<div id="root"><span data-literal>&lt;</span></div>"#,
+            r#"<div id="root"><span data-literal>fetch('/a')</span></div>"#,
+            r#"<div id="root"><span data-literal>&#60;</b></div>"#,
+            r#"<div id="root"><a data-literal>&#60;</a></div>"#,
+            r#"<div id="root"><script data-literal>&#60;</script></div>"#,
+            // The rest of the Slide is checked as usual.
+            r#"<div id="root"><span data-literal>&#60;</span><img src="https://evil.example/a"></div>"#,
+        ] {
+            assert!(validate_compiled(bad, &[]).is_err(), "{bad}");
         }
     }
 

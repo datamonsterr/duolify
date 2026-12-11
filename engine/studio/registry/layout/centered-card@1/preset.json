@@ -1,0 +1,73 @@
+{
+  "id": "layout:centered-card@1",
+  "version": 1,
+  "kind": "layout",
+  "purpose": "Centered heading and short text for hooks and recaps",
+  "slots": {
+    "heading": {
+      "type": "text",
+      "required": true
+    },
+    "body": {
+      "type": "text",
+      "required": true
+    },
+    "footnote": {
+      "type": "text",
+      "required": false
+    }
+  },
+  "limits": {
+    "heading_chars": 40,
+    "body_chars": 120,
+    "footnote_chars": 60
+  },
+  "variants": [],
+  "regions": {
+    "heading": {
+      "required": true,
+      "1280x720": {
+        "x": 240,
+        "y": 130,
+        "width": 800,
+        "height": 150
+      },
+      "360x640": {
+        "x": 24,
+        "y": 120,
+        "width": 312,
+        "height": 120
+      }
+    },
+    "body": {
+      "required": true,
+      "1280x720": {
+        "x": 240,
+        "y": 310,
+        "width": 800,
+        "height": 230
+      },
+      "360x640": {
+        "x": 24,
+        "y": 260,
+        "width": 312,
+        "height": 220
+      }
+    },
+    "footnote": {
+      "required": false,
+      "1280x720": {
+        "x": 240,
+        "y": 570,
+        "width": 800,
+        "height": 80
+      },
+      "360x640": {
+        "x": 24,
+        "y": 510,
+        "width": 312,
+        "height": 80
+      }
+    }
+  }
+}

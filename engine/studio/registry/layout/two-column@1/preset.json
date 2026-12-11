@@ -1,0 +1,73 @@
+{
+  "id": "layout:two-column@1",
+  "version": 1,
+  "kind": "layout",
+  "purpose": "A wide main explanation with a narrow side tip",
+  "slots": {
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "main": {
+      "type": "text",
+      "required": true
+    },
+    "side": {
+      "type": "text",
+      "required": true
+    }
+  },
+  "limits": {
+    "title_chars": 60,
+    "main_chars": 160,
+    "side_chars": 70
+  },
+  "variants": [],
+  "regions": {
+    "title": {
+      "required": true,
+      "1280x720": {
+        "x": 96,
+        "y": 45,
+        "width": 1088,
+        "height": 92
+      },
+      "360x640": {
+        "x": 24,
+        "y": 36,
+        "width": 312,
+        "height": 78
+      }
+    },
+    "main": {
+      "required": true,
+      "1280x720": {
+        "x": 96,
+        "y": 168,
+        "width": 660,
+        "height": 470
+      },
+      "360x640": {
+        "x": 24,
+        "y": 130,
+        "width": 312,
+        "height": 290
+      }
+    },
+    "side": {
+      "required": true,
+      "1280x720": {
+        "x": 796,
+        "y": 168,
+        "width": 388,
+        "height": 470
+      },
+      "360x640": {
+        "x": 24,
+        "y": 440,
+        "width": 312,
+        "height": 170
+      }
+    }
+  }
+}

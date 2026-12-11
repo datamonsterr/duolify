@@ -1,0 +1,56 @@
+{
+  "id": "layout:practice@1",
+  "version": 1,
+  "kind": "layout",
+  "purpose": "Give practice controls or dialogue room to read and act",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "regions": {
+    "title": {
+      "required": true,
+      "1280x720": {
+        "x": 96,
+        "y": 42,
+        "width": 900,
+        "height": 94
+      },
+      "360x640": {
+        "x": 24,
+        "y": 24,
+        "width": 248,
+        "height": 104
+      }
+    },
+    "guide": {
+      "required": false,
+      "1280x720": {
+        "x": 1036,
+        "y": 22,
+        "width": 132,
+        "height": 128
+      },
+      "360x640": {
+        "x": 272,
+        "y": 24,
+        "width": 64,
+        "height": 82
+      }
+    },
+    "main": {
+      "required": true,
+      "1280x720": {
+        "x": 96,
+        "y": 158,
+        "width": 1088,
+        "height": 508
+      },
+      "360x640": {
+        "x": 24,
+        "y": 148,
+        "width": 312,
+        "height": 456
+      }
+    }
+  }
+}

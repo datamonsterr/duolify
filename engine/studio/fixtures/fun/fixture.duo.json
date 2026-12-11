@@ -1,0 +1,339 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "studio-fun",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:light@1",
+        "palette": {
+          "canvas": "color.light.canvas",
+          "ink": "color.light.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:practice@1",
+          "layout:character-dialogue@1"
+        ],
+        "backgrounds": [
+          "bg:lab@1"
+        ],
+        "widgets": [
+          "widget:tap-reveal@1",
+          "widget:flip-cards@1",
+          "widget:drag-match@1",
+          "widget:quick-check@1",
+          "widget:predict@1",
+          "widget:dialogue@1"
+        ],
+        "cast": [
+          {
+            "member": "host",
+            "voice": "default"
+          },
+          {
+            "member": "sidekick",
+            "voice": "default"
+          },
+          {
+            "member": "guest",
+            "voice": "default"
+          }
+        ],
+        "motion": {
+          "enter": [
+            "anim:reveal@1",
+            "anim:slide-in@1",
+            "anim:typewriter@1"
+          ],
+          "emphasis": [
+            "anim:highlight@1",
+            "anim:underline@1",
+            "anim:pulse@1"
+          ],
+          "transitions": [
+            "transition:fade@1",
+            "transition:reveal@1"
+          ],
+          "speeds": [
+            "normal",
+            "fast"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 6
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    }
+  ],
+  "cast": [],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "fun",
+      "scenes": [
+        {
+          "id": "tap-reveal",
+          "layout": "layout:practice@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Tap reveal"
+            },
+            {
+              "kind": "tap_reveal",
+              "id": "practice",
+              "region": "main",
+              "preset": "widget:tap-reveal@1",
+              "hold": 450,
+              "cards": [
+                {
+                  "front": "The budget raccoon",
+                  "back": "It audits every acorn."
+                }
+              ]
+            }
+          ],
+          "cast": [],
+          "script": [],
+          "timeline": []
+        },
+        {
+          "id": "flip-cards",
+          "layout": "layout:practice@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Flip cards"
+            },
+            {
+              "kind": "flip_cards",
+              "id": "practice",
+              "region": "main",
+              "preset": "widget:flip-cards@1",
+              "hold": 450,
+              "pairs": [
+                {
+                  "term": "Principal",
+                  "meaning": "The starting amount."
+                },
+                {
+                  "term": "Interest",
+                  "meaning": "The extra amount paid."
+                }
+              ]
+            }
+          ],
+          "cast": [],
+          "script": [],
+          "timeline": []
+        },
+        {
+          "id": "drag-match",
+          "layout": "layout:practice@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Drag match"
+            },
+            {
+              "kind": "drag_match",
+              "id": "practice",
+              "region": "main",
+              "preset": "widget:drag-match@1",
+              "hold": 450,
+              "pairs": [
+                {
+                  "left": "Principal",
+                  "right": "Starting amount"
+                },
+                {
+                  "left": "Interest",
+                  "right": "Extra amount paid"
+                },
+                {
+                  "left": "Balance",
+                  "right": "Total in the account"
+                }
+              ]
+            }
+          ],
+          "cast": [],
+          "script": [],
+          "timeline": []
+        },
+        {
+          "id": "quick-check",
+          "layout": "layout:practice@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Quick check"
+            },
+            {
+              "kind": "quick_check",
+              "id": "practice",
+              "region": "main",
+              "preset": "widget:quick-check@1",
+              "hold": 450,
+              "prompt": "What happens in the second year of compounding?",
+              "choices": [
+                {
+                  "text": "Both years pay the same",
+                  "marked": false,
+                  "reason": "The second year earns interest on the first year's interest."
+                },
+                {
+                  "text": "The second year pays more",
+                  "marked": true,
+                  "reason": "Interest is calculated on a larger balance."
+                }
+              ]
+            }
+          ],
+          "cast": [],
+          "script": [],
+          "timeline": []
+        },
+        {
+          "id": "predict",
+          "layout": "layout:practice@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Predict"
+            },
+            {
+              "kind": "predict",
+              "id": "practice",
+              "region": "main",
+              "preset": "widget:predict@1",
+              "hold": 450,
+              "prompt": "What will the budget raccoon do?",
+              "options": [
+                "Spend the interest",
+                "Save the interest"
+              ],
+              "reveal": "The raccoon reinvests every acorn."
+            }
+          ],
+          "cast": [],
+          "script": [],
+          "timeline": []
+        }
+      ]
+    },
+    {
+      "id": "banter",
+      "scenes": [
+        {
+          "id": "banter",
+          "layout": "layout:character-dialogue@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "The audit"
+            },
+            {
+              "kind": "character",
+              "id": "guide",
+              "region": "character",
+              "member": "host",
+              "expression": "happy"
+            },
+            {
+              "kind": "dialogue",
+              "id": "banter",
+              "region": "dialogue",
+              "preset": "widget:dialogue@1",
+              "bubbles": [
+                {
+                  "speaker": "host",
+                  "pose": "talk",
+                  "line": "The budget raccoon is ready for an audit.",
+                  "cue": "d1"
+                },
+                {
+                  "speaker": "sidekick",
+                  "pose": "think",
+                  "line": "Do acorns count as liquid assets?",
+                  "cue": "d2"
+                },
+                {
+                  "speaker": "guest",
+                  "pose": "shrug",
+                  "line": "Only when it rains.",
+                  "cue": "d3"
+                }
+              ]
+            }
+          ],
+          "cast": [
+            "host",
+            "sidekick",
+            "guest"
+          ],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "host",
+              "text": "The budget raccoon is ready for an audit."
+            },
+            {
+              "id": "d2",
+              "speaker": "sidekick",
+              "text": "Do acorns count as liquid assets?"
+            },
+            {
+              "id": "d3",
+              "speaker": "guest",
+              "text": "Only when it rains."
+            }
+          ],
+          "timeline": [],
+          "running_joke_callback": true
+        }
+      ]
+    }
+  ],
+  "exams": [
+    "interest-mid",
+    "interest-final"
+  ],
+  "running_joke": "The budget raccoon"
+}

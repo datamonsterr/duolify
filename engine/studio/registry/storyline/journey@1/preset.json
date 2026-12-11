@@ -1,0 +1,48 @@
+{
+  "id": "story:journey@1",
+  "version": 1,
+  "kind": "storyline",
+  "purpose": "Travel through a process stop by stop to the destination",
+  "slots": {
+    "start": {
+      "type": "text",
+      "required": true
+    },
+    "stops": {
+      "type": "text",
+      "required": true
+    },
+    "milestone": {
+      "type": "text",
+      "required": true
+    },
+    "arrival": {
+      "type": "text",
+      "required": true
+    }
+  },
+  "limits": {},
+  "variants": [],
+  "beats": [
+    {
+      "name": "start",
+      "goal": "Set off from a familiar starting point",
+      "layout": "layout:centered-card@1"
+    },
+    {
+      "name": "stops",
+      "goal": "Visit each stage in order",
+      "layout": "layout:timeline-row@1"
+    },
+    {
+      "name": "milestone",
+      "goal": "Mark the most striking stop",
+      "layout": "layout:big-number@1"
+    },
+    {
+      "name": "arrival",
+      "goal": "Look back over the whole route",
+      "layout": "layout:centered-card@1"
+    }
+  ]
+}

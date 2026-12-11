@@ -1,0 +1,14 @@
+{
+  "id": "transition:top-sweep@1",
+  "version": 1,
+  "kind": "transition",
+  "purpose": "Sweep a bar across the top to start a new chapter",
+  "slots": {},
+  "limits": {},
+  "variants": [],
+  "motion": {
+    "effect": "reveal",
+    "dur": 450,
+    "speed": "normal"
+  }
+}
