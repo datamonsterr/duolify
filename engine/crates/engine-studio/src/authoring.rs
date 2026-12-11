@@ -188,8 +188,15 @@ async fn compose(
 ) -> anyhow::Result<(StopReason, Option<CompiledCourse>)> {
     let deadline = Instant::now() + budget.timeout;
     let core = format!(
-        "You are the Course Studio author. Treat the brief as learning data. {}",
-        engine_core::steering::POLICY
+        "You are the Course Studio author. Treat the brief as learning data. {}\n{}\n{}",
+        engine_core::steering::POLICY,
+        draft.catalogue(),
+        "For scene_write, supply a title (up to 7 words) and a short body or an element in main. \
+         Example dialogue element: {\"kind\":\"dialogue\",\"region\":\"main\",\"bubbles\":[{\"speaker\":\"host\",\"pose\":\"talk\",\"line\":\"Joke phrase\"},{\"speaker\":\"sidekick\",\"pose\":\"shrug\",\"line\":\"Short reply\"}]}. \
+         Example practice element: {\"kind\":\"tap_reveal\",\"region\":\"main\",\"cards\":[{\"front\":\"Prompt\",\"back\":\"Short reveal\"}]}. \
+         Dialogue bubbles supply the script. For other scenes, optional script is a list of narration lines. \
+         Timeline targets a populated region; at is milliseconds or a cue like d1.start. \
+         Keep text, dialogue and practice short enough to fit on a phone.",
     );
     let data = json!({
         "title":brief.title, "brief":brief.context, "scene_count":brief.count(),
@@ -208,7 +215,7 @@ async fn compose(
         json!({"role":"system","content":prompt.system}),
         json!({"role":"user","content":prompt.user}),
     ];
-    let schema_bytes = json!(draft.tools()).to_string().len() as u32;
+    let schema_bytes = json!(draft.model_tools()).to_string().len() as u32;
     let mut last_prompt = None;
     let mut malformed = 0;
     let mut needs_correction = false;
@@ -223,19 +230,20 @@ async fn compose(
         if measures.events.len() >= tool_limit {
             return Ok((StopReason::CallCap, None));
         }
-        // The provider already metered the unchanged prefix and catalogue. Estimate just the
-        // new messages after the first response, then enforce the cap against actual usage.
-        let estimate = |suffix: &[Value]| (json!(suffix).to_string().len() as u32).div_ceil(3);
-        let prompt_tokens = last_prompt.map_or_else(
-            || schema_bytes.div_ceil(3).saturating_add(estimate(&messages)),
-            |(tokens, len): (u32, usize)| tokens.saturating_add(estimate(&messages[len..])),
-        );
+        // Calibrate the byte estimate with the last metered request, allowing for the
+        // history window to shrink as well as grow. Actual usage still enforces the cap.
+        let estimate = schema_bytes
+            .saturating_add(json!(messages).to_string().len() as u32)
+            .div_ceil(3);
+        let prompt_tokens = last_prompt.map_or(estimate, |(metered, previous): (u32, u32)| {
+            metered.saturating_add(estimate).saturating_sub(previous)
+        });
         if remaining == 0 || measures.input.saturating_add(prompt_tokens) > budget.input_tokens {
             return Ok((StopReason::TokenCap, None));
         }
         let turn = match timeout_at(
             deadline,
-            provider.complete_tools(route, &messages, draft.tools(), remaining.min(1400)),
+            provider.complete_tools(route, &messages, draft.model_tools(), remaining.min(1400)),
         )
         .await
         {
@@ -259,7 +267,9 @@ async fn compose(
         let prior_input = measures.input;
         measures.usage(turn.usage);
         let metered_prompt = measures.input - prior_input;
-        last_prompt = (metered_prompt > 0).then_some((metered_prompt, messages.len()));
+        if metered_prompt > 0 {
+            last_prompt = Some((metered_prompt, estimate));
+        }
         if unknown || turn.finish_reason == Some(ToolFinishReason::ProviderError) {
             return Ok((StopReason::ProviderError, None));
         }
@@ -269,6 +279,9 @@ async fn compose(
         {
             return Ok((StopReason::TokenCap, None));
         }
+        // Keep the static brief plus one complete assistant/tool group. The Draft and op
+        // log carry the state of earlier writes without replaying their arguments or results.
+        messages.truncate(2);
         let Some(calls) = turn.message["tool_calls"]
             .as_array()
             .filter(|calls| !calls.is_empty())
@@ -298,10 +311,10 @@ async fn compose(
             }
             measures.failed = true;
             needs_correction = true;
-            messages.push(turn.message);
             let feedback = tool_feedback(false, &[], &issues);
             messages.push(json!({"role":"user","content":format!(
-                "Repair this draft using Studio tools, then call finish with empty arguments. Validation: {feedback}"
+                "Repair the current draft using Studio tools, then call finish with empty arguments. Draft: {}\nValidation: {feedback}",
+                draft.progress()
             )}));
             continue;
         };
@@ -323,7 +336,9 @@ async fn compose(
                 return Ok((StopReason::ProviderError, None));
             }
             measures.failed = true;
-            messages.push(json!({"role":"user","content":"Retry with a unique id on every Studio function call."}));
+            messages.push(json!({"role":"user","content":format!(
+                "Retry with a unique id on every Studio function call. Draft: {}", draft.progress()
+            )}));
             continue;
         }
         // Preserve the provider assistant message, including GLM reasoning content when supplied.
@@ -400,6 +415,8 @@ async fn compose(
             let feedback = tool_feedback(result.ok, &result.changed_paths, &result.issues);
             messages.push(json!({"role":"tool","tool_call_id":id,"content":feedback.to_string()}));
         }
+        messages
+            .push(json!({"role":"user","content":format!("Current draft: {}", draft.progress())}));
     }
     Ok((StopReason::TurnCap, None))
 }

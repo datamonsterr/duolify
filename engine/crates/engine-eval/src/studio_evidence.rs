@@ -71,7 +71,10 @@ pub fn summary(report: &EvalReport) -> Option<String> {
     };
     write!(
         md,
-        "\n| Metric | Value |\n| --- | --- |\n| Tool calls p95 | {} |\n| Cost per Lesson (mean, including retries) | ${:.6} |\n| Lesson latency p50 (ms) | {} |\n\n",
+        "\n| Metric | Value |\n| --- | --- |\n| Input tokens per Lesson p50 | {} |\n| Input tokens per Lesson p95 | {} |\n| Model turns per Lesson p95 | {} |\n| Tool calls p95 | {} |\n| Cost per Lesson (mean, including retries) | ${:.6} |\n| Lesson latency p50 (ms) | {} |\n\n",
+        metric("input_tokens", 50),
+        metric("input_tokens", 95),
+        metric("model_turns", 95),
         metric("tool_calls", 95),
         report.total_cost_usd / lessons.len() as f64,
         metric("duration_ms", 50),

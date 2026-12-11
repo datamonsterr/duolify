@@ -8,8 +8,9 @@ use std::{collections::VecDeque, sync::Mutex};
 
 struct Script {
     turns: Mutex<VecDeque<Value>>,
-    transcript: Mutex<Vec<Value>>,
+    transcript: Mutex<Vec<Vec<Value>>>,
     usage: Completion,
+    request_tokens: Mutex<Vec<usize>>,
 }
 
 fn script(turns: impl Into<VecDeque<Value>>) -> Script {
@@ -17,6 +18,7 @@ fn script(turns: impl Into<VecDeque<Value>>) -> Script {
         turns: Mutex::new(turns.into()),
         transcript: Mutex::default(),
         usage: Completion::default(),
+        request_tokens: Mutex::default(),
     }
 }
 
@@ -38,10 +40,15 @@ impl LlmProvider for Script {
         &self,
         _: &Route,
         messages: &[Value],
-        _: &[Value],
+        tools: &[Value],
         _: u32,
     ) -> anyhow::Result<ToolTurn> {
-        *self.transcript.lock().unwrap() = messages.to_vec();
+        self.transcript.lock().unwrap().push(messages.to_vec());
+        let bytes = serde_json::to_vec(&json!({"messages": messages, "tools": tools})).unwrap();
+        self.request_tokens
+            .lock()
+            .unwrap()
+            .push(bytes.len().div_ceil(3));
         let next = self.turns.lock().unwrap().pop_front();
         let Some(message) = next else {
             return std::future::pending().await;
@@ -117,6 +124,96 @@ fn authored_turns() -> Vec<Value> {
             json!({"key_point":1,"title":"Same ratio","body":"Both amounts scaled by two.","checkpoint":"free_recall"}),
         ),
     ]
+}
+
+#[tokio::test]
+async fn whole_scene_writes_finish_below_the_request_budget() {
+    let mut batch = call(
+        0,
+        "course_style",
+        json!({"running_joke":"The spoon demands overtime"}),
+    );
+    let first = call(
+        2,
+        "scene_write",
+        json!({"scene":1,"key_point":1,"title":"Keep the ratio","callback":true,
+        "elements":[{"kind":"dialogue","region":"main","bubbles":[
+            {"speaker":"host","pose":"talk","line":"The spoon demands overtime"},
+            {"speaker":"sidekick","pose":"shrug","line":"It got a double shift."}
+        ]}]}),
+    );
+    batch["tool_calls"].as_array_mut().unwrap().extend([
+        call(1, "lesson_add", json!({}))["tool_calls"][0].clone(),
+        first["tool_calls"][0].clone(),
+    ]);
+    batch["reasoning_content"] = json!("Plan the scenes. ".repeat(120));
+    let mut turns = vec![
+        batch,
+        call(
+            3,
+            "scene_write",
+            json!({"scene":2,"key_point":1,"title":"Scale a recipe","elements":[
+                {"kind":"tap_reveal","region":"main","cards":[{"front":"What doubles?","back":"Both parts."}]}
+            ]}),
+        ),
+        call(
+            4,
+            "scene_write",
+            json!({"scene":3,"title":"Double the sauce","body":"Two cups become four cups.",
+                "script":["Double both parts."],"timeline":[{"region":"main","animation":"anim:glide-in@1","at":"d1.start"}]
+            }),
+        ),
+        call(
+            5,
+            "scene_write",
+            json!({"scene":4,"title":"Check the ratio","elements":[
+                {"kind":"tap_reveal","region":"main","cards":[{"front":"How do you double a ratio?","back":"Double both parts."}]}
+            ]}),
+        ),
+    ];
+    turns.extend((6..9).map(|id| call(id, "validate", json!({}))));
+    turns.push(call(9, "finish", json!({})));
+    let model = script(turns);
+    let built = author_lesson(
+        &model,
+        &Route::default(),
+        support::registry(),
+        &AuthoringBrief {
+            in_slide_practice: true,
+            ..brief()
+        },
+        AuthoringBudget::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        built.stop_reason,
+        StopReason::Finished,
+        "{:?}",
+        built.last_tool_errors
+    );
+    assert!(!built.fallback_used);
+    assert_eq!(built.tool_calls, 10);
+    assert_eq!(built.document.lessons[0].scenes[2].script[0].id, "d1");
+    assert_eq!(built.document.lessons[0].scenes[2].timeline.len(), 1);
+    let transcript = model.transcript.lock().unwrap();
+    let transcript = transcript.last().unwrap();
+    assert!(
+        transcript
+            .iter()
+            .all(|message| message.get("reasoning_content").is_none())
+    );
+    assert!(
+        transcript
+            .iter()
+            .all(|message| message["tool_call_id"] != "call-7")
+    );
+    let tokens = model.request_tokens.lock().unwrap();
+    let total = tokens.iter().sum::<usize>();
+    println!("Studio input estimate at 3 bytes/token: turns={tokens:?}, total={total}");
+    assert_eq!(tokens.len(), 8);
+    assert!(tokens.iter().all(|&tokens| tokens <= 6_250), "{tokens:?}");
+    assert!(total <= 50_000, "{total}");
 }
 
 #[tokio::test]
@@ -314,6 +411,7 @@ async fn model_reads_the_error_path_and_corrects_it_before_finishing() {
     let transcript = script.transcript.lock().unwrap();
     let tool_result = transcript
         .iter()
+        .flatten()
         .find(|message| message["tool_call_id"] == "call-1")
         .unwrap();
     let feedback: Value = serde_json::from_str(tool_result["content"].as_str().unwrap()).unwrap();
@@ -362,6 +460,7 @@ async fn callback_validation_returns_the_missing_phrase_and_accepts_the_repair()
     let transcript = script.transcript.lock().unwrap();
     let result = transcript
         .iter()
+        .flatten()
         .find(|message| message["tool_call_id"] == "call-8")
         .unwrap();
     let feedback: Value = serde_json::from_str(result["content"].as_str().unwrap()).unwrap();

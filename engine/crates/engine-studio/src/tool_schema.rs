@@ -59,6 +59,10 @@ fn text(max: u64) -> Value {
     json!({"type":"string","minLength":1,"maxLength":max,"pattern":"[^\\s]"})
 }
 
+fn function(name: &str, description: &str, parameters: Value) -> Value {
+    json!({"type":"function","function":{"name":name,"description":description,"parameters":parameters}})
+}
+
 fn remove_property(schema: &mut Value, name: &str) {
     schema["properties"].as_object_mut().unwrap().remove(name);
     schema["required"]
@@ -245,7 +249,123 @@ pub(crate) fn schemas(
             .expect("scene tool properties")
             .remove("checkpoint");
     }
-    definitions.into_iter().map(|(name, description, parameters)| json!({
-        "type":"function","function":{"name":name,"description":description,"parameters":parameters}
-    })).collect()
+    let mut scene = definitions[2].2.clone();
+    scene["required"] = json!(["scene", "title"]);
+    scene["properties"]["elements"] =
+        json!({"type":"array","maxItems":64,"items":definitions[3].2["properties"]["element"]});
+    let mut step = definitions[4].2.clone();
+    remove_property(&mut step, "scene");
+    remove_property(&mut step, "narration");
+    scene["properties"]["timeline"] = json!({"type":"array","maxItems":24,"items":step});
+    scene["properties"]["script"] =
+        json!({"type":"array","minItems":1,"maxItems":6,"items":text(160)});
+    definitions
+        .into_iter()
+        .map(|(name, description, parameters)| function(name, description, parameters))
+        .chain([function(
+            "scene_write",
+            "Write or replace one whole scene. Number scenes from 1 without gaps.",
+            scene,
+        )])
+        .collect()
+}
+
+/// Catalogue strings and the less common element shapes are omitted from the wire schema.
+/// Draft always validates against the full per-registry schemas above.
+pub(crate) fn model_tools(tools: &[Value]) -> Vec<Value> {
+    tools.iter().filter_map(|tool| {
+        let name = tool["function"]["name"].as_str()?;
+        if matches!(name, "scene_add" | "element_set" | "timeline_add") {
+            return None;
+        }
+        let mut tool = tool.clone();
+        let parameters = &mut tool["function"]["parameters"];
+        if name == "scene_write" {
+            let elements = &mut parameters["properties"]["elements"]["items"];
+            let all = elements["oneOf"].as_array().expect("element choices");
+            let (mut common, advanced): (Vec<_>, Vec<_>) = all.iter().cloned().partition(|element| {
+                matches!(element["properties"]["kind"]["const"].as_str(),
+                    Some("text" | "character" | "dialogue" | "tap_reveal" | "quick_check"))
+            });
+            if !advanced.is_empty() {
+                let kinds = advanced.iter().map(|element| &element["properties"]["kind"]["const"]);
+                common.push(json!({
+                    "type":"object",
+                    "properties":{"kind":enumeration(kinds.collect::<Vec<_>>()),"region":{"type":"string"}},
+                    "required":["kind","region"]
+                }));
+            }
+            *elements = json!({"oneOf":common});
+        }
+        compact_ids(parameters);
+        Some(tool)
+    }).collect()
+}
+
+fn compact_ids(schema: &mut Value) {
+    match schema {
+        Value::Object(fields) => {
+            for (key, value) in fields {
+                if key == "region" && value.get("enum").is_some()
+                    || value["enum"].as_array().is_some_and(|choices| {
+                        choices
+                            .first()
+                            .and_then(Value::as_str)
+                            .is_some_and(|id| id.contains('@'))
+                    })
+                {
+                    *value = json!({"type":"string"});
+                } else {
+                    compact_ids(value);
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(compact_ids),
+        _ => {}
+    }
+}
+
+pub(crate) fn catalogue(registry: &Registry, in_slide_practice: bool) -> String {
+    use std::fmt::Write as _;
+
+    let mut summary = format!(
+        "Studio catalogue (pinned IDs). Default layout {DEFAULT_LAYOUT}, background {DEFAULT_BACKGROUND}. Use main for dialogue and widgets in the default layout. Layouts with their slot names (* required):\n"
+    );
+    for preset in registry.presets(Kind::Layout) {
+        let regions: Vec<_> = preset
+            .regions
+            .iter()
+            .map(|(name, region)| {
+                if region.required {
+                    format!("{name}*")
+                } else {
+                    name.clone()
+                }
+            })
+            .collect();
+        let _ = writeln!(summary, "{}: {}", preset.id, regions.join(","));
+    }
+    for (label, kind) in [
+        ("Backgrounds", Kind::Background),
+        ("Animations", Kind::Animation),
+        ("Transitions", Kind::Transition),
+        ("Cameras", Kind::Camera),
+        ("Sound effects", Kind::Sfx),
+        ("Themes", Kind::Theme),
+        ("Storylines", Kind::Storyline),
+        ("Characters", Kind::Character),
+    ] {
+        let _ = writeln!(summary, "{label}: {}", ids(registry, kind).join(" "));
+    }
+    let _ = writeln!(
+        summary,
+        "Widget presets (omit preset for the default matching kind): {}",
+        ids(registry, Kind::Widget).join(" ")
+    );
+    if in_slide_practice {
+        summary.push_str(
+            "Use an in-slide interaction such as tap_reveal; checkpoints are unavailable.",
+        );
+    }
+    summary
 }

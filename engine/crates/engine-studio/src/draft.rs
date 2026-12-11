@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use engine_core::guard::{Surface, pre_filter};
+use jsonschema::error::ValidationErrorKind;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -126,6 +127,7 @@ pub struct Draft<'a> {
     ops: Vec<Op>,
     results: BTreeMap<String, ToolResult>,
     tools: Vec<Value>,
+    model_tools: Vec<Value>,
     schemas: BTreeMap<String, jsonschema::Validator>,
 }
 
@@ -156,6 +158,7 @@ impl<'a> Draft<'a> {
                 (name.to_owned(), schema)
             })
             .collect();
+        let model_tools = tool_schema::model_tools(&tools);
         Self {
             registry,
             brief,
@@ -165,6 +168,7 @@ impl<'a> Draft<'a> {
             ops: Vec::new(),
             results: BTreeMap::new(),
             tools,
+            model_tools,
             schemas,
         }
     }
@@ -177,6 +181,44 @@ impl<'a> Draft<'a> {
     }
     pub fn tools(&self) -> &[Value] {
         &self.tools
+    }
+
+    pub(crate) fn model_tools(&self) -> &[Value] {
+        &self.model_tools
+    }
+
+    pub(crate) fn catalogue(&self) -> String {
+        tool_schema::catalogue(self.registry, self.brief.in_slide_practice)
+    }
+
+    fn scenes(&self) -> &[Scene] {
+        self.document
+            .lessons
+            .get(self.base.lessons.len())
+            .map_or(&[], |lesson| &lesson.scenes)
+    }
+
+    pub(crate) fn progress(&self) -> Value {
+        let scenes: Vec<_> = self
+            .scenes()
+            .iter()
+            .enumerate()
+            .map(|(index, scene)| {
+                let title = scene.elements.iter().find_map(|element| match element {
+                    Element::Text {
+                        role: TextRole::Title,
+                        text,
+                        ..
+                    } => Some(text),
+                    _ => None,
+                });
+                json!({"scene":index+1, "title":title, "key_point":self.points[index],
+                "layout":scene.layout,"dialogue":dialogue(scene),"interaction":interactive(scene),
+                "callback":callback(scene, self.document.running_joke.as_deref())})
+            })
+            .collect();
+        json!({"lesson_started":self.starts_lesson(),"running_joke":self.document.running_joke,
+            "next_scene":(scenes.len() < self.brief.count()).then_some(scenes.len()+1),"scenes":scenes})
     }
 
     pub fn fold(&self) -> CourseDocument {
@@ -223,30 +265,16 @@ impl<'a> Draft<'a> {
         let Some(schema) = self.schemas.get(name) else {
             return rejected(problem("tool.unknown", "/", "Use a listed Studio tool"));
         };
-        // Resolve the discriminator branch on error so diagnostics point to the offending slot.
         if let Err(error) = schema.validate(args) {
-            let mut path = error.instance_path().to_string();
-            let mut message = error.to_string();
-            if path == "/element"
-                && let Some(tool) = self.tools.iter().find(|t| t["function"]["name"] == name)
-                && let Some(branch) =
-                    tool["function"]["parameters"]["properties"]["element"]["oneOf"]
-                        .as_array()
-                        .and_then(|branches| {
-                            branches.iter().find(|s| {
-                                s["properties"]["kind"]["const"] == args["element"]["kind"]
-                            })
-                        })
-                && let Err(detail) = jsonschema::draft202012::options()
-                    .offline()
-                    .build(branch)
-                    .expect("element branch")
-                    .validate(&args["element"])
-            {
-                path.push_str(&detail.instance_path().to_string());
-                message = detail.to_string();
+            let path = error.instance_path().to_string();
+            if path == "/scene" {
+                return rejected(self.scene_index_issue(name));
             }
-            return rejected(Issue::error("tool.arguments", path, &message, Value::Null));
+            // Resolve the discriminator branch so errors point to the offending slot.
+            if let Some(issue) = self.element_argument_issue(name, args, &path) {
+                return rejected(issue);
+            }
+            return rejected(argument_issue("", &error));
         }
         if matches!(name, "finish" | "validate") {
             let issues = if name == "finish" {
@@ -305,6 +333,79 @@ impl<'a> Draft<'a> {
         }
     }
 
+    fn element_argument_issue(&self, name: &str, args: &Value, path: &str) -> Option<Issue> {
+        let tool = self.tools.iter().find(|t| t["function"]["name"] == name)?;
+        let properties = &tool["function"]["parameters"]["properties"];
+        let variants = match name {
+            "element_set" if path == "/element" => &properties["element"]["oneOf"],
+            "scene_write" if path.strip_prefix("/elements/")?.parse::<usize>().is_ok() => {
+                &properties["elements"]["items"]["oneOf"]
+            }
+            _ => return None,
+        };
+        let element = args.pointer(path)?;
+        let variants = variants.as_array()?;
+        let Some(branch) = variants
+            .iter()
+            .find(|schema| schema["properties"]["kind"]["const"] == element["kind"])
+        else {
+            let choices: Vec<_> = variants
+                .iter()
+                .map(|schema| &schema["properties"]["kind"]["const"])
+                .collect();
+            return Some(unknown_id(&format!("{path}/kind"), choices));
+        };
+        jsonschema::draft202012::options()
+            .offline()
+            .build(branch)
+            .expect("element branch")
+            .validate(element)
+            .err()
+            .map(|detail| {
+                if detail.instance_path().to_string() == "/region" && element["region"].is_string()
+                {
+                    let current = args["scene"]
+                        .as_u64()
+                        .and_then(|number| number.checked_sub(1))
+                        .and_then(|index| self.scenes().get(index as usize));
+                    let layout = if name == "scene_write" {
+                        args["layout"].as_str().unwrap_or(DEFAULT_LAYOUT)
+                    } else {
+                        current.map_or(DEFAULT_LAYOUT, |scene| &scene.layout)
+                    };
+                    if let Some(preset) = self.registry.get(layout) {
+                        return unknown_id(
+                            &format!("{path}/region"),
+                            preset.regions.keys().collect::<Vec<_>>(),
+                        );
+                    }
+                }
+                argument_issue(path, &detail)
+            })
+    }
+
+    fn scene_index_issue(&self, name: &str) -> Issue {
+        let count = self.scenes().len();
+        let next = (count < self.brief.count()).then_some(count + 1);
+        let message = match name {
+            "scene_write" => {
+                "Use a 1-based scene number. Replace an existing scene or write next_scene to append; fill any gap first."
+            }
+            "scene_add" => {
+                "Use a 1-based existing scene number, or omit scene to append at next_scene."
+            }
+            _ => "Use a 1-based existing scene number. Write the scene before editing a region.",
+        };
+        Issue::error(
+            "scene.index",
+            "/scene",
+            message,
+            json!({
+                "existing":(1..=count).collect::<Vec<_>>(),"next_scene":next,"requested_count":self.brief.count()
+            }),
+        )
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn record(
         &mut self,
@@ -357,28 +458,40 @@ impl<'a> Draft<'a> {
                 "Call lesson_add first",
             ));
         }
-        let scenes = &self.document.lessons.last().unwrap().scenes;
-        let index = args["scene"]
-            .as_u64()
-            .map_or(scenes.len(), |n| n as usize - 1);
+        let scenes = self.scenes();
+        let index = match args.get("scene") {
+            Some(number) => number
+                .as_u64()
+                .map(|n| n as usize - 1)
+                .ok_or_else(|| self.scene_index_issue(name))?,
+            None => scenes.len(),
+        };
         let mut point = *self.points.get(index).unwrap_or(&0);
         let path = format!("{}/scenes/{index}", self.path());
         let scene = match name {
-            "scene_add" => {
+            "scene_add" | "scene_write" => {
+                let whole_scene = name == "scene_write";
                 if index >= self.brief.count()
                     || index > scenes.len()
-                    || (args.get("scene").is_some() && index == scenes.len())
+                    || (!whole_scene && args.get("scene").is_some() && index == scenes.len())
                 {
-                    return Err(problem(
-                        "scene.index",
-                        "/scene",
-                        "Update an existing scene or append within the brief's scene count",
-                    ));
+                    return Err(self.scene_index_issue(name));
                 }
-                let mut scene = scenes
-                    .get(index)
-                    .cloned()
-                    .unwrap_or_else(|| new_scene(index));
+                if whole_scene {
+                    check_text(args["title"].as_str().expect("validated title"), "/title")?;
+                    if let Some(body) = args["body"].as_str() {
+                        check_text(body, "/body")?;
+                    }
+                }
+                let mut scene = if whole_scene {
+                    point = 0;
+                    new_scene(index)
+                } else {
+                    scenes
+                        .get(index)
+                        .cloned()
+                        .unwrap_or_else(|| new_scene(index))
+                };
                 if let Some(layout) = args["layout"].as_str() {
                     scene.layout = layout.into();
                 }
@@ -443,17 +556,20 @@ impl<'a> Draft<'a> {
                         ),
                     );
                 }
+                if whole_scene {
+                    self.write_scene_details(&mut scene, args)?;
+                }
                 scene
             }
             "element_set" | "timeline_add" => {
                 let mut scene = scenes
                     .get(index)
                     .cloned()
-                    .ok_or_else(|| problem("scene.missing", "/scene", "Add this scene first"))?;
+                    .ok_or_else(|| self.scene_index_issue(name))?;
                 if name == "element_set" {
-                    self.element(&mut scene, args["element"].clone())?;
+                    self.element(&mut scene, args["element"].clone(), "/element")?;
                 } else {
-                    add_timeline(&mut scene, args)?;
+                    add_timeline(&mut scene, args, "")?;
                 }
                 scene
             }
@@ -467,6 +583,47 @@ impl<'a> Draft<'a> {
             },
             vec![path],
         ))
+    }
+
+    fn write_scene_details(&self, scene: &mut Scene, args: &Value) -> Result<(), Issue> {
+        if let Some(elements) = args["elements"].as_array() {
+            let mut occupied = std::collections::BTreeSet::new();
+            for (index, element) in elements.iter().enumerate() {
+                let path = format!("/elements/{index}");
+                if !occupied.insert(element["region"].as_str().expect("validated region")) {
+                    return Err(problem(
+                        "id.duplicate",
+                        &format!("{path}/region"),
+                        "Use each region at most once in elements",
+                    ));
+                }
+                self.element(scene, element.clone(), &path)?;
+            }
+        }
+        if let Some(script) = args["script"].as_array() {
+            if dialogue(scene) {
+                return Err(problem(
+                    "cue.dialogue",
+                    "/script",
+                    "Omit script for a dialogue scene; bubbles already supply the timed lines",
+                ));
+            }
+            scene.script = script
+                .iter()
+                .enumerate()
+                .map(|(index, line)| DialogLine {
+                    id: format!("d{}", index + 1),
+                    speaker: "narrator".into(),
+                    text: line.as_str().expect("validated line").into(),
+                })
+                .collect();
+        }
+        if let Some(timeline) = args["timeline"].as_array() {
+            for (index, step) in timeline.iter().enumerate() {
+                add_timeline(scene, step, &format!("/timeline/{index}"))?;
+            }
+        }
+        Ok(())
     }
 
     fn style(&self, args: &Value) -> Result<(Change, Vec<String>), Issue> {
@@ -545,40 +702,33 @@ impl<'a> Draft<'a> {
         ))
     }
 
-    fn element(&self, scene: &mut Scene, mut value: Value) -> Result<(), Issue> {
+    fn element(&self, scene: &mut Scene, mut value: Value, path: &str) -> Result<(), Issue> {
         let kind = string(&value, "kind");
         let region = string(&value, "region");
-        if !self
-            .registry
-            .get(&scene.layout)
-            .unwrap()
-            .regions
-            .contains_key(&region)
-        {
-            return Err(problem(
-                "id.unknown",
-                "/element/region",
-                "Use a region on this scene's layout",
+        let regions = &self.registry.get(&scene.layout).unwrap().regions;
+        if !regions.contains_key(&region) {
+            return Err(unknown_id(
+                &format!("{path}/region"),
+                regions.keys().collect::<Vec<_>>(),
             ));
         }
         value["id"] = json!(region);
         let has_preset = !matches!(kind.as_str(), "text" | "character");
         if has_preset {
             let requested = value["preset"].as_str();
-            let preset = tool_schema::widget_presets(self.registry, &kind)
-                .find(|preset| {
-                    let renderer = preset.renderer.as_deref().unwrap_or_default();
-                    requested.is_none_or(|id| id == preset.id)
-                        && tool_schema::widget_subtype(&kind).is_none_or(|field| {
-                            renderer.split_once('.').map(|(_, subtype)| subtype)
-                                == value[field].as_str()
-                        })
+            let matches = tool_schema::widget_presets(self.registry, &kind).filter(|preset| {
+                let renderer = preset.renderer.as_deref().unwrap_or_default();
+                tool_schema::widget_subtype(&kind).is_none_or(|field| {
+                    renderer.split_once('.').map(|(_, subtype)| subtype) == value[field].as_str()
                 })
+            });
+            let preset = matches
+                .clone()
+                .find(|preset| requested.is_none_or(|id| id == preset.id))
                 .ok_or_else(|| {
-                    problem(
-                        "id.unknown",
-                        "/element/preset",
-                        "Use a preset that matches the widget type",
+                    unknown_id(
+                        &format!("{path}/preset"),
+                        matches.map(|p| &p.id).collect::<Vec<_>>(),
                     )
                 })?;
             value["preset"] = json!(preset.id);
@@ -592,7 +742,7 @@ impl<'a> Draft<'a> {
             }) {
                 return Err(problem(
                     "cast.dialogue_exists",
-                    "/element/region",
+                    &format!("{path}/region"),
                     "Edit the existing dialogue region",
                 ));
             }
@@ -606,7 +756,7 @@ impl<'a> Draft<'a> {
             }
         }
         let element = serde_json::from_value(value)
-            .map_err(|_| problem("tool.arguments", "/element", "Use the widget's typed slots"))?;
+            .map_err(|_| problem("tool.arguments", path, "Use the widget's typed slots"))?;
         put(scene, element);
         Ok(())
     }
@@ -646,10 +796,11 @@ impl<'a> Draft<'a> {
         ));
         let path = self.path();
         if lesson.scenes.len() != self.brief.count() {
-            issues.push(problem(
+            issues.push(Issue::error(
                 "lesson.scene_count",
-                &format!("{path}/scenes"),
-                "Build the number of scenes requested in the brief",
+                format!("{path}/scenes"),
+                "Use scene_write for each missing scene number in order.",
+                json!({"missing": (lesson.scenes.len()+1..=self.brief.count()).collect::<Vec<_>>() }),
             ));
         }
         for point in 1..=self.brief.point_count() {
@@ -657,34 +808,44 @@ impl<'a> Draft<'a> {
                 issues.push(Issue::error(
                     "coverage.key_point",
                     format!("{path}/scenes"),
-                    "Teach this key point in a scene and select its number",
+                    "Teach key point number shown in detail and set scene_write.key_point to that number.",
                     json!(point),
                 ));
             }
         }
+        let practice = if self.brief.in_slide_practice {
+            "Add tap_reveal to a large region of this scene. The default layout has main for practice."
+        } else {
+            "Add tap_reveal to a large region of this scene or set checkpoint to free_recall."
+        };
         let mut gap = 0;
         for (index, scene) in lesson.scenes.iter().enumerate() {
             gap = if interactive(scene) { 0 } else { gap + 1 };
             if gap == 3 {
-                issues.push(problem(
+                issues.push(Issue::error(
                     "pace.no_interaction",
-                    &format!("{path}/scenes/{index}"),
-                    "Add practice or a checkpoint within these three scenes",
+                    format!("{path}/scenes/{index}"),
+                    practice,
+                    json!({"scene":index+1}),
                 ));
+                gap = 0;
             }
         }
-        if !lesson.scenes.iter().any(interactive) {
-            issues.push(problem(
+        if lesson.scenes.len() < 3 && !lesson.scenes.iter().any(interactive) {
+            let scene = lesson.scenes.len().max(1);
+            issues.push(Issue::error(
                 "pace.no_interaction",
-                &path,
-                "Add a practice widget or checkpoint",
+                format!("{path}/scenes/{}", scene - 1),
+                practice,
+                json!({"scene":scene}),
             ));
         }
         if !lesson.scenes.iter().any(dialogue) {
-            issues.push(problem(
+            issues.push(Issue::error(
                 "cast.no_dialogue",
-                &path,
-                "Add a dialogue widget with host and sidekick banter",
+                format!("{path}/scenes/0"),
+                "Write a dialogue element in scene 1 with two short bubbles, one host and one sidekick.",
+                json!({"scene":1}),
             ));
         }
         if !lesson
@@ -692,10 +853,22 @@ impl<'a> Draft<'a> {
             .iter()
             .any(|scene| callback(scene, self.document.running_joke.as_deref()))
         {
+            let index = lesson.scenes.iter().position(dialogue).unwrap_or(0);
+            let message = if self.document.running_joke.is_some() {
+                format!(
+                    "Set callback=true on scene {} and copy the running_joke from detail into one of its short lines.",
+                    index + 1
+                )
+            } else {
+                format!(
+                    "Use course_style to set running_joke. Set callback=true on scene {} and repeat the phrase in a short line.",
+                    index + 1
+                )
+            };
             issues.push(Issue::error(
                 "fun.no_callback",
-                &path,
-                "Set scene_add.callback to true on a scene whose text or dialogue contains the exact running_joke phrase",
+                format!("{path}/scenes/{index}"),
+                &message,
                 json!(self.document.running_joke),
             ));
         }
@@ -1066,13 +1239,16 @@ fn put(scene: &mut Scene, element: Element) {
     }
 }
 
-fn add_timeline(scene: &mut Scene, args: &Value) -> Result<(), Issue> {
+fn add_timeline(scene: &mut Scene, args: &Value, path: &str) -> Result<(), Issue> {
     let target = string(args, "region");
     if !has_region(scene, &target) {
-        return Err(problem(
-            "id.unknown",
-            "/region",
-            "Add an element to the region before animating it",
+        return Err(unknown_id(
+            &format!("{path}/region"),
+            scene
+                .elements
+                .iter()
+                .map(|element| element.placement().1)
+                .collect::<Vec<_>>(),
         ));
     }
     if let Some(narration) = args["narration"].as_str() {
@@ -1092,7 +1268,7 @@ fn add_timeline(scene: &mut Scene, args: &Value) -> Result<(), Issue> {
     let at = serde_json::from_value(args["at"].clone()).map_err(|_| {
         problem(
             "tool.arguments",
-            "/at",
+            &format!("{path}/at"),
             "Use integer milliseconds or a listed dialogue cue",
         )
     })?;
@@ -1160,6 +1336,23 @@ pub(crate) fn safe_text(value: &str, cap: usize, words: usize, fallback: &str) -
 
 fn problem(code: &str, path: &str, message: &str) -> Issue {
     Issue::error(code, path, message, Value::Null)
+}
+
+fn unknown_id(path: &str, valid: impl Serialize) -> Issue {
+    Issue::error(
+        "id.unknown",
+        path,
+        "Choose a value from valid_ids.",
+        json!({"valid_ids":valid}),
+    )
+}
+
+fn argument_issue(prefix: &str, error: &jsonschema::ValidationError<'_>) -> Issue {
+    let path = format!("{prefix}{}", error.instance_path());
+    if let ValidationErrorKind::Enum { options } = error.kind() {
+        return unknown_id(&path, options.as_ref());
+    }
+    problem("tool.arguments", &path, &error.to_string())
 }
 
 pub(crate) fn rejected(issue: Issue) -> ToolResult {

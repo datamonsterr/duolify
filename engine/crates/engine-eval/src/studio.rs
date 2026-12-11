@@ -209,39 +209,49 @@ struct Script(Mutex<VecDeque<Value>>);
 
 impl Script {
     fn new(brief: &AuthoringBrief, example: &str, fault: bool) -> Self {
-        let mut calls = vec![("lesson_add", json!({}))];
+        let mut start = vec![("lesson_add", json!({}))];
         if brief.previous.is_none() {
-            calls.insert(0, ("course_style", json!({"running_joke":example})));
+            start.insert(0, ("course_style", json!({"running_joke":example})));
         }
+        let mut batches = vec![start];
         if fault {
-            calls.push((
-                "scene_add",
-                json!({"title":"Repair me","layout":"layout:unknown@1"}),
-            ));
+            batches.push(vec![(
+                "scene_write",
+                json!({"scene":1,"title":"Repair me","layout":"layout:unknown@1"}),
+            )]);
         }
         let topic = &brief.key_points[0];
         let body: String = topic.chars().take(104).collect();
-        calls.extend([
-            ("scene_add",json!({"key_point":1,"title":brief.title,"body":body,"callback":true})),
-            ("element_set",json!({"scene":1,"element":{"kind":"dialogue","region":"main","bubbles":[
+        batches.push(vec![
+            ("scene_write",json!({"scene":1,"key_point":1,"title":brief.title,"callback":true,"elements":[
+                {"kind":"dialogue","region":"main","bubbles":[
                 {"speaker":"host","pose":"talk","line":example},
                 {"speaker":"sidekick","pose":"shrug","line":"It brought a clipboard and everything."}
-            ]}})),
-            ("scene_add",json!({"title":"Try it","body":body})),
-            ("element_set",json!({"scene":2,"element":{"kind":"tap_reveal","region":"main","cards":[
+            ]}]})),
+            ("scene_write",json!({"scene":2,"title":"Try it","elements":[
+                {"kind":"tap_reveal","region":"main","cards":[
                 {"front":"Recall the key idea","back":body}
-            ]}})),
-            ("scene_add",json!({"title":"Use it again","body":body})),
-            ("scene_add",json!({"title":"Say it back","body":body})),
-            ("element_set",json!({"scene":4,"element":{"kind":"tap_reveal","region":"main","cards":[
-                {"front":"What would you tell a friend?","back":body}
-            ]}})),
-            ("finish",json!({})),
+            ]}]})),
         ]);
-        let script = calls.into_iter().enumerate().map(|(i, (name, args))| {
-            tool_message(json!({
-                "id":format!("offline-{i}"),"type":"function","function":{"name":name,"arguments":args.to_string()}
-            }))
+        batches.push(vec![
+            (
+                "scene_write",
+                json!({"scene":3,"title":"Use it again","body":body}),
+            ),
+            (
+                "scene_write",
+                json!({"scene":4,"title":"Say it back","elements":[
+                    {"kind":"tap_reveal","region":"main","cards":[
+                    {"front":"What would you tell a friend?","back":body}
+                ]}]}),
+            ),
+        ]);
+        batches.push(vec![("finish", json!({}))]);
+        let script = batches.into_iter().enumerate().map(|(turn, batch)| {
+            let calls: Vec<_> = batch.into_iter().enumerate().map(|(i, (name, args))| json!({
+                "id":format!("offline-{turn}-{i}"),"type":"function","function":{"name":name,"arguments":args.to_string()}
+            })).collect();
+            json!({"role":"assistant","tool_calls":calls})
         }).collect();
         Self(Mutex::new(script))
     }
@@ -312,7 +322,7 @@ impl LlmProvider for InjectError<'_> {
         if std::mem::take(&mut *self.active.lock().unwrap()) {
             return Ok(ToolTurn {
                 message: tool_message(json!({"id":"eval-invalid-preset","type":"function",
-                    "function":{"name":"scene_add","arguments":"{\"title\":\"Try it\",\"layout\":\"invalid-layout\"}"}})),
+                    "function":{"name":"scene_write","arguments":"{\"scene\":1,\"title\":\"Try it\",\"layout\":\"invalid-layout\"}"}})),
                 usage: Completion::default(),
                 finish_reason: Some(engine_core::ToolFinishReason::ToolCalls),
             });
