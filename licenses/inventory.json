@@ -3,11 +3,11 @@
  "locks": {
   "cargo": {
    "apps/client/src-tauri": "768e3cf4c227c793dee6c43c3fe2bd86234c5825302ad293e18c0d1a1e8b85d4",
-   "engine": "572f3eeff0ccd3cc6cdade0f1e7a0120d30c7da6536251c1b9bacacc2836e7ff"
+   "engine": "65855e0e2587a18c4e80da5dc75a0ff30a5048898303988c9582ddff63de6b96"
   },
   "go": {
-   "sum": "26a2c05fd52f92bd2f549cb148ff2492092402c75731c333d1273444452b65df",
-   "imports": "c691c2c0a6a0c7f2097a93dd6430dab06f874910efa292adc36fe68d4f5c0f6e",
+   "sum": "1cbd2e6635ee3e9d0fd56110aec9a179647fed707edec7ca8114ac7764c2d2c2",
+   "imports": "18329321a198c1c54704340d5283a504b563e17818d0f8f203e4bea2bdff82a4",
    "images": "ff3b95012723a3357048d7fa4d15928dc5354b6ebb529dc64aa08b4653e6cd41",
    "directive": "1.27.3"
   }
@@ -13188,6 +13188,31 @@
    "scope": "server",
    "kind": "prod",
    "source": "registry+https://github.com/rust-lang/crates.io-index",
+   "integrity": "860463dbb4c1d8d2df5b9938771d671ec6f30a8acea945add969ad74987b2ff0",
+   "name": "relative-path",
+   "version": "2.0.4",
+   "license": "MIT OR Apache-2.0",
+   "licenseSource": "declared",
+   "homepage": "https://github.com/udoprog/relative-path",
+   "author": "John-John Tedro <udoprog@tedro.se>",
+   "licenseTexts": [
+    {
+     "file": "LICENSE-APACHE",
+     "digest": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+    },
+    {
+     "file": "LICENSE-MIT",
+     "digest": "6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb"
+    }
+   ],
+   "notices": []
+  },
+  {
+   "ecosystem": "cargo",
+   "area": "engine",
+   "scope": "server",
+   "kind": "prod",
+   "source": "registry+https://github.com/rust-lang/crates.io-index",
    "integrity": "16a1cfa75cc186dd73d5818e510e042e40927bccc9c236b061cea97e1eb08029",
    "name": "reqwest",
    "version": "0.13.5",
@@ -13233,6 +13258,59 @@
      "digest": "f025ccfb7dfb6bdfedc75ca0f67acc69e6fb4998143d834f7c2f38a29989680f"
     }
    ],
+   "notices": []
+  },
+  {
+   "ecosystem": "cargo",
+   "area": "engine",
+   "scope": "server",
+   "kind": "prod",
+   "source": "registry+https://github.com/rust-lang/crates.io-index",
+   "integrity": "7a4dcc7db1e888829a16605ecec1c3a9a77aced8f768f2edd8206aabfeeef5eb",
+   "name": "rquickjs",
+   "version": "0.15.0",
+   "license": "MIT",
+   "licenseSource": "declared",
+   "homepage": "https://github.com/DelSkayn/rquickjs.git",
+   "author": "Mees Delzenne <mees.delzenne@gmail.com>, K. <kayo@illumium.org>",
+   "licenseTexts": [
+    {
+     "file": "LICENSE",
+     "digest": "976ad3d07927343ab99b31510625acba89eac8e0e517c712925620ddeda91b70"
+    }
+   ],
+   "notices": []
+  },
+  {
+   "ecosystem": "cargo",
+   "area": "engine",
+   "scope": "server",
+   "kind": "prod",
+   "source": "registry+https://github.com/rust-lang/crates.io-index",
+   "integrity": "4e1d41096cc0f517c0549e590c4aeca7ddde905b5e8db4a30b184210378f5bc5",
+   "name": "rquickjs-core",
+   "version": "0.15.0",
+   "license": "MIT",
+   "licenseSource": "declared",
+   "homepage": "https://github.com/DelSkayn/rquickjs.git",
+   "author": "Mees Delzenne <mees.delzenne@gmail.com>, K. <kayo@illumium.org>",
+   "licenseTexts": [],
+   "notices": []
+  },
+  {
+   "ecosystem": "cargo",
+   "area": "engine",
+   "scope": "server",
+   "kind": "prod",
+   "source": "registry+https://github.com/rust-lang/crates.io-index",
+   "integrity": "a0204d8d85764c3e52c58764a91cfcd962d4f3eeb7cba6f37f570e86d4c3a940",
+   "name": "rquickjs-sys",
+   "version": "0.15.0",
+   "license": "MIT",
+   "licenseSource": "declared",
+   "homepage": "https://github.com/DelSkayn/rquickjs.git",
+   "author": "Mees Delzenne <mees.delzenne@gmail.com>",
+   "licenseTexts": [],
    "notices": []
   },
   {
@@ -16240,7 +16318,6 @@
    "licenseSource": "detected",
    "binaries": [
     "api",
-    "backup-init",
     "loadseed",
     "restore-drill",
     "rewrite-asset-metadata"
@@ -16275,28 +16352,6 @@
     {
      "file": "LICENSE",
      "digest": "23a4295a7eb48f3015933c3a7ef4995a2495c3d82daeda848e6e835ffc8bcac5"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/dustin/go-humanize",
-   "version": "v1.1.0",
-   "license": "MIT",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "a973b4498c13eb74baa2a8e5c351426a6826f2fcdd909916dbe53ee2e755fd71"
     }
    ],
    "notices": []
@@ -16360,28 +16415,6 @@
    "scope": "server",
    "kind": "prod",
    "source": "go",
-   "name": "github.com/golang-jwt/jwt/v4",
-   "version": "v4.5.2",
-   "license": "MIT",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:YtQM7lnr8iZ+j5q71MGKkNw9Mn7AjHM68uc9g5fXeUI=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "fe26ca41577b9b2b4448050a24b25e5753af66b5d5945d5d36094e7790bfcb2f"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
    "name": "github.com/golang-jwt/jwt/v5",
    "version": "v5.4.0",
    "license": "MIT",
@@ -16397,28 +16430,6 @@
     {
      "file": "LICENSE",
      "digest": "fe26ca41577b9b2b4448050a24b25e5753af66b5d5945d5d36094e7790bfcb2f"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/golang/protobuf",
-   "version": "v1.5.4",
-   "license": "BSD-3-Clause",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:i7eJL8qZTpSEXOPTxNKhASYpMn+8e5Q6AdndVa1dWek=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "8778a9fc1eaffb03ab873caae251df2d224f6b5502be8777d3cd573a4dd43903"
     }
    ],
    "notices": []
@@ -16625,55 +16636,6 @@
    "scope": "server",
    "kind": "prod",
    "source": "go",
-   "name": "github.com/klauspost/cpuid/v2",
-   "version": "v2.4.0",
-   "license": "MIT",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:S6Hrbc7+ywsr0r+RLapfGBHfyefhCTwEh3A0tV913Dw=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "5d966570d7a442d4e969892860a914e542c97f262c873baee8f0aa48e1f40212"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/matttproud/golang_protobuf_extensions",
-   "version": "v1.0.4",
-   "license": "Apache-2.0",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:mmDVorXM7PCGKw94cs5zkfA9PSy5pEvNWRP0ET0TIVo=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
-    }
-   ],
-   "notices": [
-    {
-     "file": "NOTICE",
-     "digest": "516f622089068dde472773dddbf518d2de200f5877dcac1b9d034941f9331da0"
-    }
-   ]
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
    "name": "github.com/mfridman/interpolate",
    "version": "v0.2.0",
    "license": "MIT",
@@ -16687,130 +16649,6 @@
     {
      "file": "LICENSE.txt",
      "digest": "21408182c12c98d402fa38a8b678560dc63fd6bada5a0017722883e4b79e6620"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/minio/madmin-go/v3",
-   "version": "v3.0.110",
-   "license": "AGPL-3.0",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:FIYekj7YPc430ffpXFWiUtyut3qBt/unIAcDzJn9H5M=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
-    }
-   ],
-   "notices": [
-    {
-     "file": "NOTICE",
-     "digest": "289a30406ddd59b87dc012810b4e525a0a4f65368983164b03dd00be24a58220"
-    }
-   ]
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/minio/md5-simd",
-   "version": "v1.1.2",
-   "license": "Apache-2.0 AND BSD-3-Clause",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:Gdi1DZK69+ZVMoNHRXJyNcxrMA4dSxoYHZSQbirFg34=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
-    },
-    {
-     "file": "LICENSE.Golang",
-     "digest": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/minio/minio-go/v7",
-   "version": "v7.4.1",
-   "license": "Apache-2.0",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:PtU/zIOfQRWZ+QydXAZysc+xZYHdG+BBR4Z6TUvy73w=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
-    }
-   ],
-   "notices": [
-    {
-     "file": "NOTICE",
-     "digest": "570af5b6ac7fc91a78459073098200036e63d60a98ec92db5ed97d22d714d09e"
-    }
-   ]
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/munnerz/goautoneg",
-   "version": "v0.0.0-20191010083416-a7dc8b61c822",
-   "license": "BSD-3-Clause",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:C3w9PqII01/Oq1c1nUAm88MOHcQC9l5mIlSMApZMrHA=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "aa1376b9bc5dea6f30cdefde40c176a254f247d2814d0a9929395138631b2ae0"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/philhofer/fwd",
-   "version": "v1.2.0",
-   "license": "MIT",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:e6DnBTl7vGY+Gz322/ASL4Gyp1FspeMvx1RNDoToZuM=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE.md",
-     "digest": "430da36bd967b28fc662f05e9245306da10941e93911052114a20ef10e4410f8"
     }
    ],
    "notices": []
@@ -16865,141 +16703,6 @@
     }
    ],
    "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/prometheus/client_model",
-   "version": "v0.6.2",
-   "license": "Apache-2.0",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:oBsgwpGs7iVziMvrGhE53c/GrLUsZdHnqNwqPLxwZyk=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
-    }
-   ],
-   "notices": [
-    {
-     "file": "NOTICE",
-     "digest": "6c79faa15168885fb88a316ae0df18f486deafddefdc16826cdc56dfbd421e24"
-    }
-   ]
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/prometheus/common",
-   "version": "v0.63.0",
-   "license": "Apache-2.0",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:YR/EIY1o3mEFP/kZCD7iDMnLPlGyuU2Gb3HIcXnA98k=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
-    }
-   ],
-   "notices": [
-    {
-     "file": "NOTICE",
-     "digest": "600244c8052c8c1d307043fafacbc83b429c171dd8e08f5a537c0a54014585ee"
-    }
-   ]
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/prometheus/procfs",
-   "version": "v0.23.0",
-   "license": "Apache-2.0",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:ad+S6FTkzwaMgacKLM5h6bNKExS+DMH0YiUwXItH/o4=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
-    }
-   ],
-   "notices": [
-    {
-     "file": "NOTICE",
-     "digest": "497fcdb9fae55924c12f55f05cbe83a096662e5c591d79b74e4a8f23bab5ffee"
-    }
-   ]
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/prometheus/prom2json",
-   "version": "v1.4.2",
-   "license": "Apache-2.0",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:PxCTM+Whqi/eykO1MKsEL0p/zMpxp9ybpsmdFamw6po=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
-    }
-   ],
-   "notices": [
-    {
-     "file": "NOTICE",
-     "digest": "d2eed197e66c919f30e78e72751f07885763af05ca245e41bb6bfb213450652a"
-    }
-   ]
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/prometheus/prometheus",
-   "version": "v0.303.0",
-   "license": "Apache-2.0",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:wsNNsbd4EycMCphYnTmNY9JASBVbp7NWwJna857cGpA=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
-    }
-   ],
-   "notices": [
-    {
-     "file": "NOTICE",
-     "digest": "4d69c19300dc95e26630247f7d76d525b738f87c5af79f39b61ca0831c23ca34"
-    }
-   ]
   },
   {
    "ecosystem": "go",
@@ -17165,50 +16868,6 @@
    "scope": "server",
    "kind": "prod",
    "source": "go",
-   "name": "github.com/rs/xid",
-   "version": "v1.6.0",
-   "license": "MIT",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:fV591PaemRlL6JfRxGDEPl69wICngIQ3shQtzfy2gxU=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "c480873f0ff2b7e2c539bdd84fb4da4178d8d02479c94924f7bffeafb7add358"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/safchain/ethtool",
-   "version": "v0.5.10",
-   "license": "Apache-2.0",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:Im294gZtuf4pSGJRAOGKaASNi3wMeFaGaWuSaomedpc=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "9b630bec609d7f1fa60387ecf3ccc3e1c86e8e18503ae07d050c26b174bbc8d9"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
    "name": "github.com/santhosh-tekuri/jsonschema/v6",
    "version": "v6.0.3",
    "license": "Apache-2.0",
@@ -17224,50 +16883,6 @@
     {
      "file": "LICENSE",
      "digest": "c8858a5a76440bbca484e134cf7df46385d090dd18b2c58e650f939258802e5b"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/secure-io/sio-go",
-   "version": "v0.3.1",
-   "license": "MIT",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:dNvY9awjabXTYGsTF1PiCySl9Ltofk9GA3VdWlo7rRc=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "95ca6ef20a59612853abf39c6667785c8d0971414de8cd0a90b44987d9f8f7f8"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/shirou/gopsutil/v3",
-   "version": "v3.24.5",
-   "license": "BSD-3-Clause",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:i0t8kL+kQTvpAYToeuiVk3TgDeKOFioZO3Ztz/iZ9pI=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "ad1e64b82c04fb2ee6bfe521bff01266971ffaa70500024d4ac767c6033aafb9"
     }
    ],
    "notices": []
@@ -17376,72 +16991,6 @@
     {
      "file": "LICENSE",
      "digest": "dbf5e2aa91aee5f19a1ce2cc7891e2ac37204b6461c0adc539426636e27b208e"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/tinylib/msgp",
-   "version": "v1.6.4",
-   "license": "MIT",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:mOwYbyYDLPj35mkA2BjjYejgJk9BuHxDdvRnb6v2ZcQ=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "17df22e31ef6a84f70909eed5185f41443a03dd05b14e8dec319d5c2bd7d7b3b"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/tklauser/go-sysconf",
-   "version": "v0.4.0",
-   "license": "BSD-3-Clause",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:7H0uAN+7RkwWRaxhYXDLqa5V3LPrJeV8wmD9dRUgPQU=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "fdaaa923d83d44f8b2ed1185600c5aa8c10673f11fba9feb78bd2816786fd6be"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "github.com/tklauser/numcpus",
-   "version": "v0.12.0",
-   "license": "Apache-2.0",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:NR85qdvHA9pFse3x3weVZ0r0ST8R6l5RHbZrlRaqob4=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
     }
    ],
    "notices": []
@@ -17755,28 +17304,6 @@
     {
      "file": "LICENSE",
      "digest": "4835612df0098ca95f8e7d9e3bffcb02358d435dbb38057c844c99d7f725eb20"
-    }
-   ],
-   "notices": []
-  },
-  {
-   "ecosystem": "go",
-   "area": "api",
-   "scope": "server",
-   "kind": "prod",
-   "source": "go",
-   "name": "gopkg.in/ini.v1",
-   "version": "v1.67.3",
-   "license": "Apache-2.0",
-   "licenseSource": "detected",
-   "binaries": [
-    "backup-init"
-   ],
-   "integrity": "h1:iM9Lhz5MRSGhHVGGwCuzG9KO8PoirCXj/m/qTmOJJQw=",
-   "licenseTexts": [
-    {
-     "file": "LICENSE",
-     "digest": "f6918bd93ffe07f4b2c61b8287c32cb3122e08aed0be50f1c7d0eddc87877a8f"
     }
    ],
    "notices": []
