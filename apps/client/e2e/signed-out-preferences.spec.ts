@@ -15,6 +15,7 @@ test("visitor locale follows sign-in and share preview, then saves to the accoun
 }) => {
   const settingsWrites: unknown[] = [];
   const apiCalls: string[] = [];
+  let account = { ...learner };
   await page.addInitScript(() => {
     (window as Window & { turnstile?: unknown }).turnstile = {
       render(
@@ -64,12 +65,13 @@ test("visitor locale follows sign-in and share preview, then saves to the accoun
         },
       });
     if (url.pathname === "/v1/me" && request.method() === "GET")
-      return route.fulfill({ json: learner });
+      return route.fulfill({ json: account });
     if (url.pathname === "/v1/me/settings" && request.method() === "POST") {
       const body = request.postDataJSON();
       settingsWrites.push(body);
+      account = { ...account, ...body.fields };
       return route.fulfill({
-        json: { ...learner, ...body.fields, learner_id: learner.id },
+        json: { ...account, learner_id: learner.id },
       });
     }
     return route.fulfill({ status: 404, json: { error: "unmocked API call" } });
@@ -100,6 +102,8 @@ test("visitor locale follows sign-in and share preview, then saves to the accoun
   await page.getByLabel("رمز الاستخدام لمرة واحدة").fill("123456");
   await page.getByRole("button", { name: "تسجيل الدخول", exact: true }).click();
 
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect
     .poll(() => settingsWrites)
     .toEqual([{ confirmed: true, fields: { locale: "ar" } }]);

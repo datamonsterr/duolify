@@ -1,4 +1,10 @@
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import {
   UiPreferencesProvider,
@@ -171,10 +177,25 @@ function AccountShell() {
     sidebarLocale.current()?.locale ?? resolveLocale(session.current()?.locale);
   return (
     <UiPreferencesProvider initialPreferences={{ locale }}>
+      <AccountLocaleSync />
       <MascotSync />
       <AppShell notice={<DailyCheckIn />} />
     </UiPreferencesProvider>
   );
+}
+function AccountLocaleSync() {
+  const { preferences, update } = useUiPreferences();
+  useSyncExternalStore(session.subscribe, session.snapshot);
+  const pendingLocale = useSyncExternalStore(
+    sidebarLocale.subscribe,
+    sidebarLocale.current,
+  );
+  const locale =
+    pendingLocale?.locale ?? resolveLocale(session.current()?.locale);
+  useEffect(() => {
+    if (preferences.locale !== locale) update({ locale });
+  }, [locale, preferences.locale, update]);
+  return null;
 }
 // Signed-out web visitors see the landing at `/`. Native builds and signed-in Learners do not.
 function LandingGate({ children }: { children: ReactNode }) {

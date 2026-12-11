@@ -49,11 +49,15 @@ export async function handoffVisitorLocale(
 ) {
   const visitor = landingPreferences.load() as { locale?: unknown } | null;
   const locale = visitor?.locale === "ar" ? "ar" : "en";
-  try {
-    const accountIsDefault =
-      !accountLocale || /^en(?:-|$)/i.test(accountLocale);
-    if (accountIsDefault && locale === "ar") await saveLocale(locale);
-  } finally {
+  const accountIsDefault = !accountLocale || /^en(?:-|$)/i.test(accountLocale);
+  if (!accountIsDefault || locale !== "ar") {
     landingPreferences.clear();
+    return;
+  }
+  try {
+    await saveLocale(locale);
+    landingPreferences.clear();
+  } catch {
+    // Sign-in must continue; keep the choice for a later retry.
   }
 }

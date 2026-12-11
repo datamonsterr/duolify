@@ -46,3 +46,21 @@ it("keeps an existing account locale and clears the visitor preference", async (
   expect(saveLocale).not.toHaveBeenCalled();
   expect(localStorage.getItem("duolify.landing-prefs")).toBeNull();
 });
+
+it("lets sign-in complete if saving the visitor locale fails and keeps it for retry", async () => {
+  localStorage.setItem(
+    "duolify.landing-prefs",
+    JSON.stringify({ locale: "ar", appearance: "system", reduceMotion: false }),
+  );
+  const saveSettings = vi.fn().mockRejectedValue(new Error("offline"));
+  const completeSignIn = vi.fn();
+
+  await handoffVisitorLocale("en", saveSettings);
+  completeSignIn();
+
+  expect(saveSettings).toHaveBeenCalledWith("ar");
+  expect(completeSignIn).toHaveBeenCalledOnce();
+  expect(
+    JSON.parse(localStorage.getItem("duolify.landing-prefs")!).locale,
+  ).toBe("ar");
+});
