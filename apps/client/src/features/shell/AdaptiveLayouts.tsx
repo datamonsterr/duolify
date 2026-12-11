@@ -1,30 +1,9 @@
 import { closeOnEscape, useEscapeLayer } from "../hotkeys/escape";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useMobileLayout } from "./useAdaptiveLayout";
 
-const query = "(width < 48rem)";
-// The support rail (N2) needs 224px sidebar + 280px rail + a readable main column.
-const railQuery = "(width >= 75rem)";
 /** The lesson player keeps a docked side panel only from 75rem. */
 export const sheetBelow75rem = "(width < 75rem)";
-function useMedia(media: string) {
-  return useSyncExternalStore(
-    (callback) => {
-      const list = window.matchMedia?.(media);
-      list?.addEventListener("change", callback);
-      return () => list?.removeEventListener("change", callback);
-    },
-    () => window.matchMedia?.(media).matches ?? false,
-    () => false,
-  );
-}
-export const useMobileLayout = (layoutQuery = query) => useMedia(layoutQuery);
-export const useRailLayout = () => useMedia(railQuery);
 
 // Children remain in one DOM tree. Feature owners retain business/draft state.
 export function ResponsivePanel({

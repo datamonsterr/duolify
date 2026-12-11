@@ -147,7 +147,7 @@ it("shows the support rail from 75rem and the header stats below it, once", () =
   expect(css).toContain("var(--size-rail)");
   expect(css).not.toContain("credit-shortcut");
   expect(
-    readFileSync("src/features/shell/AdaptiveLayouts.tsx", "utf8"),
+    readFileSync("src/features/shell/useAdaptiveLayout.ts", "utf8"),
   ).toContain("75rem");
   // One stats home per viewport: the rail replaces the header, never joins it.
   expect(shell).toMatch(/rail\s*\?\s*\(?\s*<SupportRail/);

@@ -80,8 +80,8 @@ import {
   PanelLayout,
   ResponsivePanel,
   sheetBelow75rem,
-  useMobileLayout,
 } from "../shell/AdaptiveLayouts";
+import { useMobileLayout } from "../shell/useAdaptiveLayout";
 import {
   exitStageFullscreen,
   requestStageFullscreen,
