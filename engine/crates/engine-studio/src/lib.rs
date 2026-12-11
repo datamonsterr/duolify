@@ -10,6 +10,7 @@ mod sfx;
 mod timeline;
 mod validate;
 mod visual;
+mod widgets;
 
 #[cfg(test)]
 mod compile_tests;

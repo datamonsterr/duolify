@@ -73,7 +73,7 @@
               "region": "main",
               "preset": "widget:chart-scatter@1",
               "chart_type": "scatter",
-              "title": "Practice and score",
+              "title": "How practice changes scores",
               "x_axis": {
                 "label": "Practice",
                 "unit": "hours"

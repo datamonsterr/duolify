@@ -11,6 +11,7 @@ use crate::{
     formula::{FontAssets, FormulaEngine},
     practice, scenery,
     timeline::{MotionAt, MotionStep},
+    visual, widgets,
 };
 
 const STYLES: &str = include_str!("slide.css");
@@ -84,6 +85,9 @@ impl<'a> Renderer<'a> {
             )
             .unwrap();
         }
+        if scene.elements.iter().any(uses_widget_styles) {
+            styles.push_str(widgets::STYLE);
+        }
         let mut has_formula = false;
         let mut unfilled_required: BTreeSet<_> = layout
             .regions
@@ -95,7 +99,10 @@ impl<'a> Renderer<'a> {
         let mut terms: BTreeSet<_> = scene
             .elements
             .iter()
-            .map(|element| element.placement().0.to_owned())
+            .flat_map(|element| {
+                std::iter::once(element.placement().0.to_owned())
+                    .chain(visual::parts(element).into_iter().map(|(_, id)| id))
+            })
             .collect();
         for (index, element) in scene.elements.iter().enumerate() {
             let (id, region) = element.placement();
@@ -134,9 +141,14 @@ impl<'a> Renderer<'a> {
                     y_axis,
                     series,
                     legend,
+                    categories,
                     ..
-                } => {
-                    chart(
+                } => match chart_type {
+                    ChartType::Pie => pie(&mut body, &attrs, title, y_axis, &series[0], categories),
+                    ChartType::Scatter => {
+                        scatter(&mut body, &attrs, title, [x_axis, y_axis], series, legend)
+                    }
+                    ChartType::Bar | ChartType::Line | ChartType::Area => chart(
                         &mut body,
                         (&attrs, id),
                         *chart_type,
@@ -144,7 +156,16 @@ impl<'a> Renderer<'a> {
                         [x_axis, y_axis],
                         series,
                         legend,
-                    );
+                    ),
+                },
+                Element::Diagram { .. }
+                | Element::Code { .. }
+                | Element::NumberCounter { .. }
+                | Element::IconSet { .. }
+                | Element::Image { .. }
+                | Element::Callout { .. }
+                | Element::Progress { .. } => {
+                    widgets::render(&mut body, &attrs, element, duration, steps);
                 }
                 Element::Character {
                     member, expression, ..
@@ -423,6 +444,22 @@ impl<'a> Renderer<'a> {
     }
 }
 
+fn uses_widget_styles(element: &Element) -> bool {
+    match element {
+        Element::Chart { chart_type, .. } => {
+            matches!(chart_type, ChartType::Pie | ChartType::Area)
+        }
+        Element::Diagram { .. }
+        | Element::Code { .. }
+        | Element::NumberCounter { .. }
+        | Element::IconSet { .. }
+        | Element::Image { .. }
+        | Element::Callout { .. }
+        | Element::Progress { .. } => true,
+        _ => false,
+    }
+}
+
 fn layout_rule(styles: &mut String, name: &str, region: &RegionBox, width: u32, height: u32) {
     let percent = |value, full| f64::from(value) * 100.0 / f64::from(full);
     write!(
@@ -445,7 +482,12 @@ fn chart(
     series: &[Series],
     legend: &[String],
 ) {
-    write!(body, r#"<figure {attrs} class="chart"><figcaption id="__{id}-title" data-duo-text>{title}</figcaption>"#).unwrap();
+    let class = if kind == ChartType::Area {
+        "chart area"
+    } else {
+        "chart"
+    };
+    write!(body, r#"<figure {attrs} class="{class}"><figcaption id="__{id}-title" data-duo-text>{title}</figcaption>"#).unwrap();
     chart_plot(body, id, kind, title, axes, series, false);
     chart_plot(
         body,
@@ -515,7 +557,19 @@ fn chart_plot(
     for (series_index, group) in series.iter().enumerate() {
         let offset = (series_index as f64 - (series.len() - 1) as f64 / 2.0) * bar;
         let color = format!("var(--series-{series_index})");
-        if kind == ChartType::Line {
+        if kind == ChartType::Area {
+            write!(
+                body,
+                r#"<polygon fill="{color}" fill-opacity=".2" points="{:.2},{zero:.2} "#,
+                center(0)
+            )
+            .unwrap();
+            for (index, value) in group.values.iter().enumerate() {
+                write!(body, "{:.2},{:.2} ", center(index), y(*value)).unwrap();
+            }
+            write!(body, r#"{:.2},{zero:.2}"/>"#, center(count - 1)).unwrap();
+        }
+        if kind != ChartType::Bar {
             write!(
                 body,
                 r#"<polyline fill="none" stroke="{color}" stroke-width="3" points=""#
@@ -546,7 +600,7 @@ fn chart_plot(
                         },
                     )
                 }
-                ChartType::Line => {
+                _ => {
                     write!(
                         body,
                         r#"<circle cx="{base:.2}" cy="{point:.2}" r="3.5" fill="{color}"/>"#
@@ -569,13 +623,162 @@ fn chart_plot(
                     (base, point + displacement)
                 }
             };
-            let label = format!("{value:.2}");
-            let label = label.trim_end_matches('0').trim_end_matches('.');
-            let label = if label == "-0" { "0" } else { label };
+            let label = number(*value);
             write!(body, r#"<text id="__{id}-value-{series_index}-{index}" data-duo-text x="{x:.2}" y="{label_y:.2}" text-anchor="middle" fill="color-mix(in srgb, {color} 38%, var(--ink))" font-size="13" font-weight="700">{label}</text>"#).unwrap();
         }
     }
     body.push_str("</svg>");
+}
+
+/// A value rounded to two places, without trailing zeros or a negative zero.
+fn number(value: f64) -> String {
+    let label = format!("{value:.2}");
+    let label = label.trim_end_matches('0').trim_end_matches('.');
+    if label == "-0" { "0" } else { label }.to_owned()
+}
+
+fn legend_row(body: &mut String, series: &[Series], legend: &[String]) {
+    body.push_str("<div class=\"legend\">");
+    for (index, group) in series.iter().enumerate() {
+        if legend.is_empty() || legend.contains(&group.name) {
+            write!(
+                body,
+                r#"<span><i style="background:var(--series-{index})"></i>{}</span>"#,
+                group.name
+            )
+            .unwrap();
+        }
+    }
+    body.push_str("</div>");
+}
+
+/// Slice colors. The fifth and sixth are lighter shades; the legend names every slice.
+const SLICES: [&str; 6] = [
+    "var(--series-0)",
+    "var(--series-1)",
+    "var(--series-2)",
+    "var(--series-3)",
+    "color-mix(in srgb,var(--series-0) 45%,var(--canvas))",
+    "color-mix(in srgb,var(--series-1) 45%,var(--canvas))",
+];
+
+fn pie(
+    body: &mut String,
+    attrs: &str,
+    title: &str,
+    measure: &Axis,
+    series: &Series,
+    categories: &[String],
+) {
+    write!(body, r#"<figure {attrs} class="chart pie"><figcaption>{title}</figcaption><div class="pie-body"><svg viewBox="0 0 200 200" role="img"><title>{title}</title>"#).unwrap();
+    // Divide before summing so very large values stay finite.
+    let scale = series
+        .values
+        .iter()
+        .copied()
+        .fold(f64::MIN_POSITIVE, f64::max);
+    let total: f64 = series.values.iter().map(|value| value / scale).sum();
+    let share = |value: f64| value / scale / total;
+    let point = |turn: f64| {
+        let angle = std::f64::consts::TAU * (turn - 0.25);
+        (100.0 + 96.0 * angle.cos(), 100.0 + 96.0 * angle.sin())
+    };
+    let mut start = 0.0;
+    for (value, color) in series.values.iter().zip(SLICES) {
+        let part = share(*value);
+        if part >= 0.99999 {
+            write!(body, r#"<circle cx="100" cy="100" r="96" fill="{color}"/>"#).unwrap();
+        } else if part > 0.0 {
+            let (x1, y1) = point(start);
+            let (x2, y2) = point(start + part);
+            let large = u8::from(part > 0.5);
+            write!(body, r#"<path d="M 100 100 L {x1:.2} {y1:.2} A 96 96 0 {large} 1 {x2:.2} {y2:.2} Z" fill="{color}" stroke="var(--canvas)" stroke-width="2"/>"#).unwrap();
+        }
+        start += part;
+    }
+    body.push_str("</svg><ul>");
+    for ((value, name), color) in series.values.iter().zip(categories).zip(SLICES) {
+        write!(
+            body,
+            r#"<li><i style="background:{color}"></i>{name}: {} ({:.0}%)</li>"#,
+            number(*value),
+            share(*value) * 100.0
+        )
+        .unwrap();
+    }
+    write!(
+        body,
+        "</ul></div><p>{} ({})</p></figure>",
+        measure.label, measure.unit
+    )
+    .unwrap();
+}
+
+/// Each series has its own marker shape, so color is not the only difference.
+fn scatter(
+    body: &mut String,
+    attrs: &str,
+    title: &str,
+    axes: [&Axis; 2],
+    series: &[Series],
+    legend: &[String],
+) {
+    let [x_axis, y_axis] = axes;
+    write!(body, r#"<figure {attrs} class="chart"><figcaption>{title}</figcaption><svg viewBox="0 0 600 300" role="img"><title>{title}</title><text x="52" y="17" fill="currentColor" font-size="15">{} ({})</text><text x="300" y="293" text-anchor="middle" fill="currentColor" font-size="15">{} ({})</text><path d="M 56 34 V 245 H 574" fill="none" stroke="currentColor"/>"#, y_axis.label, y_axis.unit, x_axis.label, x_axis.unit).unwrap();
+    let range = |values: Vec<f64>| {
+        let low = values.iter().copied().fold(f64::INFINITY, f64::min);
+        let high = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        (low, high)
+    };
+    let xs = range(
+        series
+            .iter()
+            .flat_map(|s| s.x.iter().flatten().copied())
+            .collect(),
+    );
+    let ys = range(
+        series
+            .iter()
+            .flat_map(|s| s.values.iter().copied())
+            .collect(),
+    );
+    // Halve before subtracting so opposite extremes stay finite.
+    let place = |value: f64, (low, high): (f64, f64)| {
+        let span = high / 2.0 - low / 2.0;
+        if span > 0.0 {
+            (value / 2.0 - low / 2.0) / span
+        } else {
+            0.5
+        }
+    };
+    let across = |value| 76.0 + 478.0 * place(value, xs);
+    let up = |value| 228.0 - 180.0 * place(value, ys);
+    for value in [xs.0, xs.1] {
+        write!(body, r#"<text x="{:.2}" y="264" text-anchor="middle" fill="currentColor" font-size="13">{}</text>"#, across(value), number(value)).unwrap();
+    }
+    for value in [ys.0, ys.1] {
+        write!(body, r#"<text x="48" y="{:.2}" text-anchor="end" fill="currentColor" font-size="13">{}</text>"#, up(value) + 4.0, number(value)).unwrap();
+    }
+    for (index, group) in series.iter().enumerate() {
+        let shape = [
+            "M -5 0 a 5 5 0 1 0 10 0 a 5 5 0 1 0 -10 0",
+            "M -4.5 -4.5 h 9 v 9 h -9 z",
+            "M 0 -6.5 L 6.5 0 L 0 6.5 L -6.5 0 z",
+            "M 0 -6 L 6 5 H -6 z",
+        ][index];
+        for (x, y) in group.x.iter().flatten().zip(&group.values) {
+            write!(
+                body,
+                r#"<path transform="translate({:.2} {:.2})" d="{shape}" fill="var(--series-{index})"/>"#,
+                across(*x),
+                up(*y)
+            )
+            .unwrap();
+        }
+    }
+    body.push_str("</svg>");
+    legend_row(body, series, legend);
+    body.push_str("</figure>");
 }
 
 struct Table<'a> {

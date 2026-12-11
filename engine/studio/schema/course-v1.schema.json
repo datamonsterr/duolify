@@ -96,7 +96,7 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["text", "chart", "formula", "formula_steps", "table", "table_compare", "character", "tap_reveal", "flip_cards", "drag_match", "quick_check", "predict", "dialogue"]
+          "enum": ["text", "chart", "formula", "formula_steps", "table", "table_compare", "character", "tap_reveal", "flip_cards", "drag_match", "quick_check", "predict", "dialogue", "diagram", "code", "number_counter", "icon_set", "image", "callout", "progress"]
         }
       },
       "allOf": [
@@ -151,6 +151,34 @@
         {
           "if": {"properties": {"kind": {"const": "dialogue"}}, "required": ["kind"]},
           "then": {"$ref": "#/$defs/dialogue"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "diagram"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/diagram"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "code"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/code"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "number_counter"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/number_counter"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "icon_set"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/icon_set"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "image"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/image"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "callout"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/callout"}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "progress"}}, "required": ["kind"]},
+          "then": {"$ref": "#/$defs/progress"}
         }
       ]
     },
@@ -301,7 +329,8 @@
       "required": ["name", "values"],
       "properties": {
         "name": {"type": "string", "minLength": 1, "maxLength": 40},
-        "values": {"type": "array", "items": {"type": "number"}, "minItems": 1, "maxItems": 128}
+        "values": {"type": "array", "items": {"type": "number"}, "minItems": 1, "maxItems": 128},
+        "x": {"type": "array", "items": {"type": "number"}, "minItems": 1, "maxItems": 128}
       }
     },
     "term": {
@@ -460,7 +489,8 @@
         "id": {"$ref": "#/$defs/id"},
         "region": {"$ref": "#/$defs/id"},
         "preset": {"$ref": "#/$defs/preset"},
-        "chart_type": {"type": "string", "enum": ["bar", "line"]},
+        "chart_type": {"type": "string", "enum": ["bar", "line", "pie", "scatter", "area"]},
+        "categories": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 20}, "maxItems": 6, "uniqueItems": true},
         "title": {"$ref": "#/$defs/title"},
         "x_axis": {"$ref": "#/$defs/axis"},
         "y_axis": {"$ref": "#/$defs/axis"},
@@ -549,6 +579,105 @@
         "region": {"$ref": "#/$defs/id"},
         "member": {"$ref": "#/$defs/cast_role"},
         "expression": {"type": "string", "enum": ["idle", "happy", "sad", "thinking", "celebrate"]}
+      }
+    },
+    "diagram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "diagram_type", "title", "nodes"],
+      "properties": {
+        "kind": {"const": "diagram"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "diagram_type": {"type": "string", "enum": ["flow", "tree", "cycle", "venn", "sequence"]},
+        "title": {"$ref": "#/$defs/title"},
+        "nodes": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": {"id": {"$ref": "#/$defs/id"}, "label": {"type": "string", "minLength": 1, "maxLength": 24}, "parent": {"$ref": "#/$defs/id"}}}, "minItems": 1, "maxItems": 9},
+        "messages": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "from", "to", "label"], "properties": {"id": {"$ref": "#/$defs/id"}, "from": {"$ref": "#/$defs/id"}, "to": {"$ref": "#/$defs/id"}, "label": {"type": "string", "minLength": 1, "maxLength": 22}}}, "minItems": 0, "maxItems": 8},
+        "shared": {"type": "string", "minLength": 1, "maxLength": 12}
+      }
+    },
+    "code": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "language", "lines"],
+      "properties": {
+        "kind": {"const": "code"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "language": {"type": "string", "enum": ["plain", "python", "javascript", "typescript", "rust", "go", "sql", "shell"]},
+        "lines": {"type": "array", "items": {"type": "string", "minLength": 0, "maxLength": 44}, "minItems": 1, "maxItems": 18},
+        "focus": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/integer", "minimum": 1, "maximum": 18}, "minItems": 1, "maxItems": 18}, "minItems": 0, "maxItems": 8}
+      }
+    },
+    "number_counter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "value", "label"],
+      "properties": {
+        "kind": {"const": "number_counter"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "value": {"$ref": "#/$defs/integer", "minimum": 0, "maximum": 999999999},
+        "label": {"type": "string", "minLength": 1, "maxLength": 60},
+        "prefix": {"type": "string", "minLength": 0, "maxLength": 4},
+        "suffix": {"type": "string", "minLength": 0, "maxLength": 8}
+      }
+    },
+    "icon_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "items"],
+      "properties": {
+        "kind": {"const": "icon_set"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "items": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "icon", "label"], "properties": {"id": {"$ref": "#/$defs/id"}, "icon": {"type": "string", "enum": ["bolt", "book", "bulb", "chart", "chat", "check", "clock", "cross", "flag", "gear", "globe", "heart", "key", "leaf", "lock", "person", "rocket", "search", "shield", "star"]}, "label": {"type": "string", "minLength": 1, "maxLength": 24}}}, "minItems": 1, "maxItems": 6}
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "illustration", "alt"],
+      "properties": {
+        "kind": {"const": "image"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "illustration": {"type": "string", "enum": ["city-skyline", "idea-lamp", "mountain-summit", "open-book", "piggy-bank", "plant-growth", "rocket-launch", "solar-system"]},
+        "alt": {"type": "string", "minLength": 1, "maxLength": 120},
+        "caption": {"type": "string", "minLength": 0, "maxLength": 80}
+      }
+    },
+    "callout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "tone", "title", "body"],
+      "properties": {
+        "kind": {"const": "callout"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "tone": {"type": "string", "enum": ["info", "tip", "warning", "success"]},
+        "title": {"type": "string", "minLength": 1, "maxLength": 40},
+        "body": {"type": "string", "minLength": 1, "maxLength": 160}
+      }
+    },
+    "progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "region", "preset", "label", "current", "total"],
+      "properties": {
+        "kind": {"const": "progress"},
+        "id": {"$ref": "#/$defs/id"},
+        "region": {"$ref": "#/$defs/id"},
+        "preset": {"$ref": "#/$defs/preset"},
+        "label": {"type": "string", "minLength": 1, "maxLength": 40},
+        "current": {"$ref": "#/$defs/integer", "minimum": 0, "maximum": 12},
+        "total": {"$ref": "#/$defs/integer", "minimum": 1, "maximum": 12}
       }
     }
   }

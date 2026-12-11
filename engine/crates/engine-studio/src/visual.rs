@@ -3,7 +3,10 @@ use std::{collections::BTreeSet, sync::LazyLock};
 use regex::Regex;
 use serde_json::{Value, json};
 
-use crate::{Axis, Element, Issue, Reveal, Series, Term, formula::inline_terms};
+use crate::{
+    Axis, ChartType, DiagramNode, DiagramType, Element, Issue, Message, Reveal, Series, Term,
+    formula::inline_terms,
+};
 
 static COMPARISON: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\s+(?:v|vs\.?|versus|or|against|compared\s+(?:with|to))\s+|\s*[/&]\s*")
@@ -12,6 +15,10 @@ static COMPARISON: LazyLock<Regex> = LazyLock::new(|| {
 
 static CONJUNCTION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\s+and\s+").expect("chart conjunction pattern"));
+
+/// A tag opener or a character reference.
+static MARKUP_START: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"<[A-Za-z/!?]|&[A-Za-z#]").expect("markup pattern"));
 
 static COMMAND: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\\([A-Za-z]+|[\s\S])?").expect("LaTeX command pattern"));
@@ -38,6 +45,40 @@ pub(crate) fn embedded_terms(element: &Element) -> Vec<String> {
         .collect()
 }
 
+/// Sub-element ids a widget draws, each usable as a timeline target, with the
+/// field that names it.
+pub(crate) fn parts(element: &Element) -> Vec<(String, String)> {
+    let numbered = |id: &str, part: &str, count: usize, field: &str| {
+        (1..=count)
+            .map(|n| (field.to_owned(), format!("{id}-{part}-{n}")))
+            .collect()
+    };
+    match element {
+        Element::Diagram {
+            nodes, messages, ..
+        } => nodes
+            .iter()
+            .enumerate()
+            .map(|(i, node)| (format!("/nodes/{i}/id"), node.id.clone()))
+            .chain(
+                messages
+                    .iter()
+                    .enumerate()
+                    .map(|(i, message)| (format!("/messages/{i}/id"), message.id.clone())),
+            )
+            .collect(),
+        Element::IconSet { items, .. } => items
+            .iter()
+            .enumerate()
+            .map(|(i, item)| (format!("/items/{i}/id"), item.id.clone()))
+            .collect(),
+        Element::Code { id, lines, .. } => numbered(id, "line", lines.len(), "/lines"),
+        Element::NumberCounter { id, .. } => vec![("/id".into(), format!("{id}-value"))],
+        Element::Progress { id, total, .. } => numbered(id, "segment", *total as usize, "/total"),
+        _ => Vec::new(),
+    }
+}
+
 /// Return the number of implicit KR-1 steps reserved by this widget.
 pub(crate) fn lint(
     element: &Element,
@@ -53,8 +94,11 @@ pub(crate) fn lint(
             y_axis,
             legend,
             title_series,
+            chart_type,
+            categories,
             ..
         } => {
+            chart_data(*chart_type, series, categories, path, issues);
             chart_title(title, series, legend, title_series.as_deref(), path, issues);
             axis(x_axis, &format!("{path}/x_axis"), issues);
             axis(y_axis, &format!("{path}/y_axis"), issues);
@@ -155,8 +199,62 @@ pub(crate) fn lint(
                 }
             }
         }
+        Element::Diagram {
+            diagram_type,
+            nodes,
+            messages,
+            shared,
+            ..
+        } => diagram(
+            *diagram_type,
+            nodes,
+            messages,
+            shared.is_some(),
+            path,
+            issues,
+        ),
+        Element::Code { lines, focus, .. } => {
+            for (i, line) in lines.iter().enumerate() {
+                if !code_line_supported(line) {
+                    issues.push(Issue::error(
+                        "code.unsupported_text",
+                        format!("{path}/lines/{i}"),
+                        "Remove tags, entities, backslashes, tabs, URLs and network calls",
+                        Value::Null,
+                    ));
+                }
+            }
+            for (i, step) in focus.iter().enumerate() {
+                for (j, number) in step.iter().enumerate() {
+                    if *number as usize > lines.len() {
+                        issues.push(Issue::error(
+                            "code.focus_unknown",
+                            format!("{path}/focus/{i}/{j}"),
+                            "Focus a line number shown in this block",
+                            json!(number),
+                        ));
+                    }
+                }
+            }
+            // One reveal per focus step and one exit per replaced step.
+            return focus.len() + focus.len().saturating_sub(1);
+        }
+        Element::NumberCounter { .. } => return 1,
+        Element::Progress { current, total, .. } => {
+            if current > total {
+                issues.push(Issue::error(
+                    "progress.out_of_range",
+                    format!("{path}/current"),
+                    "The current step cannot exceed the total",
+                    json!({ "total": total }),
+                ));
+            }
+        }
         Element::Text { .. }
         | Element::Character { .. }
+        | Element::IconSet { .. }
+        | Element::Image { .. }
+        | Element::Callout { .. }
         | Element::TapReveal { .. }
         | Element::FlipCards { .. }
         | Element::DragMatch { .. }
@@ -165,6 +263,224 @@ pub(crate) fn lint(
         | Element::Dialogue { .. } => {}
     }
     0
+}
+
+const MAX_POINTS: usize = 32;
+
+fn chart_data(
+    kind: ChartType,
+    series: &[Series],
+    categories: &[String],
+    path: &str,
+    issues: &mut Vec<Issue>,
+) {
+    let mut invalid = |field: String, message: &str| {
+        issues.push(Issue::error(
+            "chart.series_invalid",
+            format!("{path}{field}"),
+            message,
+            Value::Null,
+        ));
+    };
+    for (i, item) in series.iter().enumerate() {
+        match (&item.x, kind) {
+            (Some(x), ChartType::Scatter) if x.len() == item.values.len() => {}
+            (_, ChartType::Scatter) => invalid(
+                format!("/series/{i}/x"),
+                "Give each scatter value a horizontal position",
+            ),
+            (Some(_), _) => invalid(
+                format!("/series/{i}/x"),
+                "Only scatter charts take horizontal positions",
+            ),
+            (None, _) => {}
+        }
+    }
+    if kind == ChartType::Scatter {
+        for (i, item) in series.iter().enumerate() {
+            if item.values.len() > MAX_POINTS {
+                issues.push(Issue::error(
+                    "chart.too_many_points",
+                    format!("{path}/series/{i}/values"),
+                    "Show at most 32 points in each scatter series",
+                    json!({ "maximum": MAX_POINTS }),
+                ));
+            }
+        }
+    }
+    let Some(first) = series.first() else {
+        return;
+    };
+    if kind != ChartType::Pie {
+        if !categories.is_empty() {
+            issues.push(Issue::error(
+                "chart.categories_invalid",
+                format!("{path}/categories"),
+                "Only pie charts take categories",
+                Value::Null,
+            ));
+        }
+        return;
+    }
+    if series.len() > 1 {
+        issues.push(Issue::error(
+            "chart.too_many_series",
+            format!("{path}/series"),
+            "A pie chart shows one series",
+            json!({ "maximum": 1 }),
+        ));
+    }
+    if categories.len() != first.values.len() {
+        issues.push(Issue::error(
+            "chart.categories_invalid",
+            format!("{path}/categories"),
+            "Name each of up to six slices",
+            json!({ "expected": first.values.len() }),
+        ));
+    }
+    let total: f64 = first.values.iter().sum();
+    if first.values.iter().any(|value| *value < 0.0) || !(total > 0.0 && total.is_finite()) {
+        issues.push(Issue::error(
+            "chart.series_invalid",
+            format!("{path}/series/0/values"),
+            "Slices need values of zero or more with a positive total",
+            Value::Null,
+        ));
+    }
+}
+
+fn diagram(
+    kind: DiagramType,
+    nodes: &[DiagramNode],
+    messages: &[Message],
+    has_shared: bool,
+    path: &str,
+    issues: &mut Vec<Issue>,
+) {
+    // The fixed layouts are drawn for these counts and label lengths.
+    let (minimum, maximum, label_chars) = match kind {
+        DiagramType::Flow => (2, 6, 24),
+        DiagramType::Tree => (2, 9, 24),
+        DiagramType::Cycle => (3, 6, 24),
+        DiagramType::Venn => (2, 3, 14),
+        DiagramType::Sequence => (2, 4, 12),
+    };
+    if !(minimum..=maximum).contains(&nodes.len()) {
+        issues.push(Issue::error(
+            "diagram.node_count",
+            format!("{path}/nodes"),
+            "Use a node count this diagram family can lay out",
+            json!({ "minimum": minimum, "maximum": maximum }),
+        ));
+    }
+    for (i, node) in nodes.iter().enumerate() {
+        if node.label.chars().count() > label_chars {
+            issues.push(Issue::error(
+                "text.too_long",
+                format!("{path}/nodes/{i}/label"),
+                "Value exceeds its character cap",
+                json!({ "maximum": label_chars }),
+            ));
+        }
+    }
+    let mut not_allowed = |field: String| {
+        issues.push(Issue::error(
+            "diagram.field_not_allowed",
+            format!("{path}{field}"),
+            "This diagram family does not use the field",
+            Value::Null,
+        ));
+    };
+    if kind != DiagramType::Tree {
+        for (i, node) in nodes.iter().enumerate() {
+            if node.parent.is_some() {
+                not_allowed(format!("/nodes/{i}/parent"));
+            }
+        }
+    }
+    if kind != DiagramType::Venn && has_shared {
+        not_allowed("/shared".into());
+    }
+    if kind != DiagramType::Sequence && !messages.is_empty() {
+        not_allowed("/messages".into());
+    }
+    match kind {
+        DiagramType::Tree => tree(nodes, path, issues),
+        DiagramType::Sequence => sequence(nodes, messages, path, issues),
+        _ => {}
+    }
+}
+
+/// One root, up to four children and up to two grandchildren under each child.
+fn tree(nodes: &[DiagramNode], path: &str, issues: &mut Vec<Issue>) {
+    let root = nodes.iter().find(|node| node.parent.is_none());
+    let child_of_root = |id: &str| {
+        nodes.iter().any(|node| {
+            node.id == id && node.parent.is_some() && node.parent.as_ref() == root.map(|r| &r.id)
+        })
+    };
+    let mut children = std::collections::BTreeMap::<&str, usize>::new();
+    for (i, node) in nodes.iter().enumerate() {
+        let valid = match &node.parent {
+            None => root.is_some_and(|root| std::ptr::eq(root, node)),
+            Some(parent) => {
+                let count = children.entry(parent).or_default();
+                *count += 1;
+                if root.is_some_and(|root| root.id == *parent) {
+                    *count <= 4
+                } else {
+                    child_of_root(parent) && *count <= 2
+                }
+            }
+        };
+        if !valid {
+            issues.push(Issue::error(
+                "diagram.tree_invalid",
+                format!("{path}/nodes/{i}/parent"),
+                "Use one root, up to 4 children and up to 2 grandchildren per child",
+                json!(node.parent),
+            ));
+        }
+    }
+    if root.is_none() {
+        issues.push(Issue::error(
+            "diagram.tree_invalid",
+            format!("{path}/nodes"),
+            "Leave the parent off exactly one node",
+            Value::Null,
+        ));
+    }
+}
+
+fn sequence(nodes: &[DiagramNode], messages: &[Message], path: &str, issues: &mut Vec<Issue>) {
+    let mut invalid = |field: String, detail: Value| {
+        issues.push(Issue::error(
+            "diagram.message_invalid",
+            format!("{path}{field}"),
+            "Send each message between two different actors in this diagram",
+            detail,
+        ));
+    };
+    if messages.is_empty() {
+        invalid("/messages".into(), Value::Null);
+    }
+    let known = |id: &str| nodes.iter().any(|node| node.id == id);
+    for (i, message) in messages.iter().enumerate() {
+        if !known(&message.from) {
+            invalid(format!("/messages/{i}/from"), json!(message.from));
+        }
+        if !known(&message.to) || message.to == message.from {
+            invalid(format!("/messages/{i}/to"), json!(message.to));
+        }
+    }
+}
+
+/// Code is written into the page as typed, so it may not contain anything a browser
+/// would read as markup or that the Slide safety check rejects.
+fn code_line_supported(line: &str) -> bool {
+    !MARKUP_START.is_match(line)
+        && !line.chars().any(char::is_control)
+        && engine_core::slide::validate(&format!(r#"<pre id="root">{line}</pre>"#), &[]).is_ok()
 }
 
 fn normalize_name(name: &str) -> String {

@@ -225,6 +225,11 @@ fn schema_issue(error: &jsonschema::ValidationError<'_>, issues: &mut Vec<Issue>
                 json!({ "maximum": limit }),
             )
         }
+        MaxItems { limit } if field == "lines" => (
+            "code.too_many_lines",
+            "Show at most 18 lines, or split the code across scenes",
+            json!({ "maximum": limit }),
+        ),
         MaxItems { limit } if field == "series" => (
             "chart.too_many_series",
             "Chart exceeds its series cap",
@@ -470,6 +475,13 @@ fn text_fields(value: &Value, path: &str, issues: &mut Vec<Issue>) {
                     | "reveal"
                     | "line"
                     | "running_joke"
+                    | "body"
+                    | "alt"
+                    | "caption"
+                    | "prefix"
+                    | "suffix"
+                    | "shared"
+                    | "categories"
             ) {
                 let screen = matches!(
                     key.as_str(),
@@ -785,6 +797,7 @@ impl<'a> Lint<'a> {
         let mut steps = scene.timeline.len()
             + usize::from(scene.transition_out.is_some())
             + usize::from(scene.camera.is_some());
+        let element_ids: BTreeSet<_> = scene.elements.iter().map(|e| e.placement().0).collect();
         for (i, element) in scene.elements.iter().enumerate() {
             let path = format!("{path}/elements/{i}");
             let (id, region) = element.placement();
@@ -805,6 +818,19 @@ impl<'a> Lint<'a> {
             for (i, term) in visual::terms(element).iter().enumerate() {
                 if !targets.insert(term.id.clone()) {
                     duplicate(self.issues, format!("{path}/terms/{i}/id"), &term.id);
+                }
+            }
+            for (field, part) in visual::parts(element) {
+                let path = format!("{path}{field}");
+                if part == "root" {
+                    self.issues.push(Issue::error(
+                        "id.reserved",
+                        path,
+                        "The player reserves the root element id",
+                        Value::Null,
+                    ));
+                } else if element_ids.contains(part.as_str()) || !targets.insert(part.clone()) {
+                    duplicate(self.issues, path, &part);
                 }
             }
             for term in visual::embedded_terms(element) {
@@ -913,7 +939,7 @@ impl<'a> Lint<'a> {
         lock: &StyleLock,
         cast: &[String],
     ) -> usize {
-        use crate::ChartType;
+        use crate::{ChartType, DiagramType};
         use Element::*;
         let (id, renderer, automatic_steps) = match element {
             Text { .. } => return 0,
@@ -967,9 +993,33 @@ impl<'a> Lint<'a> {
                 match chart_type {
                     ChartType::Bar => "chart.bar",
                     ChartType::Line => "chart.line",
+                    ChartType::Pie => "chart.pie",
+                    ChartType::Scatter => "chart.scatter",
+                    ChartType::Area => "chart.area",
                 },
                 0,
             ),
+            Diagram {
+                preset,
+                diagram_type,
+                ..
+            } => (
+                preset.as_str(),
+                match diagram_type {
+                    DiagramType::Flow => "diagram.flow",
+                    DiagramType::Tree => "diagram.tree",
+                    DiagramType::Cycle => "diagram.cycle",
+                    DiagramType::Venn => "diagram.venn",
+                    DiagramType::Sequence => "diagram.sequence",
+                },
+                0,
+            ),
+            Code { preset, .. } => (preset.as_str(), "code.focus", 0),
+            NumberCounter { preset, .. } => (preset.as_str(), "number.counter", 0),
+            IconSet { preset, .. } => (preset.as_str(), "icon.set", 0),
+            Image { preset, .. } => (preset.as_str(), "image.library", 0),
+            Callout { preset, .. } => (preset.as_str(), "callout.card", 0),
+            Progress { preset, .. } => (preset.as_str(), "progress.steps", 0),
             Formula { preset, .. } => (preset.as_str(), "formula.add", 0),
             FormulaSteps { preset, .. } => (preset.as_str(), "formula.steps", 0),
             Table { preset, .. } => (preset.as_str(), "table.add", 0),

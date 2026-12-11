@@ -737,7 +737,7 @@
   {
     "id": "unknown_kind",
     "path": "/lessons/0/scenes/0/elements/0/kind",
-    "value": "image",
+    "value": "video",
     "code": "schema.invalid",
     "issue_path": "/lessons/0/scenes/0/elements/0/kind",
     "schema_valid": false,
