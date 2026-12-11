@@ -1,3 +1,7 @@
+# Information architecture and click depth (Epic 3, 2026-12-11)
+
+Audit and decisions from the archived OpenSpec change `ux-information-architecture`. Requirements now live in [design-system](../../../../openspec/specs/design-system/spec.md) and [analytics](../../../../openspec/specs/analytics/spec.md). Delivered in #595 (navigation and click-depth gate), #596 (follow-ups), #597 (signed-out preferences) and #598 (settings).
+
 ## Context
 Read from `origin/main` at 675e6905 (2026-12-11).
 
