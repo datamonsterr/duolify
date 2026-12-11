@@ -191,9 +191,3 @@
     grid-column: 1 / -1;
   }
 }
-
-.profile-page .course-level-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}

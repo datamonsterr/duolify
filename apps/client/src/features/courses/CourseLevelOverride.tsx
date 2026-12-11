@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "../design/Button";
+import { ActionBar, Cluster } from "../design/layout";
 
 export interface CourseLevelOverrideProps {
   courseId: string;
@@ -98,25 +99,31 @@ export function CourseLevelOverride({
             <option value="advanced">Advanced</option>
             <option value="expert">Expert</option>
           </select>
-          <div className="course-level-actions">
-            <Button type="submit" pending={pending} disabled={pending}>
-              Save level for {courseTitle}
-            </Button>
-            <Button
-              variant="secondary"
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                setError("");
-                setIsEditing(false);
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
+          <ActionBar
+            className="course-level-actions"
+            primary={
+              <Button type="submit" pending={pending} disabled={pending}>
+                Save level for {courseTitle}
+              </Button>
+            }
+            secondary={[
+              <Button
+                key="cancel"
+                variant="secondary"
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setError("");
+                  setIsEditing(false);
+                }}
+              >
+                Cancel
+              </Button>,
+            ]}
+          />
         </form>
       ) : (
-        <div className="course-level-actions">
+        <Cluster className="course-level-actions" align="stretch">
           <Button
             variant="secondary"
             disabled={pending}
@@ -143,7 +150,7 @@ export function CourseLevelOverride({
               Reset level for {courseTitle}
             </Button>
           ) : null}
-        </div>
+        </Cluster>
       )}
     </article>
   );

@@ -1,4 +1,5 @@
 import { Icon } from "../design/Icon";
+import { Cluster } from "../design/layout";
 import { ToastHost, dismissToast, showToast } from "../../components/toast";
 import "./lesson-player.css";
 import { PlayerFooter, PlayerHeader } from "./PlayerChrome";
@@ -2080,7 +2081,12 @@ function SlidePlayback({
             />
           )}
         </div>
-        <div className="player-actions" aria-label="Lesson tools" role="group">
+        <Cluster
+          className="player-actions"
+          align="stretch"
+          aria-label="Lesson tools"
+          role="group"
+        >
           <button
             className={`duo-button quiet player-action tool-captions ${captionsVisible ? "on" : ""}`}
             type="button"
@@ -2136,7 +2142,7 @@ function SlidePlayback({
               <span>{name}</span>
             </button>
           ))}
-        </div>
+        </Cluster>
       </PanelLayout>
       <PlayerFooter>
         <button
