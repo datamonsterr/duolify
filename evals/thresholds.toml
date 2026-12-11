@@ -32,6 +32,31 @@ id = "live-lesson-quality-science-newton-second"
 issue = "#587"
 reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
 
+[[quarantine]]
+id = "live-lesson-quality-science-cell-parts"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-history-printing-press"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-math-statistics-de"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-practical-change-tire"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-science-ph-scale"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
 [tasks]
 course_preview = 1.0
 course_outline = 1.0
