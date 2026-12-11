@@ -10,3 +10,5 @@ These screenshots show a model built Lesson from the live Studio evaluation, ren
 - Render command: `mise run qa:run -- mise run studio:demo -- <download-dir>/studio-samples/03 docs/demo/studio-m2a`
 
 Each scene is captured at 1280×720 and 360×640. The demo task loads the compiled Lesson with the render check loader and mounts `playerSlideDocument` in its opaque player iframe; it does not use a live provider.
+
+The teaching screenshots show the Lesson as compiled at the source commit. That commit predates two fixes: the content-sized highlight panel and the `content.stage_direction` lint, which rejects on-screen text that describes a visual instead of showing it. The sample bundle holds only compiled output, so it cannot be recompiled. A demo from a newer live run will show both fixes.
