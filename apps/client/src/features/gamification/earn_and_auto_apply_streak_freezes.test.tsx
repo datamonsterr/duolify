@@ -37,9 +37,12 @@ describe("streak freeze inventory and auto-apply notice", () => {
   it("shows inventory, effort rule, dated notice and a labelled frozen day", async () => {
     vi.mocked(authRequest).mockResolvedValue(base);
     render(<StreakPanel />);
-    expect(await screen.findByText("Streak freezes: 0 of 2")).toBeVisible();
-    expect(screen.getByText("Earned every 7 days of streak")).toBeVisible();
-    expect(screen.getByText("Next freeze in 7 days")).toBeVisible();
+    expect(
+      await screen.findByText(
+        "Streak freezes · 0 of 2 · applied automatically",
+      ),
+    ).toBeVisible();
+    expect(screen.getByText(/14-day milestone/)).toBeVisible();
     expect(screen.getByText("A freeze covered Nov 8, 2026")).toBeVisible();
     expect(
       screen.getByText("Your streak stayed at 7. No freezes left."),
@@ -61,11 +64,15 @@ describe("streak freeze inventory and auto-apply notice", () => {
       freezes: { held: 2, cap: 2, milestone_days: 7, next_milestone_in: 3 },
     });
     render(<StreakPanel />);
-    expect(await screen.findByText("Streak freezes: 2 of 2")).toBeVisible();
+    expect(
+      await screen.findByText(
+        "Streak freezes · 2 of 2 · applied automatically",
+      ),
+    ).toBeVisible();
     expect(
       screen.getByText("Freezes are full. Extra milestones earn nothing."),
     ).toBeVisible();
-    expect(screen.queryByText(/Next freeze in/)).toBeNull();
+    expect(screen.queryByText(/Next one at/)).toBeNull();
     expect(screen.queryByText(/A freeze covered/)).toBeNull();
   });
   it("never offers to buy or activate a freeze", async () => {
@@ -74,10 +81,10 @@ describe("streak freeze inventory and auto-apply notice", () => {
       freezes: { held: 1, cap: 2, milestone_days: 7, next_milestone_in: 1 },
     });
     render(<StreakPanel />);
-    await screen.findByText("Streak freezes: 1 of 2");
-    expect(screen.getByText("Next freeze in 1 day")).toBeVisible();
+    await screen.findByText("Streak freezes · 1 of 2 · applied automatically");
+    expect(screen.getByText(/8-day milestone/)).toBeVisible();
     expect(
-      screen.getByText("1 freeze applies automatically on a missed day."),
+      screen.getByText(/Used automatically if you miss a day/),
     ).toBeVisible();
     for (const control of [
       ...screen.queryAllByRole("button"),
@@ -94,6 +101,6 @@ describe("streak freeze inventory and auto-apply notice", () => {
     vi.mocked(authRequest).mockResolvedValue(legacy);
     render(<StreakPanel />);
     expect(await screen.findByText("Longest streak: 7 days")).toBeVisible();
-    expect(screen.queryByText(/Streak freezes:/)).toBeNull();
+    expect(screen.queryByText(/Streak freezes ·/)).toBeNull();
   });
 });

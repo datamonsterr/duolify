@@ -33,7 +33,13 @@ interface IdentityResponse {
 }
 
 /** Claim form and minimal public identity card (E6-01). `compact` is the Settings row. */
-export function SocialIdentity({ compact = false }: { compact?: boolean }) {
+export function SocialIdentity({
+  compact = false,
+  onUsernameChange,
+}: {
+  compact?: boolean;
+  onUsernameChange?: (hasUsername: boolean) => void;
+}) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<IdentityResponse>();
@@ -76,6 +82,10 @@ export function SocialIdentity({ compact = false }: { compact?: boolean }) {
       active = false;
     };
   }, [revision]);
+
+  useEffect(() => {
+    if (data) onUsernameChange?.(Boolean(data.username));
+  }, [data, onUsernameChange]);
 
   async function claim(event?: FormEvent, method: "PUT" | "PATCH" = "PUT") {
     event?.preventDefault();

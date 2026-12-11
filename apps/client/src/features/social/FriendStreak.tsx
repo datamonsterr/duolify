@@ -1,3 +1,5 @@
+import { useUiPreferences } from "../design/localization/Preferences";
+import { StatIcon } from "../design/StatIcon";
 import {
   describeStreak,
   sideStatus,
@@ -6,17 +8,21 @@ import {
 
 /** One compact line group under a friend row: shared length and both local-day statuses. */
 export function FriendStreakRow({
+  id,
   name,
   streak,
 }: {
+  id?: string;
   name: string;
   streak: FriendStreak;
 }) {
   const text = describeStreak(name, streak);
   const live = streak.state !== "none" && streak.state !== "broken";
   return (
-    <p className="friend-streak" data-state={streak.state}>
-      <span className="friend-streak-head">{text.headline}</span>
+    <p id={id} className="friend-streak" data-state={streak.state}>
+      <span className="friend-streak-head">
+        <StatIcon name="flame" /> {text.headline}
+      </span>
       {live && (
         <>
           <span>{text.you}</span>
@@ -56,11 +62,32 @@ export function FriendStreakDetail({
   name: string;
   streak: FriendStreak;
 }) {
+  const { t } = useUiPreferences();
   const text = describeStreak(name, streak);
   const live = streak.state !== "none" && streak.state !== "broken";
   return (
     <section className="friend-streak-detail" aria-label="Friend streak">
       <h3>{live ? `${streak.days}-day friend streak` : text.headline}</h3>
+      <div
+        className="friend-stats"
+        role="group"
+        aria-label={t("friends.stats")}
+      >
+        <dl>
+          <dt>{t("friends.streak_current")}</dt>
+          <dd>
+            <StatIcon name="flame" />{" "}
+            {t("friends.streak_days", { count: streak.days })}
+          </dd>
+        </dl>
+        <dl>
+          <dt>{t("friends.streak_longest")}</dt>
+          <dd>
+            <StatIcon name="flame" />{" "}
+            {t("friends.streak_days", { count: streak.longest })}
+          </dd>
+        </dl>
+      </div>
       <ul className="friend-streak-days" aria-label="Local days">
         <Day who="You" side={streak.you} />
         <Day who={<bdi>{name}</bdi>} side={streak.friend} />

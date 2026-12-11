@@ -25,6 +25,7 @@ test("settings and profile drafts persist", async ({ page }) => {
   await page.reload();
   await expect(page.getByLabel("Analytics")).not.toBeChecked();
   await page.goto("/profile");
+  await page.getByRole("button", { name: "Edit goal", exact: true }).tap();
   await page
     .getByLabel("Goal", { exact: true })
     .fill("Unconfirmed profile draft");

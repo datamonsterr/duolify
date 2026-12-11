@@ -359,15 +359,13 @@ for (const width of [1280, 390]) {
         name: /Anyone with the link/,
       });
       await linkVisibility.click();
+      await share.getByRole("button", { name: "Save", exact: true }).click();
       await expect(
         share.getByRole("heading", {
           name: "Characters travel with this Course",
         }),
       ).toBeVisible();
-      await expect(linkVisibility).not.toBeChecked();
-      await expect(
-        share.getByRole("radio", { name: "Private", exact: true }),
-      ).toBeChecked();
+      await expect(share.getByTestId("share-link-url")).toHaveCount(0);
       await share
         .getByRole("checkbox", {
           name: "I confirm these Characters can become Course content",

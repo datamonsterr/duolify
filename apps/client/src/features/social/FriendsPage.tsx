@@ -39,6 +39,7 @@ import {
   type NudgeEntry,
   type NudgeFailure,
 } from "./nudges";
+import { Icon } from "../design/Icon";
 import "./social.css";
 
 type Tab = "friends" | "nudges" | "invites" | "requests" | "blocked";
@@ -76,6 +77,7 @@ function Person({
 export function FriendsPage() {
   const id = useId();
   const [adding, setAdding] = useState(false);
+  const [hasUsername, setHasUsername] = useState<boolean>();
   const [tab, setTab] = useState<Tab>("friends");
   const [friends, setFriends] = useState<FriendEntry[]>();
   const [requests, setRequests] = useState<FriendRequests>();
@@ -261,7 +263,7 @@ export function FriendsPage() {
           <>
             <button
               type="button"
-              className="duo-button primary"
+              className="duo-button secondary"
               aria-label={`Accept ${entry.username}`}
               disabled={busy === entry.id}
               onClick={() =>
@@ -289,17 +291,18 @@ export function FriendsPage() {
 
   return (
     <section className="social-page friends-page">
-      <h1 tabIndex={-1}>Friends</h1>
-      <SocialIdentity />
-      <div className="social-actions">
+      <header className="friends-heading">
+        <h1 tabIndex={-1}>Friends</h1>
         <button
           type="button"
-          className="duo-button primary"
+          className={`duo-button ${hasUsername ? "primary" : "secondary"}`}
+          aria-label="Add a friend"
           onClick={() => setAdding(true)}
         >
-          Add
+          <Icon name="add" /> Add
         </button>
-      </div>
+      </header>
+      <SocialIdentity onUsernameChange={setHasUsername} />
       {adding && (
         <AddFriend
           onClose={() => {
@@ -327,57 +330,63 @@ export function FriendsPage() {
             role="tablist"
             aria-label="Friends sections"
             className="friends-tabs"
+            onKeyDown={(event) => {
+              const tabs = [
+                ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                  "[role=tab]",
+                ),
+              ];
+              const current = tabs.findIndex((item) => item === event.target);
+              const direction =
+                getComputedStyle(event.currentTarget).direction === "rtl"
+                  ? -1
+                  : 1;
+              const next = {
+                Home: 0,
+                End: tabs.length - 1,
+                ArrowLeft: (current - direction + tabs.length) % tabs.length,
+                ArrowRight: (current + direction + tabs.length) % tabs.length,
+              }[event.key];
+              if (next === undefined || current < 0) return;
+              event.preventDefault();
+              tabs[next]?.focus();
+              tabs[next]?.click();
+            }}
           >
-            <button
-              type="button"
-              role="tab"
-              id={`${id}-tab-friends`}
-              aria-selected={tab === "friends"}
-              aria-controls={`${id}-panel`}
-              onClick={() => setTab("friends")}
-            >
-              Friends · {friends.length}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id={`${id}-tab-nudges`}
-              aria-selected={tab === "nudges"}
-              aria-controls={`${id}-panel`}
-              onClick={() => void openNudges()}
-            >
-              Nudges · {unreadCount(nudges)}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id={`${id}-tab-invites`}
-              aria-selected={tab === "invites"}
-              aria-controls={`${id}-panel`}
-              onClick={() => void openInvites()}
-            >
-              Invites · {inviteUnread}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id={`${id}-tab-requests`}
-              aria-selected={tab === "requests"}
-              aria-controls={`${id}-panel`}
-              onClick={() => setTab("requests")}
-            >
-              Requests · {incoming.length}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id={`${id}-tab-blocked`}
-              aria-selected={tab === "blocked"}
-              aria-controls={`${id}-panel`}
-              onClick={() => setTab("blocked")}
-            >
-              Blocked · {blockedList.length}
-            </button>
+            {(
+              [
+                [
+                  "friends",
+                  `Friends · ${friends.length}`,
+                  () => setTab("friends"),
+                ],
+                [
+                  "requests",
+                  `Requests · ${incoming.length}`,
+                  () => setTab("requests"),
+                ],
+                ["invites", `Invites · ${inviteUnread}`, openInvites],
+                ["nudges", `Nudges · ${unreadCount(nudges)}`, openNudges],
+                [
+                  "blocked",
+                  `Blocked · ${blockedList.length}`,
+                  () => setTab("blocked"),
+                ],
+              ] satisfies [Tab, string, () => void][]
+            ).map(([key, title, activate]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                id={`${id}-tab-${key}`}
+                tabIndex={tab === key ? 0 : -1}
+                aria-selected={tab === key}
+                aria-controls={`${id}-panel`}
+                onClick={() => void activate()}
+              >
+                {title}
+              </button>
+            ))}
           </div>
           {problem && (
             <p role="alert" className="social-error">
@@ -408,13 +417,6 @@ export function FriendsPage() {
                     Friend streaks grow when you both finish a lesson on the
                     same day.
                   </p>
-                  <button
-                    type="button"
-                    className="duo-button primary"
-                    onClick={() => setAdding(true)}
-                  >
-                    Add a friend
-                  </button>
                 </div>
               ) : (
                 <div
@@ -432,12 +434,18 @@ export function FriendsPage() {
                           className="friends-open"
                           aria-label={`Open ${entry.display_name}`}
                           aria-current={entry.id === selected || undefined}
+                          aria-describedby={
+                            entry.friend_streak
+                              ? `${id}-streak-${entry.id}`
+                              : undefined
+                          }
                           onClick={() => setSelected(entry.id)}
                         >
                           <Person person={entry} />
                         </button>
                         {entry.friend_streak && (
                           <FriendStreakRow
+                            id={`${id}-streak-${entry.id}`}
                             name={entry.display_name}
                             streak={entry.friend_streak}
                           />

@@ -76,8 +76,7 @@ for (const mobile of [false, true]) {
     await expect(page.getByText("Loading streak…")).toBeVisible();
     delay = 0;
     const streak = page.getByRole("region", { name: "Your streak" });
-    await expect(streak.getByText("7", { exact: true })).toBeVisible();
-    await expect(streak.getByText("day streak")).toBeVisible();
+    await expect(streak.getByText("7 days", { exact: true })).toBeVisible();
     await expect(streak.getByText("Longest streak: 23 days")).toBeVisible();
     await expect(streak.getByText("Time zone: Asia/Ho_Chi_Minh")).toBeVisible();
     await expect(streak.getByText("Today isn't done yet")).toBeVisible();
@@ -119,7 +118,7 @@ for (const mobile of [false, true]) {
       local_date: "2026-11-10",
     };
     await page.reload();
-    await expect(streak.getByText("8", { exact: true })).toBeVisible();
+    await expect(streak.getByText("8 days", { exact: true })).toBeVisible();
     await expect(streak.getByText("Today is done")).toBeVisible();
 
     // Delayed rollover shows an as-of state instead of a guessed answer.

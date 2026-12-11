@@ -16,7 +16,6 @@ import {
   type CourseDownloadProgress,
 } from "./features/player/library";
 import { availableOffline } from "./features/player/cache";
-import { BlockedCourseNotice } from "./features/sharing/BlockedCopy";
 import { CopyOriginNotice } from "./features/sharing/CopyOriginNotice";
 import { QuotePanel } from "./features/pricing/QuotePanel";
 import { missingFailure, missingMessages } from "./features/sharing/missing";
@@ -43,6 +42,11 @@ const ShareCoursePanel = lazy(() =>
 const PublicationDraftPanel = lazy(() =>
   import("./features/sharing/PublicationDraftPanel").then((m) => ({
     default: m.PublicationDraftPanel,
+  })),
+);
+const BlockedCourseNotice = lazy(() =>
+  import("./features/sharing/BlockedCopy").then((m) => ({
+    default: m.BlockedCourseNotice,
   })),
 );
 const TutorChat = lazy(() =>
@@ -208,7 +212,12 @@ export function LearnPath({ courseId }: { courseId: string }) {
   if (!course || course.availability === "unavailable") {
     return <RouteUnavailable />;
   }
-  if (course.moderation_blocked) return <BlockedCourseNotice />;
+  if (course.moderation_blocked)
+    return (
+      <Suspense fallback={<p>{t("path.loading")}</p>}>
+        <BlockedCourseNotice />
+      </Suspense>
+    );
   const directPrepare = tracerEnabled && !course.pinned_version;
 
   const offlineReason = !isOnline

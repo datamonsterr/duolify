@@ -1,7 +1,6 @@
 .xp-page {
   max-width: 42rem;
-  margin: auto;
-  padding: var(--space-6, 24px);
+  width: 100%;
   color: var(--text);
 }
 .xp-goal,
@@ -80,12 +79,14 @@
 }
 .streak-hero {
   display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
+  align-items: center;
+  gap: var(--space-4);
 }
 .streak-count {
   font-size: var(--font-size-display);
   line-height: 1;
+  color: var(--streak);
+  font-variant-numeric: tabular-nums;
 }
 .streak-note {
   display: flex;
@@ -179,10 +180,6 @@
   text-align: left;
   overflow-wrap: anywhere;
   border-bottom: 1px solid var(--line);
-}
-.league-table th:first-child,
-.league-table td:first-child {
-  width: 3.5rem;
 }
 .league-self {
   font-weight: 800;
@@ -402,4 +399,154 @@
     animation: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+.streak-medallion {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(3rem, 16vw, 6rem);
+  aspect-ratio: 1;
+  border-radius: var(--radius-pill);
+  background: var(--streak-icon);
+  color: var(--on-accent);
+}
+.streak-medallion .stat-icon {
+  width: 50%;
+  height: 50%;
+}
+.streak-freezes {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--info-bg);
+  color: var(--info);
+}
+.streak-freezes p {
+  color: inherit;
+}
+.streak-freezes .nav-icon,
+.league-heading .nav-icon {
+  flex: none;
+}
+.streak-calendar-card,
+.league-ranking {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 2px solid var(--border-decorative);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.streak-calendar-card .streak-toolbar button {
+  display: grid;
+  place-items: center;
+  min-inline-size: 44px;
+  padding: 0;
+}
+.streak-calendar-card h3 {
+  text-align: center;
+}
+.streak-calendar th {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.streak-calendar td[data-state="done"] {
+  background: var(--streak-bg);
+  color: var(--streak);
+}
+.streak-calendar td[data-state="frozen"] {
+  background: var(--info-bg);
+  color: var(--info);
+  border-color: transparent;
+}
+.streak-calendar td:is([data-state="today"], [aria-current="date"]) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  border-color: transparent;
+}
+.streak-calendar td[data-state="pending"] {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.streak-calendar td[data-state="future"] {
+  color: var(--muted);
+}
+.streak-panel .streak-list-toggle {
+  padding-inline: 0;
+  border: 0;
+  color: var(--info);
+  text-decoration: underline;
+}
+.streak-links,
+.league-heading,
+.league-week,
+.league-learner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.streak-links,
+.league-heading p {
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+}
+.streak-links a {
+  color: var(--info);
+}
+.league-week {
+  padding: var(--space-1);
+  border: 2px solid var(--border-decorative);
+  border-radius: var(--radius-md);
+}
+.league-week button {
+  border-color: transparent;
+  background: transparent;
+}
+.league-week button[aria-pressed="true"] {
+  border-color: var(--focus);
+  color: var(--info);
+  background: var(--info-bg);
+}
+.league-table th,
+.league-table td {
+  border-bottom-color: var(--border-decorative);
+}
+.league-table tr:last-child td {
+  border-bottom: 0;
+}
+.league-rank {
+  width: 2.5rem;
+}
+.league-xp {
+  width: 6rem;
+}
+.league-table td:last-child:not([colspan]) {
+  text-align: end;
+}
+.league-table td {
+  font-variant-numeric: tabular-nums;
+}
+.league-self {
+  background: var(--info-bg);
+  outline: 0;
+}
+.league-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius-pill);
+  background: var(--info-bg);
+  color: var(--info);
+  font-weight: 800;
+}
+.league-promotion td {
+  color: var(--success);
+  border-bottom: 2px dashed var(--success);
+}
+.league-pager {
+  flex-wrap: wrap;
 }

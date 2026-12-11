@@ -99,7 +99,7 @@ for (const mobile of [false, true]) {
     ).toContainText(`@${p}.mina`);
 
     // Add a friend: keyboard-first bounded search with neutral outcomes.
-    const add = page.getByRole("button", { name: "Add", exact: true });
+    const add = page.getByRole("button", { name: "Add a friend", exact: true });
     await add.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Add a friend" });
     await expect(dialog).toBeVisible();

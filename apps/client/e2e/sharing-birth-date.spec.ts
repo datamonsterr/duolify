@@ -54,6 +54,7 @@ for (const width of [1280, 390]) {
         await panel
           .getByRole("radio", { name: /Anyone with the link/ })
           .click();
+        await panel.getByRole("button", { name: "Save", exact: true }).click();
         const birthDate = panel.getByLabel("Birth date", { exact: true });
         await expect(birthDate).toBeVisible();
         await expect(birthDate).toBeFocused();

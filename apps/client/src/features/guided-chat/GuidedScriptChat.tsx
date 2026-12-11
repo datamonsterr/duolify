@@ -60,6 +60,7 @@ export type GuidedScriptChatProps = {
   ) => Promise<string | false | null>;
   /** Names an answer that holds an id (e.g. a Character) in the transcript and summary. */
   describe?: (step: Step, value: Value) => string | null;
+  liveSummary?: Readonly<Record<string, MessageId>>;
   stepDisabled?: (step: Step) => boolean;
   /** A gate the learner meets before the active widget (e.g. a security check). */
   stepGate?: (step: Step) => ReactNode;
@@ -87,6 +88,7 @@ export function GuidedScriptChat({
   onCancel,
   onStepCommit,
   describe,
+  liveSummary,
   stepDisabled,
   stepGate,
   stepActions,
@@ -126,6 +128,7 @@ export function GuidedScriptChat({
   const announced = useRef(new Set<string>());
   const widgetBox = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
+  const transcript = useRef<HTMLDivElement>(null);
   const mounted = useRef(false);
   const submitted = useRef(false);
 
@@ -181,7 +184,17 @@ export function GuidedScriptChat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, state.editing]);
 
-  // After each question focus moves to the first control; never auto-scroll under reduced motion.
+  useEffect(() => {
+    if (!liveSummary) return;
+    // Wait for the enclosing dialog to open before measuring the transcript.
+    const frame = requestAnimationFrame(() => {
+      const node = transcript.current;
+      if (node) node.scrollTop = node.scrollHeight;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [now, state.editing, status, liveSummary]);
+
+  // After each question focus moves to the first control.
   useEffect(() => {
     if (!mounted.current) {
       mounted.current = true;
@@ -192,11 +205,12 @@ export function GuidedScriptChat({
       box?.querySelector<HTMLElement>("[data-autofocus]") ??
       box?.querySelector<HTMLElement>("input, textarea, button");
     target?.focus({ preventScroll: reducedMotion });
+    if (liveSummary) return;
     // Keep the newest bubble above the sticky dock: scroll the page container to its end.
     const scroller = widgetBox.current?.closest<HTMLElement>(".app-main");
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
     else dock.current?.scrollIntoView?.({ block: "end" });
-  }, [now, state.editing, reducedMotion, focusOnMount]);
+  }, [now, state.editing, reducedMotion, focusOnMount, liveSummary]);
 
   // The guide talks briefly when a new question appears; reduced motion keeps it still.
   useEffect(() => {
@@ -448,9 +462,48 @@ export function GuidedScriptChat({
           </aside>
         </>
       )}
+      {liveSummary && status !== "done" && (
+        <section className="gc-live-summary" aria-label={t("summary.live")}>
+          <h3>{t("summary.live")}</h3>
+          <dl>
+            {script.steps
+              .filter(
+                ({ id }) =>
+                  liveSummary[id] && (path.includes(id) || id === step?.id),
+              )
+              .map(({ id }) => {
+                const entry = state.answers[id];
+                return (
+                  <div key={id}>
+                    <dt>{t(liveSummary[id])}</dt>
+                    <dd>
+                      {entry && !entry.skipped
+                        ? display(stepById(script, id)!, entry)
+                        : t("summary.wait_short")}
+                    </dd>
+                    <button
+                      type="button"
+                      className="profile-edit"
+                      aria-label={`${t("common.edit")} ${t(liveSummary[id]).toLocaleLowerCase()}`}
+                      disabled={!entry || status === "sending" || committing}
+                      onClick={() => {
+                        setError(null);
+                        setState(edit(state, id));
+                      }}
+                    >
+                      {t("common.edit")}
+                    </button>
+                  </div>
+                );
+              })}
+          </dl>
+        </section>
+      )}
       <div
+        ref={transcript}
         className="guided-transcript"
         role="region"
+        tabIndex={liveSummary ? 0 : undefined}
         aria-label={t("guided.transcript")}
         aria-live="off"
       >
@@ -564,7 +617,7 @@ export function GuidedScriptChat({
               initial={state.answers[step.id]?.value ?? undefined}
               error={error}
               editing={state.editing === step.id}
-              summary={summary}
+              summary={liveSummary ? undefined : summary}
               disabled={
                 status === "sending" ||
                 committing ||

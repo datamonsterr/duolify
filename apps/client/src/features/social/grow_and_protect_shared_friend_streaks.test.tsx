@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
 import { FriendStreakDetail, FriendStreakRow } from "./FriendStreak";
 import { describeStreak, type FriendStreak } from "./friendStreakModel";
@@ -88,6 +88,14 @@ describe("friend streak components", () => {
     expect(screen.getByText("Friend streak · 4 days")).toBeTruthy();
     expect(screen.getByText("You: done")).toBeTruthy();
     expect(document.querySelector("bdi")?.textContent).toContain("ليلى");
+  });
+  it("shows current and longest shared streak in N3 stat tiles", () => {
+    render(<FriendStreakDetail name="Mina" streak={streak({ longest: 7 })} />);
+    const stats = screen.getByRole("group", { name: "Friend streak stats" });
+    expect(within(stats).getByText("Current streak")).toBeVisible();
+    expect(within(stats).getByText("4 days")).toBeVisible();
+    expect(within(stats).getByText("Longest streak")).toBeVisible();
+    expect(within(stats).getByText("7 days")).toBeVisible();
   });
   it("detail shows both local dates, the waiting copy and no way to buy protection", () => {
     render(<FriendStreakDetail name="Mina" streak={streak()} />);

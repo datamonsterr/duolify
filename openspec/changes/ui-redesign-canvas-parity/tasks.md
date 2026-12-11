@@ -52,10 +52,10 @@
 - [x] 8.4 Code: wallet layout, tabs on one row at 390, label map
 
 ## 9. UI-10 Social and progress
-- [ ] 9.1 E2E: streak calendar, leagues ranked rows with promotion zone, friends tabs unbroken with one primary, profile summary rows, share dialog with radio cards and Copy link
-- [ ] 9.2 Integration: friend streak status per row; profile chat opens only from Update by chat
-- [ ] 9.3 Unit: N3 tiles on friend detail
-- [ ] 9.4 Code: streak, leagues, friends, profile, share views
+- [x] 9.1 E2E: streak calendar, leagues ranked rows with promotion zone, friends tabs unbroken with one primary, profile summary rows, share dialog with radio cards and Copy link
+- [x] 9.2 Integration: friend streak status per row; profile chat opens only from Update by chat
+- [x] 9.3 Unit: N3 tiles on friend detail
+- [x] 9.4 Code: streak, leagues, friends, profile, share views
 
 ## 10. UI-11 Dark mode and settings
 - [ ] 10.1 E2E: axe color-contrast passes in dark on every audited route, Quick notes included
