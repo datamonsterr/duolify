@@ -223,7 +223,7 @@ async fn missing_topic_is_never_defaulted_in_lesson_live_path() {
     }
 }
 #[tokio::test]
-async fn lesson_without_pool_calls_real_retry_path() {
+async fn default_html_lesson_without_pool_calls_real_retry_path() {
     use futures::StreamExt;
     let lesson = serde_json::json!({"slides":[{"slide_id":"s1","html":"<div id=\"root\"><p data-slot=\"body\">Stars</p></div>","regions":[{"slot":"body","role":"explanation","description":"Stars","start_ms":0,"end_ms":0}],"narration":"Stars shine.","topic_ids":["stars"],"duration_ms":3000}],"test":[{"question_id":"q1","topic_id":"stars","prompt":source().prompt,"choices":source().choices,"answer_index":0,"explanation":"Fusion produces light."}]});
     let (s, p) = service(vec![lesson.to_string(), variant(), cards()]);
@@ -242,6 +242,8 @@ async fn lesson_without_pool_calls_real_retry_path() {
                 l.variant_pool[0].variants[0].prompt,
                 "Which process powers the light emitted by stars?"
             );
+            assert_eq!(l.slides[0].slide_id, "s1");
+            assert!(l.slides[0].html.contains("Stars"));
             assert_eq!(l.interactions.len(), 3);
             delivered = true;
         }

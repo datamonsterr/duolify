@@ -234,10 +234,28 @@ fn normalize_html(
 ) -> Result<String> {
     // The generated Slide RPC carries HTML only. Inline just the trusted, precompiled font
     // objects and omit namespace declarations inferred by the HTML parser for inline SVG/MathML.
-    let mut html = html
+    let (_, after_style) = html
+        .split_once("<style>")
+        .context("compiled Studio stylesheet")?;
+    let (style, body) = after_style
+        .split_once("</style></head><body>")
+        .context("compiled Studio body")?;
+    let body = body
+        .strip_suffix("</body></html>\n")
+        .context("compiled Studio document end")?;
+    let (content, script) = body
+        .rsplit_once("</main>")
+        .context("compiled Studio root end")?;
+    let content = content
+        .strip_prefix("<main ")
+        .context("compiled Studio root")?
         .replace(r#" xmlns="http://www.w3.org/2000/svg""#, "")
         .replace(r#" xmlns:xlink="http://www.w3.org/1999/xlink""#, "")
         .replace(r#" xmlns="http://www.w3.org/1998/Math/MathML""#, "");
+    // The API publishes a body fragment. Keep the compiled practice script inside its root;
+    // the API verifies the bundled script digest before storing the Slide.
+    let mut html =
+        format!("<style data-duolify-regions>{style}</style><div {content}{script}</div>");
     for asset in manifest["assets"].as_array().into_iter().flatten() {
         let url = asset.as_str().context("Studio font URL")?;
         let key = url
@@ -327,4 +345,70 @@ fn capture(
             tracing::warn!("Studio analytics delivery failed");
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compiled_studio_slides_fit_the_generated_lesson_transport() {
+        let brief = AuthoringBrief {
+            course_id: "arithmetic".into(),
+            lesson_id: "ratios".into(),
+            title: "Ratios".into(),
+            context: "Scale both quantities.".into(),
+            scene_count: 3,
+            in_slide_practice: true,
+            ..Default::default()
+        };
+        let registry = Registry::bundled().unwrap();
+        let mut draft = engine_studio::Draft::new(registry, &brief);
+        for (id, name, args) in [
+            ("1", "lesson_add", json!({})),
+            (
+                "2",
+                "scene_add",
+                json!({"title":"Keep both quantities in step"}),
+            ),
+            (
+                "3",
+                "element_set",
+                json!({"scene":1,"element":{"kind":"formula","region":"main","latex":"\\frac{1}{2}"}}),
+            ),
+            ("4", "scene_add", json!({"title":"Try it"})),
+            (
+                "5",
+                "element_set",
+                json!({"scene":2,"element":{"kind":"tap_reveal","region":"main","cards":[
+                    {"front":"How do you keep a ratio?","back":"Scale both quantities."}
+                ]}}),
+            ),
+            ("6", "scene_add", json!({"title":"Say it back"})),
+        ] {
+            let result = draft.call(id, name, &args);
+            assert!(result.applied, "{id} {:?}", result.issues);
+        }
+        let document = draft.document().clone();
+        let compiled = engine_studio::compile(&json!(document), registry).unwrap();
+        let built = AuthoredLesson {
+            document,
+            compiled,
+            ops: draft.ops().to_vec(),
+            tool_events: vec![],
+            usage: vec![],
+            tool_calls: 6,
+            self_corrections: 0,
+            valid_first_pass: true,
+            fallback_used: false,
+        };
+        let (slides, _) = project(&built, &brief, 2).unwrap();
+        assert_eq!(slides.len(), 3);
+        assert!(slides[0].html.starts_with("<style data-duolify-regions>"));
+        assert!(slides[0].html.contains(r#"<div id="root""#));
+        assert!(slides[0].html.contains("data:font/woff2;base64,"));
+        assert!(!slides[0].html.contains("https://assets.example.test"));
+        assert!(slides[1].html.contains("data-studio-widget"));
+        assert!(slides[1].html.ends_with("</script></div>"));
+    }
 }

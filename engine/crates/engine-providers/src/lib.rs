@@ -201,6 +201,10 @@ impl HttpProvider {
         }
         body
     }
+    fn request(&self, body: &Value) -> reqwest::RequestBuilder {
+        self.authorize(self.client.post(&self.url)).json(body)
+    }
+
     /// The provider's own credentials; the gateway token travels separately.
     fn authorize(&self, req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
         if self.anthropic {
@@ -231,8 +235,7 @@ impl HttpProvider {
     async fn send_body(&self, body: Value, direct: bool) -> Result<(reqwest::Response, Leg)> {
         let Some(gateway) = &self.gateway else {
             let response = self
-                .authorize(self.client.post(&self.url))
-                .json(&body)
+                .request(&body)
                 .send()
                 .await
                 .and_then(reqwest::Response::error_for_status)
@@ -1050,7 +1053,7 @@ mod zai_tests {
 
     fn body(p: &HttpProvider, route: &Route) -> (reqwest::Request, Value) {
         let req = p
-            .request(route, "{\"task\":\"chat\"}", false, 300)
+            .request(&p.body_model(route, &route.model, "{\"task\":\"chat\"}", false, 300))
             .build()
             .unwrap();
         let body = serde_json::from_slice(req.body().unwrap().as_bytes().unwrap()).unwrap();
