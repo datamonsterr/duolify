@@ -138,29 +138,31 @@ describe("find_review_and_export_quick_notes", () => {
       updated_at: new Date().toISOString(),
     };
 
-    vi.spyOn(session, "request").mockImplementation(async (path, method) => {
-      if (path === "/v1/notes" && (!method || method === "GET")) {
-        return [mockNote];
-      }
-      if (path === "/v1/notes/note-1" && method === "PATCH") {
-        return {
-          ...mockNote,
-          raw_text: "Updated star notes.",
-          version: 2,
-        };
-      }
-      if (path === "/v1/notes/note-1/review" && method === "POST") {
-        return {
-          ...mockNote,
-          reviewed: true,
-          reviewed_at: new Date().toISOString(),
-        };
-      }
-      if (path === "/v1/notes/note-1" && method === "DELETE") {
-        return { success: true };
-      }
-      return null;
-    });
+    const request = vi
+      .spyOn(session, "request")
+      .mockImplementation(async (path, method) => {
+        if (path === "/v1/notes" && (!method || method === "GET")) {
+          return [mockNote];
+        }
+        if (path === "/v1/notes/note-1" && method === "PATCH") {
+          return {
+            ...mockNote,
+            raw_text: "Updated star notes.",
+            version: 2,
+          };
+        }
+        if (path === "/v1/notes/note-1/review" && method === "POST") {
+          return {
+            ...mockNote,
+            reviewed: true,
+            reviewed_at: new Date().toISOString(),
+          };
+        }
+        if (path === "/v1/notes/note-1" && method === "DELETE") {
+          return { success: true };
+        }
+        return null;
+      });
 
     render(<NotesPage />);
 
@@ -224,7 +226,21 @@ describe("find_review_and_export_quick_notes", () => {
     const deleteBtn = screen.getByRole("menuitem", { name: "Delete" });
     fireEvent.click(deleteBtn);
 
+    const confirmDialog = await screen.findByRole("dialog");
+    expect(confirmDialog).toHaveTextContent("Delete this Quick note?");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(request).not.toHaveBeenCalledWith("/v1/notes/note-1", "DELETE");
+    expect(screen.getAllByText("Original star notes.").length).toBeGreaterThan(
+      0,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete note" }));
+
     await waitFor(() => {
+      expect(request).toHaveBeenCalledWith("/v1/notes/note-1", "DELETE");
       expect(posthog.capture).toHaveBeenCalledWith("quick_note_deleted", {
         distinct_id: learnerId,
         platform: "web",

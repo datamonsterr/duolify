@@ -13,7 +13,9 @@ it.each(["before", "after"])(
     if (order === "after") await loadArabic();
 
     expect(createFormatter("en").t("lt.finish_line")).toBe("One idea clearer.");
+    expect(createFormatter("en").t("lt.finish_title")).toBe("Lesson complete!");
     expect(createFormatter("ar").t("lt.finish_line")).toBe("فكرة أوضح.");
+    expect(createFormatter("ar").t("lt.finish_title")).toBe("اكتمل الدرس!");
     expect(createFormatter("en-XA").t("lt.finish_line")).toContain(
       "［One idea clearer.",
     );

@@ -74,7 +74,7 @@ describe("prepare only the next lesson after a pass - LessonTest & Finish", () =
 
     // Finish screen matching S12-Finish
     expect(
-      await screen.findByRole("heading", { name: /One idea clearer/i }),
+      await screen.findByRole("heading", { name: /Lesson complete/i }),
     ).toBeInTheDocument();
     expect(await screen.findByText(/\+15 XP/i)).toBeInTheDocument();
     expect(await screen.findByText("15 / 20 XP today")).toBeInTheDocument();
@@ -131,7 +131,7 @@ describe("prepare only the next lesson after a pass - LessonTest & Finish", () =
     ).toBeInTheDocument();
     // Completion stands
     expect(
-      screen.getByRole("heading", { name: /One idea clearer/i }),
+      screen.getByRole("heading", { name: /Lesson complete/i }),
     ).toBeInTheDocument();
   });
 
@@ -181,7 +181,7 @@ describe("prepare only the next lesson after a pass - LessonTest & Finish", () =
     ).toBeInTheDocument();
     // Completion stands
     expect(
-      screen.getByRole("heading", { name: /One idea clearer/i }),
+      screen.getByRole("heading", { name: /Lesson complete/i }),
     ).toBeInTheDocument();
   });
 

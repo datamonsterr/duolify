@@ -127,7 +127,7 @@ describe("focus management", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     const heading = await screen.findByRole("heading", {
       level: 1,
-      name: "One idea clearer.",
+      name: "Lesson complete!",
     });
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(heading).toHaveAttribute("tabindex", "-1");

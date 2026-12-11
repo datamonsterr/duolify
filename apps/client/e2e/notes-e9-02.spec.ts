@@ -147,5 +147,18 @@ for (const width of [1280, 390]) {
 
     // Hallucinated / foreign link (e.g. unknown-foreign-lesson) must NOT be displayed
     await expect(page.getByText(/unknown-foreign-lesson/i)).toHaveCount(0);
+
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "Delete this Quick note?",
+    );
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByText(noteText).first()).toBeVisible();
+
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("button", { name: "Delete note" }).click();
+    await expect(page.getByText(noteText).first()).toHaveCount(0);
   });
 }
