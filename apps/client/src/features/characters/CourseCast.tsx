@@ -23,7 +23,9 @@ export function CourseCast({ courseId }: { courseId: string }) {
     guide: "",
     supporting: [],
   });
-  const [error, setError] = useState("");
+  const [error, setError] = useState<
+    "load" | "save" | "not_found" | "published_cast_locked"
+  >();
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
   const [reload, setReload] = useState(0);
@@ -46,17 +48,41 @@ export function CourseCast({ courseId }: { courseId: string }) {
               ? { guide: "", supporting: [], version: cast.version }
               : { ...cast, supporting: cast.supporting.filter(exists) },
           );
-          setError("");
+          setError(undefined);
         }
       })
       .catch((err) => {
-        if (active)
-          setError(err instanceof Error ? err.message : "Connect and retry.");
+        if (!active) return;
+        console.error("Course Cast load failed", err);
+        setError(
+          err instanceof Error && err.message === "not_found"
+            ? "not_found"
+            : "load",
+        );
       });
     return () => {
       active = false;
     };
   }, [courseId, reload]);
+  async function save() {
+    setPending(true);
+    setError(undefined);
+    try {
+      setSelection(await characterLibrary.select(courseId, selection));
+      setNotice("Saved Course Cast. Previous lessons stay unchanged.");
+    } catch (err) {
+      console.error("Course Cast save failed", err);
+      const code = err instanceof Error ? err.message : "";
+      setError(
+        code === "not_found" || code === "published_cast_locked"
+          ? code
+          : "save",
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
   const builtIns = getDefaultCastFixtures().map((spec, index) => ({
     id: ["default-guide", "default-supporter", "default-companion"][index],
     version: 1,
@@ -100,11 +126,24 @@ export function CourseCast({ courseId }: { courseId: string }) {
               ? "This course cannot change its Cast. Use your owned course or the confirmed fork flow."
               : error === "published_cast_locked"
                 ? "This copy keeps its published Cast. Use Course steering and confirm the existing fork to choose a Cast for future lessons."
-                : error}
+                : error === "save"
+                  ? t("characters.cast.save_failed")
+                  : t("characters.cast.load_failed")}
           </p>
-          <Button onClick={() => setReload((n) => n + 1)}>
-            Retry connection
-          </Button>
+          {(error === "load" || error === "save") && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (error === "save") void save();
+                else {
+                  setError(undefined);
+                  setReload((n) => n + 1);
+                }
+              }}
+            >
+              {t("characters.library.retry")}
+            </Button>
+          )}
         </div>
       )}
       {notice && <p role="status">{notice}</p>}
@@ -120,22 +159,7 @@ export function CourseCast({ courseId }: { courseId: string }) {
           className="character-editor"
           onSubmit={(e) => {
             e.preventDefault();
-            setPending(true);
-            setError("");
-            void characterLibrary
-              .select(courseId, selection)
-              .then((value) => {
-                setSelection(value);
-                setNotice(
-                  "Saved Course Cast. Previous lessons stay unchanged.",
-                );
-              })
-              .catch((err) =>
-                setError(
-                  err instanceof Error ? err.message : "Connect and retry.",
-                ),
-              )
-              .finally(() => setPending(false));
+            void save();
           }}
         >
           <ul className="cast-cards">

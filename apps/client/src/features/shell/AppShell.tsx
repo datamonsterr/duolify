@@ -1,8 +1,8 @@
 import { OnboardingGate } from "../onboarding/OnboardingGate";
-import { SidebarTools } from "./SidebarTools";
 import { useUiPreferences } from "../design/localization/Preferences";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
+  type ReactNode,
   Fragment,
   lazy,
   Suspense,
@@ -34,6 +34,11 @@ import { Brand } from "../design/brand/Brand";
 import { useHelpShortcut } from "../hotkeys/escape";
 
 const ShellHotkeys = lazy(() => import("../hotkeys/ShellHotkeys"));
+const SidebarTools = lazy(() =>
+  import("./SidebarTools").then(({ SidebarTools }) => ({
+    default: SidebarTools,
+  })),
+);
 
 function DestinationLink({
   item,
@@ -162,7 +167,7 @@ export function MorePage() {
   );
 }
 
-export function AppShell() {
+export function AppShell({ notice }: { notice?: ReactNode }) {
   const { t } = useUiPreferences();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const status = useRouterState({ select: (state) => state.status });
@@ -236,10 +241,12 @@ export function AppShell() {
                 </nav>
               )}
               {!mobile && (
-                <SidebarTools
-                  surface={screenForPath(path)}
-                  onShowHelp={() => setHelpOpen(true)}
-                />
+                <Suspense fallback={null}>
+                  <SidebarTools
+                    surface={screenForPath(path)}
+                    onShowHelp={() => setHelpOpen(true)}
+                  />
+                </Suspense>
               )}
             </aside>
             {rail ? (
@@ -253,6 +260,7 @@ export function AppShell() {
           </>
         )}
         <main className="app-main" id="main-content" tabIndex={-1} ref={main}>
+          {notice}
           <Outlet />
           <OnboardingGate path={path} />
         </main>

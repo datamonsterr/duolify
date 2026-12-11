@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { apiBase } from "./servers";
 import { test, expect } from "./accounts-fixture";
+import { chooseCourseAction, courseMenuTrigger } from "./course-menu";
 
 // The old forms stay one release behind the `rest` flag; this spec covers them.
 test.beforeEach(async ({ page }) => {
@@ -146,7 +147,7 @@ async function forward(page: Page, request: APIRequestContext) {
 
 async function openShare(page: Page, course: string) {
   await page.goto(`/course/${course}`);
-  await page.getByTestId("share-course").click();
+  await chooseCourseAction(page, "Share course");
   const panel = page.getByTestId("share-course-panel");
   await expect(panel).toBeVisible();
   return panel;
@@ -228,7 +229,7 @@ for (const mobile of [false, true]) {
 
       // Reload keeps the server state; revoke from the sent list.
       await page.reload();
-      await page.getByTestId("share-course").click();
+      await chooseCourseAction(page, "Share course");
       const again = page.getByTestId("share-course-panel");
       await expect(again.getByTestId(`sent-invite-${p}.sam`)).toBeVisible();
       await tap(
@@ -404,7 +405,7 @@ test("keyboard: panel traps focus and invites send with Enter", async ({
   await expect(panel.getByTestId("invite-notice")).toHaveText("Invite sent");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("share-course-panel")).toHaveCount(0);
-  await expect(page.getByTestId("share-course")).toBeFocused();
+  await expect(courseMenuTrigger(page)).toBeFocused();
 });
 
 test("private course: send is refused and the prompt links to sharing", async ({

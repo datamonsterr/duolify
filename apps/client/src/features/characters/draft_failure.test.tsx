@@ -259,7 +259,9 @@ describe("CharacterLibrary localized error Feedback", () => {
     );
     const dialog = screen.getByRole("dialog");
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Confirm deletion" }),
+      within(dialog).getByRole("button", {
+        name: charactersV2Ar["characters.library.confirm_delete"],
+      }),
     );
     const alert = await within(dialog).findByRole("alert");
     expect(alert).toHaveClass("guided-feedback", "danger");
@@ -270,7 +272,7 @@ describe("CharacterLibrary localized error Feedback", () => {
     expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
-  it("shows Retry connection on CharacterLibrary network failures and Load latest version on version_conflict", async () => {
+  it("shows Retry on CharacterLibrary network failures and Load latest version on version_conflict", async () => {
     setupAvailability();
     const record = {
       id: "c1",
@@ -295,9 +297,7 @@ describe("CharacterLibrary localized error Feedback", () => {
     expect(listAlert).toHaveTextContent(
       charactersV2En["characters.request_failed.connection"],
     );
-    fireEvent.click(
-      within(listAlert).getByRole("button", { name: "Retry connection" }),
-    );
+    fireEvent.click(within(listAlert).getByRole("button", { name: "Retry" }));
 
     fireEvent.click(
       await screen.findByRole("button", {

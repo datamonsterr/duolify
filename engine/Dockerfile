@@ -40,6 +40,7 @@ COPY evals/datasets/duolify-golden/golden.jsonl /app/evals/datasets/duolify-gold
 # Studio uses the repo's original-v1 Character rig output and design tokens.
 COPY docs/design/characters/default-cast/moss-*.svg /app/docs/design/characters/default-cast/
 COPY docs/design/tokens.json /app/docs/design/
+COPY apps/client/src/assets/fonts/nunito-latin-600-normal.woff2 apps/client/src/assets/fonts/nunito-latin-800-normal.woff2 /app/apps/client/src/assets/fonts/
 RUN --mount=type=cache,target=/usr/local/cargo/registry cargo build --release --locked -p engine-server --bin duolify-engine
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=probe /grpc_health_probe /grpc_health_probe

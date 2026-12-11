@@ -1,6 +1,6 @@
 ["ci:lint"]
 description = "Lint GitHub workflows and CI shell scripts"
-run = ["actionlint", "shellcheck scripts/ci/*.sh", "bash scripts/ci/eval-analytics-wiring.test.sh"]
+run = ["actionlint", "shellcheck scripts/ci/*.sh", "shellcheck -x scripts/repo/*.sh infra/hooks/commit-msg.sh", "bash scripts/ci/eval-analytics-wiring.test.sh"]
 
 ["ci:api-integration-shards"]
 description = "Verify API integration shards cover the default package list exactly once and all integration test directories"

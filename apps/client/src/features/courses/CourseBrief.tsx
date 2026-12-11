@@ -348,34 +348,16 @@ export function CourseBrief({
     );
   }
   const chatting = guided && previewStep === 1 && !draft.revision;
-  const icon = (d: string) => (
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      aria-hidden="true"
-      focusable="false"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d={d} />
-    </svg>
-  );
   const demoButton = (
     <Button
       ref={demoTrigger}
-      variant="secondary"
-      aria-label={t("g.brief.example")}
-      className="course-brief-icon"
+      variant="quiet"
       onClick={() => {
         setDemoEpoch((epoch) => epoch + 1);
         setDemo(true);
       }}
     >
-      {icon("M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z")}
+      {t("g.brief.example")}
     </Button>
   );
   const content = (
@@ -383,44 +365,32 @@ export function CourseBrief({
       className={`course-brief guided-demo${chatting ? " course-brief--chat" : ""}`}
       aria-labelledby="create-course-title"
     >
-      {chatting ? (
-        <header className="course-brief-bar">
-          <AppLink
-            href="/courses"
-            aria-label={t("g.brief.cancel")}
-            className="course-brief-icon"
-          >
-            {icon("M15 6l-6 6 6 6")}
-          </AppLink>
+      <header className="course-brief-header">
+        <div className="course-brief-bar">
           <h1 id="create-course-title">{t("courses.create")}</h1>
-          {demoButton}
-        </header>
-      ) : (
-        <>
-          <header className="guided-demo-top">
-            <AppLink href="/courses">{t("courses.cancel_draft")}</AppLink>
-            <h1 id="create-course-title">{t("courses.create")}</h1>
-            <ol
-              className="brief-steps"
-              aria-label={t("courses.creation_steps")}
+          <AppLink className="course-brief-cancel" href="/courses">
+            {t("courses.cancel_draft")}
+          </AppLink>
+        </div>
+        <ol className="brief-steps" aria-label={t("courses.creation_steps")}>
+          {(
+            [
+              "courses.step_brief",
+              "courses.step_preview",
+              "courses.step_outline",
+              "courses.step_create",
+            ] as const
+          ).map((step, index) => (
+            <li
+              key={step}
+              aria-current={previewStep === index + 1 ? "step" : undefined}
             >
-              <li aria-current={previewStep === 1 ? "step" : undefined}>
-                1 {t("courses.step_brief")}
-              </li>
-              <li aria-current={previewStep === 2 ? "step" : undefined}>
-                2 {t("courses.step_preview")}
-              </li>
-              <li aria-current={previewStep === 3 ? "step" : undefined}>
-                3 {t("courses.step_outline")}
-              </li>
-              <li aria-current={previewStep === 4 ? "step" : undefined}>
-                4 {t("courses.step_create")}
-              </li>
-            </ol>
-          </header>
-          {demoButton}
-        </>
-      )}
+              {t(step)}
+            </li>
+          ))}
+        </ol>
+        {previewStep < 3 && demoButton}
+      </header>
       {!guided && (
         <>
           <p>
@@ -446,7 +416,7 @@ export function CourseBrief({
           onConfirmed={(revision) => setDraft((d) => ({ ...d, revision }))}
         />
       )}
-      {guided && draft.revision && (
+      {guided && draft.revision && previewStep < 3 && (
         <p role="status">{t("g.brief.confirmed")}</p>
       )}
       {previewStep === 1 &&
@@ -535,7 +505,11 @@ export function CourseBriefPage() {
   const [error, setError] = useState(false);
   useEffect(() => {
     let active = true;
-    const topic = takeTopic(session.current()?.id ?? "");
+    const topic =
+      new URLSearchParams(window.location.search)
+        .get("topic")
+        ?.trim()
+        .slice(0, 100) || takeTopic(session.current()?.id ?? "");
     void profileApi
       .read()
       .then((profile) => {

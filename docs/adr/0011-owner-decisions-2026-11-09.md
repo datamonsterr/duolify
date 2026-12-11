@@ -5,7 +5,7 @@
 
 ## Context
 
-The ticket breakdown (`docs/epics/tickets.md`) found decision tickets that blocked most implementation work. The owner answered them on 2026-11-09. Values that live in the Pricing config stay changeable by a new config version.
+The ticket breakdown (now tracked in GitHub Issues) found decision tickets that blocked most implementation work. The owner answered them on 2026-11-09. Values that live in the Pricing config stay changeable by a new config version.
 
 ## Decisions
 

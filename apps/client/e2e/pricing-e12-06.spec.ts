@@ -51,9 +51,12 @@ for (const width of [1280, 390]) {
     await page.goto("/credits");
     await page.getByRole("button", { name: "Costs" }).click();
     await page.getByRole("button", { name: "Get action quote" }).click();
+    const details = page.locator(".quote-panel details");
+    await expect(details).toHaveJSProperty("open", false);
+    await details.locator("summary").click();
     await expect(
-      page.getByText(/Original terms · schedule-before/),
-    ).toBeAttached();
+      details.getByText("schedule-before", { exact: true }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Accept quote terms" }).focus();
     await page.keyboard.press("Enter");
     await expect(
@@ -67,8 +70,8 @@ for (const width of [1280, 390]) {
     await page.getByRole("button", { name: "Refresh prices" }).click();
     await expect(page.getByText("25 credits", { exact: true })).toBeVisible();
     await expect(
-      page.getByText(/Original terms · schedule-before/),
-    ).toBeAttached();
+      details.getByText("schedule-before", { exact: true }),
+    ).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

@@ -31,7 +31,11 @@ it("requires fresh consent, preserves draft on failure and invalidates a quote o
     <CoursePreview revision={revision} service={service} onBack={back} />,
   );
   fireEvent.click(screen.getByRole("button", { name: "Review preview cost" }));
-  await screen.findByText(/v1/);
+  const version = await screen.findByText(/v1/);
+  const details = version.closest("details");
+  expect(details).toBeInTheDocument();
+  expect(details).not.toHaveAttribute("open");
+  expect(version).not.toBeVisible();
   expect(service.preview).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: /Confirm & preview/ }));
   await screen.findByRole("alert");
@@ -91,6 +95,50 @@ for (const mode of ["expired", "insufficient"]) {
     expect(service.accept).not.toHaveBeenCalled();
   });
 }
+
+it.each([
+  [26, "رصيد"],
+  [27, "رصيدين"],
+  [29, "أرصدة"],
+])(
+  "localizes the eligible balance for %i purchased credits in Arabic",
+  async (purchased, credits) => {
+    await loadArabic();
+    const service = {
+      quote: vi.fn().mockResolvedValue({
+        id: "q",
+        content_ceiling: 25,
+        pricing_version: "v1",
+        expires_at: new Date(Date.now() + 300000).toISOString(),
+      }),
+      wallet: vi.fn().mockResolvedValue({ purchased, subscription: 0 }),
+      accept: vi.fn(),
+      preview: vi.fn(),
+    };
+    render(
+      <UiPreferencesProvider initialPreferences={{ locale: "ar" }}>
+        <CoursePreview
+          revision={{
+            id: "balance-ar",
+            content_hash: "h",
+            brief: emptyBrief(),
+          }}
+          service={service}
+          onBack={vi.fn()}
+        />
+      </UiPreferencesProvider>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "راجع تكلفة المعاينة" }),
+    );
+    const { format } = new Intl.NumberFormat("ar");
+    expect(
+      await screen.findByText(
+        `الرصيد المؤهل من ${format(purchased)} إلى ${format(purchased - 25)} ${credits}`,
+      ),
+    ).toBeVisible();
+  },
+);
 
 it("localizes the Arabic sample controls and preserves generated slide content", async () => {
   await loadArabic();

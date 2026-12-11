@@ -1,6 +1,7 @@
 # Root tasks. Each area owns one file in .mise/tasks/:
 #   api.toml (services/api), engine.toml (engine/), client.toml (apps/client),
-#   edge.toml (edge/), proto.toml (proto/), infra.toml (docker compose, Railway), ci.toml (workflow lint).
+#   edge.toml (edge/), proto.toml (proto/), infra.toml (docker compose, Railway), ci.toml (workflow lint),
+#   repo.toml (repository gates: repo:lint, repo:test).
 # Contract: every code area exposes <area>:lint, <area>:test, <area>:build.
 # CI calls mise tasks only, so local runs and CI runs match.
 

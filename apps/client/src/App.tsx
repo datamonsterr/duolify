@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import {
   UiPreferencesProvider,
@@ -6,6 +6,7 @@ import {
 } from "./features/design/localization/Preferences";
 import { resolveLocale } from "./features/design/localization/messages";
 import { AuthError, session } from "./features/accounts/session";
+import { sidebarLocale } from "./features/accounts/sidebar-locale";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
@@ -31,7 +32,7 @@ import {
 import { DailyCheckIn } from "./features/credits/DailyCheckIn";
 import { MascotSync } from "./features/accounts/MascotSync";
 import { RouteGuard } from "./features/accounts/RouteGuard";
-import { courseTreeQuery, LearnPath } from "./LearnPath";
+import { courseTreeQuery } from "./features/path/courseTreeQuery";
 import { AppShell, MorePage } from "./features/shell/AppShell";
 import { getDownloadedCourses } from "./features/player/library";
 import {
@@ -41,7 +42,8 @@ import {
 } from "./features/shell/RouteBoundary";
 import { AppLink } from "./lib/navigation";
 import { ReviewEntry } from "./features/review/ReviewEntry";
-// Route chunks load on navigation (or link hover); the Learn home is eager.
+// Route chunks load on navigation (or link hover).
+const LearnPath = lazyRouteComponent(() => import("./LearnPath"), "LearnPath");
 const SignIn = lazyRouteComponent(
   () => import("./features/accounts/SignIn"),
   "SignIn",
@@ -159,13 +161,16 @@ function withPreload<T extends object>(
   return Object.assign(wrapper, { preload: () => page.preload?.() });
 }
 function AccountShell() {
+  useEffect(() => {
+    window.addEventListener("online", sidebarLocale.retry);
+    return () => window.removeEventListener("online", sidebarLocale.retry);
+  }, []);
+  const locale =
+    sidebarLocale.current()?.locale ?? resolveLocale(session.current()?.locale);
   return (
-    <UiPreferencesProvider
-      initialPreferences={{ locale: resolveLocale(session.current()?.locale) }}
-    >
-      <DailyCheckIn />
+    <UiPreferencesProvider initialPreferences={{ locale }}>
       <MascotSync />
-      <AppShell />
+      <AppShell notice={<DailyCheckIn />} />
     </UiPreferencesProvider>
   );
 }
@@ -226,6 +231,9 @@ function IndexRoute() {
   const owner = session.current()?.id ?? "";
   const { t } = useUiPreferences();
   const queryClient = useQueryClient();
+  useEffect(() => {
+    void LearnPath.preload?.();
+  }, []);
   const { data: coursesData, isError: coursesFailed } = useQuery({
     queryKey: ["courses", owner],
     queryFn: async () => {
@@ -302,7 +310,9 @@ function IndexRoute() {
     <>
       <HomeProgressLink />
       <ReviewEntry owner={owner} />
-      <LearnPath courseId={resolvedCourseId} />
+      <Suspense fallback={<p role="status">{t("path.loading")}</p>}>
+        <LearnPath courseId={resolvedCourseId} />
+      </Suspense>
     </>
   );
 }
@@ -362,7 +372,7 @@ function CoursePath() {
 const course = createRoute({
   getParentRoute: () => root,
   path: "/course/$courseId",
-  component: CoursePath,
+  component: withPreload(CoursePath, LearnPath),
 });
 function LessonRoute() {
   const { lessonId } = useParams({ from: "/lesson/$lessonId" });

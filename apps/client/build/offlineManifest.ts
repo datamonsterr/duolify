@@ -1,5 +1,5 @@
 // Which built files the service worker caches when. See public/lesson-shell-sw.js.
-//   shell   - index.html, its dependencies and the sign-in route; precached on install.
+//   shell   - index.html, its dependencies, sign-in and desktop sidebar tools; precached on install.
 //   offline - route chunks an opened or downloaded lesson needs; cached when a lesson is opened
 //             or a course is downloaded, so playback survives going offline.
 // Everything else (other routes, posthog, Clerk) is cached on first use.
@@ -19,6 +19,7 @@ type Asset = { type: "asset"; fileName: string };
 export type BundleLike = Record<string, Chunk | Asset>;
 
 export const OFFLINE_ROUTE_MODULES = [
+  "/src/LearnPath.tsx",
   "/features/lesson-player/LessonPlayer",
   "/features/lesson-player/immersive/ImmersiveUi",
   "/features/lessontest/LessonTest",
@@ -29,7 +30,10 @@ export const OFFLINE_ROUTE_MODULES = [
   "/features/hotkeys/ShellHotkeys",
 ];
 const APP_ENTRY = /\/index\.html$/;
-const SIGN_IN_ROUTE = /\/features\/accounts\/SignIn\.tsx$/;
+const SHELL_MODULES = [
+  /\/features\/accounts\/SignIn\.tsx$/,
+  /\/features\/shell\/SidebarTools\.tsx$/,
+];
 
 function closure(bundle: BundleLike, roots: Chunk[]): Set<string> {
   const files = new Set<string>();
@@ -59,13 +63,13 @@ export function buildOfflineManifest(bundle: BundleLike): {
   );
   if (entries.length === 0)
     throw new Error("offline manifest: app entry not found");
-  const signIn = chunks.filter(
+  const shellModules = chunks.filter(
     (c) =>
       c.isDynamicEntry &&
       c.facadeModuleId &&
-      SIGN_IN_ROUTE.test(c.facadeModuleId),
+      SHELL_MODULES.some((module) => module.test(c.facadeModuleId!)),
   );
-  const shell = closure(bundle, [...entries, ...signIn]);
+  const shell = closure(bundle, [...entries, ...shellModules]);
   // Fonts and images the stylesheets reference are tiny and needed to paint the shell.
   for (const item of Object.values(bundle))
     if (

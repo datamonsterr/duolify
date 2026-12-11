@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { trackControl } from "../../lib/analytics";
@@ -6,8 +6,9 @@ import { useShellSession } from "../shell/ShellSession";
 import "./courses.css";
 import { Button } from "./Button";
 import { CourseCard } from "./CourseCard";
-import { AppLink, navigateTo } from "../../lib/navigation";
+import { AppLink } from "../../lib/navigation";
 import { ExampleCourses } from "./ExampleCourses";
+import { Mascot } from "../../components/mascot";
 import { StatIcon } from "./StatIcon";
 import { useUiPreferences } from "./localization/Preferences";
 
@@ -31,6 +32,8 @@ export function Courses({
     () => true,
   );
   const { t } = useUiPreferences();
+  const panelId = useId();
+  const [tab, setTab] = useState<"mine" | "discover">("mine");
   const [search, setSearch] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
   const shell = useShellSession();
@@ -55,20 +58,22 @@ export function Courses({
     setSearch("");
     searchInput.current?.focus();
   };
-  const create = (
-    <AppLink
-      className="duo-button primary"
-      data-action-level="primary"
-      href="/courses/create"
-    >
-      {t("courses.create")}
-    </AppLink>
-  );
+  const enrolled = data?.length ?? 0;
+  const empty = tab === "mine" && data?.length === 0;
   return (
     <section aria-labelledby="courses-heading" className="courses-page">
-      <h1 id="courses-heading" className="courses-title">
-        {t("nav.courses")}
-      </h1>
+      <header className="courses-header">
+        <h1 id="courses-heading" className="courses-title">
+          {t("nav.courses")}
+        </h1>
+        <AppLink
+          className="duo-button primary"
+          data-action-level="primary"
+          href="/courses/create"
+        >
+          {t("courses.create")}
+        </AppLink>
+      </header>
       <div
         className="courses-toolbar"
         role="toolbar"
@@ -79,23 +84,37 @@ export function Courses({
           role="tablist"
           aria-label={t("courses.collections")}
         >
-          <button
-            className="course-tab selected"
-            type="button"
-            role="tab"
-            aria-selected="true"
-          >
-            {t("courses.mine_tab")}
-          </button>
-          <button
-            className="course-tab"
-            type="button"
-            role="tab"
-            aria-selected="false"
-            disabled
-          >
-            {t("courses.discover_tab")}
-          </button>
+          {(["mine", "discover"] as const).map((item) => (
+            <button
+              className={`course-tab${tab === item ? " selected" : ""}`}
+              type="button"
+              role="tab"
+              id={`${panelId}-${item}`}
+              key={item}
+              aria-controls={panelId}
+              aria-selected={tab === item}
+              tabIndex={tab === item ? 0 : -1}
+              onClick={() => setTab(item)}
+              onKeyDown={(event) => {
+                const target =
+                  event.key === "Home"
+                    ? "mine"
+                    : event.key === "End"
+                      ? "discover"
+                      : ["ArrowLeft", "ArrowRight"].includes(event.key)
+                        ? item === "mine"
+                          ? "discover"
+                          : "mine"
+                        : undefined;
+                if (!target) return;
+                event.preventDefault();
+                setTab(target);
+                document.getElementById(`${panelId}-${target}`)?.focus();
+              }}
+            >
+              {t(item === "mine" ? "courses.mine_tab" : "courses.discover_tab")}
+            </button>
+          ))}
         </div>
         <div className="courses-tools">
           <button
@@ -111,113 +130,115 @@ export function Courses({
           >
             <StatIcon name="refresh" />
           </button>
-          <span className="courses-create-bar">{create}</span>
         </div>
       </div>
-      <input
-        ref={searchInput}
-        className="courses-search"
-        type="search"
-        aria-label={t("courses.search")}
-        placeholder={t("courses.search")}
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-      {!online && (
-        <p role="status" className="feedback badge-warning">
-          Offline
-          {dataUpdatedAt > 0
-            ? ` · as of ${new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(dataUpdatedAt)}`
-            : ""}
-          .{" "}
-          {data
-            ? "Showing the last loaded course list."
-            : "Connect to load your courses."}
-        </p>
-      )}
-      {isError && (
-        <div className="feedback badge-danger" role="alert">
-          <strong>Could not load courses.</strong>
-          <p>
-            Check your connection and try again.
-            {data ? " Your last loaded courses are still shown." : ""}
+      <div role="tabpanel" id={panelId} aria-labelledby={`${panelId}-${tab}`}>
+        {tab === "mine" && !empty && (
+          <input
+            ref={searchInput}
+            className="courses-search"
+            type="search"
+            aria-label={t("courses.search")}
+            placeholder={t("courses.search")}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        )}
+        {!online && (
+          <p role="status" className="feedback badge-warning">
+            Offline
+            {dataUpdatedAt > 0
+              ? ` · as of ${new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(dataUpdatedAt)}`
+              : ""}
+            .{" "}
+            {data
+              ? "Showing the last loaded course list."
+              : "Connect to load your courses."}
           </p>
-        </div>
-      )}
-      {search && filtered?.length !== 0 && (
-        <Button variant="secondary" onClick={clearSearch}>
-          Clear search
-        </Button>
-      )}
-      {isPending && online && !isError && (
-        <div aria-busy="true" className="course-loading">
-          <p role="status">Loading your courses…</p>
-          <div className="course-grid" aria-hidden="true">
-            {[0, 1].map((item) => (
-              <div className="course-skeleton" key={item}>
-                <span className="skeleton-tile" />
-                <span className="skeleton-line skeleton-line-title" />
-                <span className="skeleton-line skeleton-line-meta" />
-              </div>
-            ))}
+        )}
+        {isError && (
+          <div className="feedback badge-danger" role="alert">
+            <strong>Could not load courses.</strong>
+            <p>
+              Check your connection and try again.
+              {data ? " Your last loaded courses are still shown." : ""}
+            </p>
           </div>
-        </div>
-      )}
-      {data?.length === 0 && (
-        <div className="course-empty">
-          <h2>What would you like to keep learning?</h2>
-          <AppLink className="duo-button secondary" href="/courses/create">
-            {t("courses.create")}
-          </AppLink>
-        </div>
-      )}
-      {data && (
-        <ExampleCourses
-          surface={surface}
-          enrolledSlugs={data.flatMap((c) =>
-            c.example_slug ? [c.example_slug] : [],
-          )}
-        />
-      )}
-      {data && data.length > 0 && (
-        <>
-          <p role="status" className="courses-title">
-            {filtered?.length} courses found
-          </p>
-          {filtered?.length === 0 && (
-            <div className="course-empty card">
-              <h2>No courses found</h2>
-              <p>
-                Try another search or clear your search to see your courses.
-              </p>
-              <Button variant="secondary" onClick={clearSearch}>
-                Clear search
-              </Button>
-              <Button
-                onClick={() => {
-                  navigateTo("/courses/create");
-                }}
-              >
-                Create a course
-              </Button>
+        )}
+        {tab === "mine" && search && filtered?.length !== 0 && (
+          <Button variant="secondary" onClick={clearSearch}>
+            Clear search
+          </Button>
+        )}
+        {isPending && online && !isError && (
+          <div aria-busy="true" className="course-loading">
+            <p role="status">Loading your courses…</p>
+            <div className="course-grid" aria-hidden="true">
+              {[0, 1].map((item) => (
+                <div className="course-skeleton" key={item}>
+                  <span className="skeleton-tile" />
+                  <span className="skeleton-line skeleton-line-title" />
+                  <span className="skeleton-line skeleton-line-meta" />
+                </div>
+              ))}
             </div>
-          )}
-          <div className="course-grid">
-            {filtered?.map((course) => (
-              <CourseCard
-                key={course.id}
-                course={course}
-                current={course.id === activeCourseId}
-                onRemove={async (id) => {
-                  await api.deleteCourse(id);
-                  await refetch();
-                }}
-              />
-            ))}
           </div>
-        </>
-      )}
-      <div className="courses-create-dock">{create}</div>
+        )}
+        {empty && (
+          <div className="course-empty courses-empty-intro card">
+            <Mascot size={56} label="Buo" />
+            <div>
+              <h2>What would you like to keep learning?</h2>
+              <p>{t("courses.empty_hint")}</p>
+            </div>
+          </div>
+        )}
+        {tab === "discover" && data && (
+          <AppLink href="/marketplace" className="duo-button secondary">
+            {t("courses.browse")}
+          </AppLink>
+        )}
+        {data && (empty || (tab === "discover" && enrolled > 0)) && (
+          <ExampleCourses
+            surface={surface}
+            showEmpty={tab === "discover"}
+            enrolledSlugs={data.flatMap((c) =>
+              c.example_slug ? [c.example_slug] : [],
+            )}
+          />
+        )}
+        {tab === "mine" && enrolled > 0 && (
+          <>
+            <p role="status" className="guided-sr-only">
+              {filtered?.length} courses found
+            </p>
+            {filtered?.length === 0 && (
+              <div className="course-empty card">
+                <h2>No courses found</h2>
+                <p>
+                  Try another search or clear your search to see your courses.
+                </p>
+                <Button variant="secondary" onClick={clearSearch}>
+                  Clear search
+                </Button>
+              </div>
+            )}
+            <div className="course-grid">
+              {filtered?.map((course) => (
+                <CourseCard
+                  key={course.id}
+                  course={course}
+                  current={course.id === activeCourseId}
+                  onRemove={async (id) => {
+                    await api.deleteCourse(id);
+                    await refetch();
+                  }}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
     </section>
   );
 }

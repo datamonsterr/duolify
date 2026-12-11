@@ -134,14 +134,22 @@ export function trackAppearanceChanged(mode: "system" | "light" | "dark") {
 export function exposePricing(
   version: string,
   surface: "paywall" | "quote" | "pack_list" | "plan_list",
+  quoteId?: string,
 ) {
   if (!identity || identity.optedOut || !uuid.test(identity.learnerId)) return;
+  if (
+    quoteId &&
+    (!uuid.test(quoteId) || !/^[A-Za-z0-9_.:-]{1,100}$/.test(version))
+  )
+    return;
   try {
     if (posthog.has_opted_out_capturing()) return;
   } catch {
     return;
   }
-  const id = `${identity.learnerId}:${surface}:${version}`;
+  const id = [identity.learnerId, surface, version, quoteId]
+    .filter(Boolean)
+    .join(":");
   try {
     if (exposed.has(id) || sessionStorage.getItem(`pricing-exposure:${id}`))
       return;

@@ -19,9 +19,6 @@ vi.mock("../../lib/navigation", () => ({ navigateTo: mocks.navigateTo }));
 vi.mock("../../lib/analytics", () => ({
   trackExampleCoursesViewed: mocks.viewed,
 }));
-vi.mock("./localization/Preferences", () => ({
-  useUiPreferences: () => ({ t: (key: string) => key }),
-}));
 
 const examples = [
   {

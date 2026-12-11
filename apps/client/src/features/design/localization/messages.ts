@@ -1,3 +1,4 @@
+import type { coursePreviewEn } from "../../courses/previewMessages";
 import type { lessonTestEn } from "../../lessontest/messages";
 import { guidedEn } from "../../guided-chat/messages";
 import { onboardingEn } from "../../onboarding/messages";
@@ -60,6 +61,17 @@ export const en = {
   "share.opening": "Opening a shared course",
   "share.check_first": "A quick security check first.",
   "turnstile.retry": "Try security check again",
+  "pricing.version": "Pricing version",
+  "pricing.effective": "Effective",
+  "pricing.original_terms": "Original terms ·",
+  "pricing.quote_ceiling": {
+    one: "Up to {count} credit",
+    other: "Up to {count} credits",
+  },
+  "pricing.quote_daily_credits":
+    "You can use daily free, check-in, plan or purchased credits.",
+  "pricing.quote_paid_credits":
+    "You can use check-in, plan or purchased credits.",
   "checkin.granted": "+{amount} Credits · daily check-in",
   "checkin.full": "Your check-in bank is full",
   "checkin.balance": "Current balance: {balance} Credits.",
@@ -100,7 +112,6 @@ export const en = {
   "outline.saved_loaded": "Saved outline loaded.",
   "outline.confirmed":
     "Outline confirmed. No course has been created. Creation needs a separate review and confirmation.",
-  "outline.confirmed_revision": "Confirmed revision {revision} · {count} units",
   "outline.save_validation":
     "Give each unit and lesson a title. Add a goal to each lesson.",
   "outline.save_error":
@@ -111,7 +122,6 @@ export const en = {
   "outline.recover": "Recover outline drafts",
   "outline.newer_saved": "Newer saved outline",
   "outline.recovery_copy": "My recovery copy",
-  "outline.recovery_revision": "{label} · revision {revision}",
   "outline.use_newer": "Use newer saved outline",
   "outline.use_recovery": "Continue my recovery copy",
   "outline.recovery_loaded":
@@ -126,13 +136,6 @@ export const en = {
   "outline.chat_stale":
     "Proposal out of date. Your manual edits are kept. Reload the outline and review a fresh quote.",
   "outline.chat_reload": "Reload saved outline",
-  "outline.chat_quote": {
-    one: "Up to {count} credit · Pricing version {version}",
-    other: "Up to {count} credits · Pricing version {version}",
-  },
-  "outline.chat_daily_credits":
-    "Daily free credits first, then purchased credits.",
-  "outline.chat_purchased_credits": "Purchased credits required.",
   "outline.chat_free_manual":
     "A delivered proposal uses credits even if you discard it. Manual edits are free.",
   "outline.chat_expires": "Expires {date}",
@@ -148,8 +151,7 @@ export const en = {
   "outline.chat_preparing": "Preparing change… Your outline is kept.",
   "outline.chat_delivery_pending":
     "Waiting to deliver. Resume; it won't resend.",
-  "outline.chat_delivered_note":
-    "Saved revision {revision}. Changes only when you Apply.",
+  "outline.chat_delivered_note": "Apply to update your saved outline.",
   "outline.chat_connection_error":
     "Connection lost. Your outline and request are kept.",
   "outline.chat_error": "{message} Your outline and request are kept.",
@@ -159,12 +161,10 @@ export const en = {
   "outline.reload_error":
     "Could not load your outline. Your edits are kept; try loading again.",
   "outline.create_title": "Create course outline",
+  "outline.create_cost": "Creation cost",
+  "outline.create_unused_credits": "Unused credits return.",
   "outline.create_confirmed":
-    "Outline confirmed. No course has been created. Creation needs a separate review and confirmation.",
-  "outline.create_revision_confirmed": {
-    one: "Confirmed revision {revision}: {count} unit",
-    other: "Confirmed revision {revision}: {count} units",
-  },
+    "Outline confirmed. No course has been created yet.",
   "outline.create_lesson_note":
     "This enrolls you. Lessons are made as you reach them.",
   "outline.create_preparing": "Preparing your outline… Your edits are kept.",
@@ -174,13 +174,6 @@ export const en = {
   "outline.create_released":
     "Your {count} reserved credits were released. Your edits are saved.",
   "outline.create_retry": "Try again",
-  "outline.create_reserve": "Reserve up to {count} credits",
-  "outline.create_content":
-    "Content up to {count}; audio {audio}. Later lessons include voice.",
-  "outline.create_terms":
-    "Check-in Credits → purchased/subscription {count}; held only after Create. Original terms {version}.",
-  "outline.create_balance": "Eligible balance {balance}",
-  "outline.create_balance_unavailable": "unavailable",
   "outline.create_expires": "Expires {date}",
   "outline.create_expired": "Quote expired. Review a fresh creation cost.",
   "outline.create_insufficient":
@@ -207,43 +200,7 @@ export const en = {
   "outline.create_cost_unavailable":
     "Cost unavailable. Your edits are kept; connect and retry.",
   "outline.create_back": "Back to outline",
-  "outline.create_balance_after":
-    " → {balance}. Unused credits return after the job.",
   "outline.create_default_failure": "Your edits are saved.",
-  "preview.quote_unavailable":
-    "Quote unavailable. Your brief is kept; connect and retry.",
-  "preview.preparing": "Preparing preview… Your brief is kept.",
-  "preview.invalid": "Invalid preview. Your brief is kept.",
-  "preview.unavailable":
-    "Preview unavailable. Your brief is kept; retry with a fresh quote.",
-  "preview.ready": "Ready to preview?",
-  "preview.quote_terms": "Up to {count} credits · Original terms {version}",
-  "preview.purchased_required":
-    "Purchased credits required. Daily free credits cannot pay for previews.",
-  "preview.brief_saved":
-    "Your brief stays saved. Preview won't make a course or join you.",
-  "preview.expires": "Expires {date}",
-  "preview.expired": "Quote expired. Review a fresh quote before continuing.",
-  "preview.confirm": "Confirm & preview · {count}",
-  "preview.renew": "Renew preview quote",
-  "preview.review_cost": "Review preview cost",
-  "preview.credits": "Get credits — your brief is kept",
-  "preview.back_brief": "Back to brief",
-  "preview.personalized": "Personalized preview",
-  "preview.sample_badge": "Sample · No course has been created",
-  "preview.course_title": "Course preview",
-  "preview.sample_description":
-    "These examples show the approach. Lesson content is prepared one lesson at a time.",
-  "preview.sample_frame": "Preview sample {index}",
-  "preview.sample_progress": "Sample {index} of {count} ·",
-  "preview.sample_playback":
-    "Starts paused. If playback fails, you can still read the text above.",
-  "preview.sample_play": "Play sample",
-  "preview.sample_pause": "Pause sample",
-  "preview.sample_previous": "Previous sample",
-  "preview.sample_next": "Next sample",
-  "preview.regenerate_cost": "Regenerate preview — review fresh cost",
-  "preview.discard": "Discard preview",
   "player.more_controls": "More controls",
   "lesson.estimate": {
     one: "About {count} credit per Lesson",
@@ -333,6 +290,11 @@ export const en = {
   "path.locked": "Locked",
   "path.completed": "Completed",
   "path.ready": "Ready to start",
+  "path.saved_offline": "Saved offline",
+  "path.locked_reason": "Pass the previous lesson test first",
+  "path.reused": "Free · from the published course",
+  "path.preparing": "Preparing…",
+  "path.prepare": "Prepare lesson",
   "nav.notes_short": "Notes",
   "settings.title": "Settings",
   "settings.language": "Language",
@@ -430,6 +392,21 @@ export const en = {
   "proposal.apply": "Apply",
   "proposal.discard": "Discard",
   "nav.learn": "Learn",
+  "courses.browse": "Browse Marketplace",
+  "courses.empty_hint": "Tell Buo a topic or try a ready-made course.",
+  "examples.loading": "Loading example courses…",
+  "examples.load_failed": "Could not load example courses.",
+  "examples.retry": "Retry examples",
+  "examples.empty": "No more example courses to try.",
+  "examples.title": "Start with an example",
+  "examples.description":
+    "Free, ready-made courses. Try one before you create your own.",
+  "examples.start_failed":
+    "Could not start the example. Check your connection and try again.",
+  "examples.badge": "Example",
+  "examples.duration": "{lessons} lessons · about {minutes} min · Free",
+  "examples.start": "Start",
+  "examples.start_course": "Start {name}",
   "courses.collections": "Course collections",
   "courses.create": "Create a course",
   "courses.discover_tab": "Discover",
@@ -794,6 +771,7 @@ export const en = {
   "outline.clarify.error":
     "Couldn't save your answer. Your outline is kept; try again.",
   ...({} as typeof lessonTestEn),
+  ...({} as typeof coursePreviewEn),
 } satisfies Record<string, Message>;
 export type MessageId = keyof typeof en;
 // The Arabic catalogue is its own chunk: English readers never download it.

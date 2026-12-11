@@ -2,14 +2,11 @@ import { ActionFooter } from "../design/sheet/ActionFooter";
 import { ReservationPanel } from "../credits/ReservationPanel";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Button } from "../design/Button";
-import { exposePricing, trackQuoteShown } from "../../lib/analytics";
+import { QuotePricingDetails } from "./QuotePricingDetails";
 import { quoteAPI, type ActionQuote } from "./quotes";
 import { guidedEnabled } from "../guided-chat/flags";
 import { FooterSlot, FooterSlotProvider } from "../design/sheet/FooterSlot";
 
-const PricingDetails = lazy(() =>
-  import("./PricingDetails").then((m) => ({ default: m.PricingDetails })),
-);
 const GuidedQuoteConsent = lazy(() =>
   import("./GuidedQuoteConsent").then((m) => ({
     default: m.GuidedQuoteConsent,
@@ -67,14 +64,6 @@ export function QuotePanel({
   const guidedConsent = Boolean(consent) && guidedEnabled("rest");
   // The accept button lives in the one bottom footer, right-most.
   const plainAccept = !!quote && !quote.accepted && !expired && !guidedConsent;
-  useEffect(() => {
-    if (quote && !quote.accepted && !expired)
-      trackQuoteShown({
-        quote_id: quote.id,
-        feature: quote.action,
-        pricing_version: quote.pricing_version,
-      });
-  }, [quote, expired]);
   const asked = useRef(false);
   async function create() {
     setBusy(true);
@@ -87,7 +76,6 @@ export function QuotePanel({
         courseId,
       );
       setQuote(next);
-      exposePricing(next.pricing_version, "quote");
     } catch {
       setError(true);
     } finally {
@@ -184,13 +172,11 @@ export function QuotePanel({
               ? "Daily free credits eligible; spent first."
               : "Purchased credits required; daily free credits are ineligible."}
           </p>
-          <Suspense fallback={null}>
-            <PricingDetails>
-              <p>
-                Original terms · {quote.pricing_version} · {quote.currency}
-              </p>
-            </PricingDetails>
-          </Suspense>
+          <QuotePricingDetails
+            quote={quote}
+            feature={!quote.accepted && !expired ? quote.action : undefined}
+            currency={quote.currency}
+          />
           {quote.bounds && (
             <p>
               Input limit: {quote.bounds.input_tokens} tokens · Output limit:{" "}
@@ -204,7 +190,7 @@ export function QuotePanel({
             <p role="status">Terms accepted.</p>
           ) : quote.accepted ? (
             <>
-              <p role="status">Terms accepted · original version retained.</p>
+              <p role="status">Terms accepted.</p>
               {expired ? (
                 <p role="alert">
                   Quote expired. Renew and review before reserving.

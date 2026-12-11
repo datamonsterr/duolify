@@ -34,6 +34,14 @@ describe("offline manifest", () => {
         importedAssets: new Set(),
       },
     }),
+    "assets/SidebarTools.js": chunk("assets/SidebarTools.js", {
+      isDynamicEntry: true,
+      facadeModuleId: "/x/src/features/shell/SidebarTools.tsx",
+      viteMetadata: {
+        importedCss: new Set(["assets/SidebarTools.css"]),
+        importedAssets: new Set(),
+      },
+    }),
     "assets/turnstile.js": chunk("assets/turnstile.js", {
       isDynamicEntry: true,
       facadeModuleId: "/x/src/features/accounts/turnstile.tsx",
@@ -44,6 +52,14 @@ describe("offline manifest", () => {
       imports: ["assets/vendor.js", "assets/playback.js"],
     }),
     "assets/playback.js": chunk("assets/playback.js"),
+    "assets/LearnPath.js": chunk("assets/LearnPath.js", {
+      isDynamicEntry: true,
+      facadeModuleId: "/x/src/LearnPath.tsx",
+      viteMetadata: {
+        importedCss: new Set(["assets/LearnPath.css"]),
+        importedAssets: new Set(),
+      },
+    }),
     "assets/ImmersiveUi.js": chunk("assets/ImmersiveUi.js", {
       isDynamicEntry: true,
       facadeModuleId: "/x/src/features/lesson-player/immersive/ImmersiveUi.tsx",
@@ -61,7 +77,7 @@ describe("offline manifest", () => {
     "guided-chat.html": { type: "asset", fileName: "guided-chat.html" },
   };
 
-  it("precaches the first screen and sign-in for offline recovery", () => {
+  it("precaches the first screen, sign-in and sidebar tools for offline recovery", () => {
     const { shell } = buildOfflineManifest(bundle);
     expect(shell).toEqual(
       expect.arrayContaining([
@@ -71,6 +87,8 @@ describe("offline manifest", () => {
         "/assets/app.css",
         "/assets/SignIn.js",
         "/assets/SignIn.css",
+        "/assets/SidebarTools.js",
+        "/assets/SidebarTools.css",
         "/assets/font.woff2",
       ]),
     );
@@ -85,6 +103,8 @@ describe("offline manifest", () => {
     expect(offline.sort()).toEqual([
       "/assets/ImmersiveUi.css",
       "/assets/ImmersiveUi.js",
+      "/assets/LearnPath.css",
+      "/assets/LearnPath.js",
       "/assets/LessonPlayer.js",
       "/assets/playback.js",
     ]);

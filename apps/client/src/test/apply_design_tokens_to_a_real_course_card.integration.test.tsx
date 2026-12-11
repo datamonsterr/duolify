@@ -14,6 +14,7 @@ import { http, HttpResponse } from "msw";
 import tokens from "../../../../docs/design/tokens.json";
 import { Courses } from "../features/design/Courses";
 import { server } from "./setup";
+import { credentialStore } from "../features/accounts/session";
 import {
   configureAnalytics,
   configureUiAnalytics,
@@ -42,8 +43,10 @@ function mount() {
     </QueryClientProvider>,
   );
 }
-afterEach(() => {
+afterEach(async () => {
+  await credentialStore.write(null);
   configureUiAnalytics(null);
+  configureAnalytics(null);
   vi.clearAllMocks();
 });
 
@@ -302,9 +305,7 @@ it("matches the Courses canvas structure and secondary button treatment", async 
   expect(
     within(empty!).getByRole("button", { name: "Clear search" }),
   ).toBeVisible();
-  expect(
-    within(empty!).getByRole("button", { name: "Create a course" }),
-  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "Create a course" })).toBeVisible();
 });
 
 it("renders labeled skeleton tiles and lines while the course list is pending", async () => {
@@ -329,4 +330,52 @@ it("renders labeled skeleton tiles and lines while the course list is pending", 
       name: "What would you like to keep learning?",
     }),
   ).toBeVisible();
+});
+
+it("records one example catalogue impression when shown in Discover", async () => {
+  await credentialStore.write({
+    access_token: "fixture",
+    refresh_token: "fixture",
+    expires_in: 900,
+  });
+
+  configureAnalytics({
+    learnerId: "56d4e614-7665-4f14-b83e-8b5e9bed384a",
+    optedOut: false,
+    platform: "web",
+  });
+  server.use(
+    http.get("*/courses/examples", () =>
+      HttpResponse.json({
+        examples: [
+          {
+            slug: "test",
+            title: "Fixture example",
+            description: "Read the guide.",
+            lessons: 6,
+            estimated_minutes: 25,
+          },
+        ],
+      }),
+    ),
+  );
+  mount();
+  await screen.findByRole("article", { name: "Everyday astronomy" });
+  expect(screen.queryByRole("heading", { name: "Fixture example" })).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Discover" }));
+  expect(
+    await screen.findByRole("heading", { name: "Fixture example" }),
+  ).toBeVisible();
+  await waitFor(() =>
+    expect(
+      posthog.capture.mock.calls.filter(
+        ([event]) => event === "example_courses_viewed",
+      ),
+    ).toEqual([
+      [
+        "example_courses_viewed",
+        expect.objectContaining({ surface: "courses" }),
+      ],
+    ]),
+  );
 });

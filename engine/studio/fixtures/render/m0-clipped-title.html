@@ -1,0 +1,27 @@
+<!-- Gallery PR #510, compound-interest c_tools scene 4. Original slide HTML
+     with render-check markers, gallery slot CSS, and a phone title slot. -->
+<style data-duolify-regions>
+  html, body { margin: 0; height: 100%; }
+  #root#root, #root#root :has([data-slot]) {
+    transform: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    perspective: none !important;
+    contain: none !important;
+    will-change: auto !important;
+    container-type: normal !important;
+  }
+  #root#root [data-slot] {
+    position: fixed !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+  }
+  #root#root [data-slot="top"] { left: 5% !important; top: 4% !important; width: 90% !important; height: 18% !important; }
+  #root#root [data-slot="left"] { left: 5% !important; top: 26% !important; width: 44% !important; height: 52% !important; }
+  #root#root [data-slot="right"] { left: 51% !important; top: 26% !important; width: 44% !important; height: 52% !important; }
+  @media (max-width: 600px) {
+    #root#root [data-slot="top"] { height: 38px !important; font-size: 28px !important; }
+  }
+</style>
+<div id="root" style="position:relative;width:100%;height:100%;container-type:inline-size;overflow:hidden;font-family:system-ui,sans-serif;color:#1d2433;background:linear-gradient(160deg,#fff4dc,#f3dcc0);animation:fade 500ms ease-out both;"><style>@keyframes fade{from{opacity:0}to{opacity:1}}@keyframes rise{from{opacity:0;transform:translateY(8%)}to{opacity:1;transform:none}}@keyframes pop{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.06)}100%{opacity:1;transform:none}}@keyframes typewriter{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}@keyframes highlight{0%,100%{background:transparent}40%{background:#ffe27a}}@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes slidein{from{opacity:0;transform:translateX(6%)}to{opacity:1;transform:none}}#x-c1 .bar{animation:grow 600ms ease-out 0ms both}</style><h1 data-slot="top" id="x-e1" data-duo-region="title" data-duo-required="true" data-duo-text style="margin:0;font-size:5.4cqw;text-align:center">Compound vs Simple, Year by Year</h1><p data-slot="left" id="x-e2" data-duo-region="body" data-duo-text style="margin:0;font-size:3.2cqw">Watch the gap widen: compounding pulls ahead after year two.</p><div data-slot="right" id="x-c1" data-duo-region="visual" style="width:100%;height:100%"><svg viewBox="0 0 100 86" style="width:100%;height:100%"><text x="50" y="6" font-size="5.5" text-anchor="middle" font-weight="700">100 at 10% for 3 years</text><rect class="bar" x="6.7" y="17.5" width="20.0" height="52.5" fill="#3b82c4" style="transform-box:fill-box;transform-origin:bottom"/><text x="16.7" y="13.5" font-size="5" text-anchor="middle">110</text><text x="16.7" y="79" font-size="5" text-anchor="middle">Year 1</text><rect class="bar" x="40.0" y="12.8" width="20.0" height="57.2" fill="#3b82c4" style="transform-box:fill-box;transform-origin:bottom"/><text x="50.0" y="8.8" font-size="5" text-anchor="middle">120</text><text x="50.0" y="79" font-size="5" text-anchor="middle">Year 2</text><rect class="bar" x="73.3" y="8.0" width="20.0" height="62.0" fill="#3b82c4" style="transform-box:fill-box;transform-origin:bottom"/><text x="83.3" y="4.0" font-size="5" text-anchor="middle">130</text><text x="83.3" y="79" font-size="5" text-anchor="middle">Year 3</text></svg></div></div>

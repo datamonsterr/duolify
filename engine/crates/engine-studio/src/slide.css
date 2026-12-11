@@ -20,7 +20,7 @@ html, body { margin: 0; width: 100%; height: 100%; }
 }
 #root > [data-region] { position: absolute; margin: 0; }
 h1 { font: 800 clamp(24px, 5vw, 60px)/1.06 var(--title-font); }
-.caption, .callout { font-size: .7em; }
+.caption, .callout { font-size: max(14px, .7em); }
 .callout {
   padding: .32em .6em;
   border-inline-start: .18em solid var(--series-0);
@@ -32,14 +32,17 @@ h1 { font: 800 clamp(24px, 5vw, 60px)/1.06 var(--title-font); }
   display: flex;
   flex-direction: column;
   gap: .28em;
+  padding: .5em;
+  border-radius: .6em;
   font-size: clamp(14px, 2.1vw, 28px);
   line-height: 1.15;
 }
 .chart figcaption { font-weight: 800; }
 .chart svg { min-height: 0; max-width: 100%; flex: 1; width: 100%; }
-.legend { display: flex; flex-wrap: wrap; gap: .4em 1em; font-size: .7em; }
+.chart .chart-phone { display: none; }
+.legend { display: flex; flex-wrap: wrap; gap: .4em 1em; font-size: max(14px, .7em); }
 .legend i { display: inline-block; width: .75em; height: .75em; margin-inline-end: .3em; }
-.table { font-size: clamp(12px, 1.55vw, 22px); }
+.table { font-size: clamp(14px, 1.55vw, 22px); }
 table { border-collapse: collapse; table-layout: fixed; width: 100%; }
 th, td {
   padding: .3em .5em;
@@ -52,6 +55,8 @@ thead th, .cell-highlight { background: var(--surface); }
 .accessible-table { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 .formula { display: grid; place-items: center; font-size: 38px; }
 .formula-state { grid-area: 1/1; }
+[data-motion-timeline="off"] .formula-state:not(:last-child),
+[data-motion-timeline="off"] .transition { display: none; }
 .transition {
   position: absolute;
   inset: auto 0 0;
@@ -60,5 +65,9 @@ thead th, .cell-highlight { background: var(--surface); }
   pointer-events: none;
 }
 @media (max-width: 600px) {
+  h1 { font-size: 28px; }
   .formula { font-size: 24px; }
+  .chart { justify-content: center; gap: .6em; }
+  .chart .chart-desktop { display: none; }
+  .chart .chart-phone { display: block; aspect-ratio: 1; flex: 0 1 auto; }
 }

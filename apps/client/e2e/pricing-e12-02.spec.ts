@@ -109,7 +109,12 @@ test("quote loading, offline retry, expired consent and fresh version", async ({
   version = "new-version";
   mode = "fresh";
   await page.getByRole("button", { name: "Renew quote" }).tap();
-  await expect(page.getByText(/Original terms · new-version/)).toBeAttached();
+  const details = page.locator(".quote-panel details");
+  const newVersion = details.getByText(version.repeat(20), { exact: true });
+  await expect(newVersion).toBeAttached();
+  await expect(details).toHaveJSProperty("open", false);
+  await details.locator("summary").click();
+  await expect(newVersion).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Accept quote terms" }),
   ).toBeEnabled();

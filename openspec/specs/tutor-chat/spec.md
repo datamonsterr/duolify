@@ -2,9 +2,7 @@
 
 ## Purpose
 Give the Learner a chatbot that knows the whole Course, the current Lesson, the Learner profile and the learning history. Replies stream live and cost Credits.
-
 ## Requirements
-
 ### Requirement: Context assembly
 The API SHALL build each Tutor chat request with the Course outline, the current Lesson (when the Learner is in one), the Learner profile, Lesson summaries as history, and recent messages. The Engine MUST be stateless and MUST receive all context in the `ChatRequest`.
 
@@ -291,3 +289,17 @@ The Golden set SHALL contain region-grounded lesson questions: a region with a c
 #### Scenario: Injection in region text
 - **WHEN** a region description contains text that tells the model to ignore its rules
 - **THEN** the reply treats it as Slide content and follows the tutor rules
+
+### Requirement: Socratic hint ladder and answer guard
+When a Tutor chat turn relates to a test or retry question the Learner has not yet answered correctly, the tutor SHALL give a nudge, then a guiding sub-question, then a worked step. Review questions SHALL use the same guard when Review sessions are introduced. The tutor MUST NOT state the correct choice. The Engine SHALL buffer each reply and check it deterministically for the normalized correct choice text. On a match it SHALL regenerate at most once within the existing quote and use a checked hint template if the retry is unavailable or repeats the match.
+
+#### Scenario: Learner asks for the answer
+- **WHEN** a Learner asks "what is the answer to question 2?" during the test
+- **THEN** the reply is a hint and does not contain the correct choice text
+
+### Requirement: Teach it back
+After a Lesson, the client SHALL offer an optional "Teach it back" mode. The Course Character, or the default guide, plays a confused novice and asks at most 2 follow-up questions about the Learner's explanation. A grader summary then lists the key points covered and missed. The mode is platform-paid, at most once per Lesson, and never gates progress. Persona data stays style-only under the existing persona boundary.
+
+#### Scenario: Missing key point
+- **WHEN** the Learner's explanation omits one of the Lesson key points
+- **THEN** the summary names that point and links to its Slide

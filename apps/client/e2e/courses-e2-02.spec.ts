@@ -6,13 +6,12 @@ test.beforeEach(({ page }) =>
   ),
 );
 
-for (const mobile of [false, true]) {
-  test(`create confirmed edited outline and reload ${mobile ? "mobile" : "desktop"}`, async ({
+for (const width of [1280, 390, 360]) {
+  test(`create confirmed edited outline and reload at ${width}px`, async ({
     page,
   }) => {
-    await page.setViewportSize(
-      mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
-    );
+    const mobile = width < 768;
+    await page.setViewportSize({ width, height: mobile ? 844 : 900 });
     await page.emulateMedia({
       colorScheme: mobile ? "dark" : "light",
       reducedMotion: "reduce",
@@ -77,7 +76,8 @@ for (const mobile of [false, true]) {
     await page.route("**/v1/course-creations/quote", (r) =>
       r.fulfill({
         json: {
-          id: "quote",
+          id: "10000000-0000-4000-8000-000000000055",
+          effective_from: "2026-11-20T00:00:00Z",
           content_ceiling: 55,
           audio_ceiling: 0,
           pricing_version: "fixture",
@@ -85,15 +85,16 @@ for (const mobile of [false, true]) {
         },
       }),
     );
-    await page.route("**/v1/quotes/quote/accept", (r) =>
-      r.fulfill({ json: { accepted: true } }),
+    await page.route(
+      "**/v1/quotes/10000000-0000-4000-8000-000000000055/accept",
+      (r) => r.fulfill({ json: { accepted: true } }),
     );
     await page.route("**/v1/course-creations", (r) => {
       creates++;
       expect(r.request().postDataJSON()).toEqual({
         draft_id: "draft",
         expected_revision: draft.revision,
-        quote_id: "quote",
+        quote_id: "10000000-0000-4000-8000-000000000055",
       });
       return r.fulfill({
         json: {
@@ -136,7 +137,51 @@ for (const mobile of [false, true]) {
       .click();
     expect(creates).toBe(0);
     await page.getByRole("button", { name: "Review creation cost" }).click();
-    await expect(page.getByText(/Reserve up to 55 credits/)).toBeVisible();
+    const cost = page.getByRole("region", {
+      name: "Creation cost",
+      exact: true,
+    });
+    await expect(cost.getByText(/Up to 55 credits/)).toBeVisible();
+    await expect(cost.getByText(/unused credits return/i)).toBeVisible();
+    await expect(
+      page.locator(".course-create .duo-button.primary"),
+    ).toHaveCount(1);
+    const disclosure = cost.locator("details");
+    const summary = disclosure.locator("summary");
+    await expect(summary).toHaveText("Pricing details");
+    await expect(disclosure).toHaveJSProperty("open", false);
+    await expect(disclosure.getByText(/fixture/)).toBeAttached();
+    await expect(disclosure.getByText(/fixture/)).toBeHidden();
+    await summary.click();
+    await expect(disclosure.getByText(/fixture/)).toBeVisible();
+    await expect(disclosure.locator("time")).toHaveAttribute(
+      "datetime",
+      "2026-11-20T00:00:00Z",
+    );
+    const credits = page.getByRole("link", {
+      name: "Get credits — your edits are kept",
+    });
+    const back = page.getByRole("button", { name: "Back to outline" });
+    await expect(credits).toBeVisible();
+    await expect(back).toBeVisible();
+    const creditBox = (await credits.boundingBox())!;
+    const backBox = (await back.boundingBox())!;
+    for (const box of [creditBox, backBox, (await summary.boundingBox())!]) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(
+      Math.max(
+        backBox.y - (creditBox.y + creditBox.height),
+        backBox.x - (creditBox.x + creditBox.width),
+      ),
+    ).toBeGreaterThanOrEqual(8);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await summary.click();
     expect(creates).toBe(0);
     await page.getByRole("button", { name: /Create outline.*55/ }).focus();
     await page.keyboard.press("Enter");

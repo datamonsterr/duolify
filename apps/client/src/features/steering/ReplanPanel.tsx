@@ -5,11 +5,11 @@ import { Button } from "../design/Button";
 import { AuthError, session } from "../accounts/session";
 import type { ActionQuote } from "../pricing/quotes";
 import { AppLink } from "../../lib/navigation";
-import { trackQuoteShown } from "../../lib/analytics";
+import { QuotePricingDetails } from "../pricing/QuotePricingDetails";
 
 type Quote = Pick<
   ActionQuote,
-  "id" | "content_ceiling" | "pricing_version" | "expires_at"
+  "id" | "content_ceiling" | "pricing_version" | "expires_at" | "effective_from"
 >;
 type Diff = {
   kind: string;
@@ -82,8 +82,10 @@ export function ReplanPanel({
   onBack,
   initial = {},
   onState,
+  onExecuting,
 }: {
   courseId: string;
+  onExecuting?(executing: boolean): void;
   service?: Partial<ReplanService>;
   onBack(): void;
   initial?: ReplanState;
@@ -93,6 +95,8 @@ export function ReplanPanel({
   const [state, setState] = useState<ReplanState>(initial);
   const [busy, setBusy] = useState(!initial.quote);
   const [submitting, setSubmitting] = useState("");
+  const executing = submitting !== "";
+  useEffect(() => onExecuting?.(executing), [executing, onExecuting]);
   const [error, setError] = useState("");
   const [quoteError, setQuoteError] = useState(false);
   const [reason, setReason] = useState("");
@@ -103,14 +107,6 @@ export function ReplanPanel({
   const applyRef = useRef<HTMLButtonElement>(null);
   const dialogWasOpen = useRef(false);
   const dialogTitleId = useId();
-  useEffect(() => {
-    if (state.quote)
-      trackQuoteShown({
-        quote_id: state.quote.id,
-        feature: "outline_replan",
-        pricing_version: state.quote.pricing_version,
-      });
-  }, [state.quote]);
 
   const update = (next: ReplanState) => {
     setState(next);
@@ -332,7 +328,7 @@ export function ReplanPanel({
           <p>
             A successfully prepared proposal is charged even if you discard it.
           </p>
-          <small>Pricing version {state.quote.pricing_version}</small>
+          <QuotePricingDetails quote={state.quote} feature="outline_replan" />
         </aside>
       )}
       {busy && (

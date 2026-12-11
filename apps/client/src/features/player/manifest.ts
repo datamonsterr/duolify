@@ -492,6 +492,7 @@ export function sandboxDocument(
   reduced: boolean,
   slide?: ManifestSlide,
   cached = false,
+  timelineEnabled = motionTimelineEnabled(),
 ) {
   if (origin !== "" && !validAssetOrigin(origin))
     throw new Error("invalid_manifest");
@@ -500,8 +501,8 @@ export function sandboxDocument(
   const bridge = slide
     ? bridgeScript(
         { duration: slide.duration_ms, checkpoints: slide.checkpoints },
-        motionTimelineEnabled() ? fallbackTimeline(slide) : undefined,
+        timelineEnabled ? fallbackTimeline(slide) : undefined,
       )
     : "";
-  return `<!doctype html><html data-motion="${reduced ? "reduce" : "full"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><style>:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important} body {overflow-wrap:anywhere}</style>${bridge}</head><body>${html}</body></html>`;
+  return `<!doctype html><html data-motion="${reduced ? "reduce" : "full"}" data-motion-timeline="${timelineEnabled ? "on" : "off"}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><style>:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important} body {overflow-wrap:anywhere}</style>${bridge}</head><body>${html}</body></html>`;
 }

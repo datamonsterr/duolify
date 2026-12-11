@@ -1,0 +1,37 @@
+name: Set up Playwright
+description: Install Chromium and its system dependencies with shared caches.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v6
+      id: browsers
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+    - name: Identify Playwright apt cache
+      id: playwright-apt-key
+      shell: bash
+      run: mise run ci:playwright-apt-key
+    - name: Restore Playwright apt archives
+      id: playwright-apt
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.cache/playwright-apt-archives
+          ~/.cache/playwright-apt-lists
+        key: ${{ steps.playwright-apt-key.outputs.key }}
+    - name: mise run ci:playwright-deps
+      shell: bash
+      run: mise run ci:playwright-deps
+    - name: Save Playwright apt archives
+      if: steps.playwright-apt.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.cache/playwright-apt-archives
+          ~/.cache/playwright-apt-lists
+        key: ${{ steps.playwright-apt.outputs.cache-primary-key }}
+    - name: mise run client:e2e-setup
+      if: steps.browsers.outputs.cache-hit != 'true'
+      shell: bash
+      run: mise run client:e2e-setup

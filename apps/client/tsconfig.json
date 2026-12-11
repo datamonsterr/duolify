@@ -25,6 +25,7 @@
     "src",
     "scripts/copy-lint",
     "scripts/copy-lint.ts",
+    "scripts/studio/**/*.ts",
     "scripts/style-lint*.ts"
   ],
   "references": [{ "path": "./tsconfig.node.json" }]

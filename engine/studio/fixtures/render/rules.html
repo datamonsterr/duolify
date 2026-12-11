@@ -1,0 +1,25 @@
+<style>
+  html, body { margin: 0; height: 100%; }
+  #root { padding: 12px; color: #111; background: #fff; font: 16px/20px sans-serif; }
+  section { width: 300px; height: 90px; }
+  p { margin: 0; }
+  #tone { color: #aaa; }
+  #wide { width: 45px; white-space: nowrap; }
+  #clamp {
+    width: 120px;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+  }
+</style>
+<main id="root">
+  <section data-duo-region="body" data-duo-required="true">
+    <p id="tone" data-duo-text>Low contrast</p>
+    <p id="wide" data-duo-text>More than forty-five pixels</p>
+    <p id="clamp" data-duo-text>A line of text with several words</p>
+  </section>
+  <section id="callout-region" data-duo-region="callout" data-duo-required="true">
+    <p id="hidden-callout" data-duo-text hidden>This is not visible</p>
+  </section>
+</main>

@@ -1,6 +1,7 @@
 import type { APIRequestContext, Browser, Page } from "@playwright/test";
 import { apiBase, webBase } from "./servers";
 import { test, expect } from "./accounts-fixture";
+import { chooseCourseAction } from "./course-menu";
 
 // The old forms stay one release behind the `rest` flag; this spec covers them.
 test.beforeEach(async ({ page }) => {
@@ -201,7 +202,7 @@ test("republish keeps the old version, then the learner updates with retitled an
   // Owner: Publish new version with a changelog, screened anew.
   await forward(page, request);
   await page.goto(`/course/${course}`);
-  await page.getByTestId("share-course").click();
+  await chooseCourseAction(page, "Share course");
   const panel = page.getByTestId("share-course-panel");
   await panel.getByRole("button", { name: "New version" }).click();
   await panel
@@ -266,7 +267,7 @@ test("the fourth republish in a day is refused and the panel explains it", async
 
   await forward(page, request);
   await page.goto(`/course/${course}`);
-  await page.getByTestId("share-course").click();
+  await chooseCourseAction(page, "Share course");
   const panel = page.getByTestId("share-course-panel");
   await panel.getByRole("button", { name: "New version" }).click();
   await expect(panel.getByText(/0 of 3 new versions left today/)).toBeVisible();

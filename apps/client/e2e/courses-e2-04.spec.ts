@@ -242,7 +242,7 @@ for (const mobile of [false, true]) {
     await expect(
       page.getByRole("heading", { name: "Create course outline" }),
     ).toBeVisible();
-    await expect(page.getByText(/Confirmed revision 2/i)).toBeVisible();
+    await expect(page.getByText(/Confirmed revision \d+/i)).toHaveCount(0);
 
     // 6. Explicit retry with fresh consent
     creationState = "enrolled";

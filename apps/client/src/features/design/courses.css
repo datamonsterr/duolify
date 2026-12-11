@@ -1,9 +1,16 @@
+.courses-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
 .courses-title {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  margin: 0;
+}
+.courses-header .duo-button {
+  inline-size: auto;
   white-space: nowrap;
 }
 .courses-toolbar {
@@ -49,8 +56,8 @@
   color: var(--text);
   font-weight: var(--weight-heavy);
 }
-.course-tab:disabled {
-  cursor: default;
+.course-tab:not(.selected):hover {
+  color: var(--text);
 }
 .courses-icon-button {
   display: inline-grid;
@@ -92,35 +99,29 @@
   margin: 0;
   font-size: var(--font-size-title);
 }
-.courses-create-dock {
-  display: none;
+.course-empty p {
+  margin: 0;
 }
-/* Desktop: Create sits at the trailing end of the toolbar. */
+.courses-empty-intro {
+  border-color: var(--border-decorative);
+}
+.courses-page .course-card {
+  border-color: var(--border-decorative);
+}
+.courses-page .course-current {
+  border-color: var(--info);
+}
+.course-card-actions .duo-button,
+.example-courses .duo-button {
+  inline-size: auto;
+  align-self: flex-start;
+}
 @media (width >= 48rem) {
   .courses-search {
     max-inline-size: var(--size-reading);
   }
 }
-/* Phone: one compact row; the primary action docks at the bottom of the scroll area. */
 @media (width < 48rem) {
-  .courses-page {
-    display: flex;
-    flex-direction: column;
-    min-block-size: 100%;
-  }
-  .courses-create-bar {
-    display: none;
-  }
-  .courses-create-dock {
-    display: block;
-    position: sticky;
-    inset-block-end: 0;
-    margin-block-start: auto;
-    padding-block-start: var(--space-3);
-  }
-  .courses-create-dock .duo-button {
-    inline-size: 100%;
-  }
   .course-tab {
     padding-inline: var(--space-2);
     font-size: var(--font-size-caption);

@@ -2,9 +2,7 @@
 
 ## Purpose
 End every Lesson with a short Lesson test. Passing it completes the Lesson, awards XP and unlocks Gated generation of the next Lesson.
-
 ## Requirements
-
 ### Requirement: Test content
 Each generated Lesson SHALL include a Lesson test of multiple-choice Questions, each with a `topic_id`, a prompt, choices, one correct answer and an explanation. Every Question MUST belong to exactly one topic, and every topic MUST be taught by at least one Slide of the Lesson. The Learner MUST NOT receive `answer_index` or the explanation before submitting an answer to that Question.
 
@@ -337,3 +335,10 @@ The worker SHALL delete `lesson_test_answer_operations` rows more than 7 days ol
 #### Scenario: Replay after purge
 - **WHEN** a client replays an answer whose operation key was purged
 - **THEN** the answer is not applied a second time
+
+### Requirement: Confidence tap
+Before submitting a test, retry or review answer, the Learner SHALL be able to tap "Sure", "Think so" or "Guess" (optional; no tap is recorded as none). The level SHALL be stored with the attempt. A wrong answer marked "Sure" SHALL show a highlighted "Surprise" correction with the explanation, and the topic SHALL be due for Review the next day. Confidence MUST NOT change pass rules or Credits.
+
+#### Scenario: Confident miss
+- **WHEN** a Learner taps "Sure" and answers wrong
+- **THEN** the correction is highlighted and the topic schedule is due the next day

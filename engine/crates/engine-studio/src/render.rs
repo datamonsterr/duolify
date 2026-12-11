@@ -6,11 +6,22 @@ use serde_json::{Value, json};
 use crate::{
     Axis, CastMember, Cell, ChartType, Element, Expression, Issue, RegionBox, Registry, Reveal,
     Scene, Series, StyleLock, Term, TextRole, TimelineStep,
+    compile::sha256,
     formula::{FontAssets, FormulaEngine},
     timeline::{MotionAt, MotionStep},
 };
 
 const STYLES: &str = include_str!("slide.css");
+const NUNITO: &[(u16, &[u8])] = &[
+    (
+        600,
+        include_bytes!("../../../../apps/client/src/assets/fonts/nunito-latin-600-normal.woff2"),
+    ),
+    (
+        800,
+        include_bytes!("../../../../apps/client/src/assets/fonts/nunito-latin-800-normal.woff2"),
+    ),
+];
 
 pub(crate) struct Renderer<'a> {
     registry: &'a Registry,
@@ -64,6 +75,11 @@ impl<'a> Renderer<'a> {
 
         let mut body = format!(r#"<main id="root" data-background="{}">"#, background.id);
         let mut has_formula = false;
+        let mut unfilled_required: BTreeSet<_> = layout
+            .regions
+            .iter()
+            .filter_map(|(name, slot)| slot.required.then_some(name.as_str()))
+            .collect();
         let mut terms: BTreeSet<_> = scene
             .elements
             .iter()
@@ -80,7 +96,11 @@ impl<'a> Renderer<'a> {
                     Value::Null,
                 ));
             }
-            let attrs = format!(r#"id="{id}" data-region="{region}""#);
+            let required = layout.regions[region].required;
+            unfilled_required.remove(region);
+            let attrs = format!(
+                r#"id="{id}" data-region="{region}" data-duo-region="{region}" data-duo-required="{required}""#
+            );
             match element {
                 Element::Text { role, text, .. } => {
                     let (tag, class) = match role {
@@ -89,7 +109,11 @@ impl<'a> Renderer<'a> {
                         TextRole::Caption => ("p", "caption"),
                         TextRole::Callout => ("aside", "callout"),
                     };
-                    write!(body, r#"<{tag} {attrs} class="{class}">{text}</{tag}>"#).unwrap();
+                    write!(
+                        body,
+                        r#"<{tag} {attrs} class="{class}" data-duo-text>{text}</{tag}>"#
+                    )
+                    .unwrap();
                 }
                 Element::Chart {
                     chart_type,
@@ -102,7 +126,7 @@ impl<'a> Renderer<'a> {
                 } => {
                     chart(
                         &mut body,
-                        &attrs,
+                        (&attrs, id),
                         *chart_type,
                         title,
                         [x_axis, y_axis],
@@ -188,7 +212,7 @@ impl<'a> Renderer<'a> {
                     }
                     write!(
                         body,
-                        r#"<div {attrs} class="formula">{}</div>"#,
+                        r#"<div {attrs} class="formula" data-duo-text>{}</div>"#,
                         formula.html
                     )
                     .unwrap();
@@ -217,11 +241,18 @@ impl<'a> Renderer<'a> {
                         steps,
                         authored: &scene.timeline,
                     };
-                    write!(body, r#"<div {attrs} class="formula">"#).unwrap();
+                    write!(body, r#"<div {attrs} class="formula" data-duo-text>"#).unwrap();
                     states.render(engine, latex, &mut body)?;
                     body.push_str("</div>");
                 }
             }
+        }
+        for name in unfilled_required {
+            write!(
+                body,
+                r#"<div id="__region-{name}" data-region="{name}" data-duo-region="{name}" data-duo-required="true"></div>"#
+            )
+            .unwrap();
         }
         if let Some(motion) = scene
             .transition_out
@@ -246,10 +277,20 @@ impl<'a> Renderer<'a> {
         }
         body.push_str("</main>");
         let mut assets = Vec::new();
+        for &(weight, bytes) in NUNITO {
+            let key = format!("lessons/studio/fonts/{}.woff2", sha256(bytes));
+            write!(
+                styles,
+                "@font-face{{font-family:Nunito;font-style:normal;font-weight:{weight};src:url({}/{key}) format('woff2')}}",
+                self.asset_origin
+            )
+            .unwrap();
+            assets.push((key, bytes));
+        }
         if has_formula {
             let fonts = FontAssets::new(self.asset_origin, &body);
             styles.push_str(&fonts.css);
-            assets = fonts.files;
+            assets.extend(fonts.files);
         }
         Ok(RenderedSlide {
             html: format!(
@@ -380,15 +421,55 @@ fn character(body: &mut String, attrs: &str, preset: &str, expression: Expressio
 
 fn chart(
     body: &mut String,
-    attrs: &str,
+    (attrs, id): (&str, &str),
     kind: ChartType,
     title: &str,
     axes: [&Axis; 2],
     series: &[Series],
     legend: &[String],
 ) {
+    write!(body, r#"<figure {attrs} class="chart"><figcaption id="__{id}-title" data-duo-text>{title}</figcaption>"#).unwrap();
+    chart_plot(body, id, kind, title, axes, series, false);
+    chart_plot(
+        body,
+        &format!("{id}-phone"),
+        kind,
+        title,
+        axes,
+        series,
+        true,
+    );
+    body.push_str("<div class=\"legend\">");
+    for (index, group) in series.iter().enumerate() {
+        if legend.is_empty() || legend.contains(&group.name) {
+            write!(
+                body,
+                r#"<span id="__{id}-legend-{index}" data-duo-text><i style="background:var(--series-{index})"></i>{}</span>"#,
+                group.name
+            )
+            .unwrap();
+        }
+    }
+    body.push_str("</div></figure>");
+}
+
+fn chart_plot(
+    body: &mut String,
+    id: &str,
+    kind: ChartType,
+    title: &str,
+    axes: [&Axis; 2],
+    series: &[Series],
+    phone: bool,
+) {
     let [x_axis, y_axis] = axes;
-    write!(body, r#"<figure {attrs} class="chart"><figcaption>{title}</figcaption><svg viewBox="0 0 600 300" role="img"><title>{title}</title><text x="52" y="17" fill="currentColor" font-size="15">{} ({})</text><text x="300" y="289" text-anchor="middle" fill="currentColor" font-size="15">{} ({})</text>"#, y_axis.label, y_axis.unit, x_axis.label, x_axis.unit).unwrap();
+    let (width, left, right, class) = if phone {
+        (300.0, 18.0, 282.0, "chart-phone")
+    } else {
+        (600.0, 52.0, 572.0, "chart-desktop")
+    };
+    let middle = width / 2.0;
+    write!(body, r#"<svg class="{class}" viewBox="0 0 {width} 300" role="img"><title>{title}</title><text id="__{id}-axis-y" data-duo-text x="{left}" y="20" fill="currentColor" font-size="15">{} ({})</text><text id="__{id}-axis-x" data-duo-text x="{middle}" y="287" text-anchor="middle" fill="currentColor" font-size="15">{} ({})</text>"#, y_axis.label, y_axis.unit, x_axis.label, x_axis.unit).unwrap();
     let values = || {
         series
             .iter()
@@ -398,24 +479,25 @@ fn chart(
     let low = values().map(|value| value / scale).fold(0.0_f64, f64::min);
     let high = values().map(|value| value / scale).fold(0.0_f64, f64::max);
     let span = if high > low { high - low } else { 1.0 };
-    let y = |value: f64| 235.0 - 190.0 * (value / scale - low) / span;
+    let y = |value: f64| 220.0 - 162.0 * (value / scale - low) / span;
     let zero = y(0.0);
     let count = series[0].values.len();
-    let slot = 520.0 / count as f64;
-    let bar = slot / (series.len() + 1) as f64;
+    let slot = (right - left) / count as f64;
+    let bar = slot / (series.len() as f64 + 0.4);
+    let center = |index| left + (index as f64 + 0.5) * slot;
     write!(
         body,
-        r#"<path d="M 48 34 V 251 M 48 {zero:.2} H 574" fill="none" stroke="currentColor"/>"#
+        r#"<path d="M {left} 33 V 240 M {left} {zero:.2} H {right}" fill="none" stroke="currentColor"/>"#
     )
     .unwrap();
     for index in 0..count {
-        let center = 52.0 + (index as f64 + 0.5) * slot;
-        write!(body, r#"<text x="{center:.2}" y="267" text-anchor="middle" fill="currentColor" font-size="13">{}</text>"#, index + 1).unwrap();
+        if !phone || index.is_multiple_of(count.div_ceil(6)) || index == count - 1 {
+            write!(body, r#"<text id="__{id}-tick-{index}" data-duo-text x="{:.2}" y="263" text-anchor="middle" fill="currentColor" font-size="13">{}</text>"#, center(index), index + 1).unwrap();
+        }
     }
     for (series_index, group) in series.iter().enumerate() {
         let offset = (series_index as f64 - (series.len() - 1) as f64 / 2.0) * bar;
         let color = format!("var(--series-{series_index})");
-        let center = |index| 52.0 + (index as f64 + 0.5) * slot;
         if kind == ChartType::Line {
             write!(
                 body,
@@ -433,9 +515,9 @@ fn chart(
             let (x, label_y) = match kind {
                 ChartType::Bar => {
                     let x = base + offset;
-                    let left = x - bar * 0.42;
+                    let left = x - bar * 0.38;
                     let top = point.min(zero);
-                    let width = bar * 0.84;
+                    let width = bar * 0.76;
                     let height = (point - zero).abs().max(0.5);
                     write!(body, r#"<rect x="{left:.2}" y="{top:.2}" width="{width:.2}" height="{height:.2}" fill="{color}"/>"#).unwrap();
                     (
@@ -453,27 +535,30 @@ fn chart(
                         r#"<circle cx="{base:.2}" cy="{point:.2}" r="3.5" fill="{color}"/>"#
                     )
                     .unwrap();
-                    (base, point - 8.0 - series_index as f64 * 16.0)
+                    let rank = series
+                        .iter()
+                        .enumerate()
+                        .filter(|(other_index, other)| {
+                            other.values[index] > *value
+                                || (other.values[index] == *value && *other_index < series_index)
+                        })
+                        .count();
+                    let upper = series.len().div_ceil(2);
+                    let displacement = if rank < upper {
+                        -9.0 - 16.0 * (upper - rank - 1) as f64
+                    } else {
+                        17.0 + 16.0 * (rank - upper) as f64
+                    };
+                    (base, point + displacement)
                 }
             };
             let label = format!("{value:.2}");
             let label = label.trim_end_matches('0').trim_end_matches('.');
             let label = if label == "-0" { "0" } else { label };
-            write!(body, r#"<text x="{x:.2}" y="{label_y:.2}" text-anchor="middle" fill="currentColor" font-size="13">{label}</text>"#).unwrap();
+            write!(body, r#"<text id="__{id}-value-{series_index}-{index}" data-duo-text x="{x:.2}" y="{label_y:.2}" text-anchor="middle" fill="color-mix(in srgb, {color} 38%, var(--ink))" font-size="13" font-weight="700">{label}</text>"#).unwrap();
         }
     }
-    body.push_str("</svg><div class=\"legend\">");
-    for (index, group) in series.iter().enumerate() {
-        if legend.is_empty() || legend.contains(&group.name) {
-            write!(
-                body,
-                r#"<span><i style="background:var(--series-{index})"></i>{}</span>"#,
-                group.name
-            )
-            .unwrap();
-        }
-    }
-    body.push_str("</div></figure>");
+    body.push_str("</svg>");
 }
 
 struct Table<'a> {
@@ -491,18 +576,18 @@ impl Table<'_> {
         write!(body, r#"<div {} class="table">"#, self.attrs).unwrap();
         if reveal == Reveal::Column {
             body.push_str("<div class=\"accessible-table\">");
-            self.markup(body, 0..self.headers.len(), false);
+            self.markup(body, 0..self.headers.len(), false, false);
             body.push_str("</div><div class=\"reveal-column\" aria-hidden=\"true\">");
             for index in 0..self.headers.len() {
                 let target = format!("__{}-column-{index}", self.id);
                 write!(body, r#"<div id="{target}">"#).unwrap();
-                self.markup(body, index..index + 1, false);
+                self.markup(body, index..index + 1, false, true);
                 body.push_str("</div>");
                 self.enqueue(index, self.headers.len(), target);
             }
             body.push_str("</div>");
         } else {
-            self.markup(body, 0..self.headers.len(), reveal == Reveal::Row);
+            self.markup(body, 0..self.headers.len(), reveal == Reveal::Row, true);
             if reveal == Reveal::Row {
                 for index in 0..self.rows.len() {
                     self.enqueue(index, self.rows.len(), format!("__{}-row-{index}", self.id));
@@ -512,10 +597,29 @@ impl Table<'_> {
         body.push_str("</div>");
     }
 
-    fn markup(&self, body: &mut String, columns: std::ops::Range<usize>, animated_rows: bool) {
+    fn markup(
+        &self,
+        body: &mut String,
+        columns: std::ops::Range<usize>,
+        animated_rows: bool,
+        mark_text: bool,
+    ) {
+        let marker = |label: &str| {
+            if mark_text {
+                format!(r#" id="__{}-{label}" data-duo-text"#, self.id)
+            } else {
+                String::new()
+            }
+        };
         body.push_str("<table><thead><tr>");
         for column in columns.clone() {
-            write!(body, r#"<th scope="col">{}</th>"#, self.headers[column]).unwrap();
+            let text = marker(&format!("header-{column}"));
+            write!(
+                body,
+                r#"<th scope="col"{text}>{}</th>"#,
+                self.headers[column]
+            )
+            .unwrap();
         }
         body.push_str("</tr></thead><tbody>");
         for (index, row) in self.rows.iter().enumerate() {
@@ -533,7 +637,8 @@ impl Table<'_> {
                 } else {
                     ""
                 };
-                write!(body, "<td{attr}>{}</td>", row[column]).unwrap();
+                let text = marker(&format!("cell-{index}-{column}"));
+                write!(body, "<td{attr}{text}>{}</td>", row[column]).unwrap();
             }
             body.push_str("</tr>");
         }
@@ -639,7 +744,7 @@ impl FormulaStates<'_> {
                 .push(MotionStep::timed(at, &target, Effect::Reveal, dur));
             if index + 1 < latex.len() {
                 self.steps.push(MotionStep::timed(
-                    at + interval,
+                    at + interval - dur,
                     target,
                     Effect::FadeOut,
                     dur,

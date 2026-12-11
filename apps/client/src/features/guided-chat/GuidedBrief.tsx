@@ -57,6 +57,7 @@ export function GuidedBrief({
     <div className="guided-brief">
       <GuidedScriptChat
         script={courseBrief}
+        summaryTitle={t("g.brief.live_summary")}
         initialDraft={start}
         online={online}
         onDraft={onDraft}

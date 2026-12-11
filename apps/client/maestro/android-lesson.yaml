@@ -2,24 +2,25 @@ appId: app.duolify.client
 androidWebViewHierarchy: devtools
 ---
 - takeScreenshot: onboarding-dismissed
-# The Courses page re-lays out while data and example cards load, so a tap aimed at
-# "Start Product Management Foundations" can land on the header "Create a course" button
-# (CI run 45375734211: the flow ended in the create chat). Redo the whole step from the
-# tab bar until the example course page opens.
+# The WebView hierarchy can report the example button as visible behind the bottom tabs.
+# Center the button and retry from the Courses tab until the first lesson is reachable.
 - retry:
     maxRetries: 3
     commands:
-      - tapOn: Courses
+      - tapOn:
+          text: Courses
+          childOf:
+            id: Main
       - scrollUntilVisible:
           element: Start Product Management Foundations
+          centerElement: true
       - tapOn: Start Product Management Foundations
-      - takeScreenshot: example-course
-      - extendedWaitUntil:
-          visible: Example course.*
+      - scrollUntilVisible:
+          element: "Start lesson: The product manager's job"
+          centerElement: true
           timeout: 15000
-- scrollUntilVisible:
-    element: Start lesson.*
-- tapOn: Start lesson.*
+      - takeScreenshot: example-course
+- tapOn: "Start lesson: The product manager's job"
 - assertVisible: Slide 1 of.*
 - takeScreenshot: lesson-portrait
 - setOrientation: LANDSCAPE_LEFT

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./accounts-fixture";
 import { apiBase } from "./servers";
+import { chooseCourseAction } from "./course-menu";
 
 // The old forms stay one release behind the `rest` flag; this spec covers them.
 test.beforeEach(async ({ page }) => {
@@ -171,7 +172,7 @@ test("dark contrast: populated course publication preview", async ({
     },
   );
   await page.goto(`/course/${course_id}`);
-  await page.getByRole("button", { name: "Preview publication draft" }).click();
+  await chooseCourseAction(page, "Preview publication draft");
   await expect(page.getByTestId("draft-verdict")).toHaveText(
     "Passed screening",
   );

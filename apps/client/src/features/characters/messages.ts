@@ -87,6 +87,29 @@ export const charactersV2En = {
   "characters.library.edit": "Edit",
   "characters.library.regenerate": "Regenerate",
   "characters.library.delete": "Delete",
+  "characters.library.confirm_delete": "Confirm deletion",
+  "characters.library.check": "Check this character",
+  "characters.library.load_failed": "Couldn't load your characters.",
+  "characters.library.retry": "Retry",
+  "characters.library.name_length": "Enter a name with 1 to 40 characters.",
+  "characters.library.bio_length": "Use 280 characters or fewer.",
+  "characters.library.backstory_length": "Use 800 characters or fewer.",
+  "characters.library.traits_count": "Enter 1 to 5 traits.",
+  "characters.library.trait_length": "Use 1 to 40 characters per trait.",
+  "characters.library.trait_distinct": "Use a different name for each trait.",
+  "characters.library.speaking_length": "Use 1 to 200 characters.",
+  "characters.library.persona_length": "Use 1 to 500 characters.",
+  "characters.library.color_format": "Enter colors as six-digit hex values.",
+  "characters.library.color_contrast":
+    "Choose body, accent and outline colors with more contrast.",
+  "characters.library.accessories_count": "Choose up to two accessories.",
+  "characters.library.markup":
+    "Remove markup from the character's text fields.",
+  "characters.library.text_length": "Shorten the character's text.",
+  "characters.cast.load_failed":
+    "Couldn't load the cast. Check your connection and retry.",
+  "characters.cast.save_failed":
+    "Couldn't save the cast. Check your connection and retry.",
   "characters.library.invalid_spec":
     "Check field lengths, unique traits and accessories, and palette contrast.",
   "characters.library.load_latest": "Load latest version",
@@ -290,6 +313,28 @@ export const charactersV2Ar: Record<CharactersV2Id, string> = {
   "characters.library.edit": "تعديل",
   "characters.library.regenerate": "إعادة إنشاء",
   "characters.library.delete": "حذف",
+  "characters.library.confirm_delete": "تأكيد الحذف",
+  "characters.library.check": "تحقّق من هذه الشخصية",
+  "characters.library.load_failed": "تعذّر تحميل شخصياتك.",
+  "characters.library.retry": "أعد المحاولة",
+  "characters.library.name_length": "أدخل اسمًا من حرف واحد إلى 40 حرفًا.",
+  "characters.library.bio_length": "استخدم 280 حرفًا أو أقل.",
+  "characters.library.backstory_length": "استخدم 800 حرف أو أقل.",
+  "characters.library.traits_count": "أدخل من صفة واحدة إلى خمس صفات.",
+  "characters.library.trait_length": "أدخل من حرف واحد إلى 40 حرفًا لكل صفة.",
+  "characters.library.trait_distinct": "استخدم اسمًا مختلفًا لكل صفة.",
+  "characters.library.speaking_length": "استخدم من حرف واحد إلى 200 حرف.",
+  "characters.library.persona_length": "استخدم من حرف واحد إلى 500 حرف.",
+  "characters.library.color_format": "أدخل الألوان بقيم سداسية من ست خانات.",
+  "characters.library.color_contrast":
+    "اختر ألوانًا أكثر تباينًا للجسم والتفاصيل والحدود.",
+  "characters.library.accessories_count": "اختر ما يصل إلى إكسسوارين.",
+  "characters.library.markup": "أزل الشيفرات من حقول نص الشخصية.",
+  "characters.library.text_length": "اختصر نص الشخصية.",
+  "characters.cast.load_failed":
+    "تعذّر تحميل طاقم الدورة. تحقّق من اتصالك وأعد المحاولة.",
+  "characters.cast.save_failed":
+    "تعذّر حفظ طاقم الدورة. تحقّق من اتصالك وأعد المحاولة.",
   "characters.library.invalid_spec":
     "تحقّق من طول الحقول، وتفرّد الصفات والإكسسوارات، وتباين الألوان.",
   "characters.library.load_latest": "تحميل أحدث نسخة",
