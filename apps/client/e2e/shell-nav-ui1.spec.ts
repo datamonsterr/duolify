@@ -50,6 +50,26 @@ async function seed(
   await page.route("**/v1/me", (route) =>
     route.fulfill({ json: { ...learner, locale: extra.locale ?? "en" } }),
   );
+  // Profile renders its hub only with a well-formed learner profile.
+  await page.route("**/v1/me/profile", (route) =>
+    route.fulfill({
+      json: {
+        learner_id: learner.id,
+        setup_completed: true,
+        text_limit: 600,
+        goal: "",
+        topic: "",
+        background: "",
+        level: "beginner",
+        daily_minutes: null,
+        daily_xp: null,
+        reminder_enabled: null,
+        reminder_time: "",
+        locale: extra.locale ?? "en",
+        time_zone: "UTC",
+      },
+    }),
+  );
   await page.route("**/v1/features", (route) =>
     route.fulfill({
       json: { marketplace_enabled: extra.marketplace === true },
@@ -63,12 +83,31 @@ async function seed(
       json: { current_days: 3, today_done: true, freezes: { held: 1, cap: 2 } },
     }),
   );
-  await page.route("**/v1/gamification/league", (route) =>
+  // The Leagues page adds a paging query, the shell does not.
+  await page.route("**/v1/gamification/league**", (route) =>
     route.fulfill({
       json: {
         state: "active",
-        league: { name: "Dawn", tier: 1 },
+        week: { start: "2026-11-23", end: "2026-11-29", days_left: 5 },
+        as_of: "2026-11-24T08:00:00Z",
+        local_date: "2026-11-24",
+        time_zone: "UTC",
+        league: {
+          name: "Dawn",
+          tier: 1,
+          members: 1,
+          promotion_top: 1,
+          demotion_from: 0,
+        },
         self: { rank: 3, weekly_xp: 15, zone: "promotion" },
+        rows: [],
+        page: {
+          offset: 0,
+          limit: 20,
+          total: 0,
+          next_offset: null,
+          prev_offset: null,
+        },
       },
     }),
   );
