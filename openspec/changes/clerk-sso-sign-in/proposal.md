@@ -2,7 +2,7 @@
 
 Owner decision (2026-11-22, ADR 0016): all social SSO goes through Clerk. Replace the unprovisioned first-party Google and Apple OAuth with Clerk-verified sign-in. Email one-time codes via Resend stay first-party. Duolify keeps its own accounts and sessions; Clerk only proves identity.
 
-Supersedes [google-oauth-sign-in](../archive/2026-11-23-google-oauth-sign-in/proposal.md) and [apple-oauth-sign-in](../archive/2026-11-23-apple-oauth-sign-in/proposal.md), and the OAuth part of ADR 0004.
+Supersedes google-oauth-sign-in (archived change) and apple-oauth-sign-in (archived change), and the OAuth part of ADR 0004.
 
 ## Impact
 
