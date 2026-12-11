@@ -10,6 +10,28 @@ use engine_studio::{Severity, compile, sfx_recipe, validate};
 use serde_json::{Value, json};
 use support::{course, registry, root};
 
+/// The v1 widget checklist (registry-format.md).
+const WIDGET_FAMILIES: [&str; 18] = [
+    "chart-bar",
+    "chart-line",
+    "chart-pie",
+    "chart-scatter",
+    "chart-area",
+    "diagram-flow",
+    "diagram-tree",
+    "diagram-cycle",
+    "diagram-venn",
+    "diagram-sequence",
+    "formula",
+    "code",
+    "table",
+    "number-counter",
+    "icon-set",
+    "image",
+    "callout",
+    "progress",
+];
+
 /// v1 minimums for the kinds that are not widgets or Characters (registry-format.md).
 const MINIMUMS: [(&str, usize); 8] = [
     ("theme", 4),
@@ -68,12 +90,23 @@ fn non_widget_kinds_meet_the_v1_minimums() {
 }
 
 #[test]
-fn every_non_widget_preset_fixture_validates_and_compiles() {
-    // Widget fixtures are owned by the widget slices of #499.
-    for dir in preset_dirs()
-        .into_iter()
-        .filter(|dir| !dir.parent().unwrap().ends_with("widget"))
-    {
+fn every_widget_family_in_the_v1_checklist_is_registered() {
+    let names: BTreeSet<_> = registry()
+        .catalogue()
+        .iter()
+        .filter_map(|entry| entry.id.strip_prefix("widget:"))
+        .map(|rest| rest.split_once('@').unwrap().0.to_owned())
+        .collect();
+    let missing: Vec<_> = WIDGET_FAMILIES
+        .iter()
+        .filter(|family| !names.contains(**family))
+        .collect();
+    assert!(missing.is_empty(), "missing widget families: {missing:?}");
+}
+
+#[test]
+fn every_preset_fixture_validates_and_compiles() {
+    for dir in preset_dirs() {
         let document = read(dir.join("fixture.duo.json"));
         let errors: Vec<_> = validate(&document, registry())
             .into_iter()

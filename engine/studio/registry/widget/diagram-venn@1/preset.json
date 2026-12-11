@@ -1,0 +1,32 @@
+{
+  "id": "widget:diagram-venn@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Show what two or three groups share",
+  "slots": {
+    "diagram_type": {
+      "type": "enum",
+      "required": true
+    },
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "nodes": {
+      "type": "list",
+      "required": true
+    },
+    "shared": {
+      "type": "text",
+      "required": true
+    }
+  },
+  "limits": {
+    "nodes": 3,
+    "title": 60,
+    "label": 14,
+    "shared": 12
+  },
+  "variants": [],
+  "renderer": "diagram.venn"
+}

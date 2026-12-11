@@ -1,0 +1,31 @@
+{
+  "id": "widget:callout@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Highlight one tip, warning or takeaway",
+  "slots": {
+    "tone": {
+      "type": "enum",
+      "required": true
+    },
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "body": {
+      "type": "text",
+      "required": true
+    }
+  },
+  "limits": {
+    "title": 40,
+    "body": 160
+  },
+  "variants": [
+    "info",
+    "tip",
+    "warning",
+    "success"
+  ],
+  "renderer": "callout.card"
+}

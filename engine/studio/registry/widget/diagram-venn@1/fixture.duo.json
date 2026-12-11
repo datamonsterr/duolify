@@ -1,0 +1,110 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "interest",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:light@1",
+        "palette": {
+          "canvas": "color.light.canvas",
+          "ink": "color.light.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:chart@1"
+        ],
+        "backgrounds": [
+          "bg:lab@1"
+        ],
+        "widgets": [
+          "widget:diagram-venn@1"
+        ],
+        "cast": [],
+        "motion": {
+          "enter": [],
+          "emphasis": [
+            "anim:highlight@1"
+          ],
+          "transitions": [],
+          "speeds": [
+            "normal",
+            "fast"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 12
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    }
+  ],
+  "cast": [],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "basics",
+      "scenes": [
+        {
+          "id": "show",
+          "layout": "layout:chart@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "What they share"
+            },
+            {
+              "kind": "diagram",
+              "id": "visual",
+              "region": "main",
+              "preset": "widget:diagram-venn@1",
+              "diagram_type": "venn",
+              "title": "Bats and birds",
+              "nodes": [
+                {
+                  "id": "bats",
+                  "label": "Bats"
+                },
+                {
+                  "id": "birds",
+                  "label": "Birds"
+                }
+              ],
+              "shared": "Both fly"
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Look at the middle."
+            }
+          ],
+          "timeline": [
+            {
+              "at": "d1.start",
+              "target": "visual",
+              "animation": "anim:highlight@1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exams": []
+}

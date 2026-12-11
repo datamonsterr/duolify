@@ -1,0 +1,135 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "interest",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:light@1",
+        "palette": {
+          "canvas": "color.light.canvas",
+          "ink": "color.light.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:chart@1"
+        ],
+        "backgrounds": [
+          "bg:lab@1"
+        ],
+        "widgets": [
+          "widget:diagram-tree@1"
+        ],
+        "cast": [],
+        "motion": {
+          "enter": [],
+          "emphasis": [
+            "anim:highlight@1"
+          ],
+          "transitions": [],
+          "speeds": [
+            "normal",
+            "fast"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 12
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    }
+  ],
+  "cast": [],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "basics",
+      "scenes": [
+        {
+          "id": "show",
+          "layout": "layout:chart@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "Sorting animals"
+            },
+            {
+              "kind": "diagram",
+              "id": "visual",
+              "region": "main",
+              "preset": "widget:diagram-tree@1",
+              "diagram_type": "tree",
+              "title": "Kinds of animals",
+              "nodes": [
+                {
+                  "id": "animals",
+                  "label": "Animals"
+                },
+                {
+                  "id": "vertebrates",
+                  "label": "With a backbone",
+                  "parent": "animals"
+                },
+                {
+                  "id": "invertebrates",
+                  "label": "No backbone",
+                  "parent": "animals"
+                },
+                {
+                  "id": "mammals",
+                  "label": "Mammals",
+                  "parent": "vertebrates"
+                },
+                {
+                  "id": "birds",
+                  "label": "Birds",
+                  "parent": "vertebrates"
+                },
+                {
+                  "id": "insects",
+                  "label": "Insects",
+                  "parent": "invertebrates"
+                },
+                {
+                  "id": "molluscs",
+                  "label": "Molluscs",
+                  "parent": "invertebrates"
+                }
+              ]
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Start at the top."
+            }
+          ],
+          "timeline": [
+            {
+              "at": "d1.start",
+              "target": "visual",
+              "animation": "anim:highlight@1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exams": []
+}

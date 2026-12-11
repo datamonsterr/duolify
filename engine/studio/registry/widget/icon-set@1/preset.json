@@ -1,0 +1,39 @@
+{
+  "id": "widget:icon-set@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Show up to six short ideas, each with a built-in icon",
+  "slots": {
+    "items": {
+      "type": "list",
+      "required": true
+    }
+  },
+  "limits": {
+    "items": 6,
+    "label": 24
+  },
+  "variants": [
+    "bolt",
+    "book",
+    "bulb",
+    "chart",
+    "chat",
+    "check",
+    "clock",
+    "cross",
+    "flag",
+    "gear",
+    "globe",
+    "heart",
+    "key",
+    "leaf",
+    "lock",
+    "person",
+    "rocket",
+    "search",
+    "shield",
+    "star"
+  ],
+  "renderer": "icon.set"
+}

@@ -1,0 +1,128 @@
+{
+  "schema": "duolify.studio/course@1",
+  "id": "interest",
+  "version": 1,
+  "registry": 1,
+  "style_locks": [
+    {
+      "from_lesson": 1,
+      "lock": {
+        "style_pack": "pack:story-cast@1",
+        "theme": "theme:light@1",
+        "palette": {
+          "canvas": "color.light.canvas",
+          "ink": "color.light.text"
+        },
+        "fonts": {
+          "title": "font.family",
+          "body": "font.family"
+        },
+        "layouts": [
+          "layout:chart@1"
+        ],
+        "backgrounds": [
+          "bg:lab@1"
+        ],
+        "widgets": [
+          "widget:chart-scatter@1"
+        ],
+        "cast": [],
+        "motion": {
+          "enter": [],
+          "emphasis": [
+            "anim:highlight@1"
+          ],
+          "transitions": [],
+          "speeds": [
+            "normal",
+            "fast"
+          ]
+        },
+        "pacing": {
+          "wpm": 145,
+          "seconds_per_scene": 12
+        },
+        "recurring_segments": [
+          "intro",
+          "recap"
+        ]
+      }
+    }
+  ],
+  "cast": [],
+  "storyline": "story:discovery@1",
+  "lessons": [
+    {
+      "id": "basics",
+      "scenes": [
+        {
+          "id": "show",
+          "layout": "layout:chart@1",
+          "background": "bg:lab@1",
+          "elements": [
+            {
+              "kind": "text",
+              "id": "heading",
+              "region": "title",
+              "role": "title",
+              "text": "More practice, higher scores"
+            },
+            {
+              "kind": "chart",
+              "id": "visual",
+              "region": "main",
+              "preset": "widget:chart-scatter@1",
+              "chart_type": "scatter",
+              "title": "Practice and score",
+              "x_axis": {
+                "label": "Practice",
+                "unit": "hours"
+              },
+              "y_axis": {
+                "label": "Score",
+                "unit": "points"
+              },
+              "series": [
+                {
+                  "name": "Learners",
+                  "x": [
+                    1,
+                    2,
+                    3,
+                    5,
+                    6,
+                    8
+                  ],
+                  "values": [
+                    42,
+                    50,
+                    58,
+                    71,
+                    74,
+                    90
+                  ]
+                }
+              ]
+            }
+          ],
+          "cast": [],
+          "script": [
+            {
+              "id": "d1",
+              "speaker": "narrator",
+              "text": "Each dot is one learner."
+            }
+          ],
+          "timeline": [
+            {
+              "at": "d1.start",
+              "target": "visual",
+              "animation": "anim:highlight@1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exams": []
+}

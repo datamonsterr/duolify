@@ -15,7 +15,7 @@
     "issue_path": "/lessons/0/scenes/2/elements/1/chart_type",
     "schema_valid": false,
     "serde_valid": false,
-    "value": "pie"
+    "value": "histogram"
   },
   {
     "id": "schema_version",

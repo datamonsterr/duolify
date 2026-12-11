@@ -1,0 +1,27 @@
+{
+  "id": "widget:diagram-flow@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Show up to six steps that happen in order",
+  "slots": {
+    "diagram_type": {
+      "type": "enum",
+      "required": true
+    },
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "nodes": {
+      "type": "list",
+      "required": true
+    }
+  },
+  "limits": {
+    "nodes": 6,
+    "title": 60,
+    "label": 24
+  },
+  "variants": [],
+  "renderer": "diagram.flow"
+}

@@ -1,0 +1,39 @@
+{
+  "id": "widget:chart-pie@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Show how one whole splits into up to six labelled parts",
+  "slots": {
+    "chart_type": {
+      "type": "enum",
+      "required": true
+    },
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "x_axis": {
+      "type": "object",
+      "required": true
+    },
+    "y_axis": {
+      "type": "object",
+      "required": true
+    },
+    "series": {
+      "type": "list",
+      "required": true
+    },
+    "categories": {
+      "type": "list",
+      "required": true
+    }
+  },
+  "limits": {
+    "slices": 6,
+    "title": 60,
+    "category": 20
+  },
+  "variants": [],
+  "renderer": "chart.pie"
+}

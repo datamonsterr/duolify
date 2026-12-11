@@ -1,0 +1,33 @@
+{
+  "id": "widget:diagram-sequence@1",
+  "version": 1,
+  "kind": "widget",
+  "purpose": "Show messages passing between two to four actors over time",
+  "slots": {
+    "diagram_type": {
+      "type": "enum",
+      "required": true
+    },
+    "title": {
+      "type": "text",
+      "required": true
+    },
+    "nodes": {
+      "type": "list",
+      "required": true
+    },
+    "messages": {
+      "type": "list",
+      "required": true
+    }
+  },
+  "limits": {
+    "nodes": 4,
+    "messages": 8,
+    "title": 60,
+    "label": 12,
+    "message": 22
+  },
+  "variants": [],
+  "renderer": "diagram.sequence"
+}
