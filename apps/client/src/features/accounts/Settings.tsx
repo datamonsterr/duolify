@@ -33,10 +33,10 @@ import { AccountPrivacy } from "./AccountPrivacy";
 import {
   emptySettings,
   profileApi,
-  sidebarLocale,
   type LearnerSettings,
   type SettingsFields,
 } from "./learner-context";
+import { sidebarLocale } from "./sidebar-locale";
 import { setFeedbackSettings } from "../design/feedback/feedbackBridge";
 import { analyticsOptOut, setAnalyticsOptOut } from "./session";
 import { applyPlaybackSettings } from "../lesson-player/immersive/settings";

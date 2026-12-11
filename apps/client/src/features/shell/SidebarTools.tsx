@@ -6,7 +6,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { trackHotkey } from "../../lib/analytics";
-import { sidebarLocale } from "../accounts/learner-context";
+import { sidebarLocale } from "../accounts/sidebar-locale";
 import { Button } from "../design/Button";
 import { Icon } from "../design/Icon";
 import { useUiPreferences } from "../design/localization/Preferences";

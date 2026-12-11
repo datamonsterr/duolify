@@ -6,7 +6,7 @@ import {
 } from "./features/design/localization/Preferences";
 import { resolveLocale } from "./features/design/localization/messages";
 import { AuthError, session } from "./features/accounts/session";
-import { sidebarLocale } from "./features/accounts/learner-context";
+import { sidebarLocale } from "./features/accounts/sidebar-locale";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,

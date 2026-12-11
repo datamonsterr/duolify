@@ -93,6 +93,7 @@ it("styles the sidebar nav by class, not by its translated aria-label", async ()
   mount("/courses");
   const nav = await screen.findByRole("navigation", { name: "Main" });
   expect(nav).toHaveClass("sidebar-nav");
+  expect(await screen.findByRole("button", { name: "Language" })).toBeVisible();
 });
 
 it("keeps the course switcher on the course in the route when moving between two courses", async () => {

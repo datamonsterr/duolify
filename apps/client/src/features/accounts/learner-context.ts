@@ -1,5 +1,5 @@
 import { AuthError, authRequest, session } from "./session";
-import type { Locale } from "../design/localization/messages";
+import { sidebarLocale, type SidebarLocaleChange } from "./sidebar-locale";
 import { setFeedbackSettings } from "../design/feedback/feedbackBridge";
 import { applyServerMascot } from "./mascot-settings";
 import { withChatTransport } from "../chat/load-chat-transport";
@@ -150,24 +150,6 @@ export function validateContext(
   }
   return errors;
 }
-type SidebarLocaleChange = {
-  scope: number;
-  locale: Locale;
-  failed: boolean;
-};
-let pendingSidebarLocale: SidebarLocaleChange | null = null;
-const localeListeners = new Set<() => void>();
-
-function currentSidebarLocale() {
-  return pendingSidebarLocale?.scope === session.accountScope()
-    ? pendingSidebarLocale
-    : null;
-}
-function setSidebarLocale(change: SidebarLocaleChange | null) {
-  pendingSidebarLocale = change;
-  localeListeners.forEach((listener) => listener());
-}
-
 function applySavedSettings(settings: LearnerSettings) {
   setFeedbackSettings({
     ui_sounds: settings.ui_sounds,
@@ -193,7 +175,7 @@ async function saveSettings(
       ),
     );
 
-  if (!sidebarChange && currentSidebarLocale()) setSidebarLocale(null);
+  if (!sidebarChange) sidebarLocale.clear();
   const scope = session.accountScope();
   const previousSave =
     localeSave?.scope === scope ? localeSave.result : undefined;
@@ -210,7 +192,7 @@ async function saveSettings(
       );
       if (
         localeSave?.result !== result ||
-        (sidebarChange && currentSidebarLocale() !== sidebarChange)
+        (sidebarChange && sidebarLocale.current() !== sidebarChange)
       )
         return settings;
       await session.rememberLocale(settings.learner_id, settings.locale, scope);
@@ -223,41 +205,6 @@ async function saveSettings(
     if (localeSave?.result === result) localeSave = undefined;
   }
 }
-
-async function persistSidebarLocale(change: SidebarLocaleChange) {
-  try {
-    await saveSettings({ locale: change.locale }, change);
-    if (currentSidebarLocale() === change) setSidebarLocale(null);
-  } catch {
-    if (currentSidebarLocale() === change)
-      setSidebarLocale({ ...change, failed: true });
-  }
-}
-
-export const sidebarLocale = {
-  current: currentSidebarLocale,
-  subscribe(listener: () => void) {
-    localeListeners.add(listener);
-    return () => {
-      localeListeners.delete(listener);
-    };
-  },
-  choose(locale: Locale) {
-    if (!session.current()) return;
-    const change = {
-      scope: session.accountScope(),
-      locale,
-      failed: !navigator.onLine,
-    };
-    setSidebarLocale(change);
-    if (!change.failed) void persistSidebarLocale(change);
-  },
-  retry() {
-    const change = currentSidebarLocale();
-    if (!change?.failed || !navigator.onLine) return;
-    sidebarLocale.choose(change.locale);
-  },
-};
 
 export const profileApi = {
   async read() {

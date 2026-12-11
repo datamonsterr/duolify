@@ -34,6 +34,14 @@ describe("offline manifest", () => {
         importedAssets: new Set(),
       },
     }),
+    "assets/SidebarTools.js": chunk("assets/SidebarTools.js", {
+      isDynamicEntry: true,
+      facadeModuleId: "/x/src/features/shell/SidebarTools.tsx",
+      viteMetadata: {
+        importedCss: new Set(["assets/SidebarTools.css"]),
+        importedAssets: new Set(),
+      },
+    }),
     "assets/turnstile.js": chunk("assets/turnstile.js", {
       isDynamicEntry: true,
       facadeModuleId: "/x/src/features/accounts/turnstile.tsx",
@@ -61,7 +69,7 @@ describe("offline manifest", () => {
     "guided-chat.html": { type: "asset", fileName: "guided-chat.html" },
   };
 
-  it("precaches the first screen and sign-in for offline recovery", () => {
+  it("precaches the first screen, sign-in and sidebar tools for offline recovery", () => {
     const { shell } = buildOfflineManifest(bundle);
     expect(shell).toEqual(
       expect.arrayContaining([
@@ -71,6 +79,8 @@ describe("offline manifest", () => {
         "/assets/app.css",
         "/assets/SignIn.js",
         "/assets/SignIn.css",
+        "/assets/SidebarTools.js",
+        "/assets/SidebarTools.css",
         "/assets/font.woff2",
       ]),
     );
