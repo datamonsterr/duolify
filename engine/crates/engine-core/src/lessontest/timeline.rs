@@ -3,6 +3,7 @@ use scraper::{ElementRef, Html};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashSet;
+use std::sync::OnceLock;
 
 const MAX_STEPS: usize = 24;
 const MIN_DUR: u32 = 100;
@@ -82,6 +83,32 @@ pub(crate) fn element_ids(html: &str) -> HashSet<String> {
     collect_ids(&Html::parse_fragment(html))
         .into_iter()
         .map(str::to_owned)
+        .collect()
+}
+
+/// Slot names include ambiguous and inert slot declarations. Keep their targets for strict
+/// validation instead of treating them as ordinary dangling ids.
+pub(crate) fn slot_names(html: &str) -> HashSet<String> {
+    static TAG: OnceLock<regex::Regex> = OnceLock::new();
+    static SLOT: OnceLock<regex::Regex> = OnceLock::new();
+    let tag = TAG.get_or_init(|| {
+        regex::Regex::new(r#"<[A-Za-z][A-Za-z0-9:-]*((?:[^>"']|"[^"]*"|'[^']*')*)>"#).unwrap()
+    });
+    let slot = SLOT.get_or_init(|| {
+        regex::Regex::new(r#"(?i)(?:^|\s)data-slot\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"#)
+            .unwrap()
+    });
+    tag.captures_iter(html)
+        .filter_map(|capture| capture.get(1))
+        .filter_map(|attrs| {
+            slot.captures(attrs.as_str()).and_then(|capture| {
+                capture
+                    .get(1)
+                    .or_else(|| capture.get(2))
+                    .or_else(|| capture.get(3))
+                    .map(|name| name.as_str().to_owned())
+            })
+        })
         .collect()
 }
 
@@ -174,4 +201,107 @@ pub fn steps(slide: &Value) -> Result<Vec<Step>> {
         bail!("{}", errors.join("; "));
     }
     Ok(steps)
+}
+
+/// Anchors timeline steps whose target names a slot instead of an element id: when no element
+/// has that id and exactly one start tag carries `data-slot` with that name, the step targets
+/// that element (its id, or the slot name added as its id). Anything else is left unchanged for
+/// `steps` to reject. Returns whether the slide changed.
+pub fn anchor_slot_targets(slide: &mut Value) -> bool {
+    static RE: OnceLock<[regex::Regex; 3]> = OnceLock::new();
+    let [tag, slot, id] = RE.get_or_init(|| {
+        let attr = |name: &str| {
+            regex::Regex::new(&format!(
+                // An unquoted value runs to whitespace or `>`: `top/foo` is never read as `top`.
+                r#"(?i)(?:^|\s){name}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"#
+            ))
+            .unwrap()
+        };
+        [
+            regex::Regex::new(r#"<[A-Za-z][A-Za-z0-9:-]*((?:[^>"']|"[^"]*"|'[^']*')*)>"#).unwrap(),
+            attr("data-slot"),
+            attr("id"),
+        ]
+    });
+    let value = |re: &regex::Regex, attrs: &str| {
+        re.captures(attrs).and_then(|c| {
+            c.get(1)
+                .or_else(|| c.get(2))
+                .or_else(|| c.get(3))
+                .map(|m| m.as_str().to_owned())
+        })
+    };
+    // An entity could spell an id the tag scan cannot compare, and template content is inert:
+    // either makes the tag scan disagree with the validator, so the slide is left alone.
+    let Some(html) = slide["html"]
+        .as_str()
+        .filter(|h| !h.contains('&') && !h.to_ascii_lowercase().contains("<template"))
+        .map(str::to_owned)
+    else {
+        return false;
+    };
+    // (name position, data-slot, id) of every start tag, comments and templates included, so
+    // a name used anywhere as an id is never added a second time.
+    let tags: Vec<(usize, Option<String>, Option<String>)> = tag
+        .captures_iter(&html)
+        .map(|c| {
+            let attrs = c.get(1).map_or("", |m| m.as_str());
+            let at = c.get(0).map_or(0, |m| m.start() + 1);
+            (at, value(slot, attrs), value(id, attrs))
+        })
+        .collect();
+    let mut inserts: Vec<(usize, String)> = Vec::new();
+    let mut changed = false;
+    let Some(steps) = slide.get_mut("timeline").and_then(Value::as_array_mut) else {
+        return false;
+    };
+    for step in steps {
+        let Some(target) = step
+            .get("target")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+        else {
+            continue;
+        };
+        let token = target
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        if !token || tags.iter().any(|(_, _, i)| i.as_deref() == Some(&target)) {
+            continue;
+        }
+        let mut owners = tags
+            .iter()
+            .filter(|(_, s, _)| s.as_deref() == Some(&target));
+        let (Some((at, _, own)), None) = (owners.next(), owners.next()) else {
+            continue;
+        };
+        let id_uses = |id: &str| {
+            tags.iter()
+                .filter(|(_, _, i)| i.as_deref() == Some(id))
+                .count()
+        };
+        match own {
+            Some(own) if id_uses(own) == 1 => step["target"] = json!(own),
+            Some(_) => continue,
+            None => {
+                if !inserts.iter().any(|(p, _)| p == at) {
+                    inserts.push((*at, target));
+                }
+            }
+        }
+        changed = true;
+    }
+    if inserts.is_empty() {
+        return changed;
+    }
+    let mut out = html;
+    inserts.sort_unstable_by_key(|a| std::cmp::Reverse(a.0));
+    for (at, name) in inserts {
+        let end = out[at..]
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == ':' || c == '-'))
+            .map_or(out.len(), |n| at + n);
+        out.insert_str(end, &format!(" id=\"{name}\""));
+    }
+    slide["html"] = json!(out);
+    true
 }
