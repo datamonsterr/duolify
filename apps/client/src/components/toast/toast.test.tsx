@@ -97,7 +97,7 @@ describe("toast placement", () => {
       });
       showToast({ message: "Other" });
     });
-    expect(screen.getByText("Slide bookmarked")).toBeTruthy();
+    expect(screen.getByRole("status")).toHaveTextContent("Slide bookmarked");
     expect(screen.queryByText("Other")).toBeNull();
     fireEvent.click(screen.getByTestId("toast-action"));
     expect(onAction).toHaveBeenCalledOnce();

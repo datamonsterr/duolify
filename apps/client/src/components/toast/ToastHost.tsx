@@ -22,6 +22,7 @@ export function ToastHost({
       className="ui-toast-host"
       data-testid="toast-host"
       data-placement={placement}
+      role="status"
       aria-live={toast?.tone === "error" ? "assertive" : "polite"}
       aria-atomic="true"
     >
