@@ -133,6 +133,7 @@ test("desktop setup chat: vague follow-up, live summary edit, confirm only once"
 
   // Verify persisted profile
   await page.getByRole("link", { name: "Edit profile" }).tap();
+  await page.getByRole("button", { name: "Edit level", exact: true }).tap();
   await expect(page.getByLabel("Topic", { exact: true })).toHaveValue(
     "Astronomy",
   );

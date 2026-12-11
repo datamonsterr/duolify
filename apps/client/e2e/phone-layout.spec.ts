@@ -210,7 +210,7 @@ test.describe("modal becomes a sheet", () => {
       await page.goto("/friends");
       await page.waitForLoadState("networkidle");
       const open = page
-        .getByRole("button", { name: "Add", exact: true })
+        .getByRole("button", { name: "Add a friend", exact: true })
         .first();
       await open.click();
       const dialog = page.locator("dialog[open]").first();

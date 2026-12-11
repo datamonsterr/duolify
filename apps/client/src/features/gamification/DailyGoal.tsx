@@ -203,11 +203,7 @@ export function CompletionXP({
 export function ProgressPage() {
   return (
     <div className="xp-page">
-      <h1>Your learning progress</h1>
-      <p>
-        Every completed lesson counts. Replaying lessons keeps your earned XP
-        unchanged.
-      </p>
+      <h1>Streak</h1>
       <StreakPanel />
       <DailyGoal editable />
     </div>

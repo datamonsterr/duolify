@@ -26,7 +26,7 @@ import {
   screenForPath,
   type Destination,
 } from "./navigation";
-import { useMobileLayout, useRailLayout } from "./AdaptiveLayouts";
+import { useMobileLayout, useRailLayout } from "./useAdaptiveLayout";
 import { ShellSession } from "./ShellSession";
 import { useMarketplaceEnabled } from "../../lib/features";
 import { ModerationNoticesLink } from "../sharing/ModerationNoticesLink";

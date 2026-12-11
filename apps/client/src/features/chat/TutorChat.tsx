@@ -277,6 +277,9 @@ function TutorPicker({ tutor }: { tutor: ReturnType<typeof useTutor> }) {
       </div>
     );
   const { tutors, cast_source: source } = roster.roster;
+  // B-TUTOR: no persona chip for an empty cast, nor for the default guide the Learner never chose.
+  if (tutors.length === 0 || (source === "default" && tutors.length <= 1))
+    return null;
   const current =
     tutors.find((x) => x.speaker_key === tutor.speaker && x.available) ??
     tutors.find((x) => x.speaker_key === roster.roster.default_speaker) ??
@@ -405,7 +408,10 @@ export function TutorChat({
   embedded = false,
   onClose,
   onReadTranscript,
+  contextLabel,
 }: {
+  /** Names what the question is about, e.g. the slide the Learner paused on. */
+  contextLabel?: string;
   courseId: string;
   service?: TutorService;
   /** Reference to the lesson the Learner paused; the API verifies it and builds the context. */
@@ -442,7 +448,8 @@ export function TutorChat({
   // The mascot is the Tutor avatar only while the Cast main guide is the default.
   const guideIsDefault =
     tutor.roster.state !== "ready" ||
-    tutor.roster.roster.cast_source === "default";
+    tutor.roster.roster.cast_source === "default" ||
+    tutor.roster.roster.tutors.length === 0;
   const rosterNow = tutor.roster.state === "ready" ? tutor.roster.roster : null;
   const headerDocument = (
     rosterNow?.tutors.find(
@@ -609,12 +616,13 @@ export function TutorChat({
             <h2>{t("tutor.title")}</h2>
             <button
               type="button"
-              className="tutor-icon"
+              className="tutor-icon tutor-icon-label"
               aria-label={t("tutor.context_toggle")}
               aria-expanded={showContext}
               onClick={() => setContext(!showContext)}
             >
-              <span aria-hidden="true">i</span>
+              <Icon name="info" />
+              <span>{t("tutor.context_toggle")}</span>
             </button>
             {tutor.threadId && (
               <button
@@ -625,7 +633,7 @@ export function TutorChat({
                 disabled={busy || !tutor.online}
                 onClick={() => setConfirming(true)}
               >
-                <span aria-hidden="true">⋯</span>
+                <Icon name="more" />
               </button>
             )}
             {!embedded && (
@@ -635,10 +643,13 @@ export function TutorChat({
                 aria-label={t("tutor.close")}
                 onClick={() => setOpen(false)}
               >
-                <span aria-hidden="true">×</span>
+                <Icon name="close" />
               </button>
             )}
           </header>
+          {contextLabel && (
+            <span className="tutor-context-chip">{contextLabel}</span>
+          )}
           <TutorPicker tutor={tutor} />
           {showContext && (
             <div className="tutor-ctx">
@@ -887,11 +898,12 @@ export function TutorChat({
               {busy ? (
                 <button
                   type="button"
-                  className="tutor-send"
+                  className="tutor-send tutor-stop"
                   aria-label={t("tutor.stop")}
                   onClick={() => void tutor.stop()}
                 >
-                  <span aria-hidden="true">■</span>
+                  <Icon name="stop" />
+                  <span>{t("tutor.stop")}</span>
                 </button>
               ) : (
                 <button

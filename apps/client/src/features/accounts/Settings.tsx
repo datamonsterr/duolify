@@ -21,7 +21,7 @@ import { Button } from "../design/Button";
 import { Icon, type IconName } from "../design/Icon";
 import { openShortcutHelp } from "../hotkeys/escape";
 import { shortcutMessage } from "../hotkeys/messages";
-import { useMobileLayout } from "../shell/AdaptiveLayouts";
+import { useMobileLayout } from "../shell/useAdaptiveLayout";
 import { Feedback } from "../design/chat/Feedback";
 import { YourGuide } from "./YourGuide";
 import { PreferenceControls } from "../design/localization/PreferenceControls";

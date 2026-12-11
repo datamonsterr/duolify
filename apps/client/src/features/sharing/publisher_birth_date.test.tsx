@@ -98,6 +98,7 @@ it("asks for a missing date and resumes the existing screened publication flow",
   fireEvent.click(
     await screen.findByRole("radio", { name: /Anyone with the link/ }),
   );
+  fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
   fireEvent.change(
     await screen.findByLabelText("Birth date", { exact: true }),
     { target: { value: "1990-06-15" } },
@@ -158,6 +159,7 @@ it("shows an under-18 refusal without treating it as a connection failure", asyn
   fireEvent.click(
     await screen.findByRole("radio", { name: /Anyone with the link/ }),
   );
+  fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "You must be 18 or older to publish",
   );

@@ -1,0 +1,193 @@
+.profile-page {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.profile-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.profile-identity,
+.profile-card-heading,
+.profile-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.profile-identity > span {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius-pill);
+  background: var(--info-bg);
+  color: var(--info);
+  font-size: var(--font-size-heading);
+  font-weight: 800;
+}
+.profile-card {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 2px solid var(--border-decorative);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.profile-card-heading {
+  justify-content: space-between;
+}
+.profile-summary,
+.gc-live-summary dl {
+  margin: var(--space-2) 0 0;
+}
+.profile-summary > div,
+.gc-live-summary dl > div {
+  display: grid;
+  grid-template-columns: minmax(4rem, 8rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  border-block-end: 1px solid var(--border-decorative);
+}
+.profile-summary > div:last-child,
+.gc-live-summary dl > div:last-child {
+  border-block-end: 0;
+}
+.profile-summary dt,
+.gc-live-summary dt {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: 800;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.profile-summary dd,
+.gc-live-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.profile-edit {
+  min-inline-size: 44px;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--info);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.profile-form {
+  margin-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border-decorative);
+}
+.profile-page .course-level-override {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-radius: 0;
+  border-block-start: 1px solid var(--border-decorative);
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.course-levels-list {
+  margin-block-start: var(--space-3);
+}
+.profile-page .course-level-override > :is(form, [role="alert"]) {
+  grid-column: 1 / -1;
+}
+.profile-chat-sheet.modal-dialog {
+  inline-size: min(54rem, 100% - 2rem);
+  max-block-size: 90dvh;
+}
+.profile-chat-sheet .guided-transcript,
+.profile-chat-sheet .guided-bubble {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.profile-chat-sheet .gc-dock {
+  background: var(--surface);
+}
+.gc-live-summary {
+  align-self: start;
+  padding: var(--space-3);
+  border: 1px solid var(--focus);
+  border-radius: var(--radius-md);
+  background: var(--info-bg);
+  color: var(--text);
+}
+.gc-live-summary h3 {
+  margin: 0;
+}
+.gc-live-summary dl > div {
+  grid-template-columns: minmax(4rem, 1fr) minmax(0, 1.5fr) auto;
+}
+.profile-chat-sheet .setup-summary-inner {
+  border-color: var(--focus);
+  background: var(--info-bg);
+}
+.profile-chat-sheet .gc:has(> .gc-live-summary) {
+  display: grid;
+  grid-template-rows: auto minmax(5rem, 1fr) auto;
+  min-block-size: 0;
+  max-block-size: 72dvh;
+}
+.profile-chat-sheet .gc:has(> .gc-live-summary) .guided-transcript {
+  min-block-size: 0;
+  overflow-y: auto;
+  justify-content: start;
+}
+.profile-chat-sheet .gc:has(> .gc-live-summary) .gc-dock {
+  position: static;
+  padding-block: 0;
+}
+@media (width >= 48rem) {
+  .profile-chat-sheet .gc:has(> .gc-live-summary) {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    max-inline-size: none;
+  }
+  .profile-chat-sheet .gc-bar {
+    grid-column: 1 / -1;
+  }
+  .profile-chat-sheet .guided-transcript {
+    grid-area: 2 / 1;
+  }
+  .gc-live-summary {
+    grid-area: 2 / 2 / span 2;
+  }
+  .profile-chat-sheet .gc-dock {
+    grid-area: 3 / 1;
+  }
+}
+@media (width < 48rem) {
+  .profile-chat-sheet.modal-dialog {
+    inline-size: 100%;
+    margin-block-end: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .profile-chat-sheet .gc:has(> .gc-live-summary) {
+    grid-template-rows: auto auto minmax(5rem, 1fr) auto;
+    gap: var(--space-3);
+  }
+  .gc-live-summary {
+    max-block-size: 34dvh;
+    overflow-y: auto;
+  }
+  .profile-summary > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .profile-summary dt {
+    grid-column: 1 / -1;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .profile-page .course-level-override {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .profile-page .course-level-override :is(h3, .course-level-actions) {
+    grid-column: 1 / -1;
+  }
+}

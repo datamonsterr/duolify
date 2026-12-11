@@ -89,6 +89,7 @@ async function openShare(page: Page, course: string) {
 async function publishLink(page: Page, course: string) {
   const dialog = await openShare(page, course);
   await dialog.getByRole("radio", { name: /Anyone with the link/ }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog.getByTestId("share-link-url")).toContainText("/c/", {
     timeout: 15000,
   });
@@ -192,7 +193,7 @@ test("revoking kills the link at once; rotating swaps old for new", async ({
 
   await dialog.getByRole("button", { name: "Revoke link" }).click();
   await expect(dialog.getByText("Link revoked")).toBeVisible();
-  await expect(dialog.getByRole("radio", { name: "Private" })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "Only me" })).toBeChecked();
   await anon.reload();
   await expect(
     anon.getByText(
@@ -219,11 +220,12 @@ test("a draft that needs review stays private and offers no link", async ({
   await proxyCourses(page, request);
   const dialog = await openShare(page, course);
   await dialog.getByRole("radio", { name: /Anyone with the link/ }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText(
     /Needs a quick review|can't be published/,
   );
   await expect(dialog.getByTestId("share-link-url")).toHaveCount(0);
-  await expect(dialog.getByRole("radio", { name: "Private" })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "Only me" })).toBeChecked();
 });
 
 test("only the owner can publish; a stranger gets the neutral refusal", async ({

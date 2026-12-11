@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { session } from "../accounts/session";
 import { readLeagueCache, writeLeagueCache } from "./league-cache";
 import "./gamification.css";
+import { Icon } from "../design/Icon";
 import { AppLink } from "../../lib/navigation";
 
 interface LeagueRow {
   rank: number;
   display_name: string;
+  username?: string;
   weekly_xp: number;
   tie: boolean;
   self: boolean;
@@ -160,6 +162,14 @@ export function LeaguePanel() {
   }, [offset, revision]);
 
   const info = data?.league;
+  const promotionRank = info?.promotion_top ?? 0;
+  const lastPromotion =
+    (data?.rows.filter((row) => row.rank <= promotionRank).length ?? 0) - 1;
+  const promotionMarker = promotionRank > 0 && (
+    <tr key="promotion" className="league-zone league-promotion">
+      <td colSpan={3}>Promotion zone · top {promotionRank} move up</td>
+    </tr>
+  );
   const retry = () => {
     setError("");
     setRevision((x) => x + 1);
@@ -177,7 +187,7 @@ export function LeaguePanel() {
       {!data && !error && <p role="status">Loading league…</p>}
       {data && (
         <>
-          <div className="streak-toolbar" role="group" aria-label="Week">
+          <div className="league-week" role="group" aria-label="Week">
             <button
               type="button"
               aria-pressed={!lastWeek}
@@ -218,94 +228,116 @@ export function LeaguePanel() {
           )}
           {!lastWeek && data.state === "active" && info && (
             <>
-              <h2>{info.name} league</h2>
-              <p>
-                Ends {endLabel(data.week.end)} · {data.week.days_left}{" "}
-                {data.week.days_left === 1 ? "day" : "days"} left
-              </p>
-              <p>
-                Every completed lesson adds to your week.
-                {info.promotion_top > 0 &&
-                  ` Top ${info.promotion_top} move up.`}
-              </p>
+              <header className="league-heading">
+                <Icon name="flag" />
+                <div>
+                  <h2>{info.name} league</h2>
+                  <p>
+                    Ends {endLabel(data.week.end)} · {data.week.days_left}{" "}
+                    {data.week.days_left === 1 ? "day" : "days"} left
+                  </p>
+                </div>
+              </header>
               {data.self && (
                 <p>
                   Your rank: {data.self.rank} · {data.self.weekly_xp} XP
                   {zoneText[data.self.zone] ?? ""}
                 </p>
               )}
-              <table className="league-table">
-                <caption className="sr-only">Weekly XP ranking</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Rank</th>
-                    <th scope="col">Learner</th>
-                    <th scope="col">Weekly XP</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.rows.flatMap((row) => {
-                    const out = [];
-                    if (
-                      info.demotion_from > 0 &&
-                      row.rank === info.demotion_from
-                    )
+              <div className="league-ranking">
+                <table className="league-table">
+                  <caption className="sr-only">Weekly XP ranking</caption>
+                  <colgroup>
+                    <col className="league-rank" />
+                    <col />
+                    <col className="league-xp" />
+                  </colgroup>
+                  <thead className="sr-only">
+                    <tr>
+                      <th scope="col">Rank</th>
+                      <th scope="col">Learner</th>
+                      <th scope="col">Weekly XP</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.rows.flatMap((row, index) => {
+                      const out = [];
+                      const name = row.self
+                        ? "You"
+                        : row.display_name?.trim() ||
+                          row.username?.trim() ||
+                          "Learner";
+                      if (
+                        index === 0 &&
+                        lastPromotion === -1 &&
+                        promotionMarker
+                      )
+                        out.push(promotionMarker);
+                      if (
+                        info.demotion_from > 0 &&
+                        row.rank === info.demotion_from
+                      )
+                        out.push(
+                          <tr key="demotion" className="league-zone">
+                            <td colSpan={3}>
+                              Demotion zone below (
+                              {span(info.demotion_from, info.members)})
+                            </td>
+                          </tr>,
+                        );
                       out.push(
-                        <tr key="demotion" className="league-zone">
-                          <td colSpan={3}>
-                            Demotion zone below (
-                            {span(info.demotion_from, info.members)})
+                        <tr
+                          key={row.rank}
+                          aria-current={row.self ? "true" : undefined}
+                          className={row.self ? "league-self" : undefined}
+                        >
+                          <td>{row.rank}</td>
+                          <td>
+                            <span className="league-learner">
+                              <span
+                                className="league-avatar"
+                                aria-hidden="true"
+                              >
+                                {Array.from(name)[0]?.toLocaleUpperCase()}
+                              </span>
+                              <bdi>{name}</bdi>
+                            </span>
+                          </td>
+                          <td>
+                            {row.weekly_xp} XP{row.tie ? " · tie" : ""}
                           </td>
                         </tr>,
                       );
-                    out.push(
-                      <tr
-                        key={row.rank}
-                        aria-current={row.self ? "true" : undefined}
-                        className={row.self ? "league-self" : undefined}
-                      >
-                        <td>{row.rank}</td>
-                        <td>{row.self ? "You" : row.display_name}</td>
-                        <td>
-                          {row.weekly_xp} XP{row.tie ? " · tie" : ""}
-                        </td>
-                      </tr>,
-                    );
-                    if (
-                      info.promotion_top > 0 &&
-                      row.rank === info.promotion_top
-                    )
-                      out.push(
-                        <tr key="promotion" className="league-zone">
-                          <td colSpan={3}>
-                            Promotion zone above ({span(1, info.promotion_top)})
-                          </td>
-                        </tr>,
-                      );
-                    return out;
-                  })}
-                </tbody>
-              </table>
-              <div className="streak-toolbar">
-                <button
-                  type="button"
-                  disabled={data.page.prev_offset === null}
-                  onClick={() => setOffset(data.page.prev_offset ?? 0)}
-                >
-                  Previous ranks
-                </button>
-                <p>
-                  Showing ranks {data.page.offset + 1}–
-                  {data.page.offset + data.rows.length} of {data.page.total}
-                </p>
-                <button
-                  type="button"
-                  disabled={data.page.next_offset === null}
-                  onClick={() => setOffset(data.page.next_offset ?? 0)}
-                >
-                  Next ranks
-                </button>
+                      if (index === lastPromotion && promotionMarker)
+                        out.push(promotionMarker);
+                      return out;
+                    })}
+                  </tbody>
+                </table>
               </div>
+              {(data.page.prev_offset !== null ||
+                data.page.next_offset !== null) && (
+                <div className="streak-toolbar league-pager">
+                  <button
+                    type="button"
+                    disabled={data.page.prev_offset === null}
+                    onClick={() => setOffset(data.page.prev_offset ?? 0)}
+                  >
+                    Previous ranks
+                  </button>
+                  <p>
+                    Showing ranks {data.page.offset + 1}–
+                    {data.page.offset + data.rows.length} of {data.page.total}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={data.page.next_offset === null}
+                    onClick={() => setOffset(data.page.next_offset ?? 0)}
+                  >
+                    Next ranks
+                  </button>
+                </div>
+              )}
             </>
           )}
         </>

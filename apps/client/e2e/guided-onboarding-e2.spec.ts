@@ -54,6 +54,7 @@ for (const [width, height] of [
     await page.getByRole("button", { name: "Confirm" }).click();
     await expect(page.getByText("Setup complete")).toBeVisible();
     await page.goto("/profile");
+    await page.getByRole("button", { name: "Edit goal", exact: true }).click();
     await expect(page.getByLabel("Goal", { exact: true })).toHaveValue(
       "For fun",
     );

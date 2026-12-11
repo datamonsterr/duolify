@@ -26,7 +26,9 @@ test(
 
     await page.getByRole("button", { name: "Ask tutor", exact: true }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Lesson paused" }),
+      page
+        .getByRole("status")
+        .filter({ hasText: "Paused while a panel is open" }),
     ).toBeVisible();
     const tutor = page.getByRole("region", { name: "Tutor chat" });
     await expect(tutor.getByRole("log", { name: "Tutor" })).toBeVisible();

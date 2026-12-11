@@ -150,7 +150,12 @@ async function openShare(page: Page, course: string) {
   await chooseCourseAction(page, "Share course");
   const panel = page.getByTestId("share-course-panel");
   await expect(panel).toBeVisible();
+  await openInvites(panel);
   return panel;
+}
+
+async function openInvites(panel: ReturnType<Page["locator"]>) {
+  await panel.locator("summary").filter({ hasText: "Invite friends" }).click();
 }
 
 async function noOverflow(page: Page) {
@@ -195,7 +200,8 @@ for (const mobile of [false, true]) {
         panel.getByRole("button", { name: "Send invite" }),
       ).toHaveCount(0);
 
-      await tap(panel.locator("label", { hasText: "Anyone with the link" }));
+      await tap(panel.getByRole("radio", { name: "Anyone with the link" }));
+      await tap(panel.getByRole("button", { name: "Save", exact: true }));
       await expect(panel.getByTestId("share-link-url")).toBeVisible();
       await expect(prompt).toHaveCount(0);
 
@@ -231,6 +237,7 @@ for (const mobile of [false, true]) {
       await page.reload();
       await chooseCourseAction(page, "Share course");
       const again = page.getByTestId("share-course-panel");
+      await openInvites(again);
       await expect(again.getByTestId(`sent-invite-${p}.sam`)).toBeVisible();
       await tap(
         again.getByRole("button", { name: `Revoke invite for @${p}.sam` }),

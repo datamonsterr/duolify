@@ -28,20 +28,18 @@ const send = (scope: ReturnType<Page["locator"]>) =>
 /** A guide bubble (the screen-reader log repeats each question, so match the bubble only). */
 const said = (scope: ReturnType<Page["locator"]>, text: string) =>
   scope.locator(".guided-bubble", { hasText: text }).first();
-/** Dialog action convention: footer below the chips, right-aligned (full width on phones). */
-async function footerBottomRight(page: Page, scope: Locator, name: string) {
-  const dialog = (await scope.boundingBox())!;
-  const action = (await scope
-    .getByRole("button", { name, exact: true })
+/** Save is the rightmost footer action below the visibility cards. */
+async function footerBottomRight(scope: Locator) {
+  const footer = scope.locator(":scope > [data-action-footer]");
+  const save = (await footer
+    .getByRole("button", { name: "Save", exact: true })
     .boundingBox())!;
-  const chip = (await scope.locator(".gc-chip").last().boundingBox())!;
-  expect(action.y).toBeGreaterThanOrEqual(chip.y + chip.height - 1);
-  if (page.viewportSize()!.width >= 600) {
-    expect(action.x + action.width).toBeGreaterThan(
-      dialog.x + dialog.width - 80,
-    );
-    expect(action.x).toBeGreaterThan(dialog.x + dialog.width / 2);
-  } else expect(action.width).toBeGreaterThan(dialog.width * 0.6);
+  const cancel = (await footer
+    .getByRole("button", { name: "Cancel", exact: true })
+    .boundingBox())!;
+  const card = (await scope.locator(".sharing-choice").last().boundingBox())!;
+  expect(save.y).toBeGreaterThanOrEqual(card.y + card.height - 1);
+  expect(save.x).toBeGreaterThanOrEqual(cancel.x + cancel.width - 1);
 }
 /** One footer, the dialog's last child, flush with its bottom edge, holding the only Cancel. */
 async function oneBottomFooter(scope: Locator) {
@@ -279,7 +277,10 @@ for (const [width, height, scheme] of [
       await page.emulateMedia({ colorScheme: scheme });
     });
 
-    test("share, invite and republish as chats", async ({ page, request }) => {
+    test("share by visibility cards, then invite and republish by chat", async ({
+      page,
+      request,
+    }) => {
       await forward(page, request);
       await page.goto("/profile");
       const p = `g${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`;
@@ -292,42 +293,19 @@ for (const [width, height, scheme] of [
       const panel = page.getByTestId("share-course-panel");
       await iconClose(page.getByRole("dialog", { name: "Share course" }));
 
-      // course.share: the old radio group is gone; the chat opens on the current answer.
-      await expect(panel.getByRole("radio", { name: "Private" })).toHaveCount(
-        0,
-      );
-      await expect(said(panel, "Who can open this course?")).toBeVisible();
-      await shot(
-        page,
-        "share",
-        "start",
-        tag,
-        panel.locator('[data-script="course.share"]'),
-      );
-      await panel
-        .getByRole("button", { name: "Change answer: Only me" })
-        .click();
-      await expect(panel.getByRole("radio")).toHaveCount(2);
-      await footerBottomRight(page, panel, "Cancel");
+      await expect(panel.getByRole("radio", { name: "Only me" })).toBeChecked();
+      await shot(page, "share", "start", tag, panel);
+      await panel.getByRole("radio", { name: "Anyone with the link" }).click();
+      await footerBottomRight(panel);
       await oneBottomFooter(panel);
-      await shot(
-        page,
-        "share",
-        "mid",
-        tag,
-        panel.locator('[data-script="course.share"]'),
-      );
-      await panel.locator("label", { hasText: "Anyone with the link" }).click();
-      await panel.getByRole("button", { name: "Apply" }).click();
+      await shot(page, "share", "mid", tag, panel);
+      await panel.getByRole("button", { name: "Save", exact: true }).click();
       await expect(panel.getByTestId("share-link-url")).toBeVisible();
-      await expect(panel.getByText("Sharing updated.")).toBeVisible();
-      await shot(
-        page,
-        "share",
-        "done",
-        tag,
-        panel.locator('[data-script="course.share"]'),
-      );
+      await shot(page, "share", "done", tag, panel);
+      await panel
+        .locator("summary")
+        .filter({ hasText: "Invite friends" })
+        .click();
 
       // course.invite
       await expect(said(panel, "Which friend?")).toBeVisible();

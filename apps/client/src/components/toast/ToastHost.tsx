@@ -3,7 +3,12 @@ import { dismissToast, TOAST_TTL_MS, useToast } from "./toast-store";
 import "./toast.css";
 
 /** Mount once near the app or stage root. Never takes focus. */
-export function ToastHost() {
+export function ToastHost({
+  placement = "top",
+}: {
+  /** "bottom" sits above a sticky footer at size.toast-offset; "top" is the stage default. */
+  placement?: "top" | "bottom";
+}) {
   const toast = useToast();
   const id = toast?.id;
   const ttl = toast?.ttlMs ?? TOAST_TTL_MS;
@@ -16,6 +21,8 @@ export function ToastHost() {
     <div
       className="ui-toast-host"
       data-testid="toast-host"
+      data-placement={placement}
+      role="status"
       aria-live={toast?.tone === "error" ? "assertive" : "polite"}
       aria-atomic="true"
     >

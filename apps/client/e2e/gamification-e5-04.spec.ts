@@ -133,11 +133,6 @@ for (const mobile of [false, true]) {
       league.getByText("Ends Sun, Nov 15 · 2 days left"),
     ).toBeVisible();
     await expect(
-      league.getByText(
-        "Every completed lesson adds to your week. Top 5 move up.",
-      ),
-    ).toBeVisible();
-    await expect(
       league.getByText("Your rank: 5 · 240 XP · promotion zone"),
     ).toBeVisible();
     const self = league.getByRole("row", { name: /^5 You/ });
@@ -147,7 +142,7 @@ for (const mobile of [false, true]) {
       "240 XP · tie",
     );
     await expect(
-      league.getByText("Promotion zone above (ranks 1–5)"),
+      league.getByText("Promotion zone · top 5 move up"),
     ).toBeVisible();
     await expect(league.getByText("Showing ranks 1–10 of 30")).toBeVisible();
     await expect(league.getByText(/credit/i)).toHaveCount(0);

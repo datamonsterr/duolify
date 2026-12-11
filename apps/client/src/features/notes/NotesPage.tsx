@@ -1,7 +1,7 @@
 import { Icon } from "../design/Icon";
 import { useEffect, useState } from "react";
 import { session } from "../accounts/session";
-import { useMobileLayout } from "../shell/AdaptiveLayouts";
+import { useMobileLayout } from "../shell/useAdaptiveLayout";
 import { noteQueue, type QueuedNote } from "./note-queue";
 import {
   trackExportNotes,
@@ -662,7 +662,7 @@ export function NotesPage() {
                   lineHeight: 1.5,
                 }}
               >
-                Tap Add note in any slide. Your words are saved even without
+                Tap Quick note in any slide. Your words are saved even without
                 credits.
               </p>
               <AppLink

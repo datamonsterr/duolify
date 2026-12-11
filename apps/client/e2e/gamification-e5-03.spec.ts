@@ -89,15 +89,14 @@ for (const mobile of [false, true]) {
     // Milestone earned: inventory, effort rule and next milestone, with no purchase path.
     await page.goto("/streak");
     const streak = page.getByRole("region", { name: "Your streak" });
-    await expect(streak.getByText("Streak freezes: 1 of 2")).toBeVisible();
     await expect(
-      streak.getByText("Earned every 7 days of streak"),
+      streak.getByText("Streak freezes · 1 of 2 · applied automatically"),
     ).toBeVisible();
     await expect(
       streak.getByText("Freeze earned on Nov 7, 2026 at a 7-day streak"),
     ).toBeVisible();
     await expect(
-      streak.getByText("1 freeze applies automatically on a missed day."),
+      streak.getByText(/Used automatically if you miss a day/),
     ).toBeVisible();
     await expect(
       streak.getByRole("button", { name: /buy|purchase|activate|use/i }),
@@ -149,7 +148,9 @@ for (const mobile of [false, true]) {
     await expect(page.getByRole("alert")).toContainText("Streak unavailable");
     failed = false;
     await page.getByRole("button", { name: "Retry streak" }).click();
-    await expect(streak.getByText("Streak freezes: 2 of 2")).toBeVisible();
+    await expect(
+      streak.getByText("Streak freezes · 2 of 2 · applied automatically"),
+    ).toBeVisible();
     expect(writes).toEqual([]);
     expect(
       await page.evaluate(

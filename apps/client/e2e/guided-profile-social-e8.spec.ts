@@ -103,6 +103,8 @@ for (const [width, height, scheme] of [
 
     test("profile edit as a chat", async ({ page }) => {
       await page.goto("/profile");
+      await expect(page.locator('[data-script="profile.edit"]')).toHaveCount(0);
+      await page.getByRole("button", { name: "Update by chat" }).click();
       await expect(
         page.getByText("What do you want to learn?").first(),
       ).toBeVisible();
@@ -121,6 +123,7 @@ for (const [width, height, scheme] of [
       await expect(page.getByText("Profile saved.")).toBeVisible();
       await shot(page, "profile", "done", tag);
       await page.reload();
+      await page.getByRole("button", { name: "Update by chat" }).click();
       await expect(
         page.getByRole("button", { name: "Change answer: Italian cooking" }),
       ).toBeVisible();
@@ -149,7 +152,9 @@ for (const [width, height, scheme] of [
       ).toContainText(`@${p}.mina`);
       await shot(page, "username", "done", tag);
 
-      await page.getByRole("button", { name: "Add", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Add a friend", exact: true })
+        .click();
       const dialog = page.getByRole("dialog", { name: "Add a friend" });
       const who = dialog.getByRole("textbox", { name: /username/i });
       await expect(who).toBeFocused();

@@ -104,7 +104,9 @@ for (const width of [1280, 390]) {
 
     // Navigate to lesson player
     await page.goto(`${webBase}/lesson/${demoLesson}`);
-    await expect(page.getByText(/Why the sky changes/i)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Why the sky changes", exact: true }),
+    ).toBeVisible();
 
     // Advance to Slide 2
     const nextBtn = page.getByRole("button", { name: "Next" });
@@ -125,8 +127,12 @@ for (const width of [1280, 390]) {
     // Verify button toggles to Saved state per canvas S09-Player
     await expect(page.getByRole("button", { name: /^Saved$/i })).toBeVisible();
 
-    // Verify toast feedback appears: "Slide bookmarked" with "Undo" link
-    await expect(page.getByText(/Slide bookmarked/i)).toBeVisible();
+    // Verify the bookmark status and Undo action.
+    const toast = page
+      .getByRole("status")
+      .filter({ hasText: "Slide bookmarked" });
+    await expect(toast).toBeVisible();
+    await expect(toast.getByRole("button", { name: "Undo" })).toBeVisible();
 
     // Reconnect twice:
     // First reconnection / sync

@@ -1,28 +1,10 @@
+import { Icon } from "../design/Icon";
 import { closeOnEscape, useEscapeLayer } from "../hotkeys/escape";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useMobileLayout } from "./useAdaptiveLayout";
 
-const query = "(width < 48rem)";
-// The support rail (N2) needs 224px sidebar + 280px rail + a readable main column.
-const railQuery = "(width >= 75rem)";
-function useMedia(media: string) {
-  return useSyncExternalStore(
-    (callback) => {
-      const list = window.matchMedia?.(media);
-      list?.addEventListener("change", callback);
-      return () => list?.removeEventListener("change", callback);
-    },
-    () => window.matchMedia?.(media).matches ?? false,
-    () => false,
-  );
-}
-export const useMobileLayout = () => useMedia(query);
-export const useRailLayout = () => useMedia(railQuery);
+/** The lesson player keeps a docked side panel only from 75rem. */
+export const sheetBelow75rem = "(width < 75rem)";
 
 // Children remain in one DOM tree. Feature owners retain business/draft state.
 export function ResponsivePanel({
@@ -31,14 +13,17 @@ export function ResponsivePanel({
   onClose,
   children,
   mobilePresentation = "sheet",
+  sheetQuery,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   mobilePresentation?: "sheet" | "step";
+  /** Media query under which the panel is a modal sheet; defaults to phone widths. */
+  sheetQuery?: string;
 }) {
-  const mobile = useMobileLayout();
+  const mobile = useMobileLayout(sheetQuery);
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
@@ -54,10 +39,11 @@ export function ResponsivePanel({
   }, [onClose]);
   useEffect(() => {
     if (!open) return;
-    trigger.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
+    const active = document.activeElement;
+    // An already-open sheet can replay its effects after focus moved inside.
+    if (!panel.current?.contains(active)) {
+      trigger.current = active instanceof HTMLElement ? active : null;
+    }
     const target = trigger.current;
     return () => {
       queueMicrotask(() => {
@@ -155,11 +141,12 @@ export function ResponsivePanel({
         <header className="panel-heading">
           <h2 id={id}>{title}</h2>
           <button
-            className="duo-button quiet"
+            className="duo-button quiet panel-close"
             onClick={onClose}
             aria-label={`Close ${title}`}
+            title={`Close ${title}`}
           >
-            Close
+            <Icon name="close" />
           </button>
         </header>
         {children}

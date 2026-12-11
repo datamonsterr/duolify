@@ -134,6 +134,11 @@ for (const width of [1280, 390]) {
     );
 
     // 2. Speed control: 1x -> 1.25x -> 1.5x -> 0.75x affects both clocks
+    const moreControls = page.getByRole("button", {
+      name: "More controls",
+      exact: true,
+    });
+    if (width < 768) await moreControls.click();
     const speedBtn = page.getByRole("button", { name: /^Speed / });
     await expect(speedBtn).toBeVisible();
     await speedBtn.click(); // to 1.25x
@@ -185,6 +190,7 @@ for (const width of [1280, 390]) {
     await expect(
       page.getByRole("button", { name: "Unmute narration" }),
     ).toBeVisible();
+    if (width < 768) await moreControls.click();
     await expect(page.getByRole("button", { name: /1\.25/ })).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Captions", exact: true }),
