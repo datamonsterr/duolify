@@ -19,13 +19,19 @@ import {
 import type { Outline } from "../design/chat/OutlineEditor";
 import { AppLink } from "../../lib/navigation";
 import { SandboxFrame } from "../lesson-player/SandboxFrame";
-import { trackQuoteShown } from "../../lib/analytics";
+import { QuotePricingDetails } from "../pricing/QuotePricingDetails";
 import "./previewMessages";
 
 type PreviewQuote = Pick<
   ActionQuote,
-  "id" | "content_ceiling" | "pricing_version" | "expires_at" | "bounds"
->;
+  | "id"
+  | "content_ceiling"
+  | "pricing_version"
+  | "expires_at"
+  | "bounds"
+  | "effective_from"
+> &
+  Partial<Pick<ActionQuote, "daily_free_eligible">>;
 export type Preview = {
   sample_outline: {
     title: string;
@@ -43,6 +49,7 @@ export type Preview = {
 interface PreviewService {
   wallet?(): Promise<{
     check_in?: number;
+    daily_free?: { available: number };
     purchased: number;
     subscription: number;
     unverified?: boolean;
@@ -158,14 +165,6 @@ export function CoursePreview({
   }, [demoEpoch]);
   const frame = useRef<HTMLIFrameElement>(null);
   const quote = quoted?.revision === revision.id ? quoted.quote : undefined;
-  useEffect(() => {
-    if (quote && !preview && !outline && !creation)
-      trackQuoteShown({
-        quote_id: quote.id,
-        feature: "preview",
-        pricing_version: quote.pricing_version,
-      });
-  }, [quote, preview, outline, creation]);
   const expired = !!quote && Date.parse(quote.expires_at) <= now;
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -209,7 +208,12 @@ export function CoursePreview({
       if (current === operation.current)
         setPaidBalance(
           wallet && !wallet.unverified
-            ? (wallet.check_in ?? 0) + wallet.purchased + wallet.subscription
+            ? (wallet.check_in ?? 0) +
+                wallet.purchased +
+                wallet.subscription +
+                (next.daily_free_eligible
+                  ? (wallet.daily_free?.available ?? 0)
+                  : 0)
             : undefined,
         );
       if (current === operation.current)
@@ -313,15 +317,6 @@ export function CoursePreview({
         </div>
       )}
       <div hidden={outline}>
-        {(savedOutline || workingOutline) && !preview && (
-          <Button onClick={editOutline}>
-            {t(
-              workingOutline
-                ? "outline.resume_unsaved"
-                : "outline.resume_saved",
-            )}
-          </Button>
-        )}
         {busy && <p role="status">{t("preview.preparing")}</p>}
         {error && <p role="alert">{error}</p>}
         {preview ? (
@@ -354,54 +349,55 @@ export function CoursePreview({
                     })}{" "}
                     {t("preview.sample_playback")}
                   </p>
-                  <Button
-                    onClick={() => {
-                      sendCommand(frame.current?.contentWindow ?? null, {
-                        type: playing ? "pause" : "play",
-                      });
-                      setPlaying(!playing);
-                    }}
-                  >
-                    {t(
-                      playing ? "preview.sample_pause" : "preview.sample_play",
-                    )}
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    disabled={index === 0}
-                    onClick={() => {
-                      setIndex(index - 1);
-                      setPlaying(false);
-                    }}
-                  >
-                    {t("preview.sample_previous")}
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    disabled={index === preview.example_slides.length - 1}
-                    onClick={() => {
-                      setIndex(index + 1);
-                      setPlaying(false);
-                    }}
-                  >
-                    {t("preview.sample_next")}
-                  </Button>
+                  <div className="outline-actions">
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        sendCommand(frame.current?.contentWindow ?? null, {
+                          type: playing ? "pause" : "play",
+                        });
+                        setPlaying(!playing);
+                      }}
+                    >
+                      {t(
+                        playing
+                          ? "preview.sample_pause"
+                          : "preview.sample_play",
+                      )}
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      disabled={index === 0}
+                      onClick={() => {
+                        setIndex(index - 1);
+                        setPlaying(false);
+                      }}
+                    >
+                      {t("preview.sample_previous")}
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      disabled={index === preview.example_slides.length - 1}
+                      onClick={() => {
+                        setIndex(index + 1);
+                        setPlaying(false);
+                      }}
+                    >
+                      {t("preview.sample_next")}
+                    </Button>
+                  </div>
                 </>
               )}
-              <Button
-                onClick={() => {
-                  editOutline();
-                }}
-              >
-                {t("outline.sample_review")}
-              </Button>
+            </>
+            <Button onClick={editOutline}>{t("outline.sample_review")}</Button>
+            <div className="outline-actions">
               <Button variant="quiet" onClick={() => void review()}>
                 {t("preview.regenerate_cost")}
               </Button>
-            </>
-            <Button variant="quiet" onClick={back}>
-              {t("preview.discard")}
-            </Button>
+              <Button variant="quiet" onClick={back}>
+                {t("preview.discard")}
+              </Button>
+            </div>
           </>
         ) : (
           <>
@@ -424,12 +420,15 @@ export function CoursePreview({
                   surface="preview"
                 />
                 <p>
-                  {t("preview.quote_terms", {
-                    count: number(quote.content_ceiling),
-                    version: quote.pricing_version,
-                  })}
+                  {t("pricing.quote_ceiling", { count: quote.content_ceiling })}
                 </p>
-                <p>{t("preview.purchased_required")}</p>
+                <p>
+                  {t(
+                    quote.daily_free_eligible
+                      ? "pricing.quote_daily_credits"
+                      : "pricing.quote_paid_credits",
+                  )}
+                </p>
                 {paidBalance !== undefined && (
                   <p>
                     {t("preview.eligible_balance", {
@@ -438,6 +437,7 @@ export function CoursePreview({
                     })}
                   </p>
                 )}
+                <QuotePricingDetails quote={quote} feature="preview" />
                 {paidBalance !== undefined &&
                   paidBalance < quote.content_ceiling && (
                     <p role="alert">
@@ -470,15 +470,37 @@ export function CoursePreview({
                 )}
               </div>
             )}
-            <Button disabled={busy} onClick={() => void review()}>
-              {quote ? t("preview.renew") : t("preview.review_cost")}
-            </Button>
-            {(quote || error) && (
-              <AppLink href="/credits">{t("preview.credits")}</AppLink>
-            )}
-            <Button variant="quiet" onClick={back}>
-              {t("preview.back_brief")}
-            </Button>
+            <div className="outline-actions">
+              {(savedOutline || workingOutline) && (
+                <Button
+                  variant={quote && !expired ? "secondary" : "primary"}
+                  onClick={editOutline}
+                >
+                  {t(
+                    workingOutline
+                      ? "outline.resume_unsaved"
+                      : "outline.resume_saved",
+                  )}
+                </Button>
+              )}
+              <Button
+                variant={
+                  (quote && !expired) || savedOutline || workingOutline
+                    ? "quiet"
+                    : "primary"
+                }
+                disabled={busy}
+                onClick={() => void review()}
+              >
+                {quote ? t("preview.renew") : t("preview.review_cost")}
+              </Button>
+              {(quote || error) && (
+                <AppLink href="/credits">{t("preview.credits")}</AppLink>
+              )}
+              <Button variant="quiet" onClick={back}>
+                {t("preview.back_brief")}
+              </Button>
+            </div>
           </>
         )}
       </div>

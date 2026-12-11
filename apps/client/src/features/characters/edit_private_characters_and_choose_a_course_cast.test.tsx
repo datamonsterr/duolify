@@ -105,3 +105,44 @@ it("rejects duplicate Cast roles and recovers empty selection for free", async (
     supporting: [],
   });
 });
+
+it("maps raw cast load failures to a learner message and retries", async () => {
+  vi.mocked(characterLibrary.list).mockResolvedValue([]);
+  vi.mocked(characterLibrary.cast)
+    .mockRejectedValueOnce(new Error("upstream 503: private diagnostic"))
+    .mockResolvedValue({ guide: "", supporting: [] });
+  render(<CourseCast courseId="course" />);
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(
+    "Couldn't load the cast. Check your connection and retry.",
+  );
+  expect(alert).not.toHaveTextContent("upstream 503");
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByLabelText("Main guide")).toBeVisible();
+});
+
+it("describes each invalid free edit beside its field without sending the draft", async () => {
+  vi.mocked(characterLibrary.edit).mockClear();
+  vi.mocked(characterLibrary.list).mockResolvedValue([
+    { id: "owned", version: 1, spec: defaultGuideFixture },
+  ]);
+  render(<CharacterLibrary />);
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: `Edit ${defaultGuideFixture.info.name}`,
+    }),
+  );
+  const name = screen.getByLabelText("Name", { exact: true });
+  const bio = screen.getByLabelText("Bio", { exact: true });
+  fireEvent.change(name, { target: { value: "" } });
+  fireEvent.change(bio, { target: { value: "a".repeat(281) } });
+  fireEvent.click(screen.getByRole("button", { name: "Save free edit" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Check this character");
+  expect(alert).not.toHaveTextContent("invalid_spec");
+  expect(name).toHaveAccessibleDescription(
+    "Enter a name with 1 to 40 characters.",
+  );
+  expect(bio).toHaveAccessibleDescription("Use 280 characters or fewer.");
+  expect(characterLibrary.edit).not.toHaveBeenCalled();
+});

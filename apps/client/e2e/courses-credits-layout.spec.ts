@@ -52,6 +52,21 @@ async function seed(page: Page, courses: unknown[]) {
   );
   await page.route("**/v1/**", (route) => route.fulfill({ json: [] }));
   await page.route("**/v1/me", (route) => route.fulfill({ json: learner }));
+  await page.route("**/v1/courses/examples", (route) =>
+    route.fulfill({
+      json: {
+        examples: [
+          {
+            slug: "sample",
+            title: "Fixture example",
+            description: "Learn the basics",
+            lessons: 6,
+            estimated_minutes: 25,
+          },
+        ],
+      },
+    }),
+  );
   await page.route("**/v1/courses", (route) =>
     route.fulfill({ json: courses }),
   );
@@ -67,6 +82,7 @@ async function seed(page: Page, courses: unknown[]) {
 }
 
 const viewports = [
+  { name: "small phone", width: 360, height: 800 },
   { name: "phone", width: 390, height: 844 },
   { name: "desktop", width: 1280, height: 800 },
 ];
@@ -95,7 +111,7 @@ for (const { name, width, height } of viewports) {
         2,
       );
       await expect(page.getByText("Search courses")).toHaveCount(0);
-      const card = page.locator(".course-card").first();
+      const card = page.locator(".courses-page .course-card").first();
       await expect(card).toBeVisible();
       const box = (await card.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(height);
@@ -120,20 +136,28 @@ for (const { name, width, height } of viewports) {
       ).toHaveCount(1);
     });
 
-    test("empty courses show one line and the primary action", async ({
+    test("empty My courses shows examples and one primary", async ({
       page,
     }) => {
       await seed(page, []);
       await page.goto("/courses");
       const empty = page.locator(".course-empty");
       await expect(empty).toBeVisible();
-      expect((await empty.boundingBox())!.height).toBeLessThan(200);
       await expect(
-        empty.getByRole("link", { name: "Create a course" }),
-      ).toBeVisible();
+        page.getByRole("heading", { name: "Courses", level: 1 }),
+      ).toBeInViewport();
       await expect(
-        page.getByRole("link", { name: "Create a course" }).first(),
+        page.getByRole("link", { name: "Create a course" }),
+      ).toHaveCount(1);
+      await expect(
+        page.getByRole("button", { name: "Start Fixture example" }),
       ).toBeVisible();
+      await expect(page.locator(".example-courses .primary")).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
     });
 
     test("credits buttons size to content and keep whole labels", async ({
@@ -178,3 +202,37 @@ for (const { name, width, height } of viewports) {
     });
   });
 }
+
+test("at 390px the example Start action clears Create and the bottom tabs on Learn", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, []);
+  await page.goto("/");
+  const start = page.getByRole("button", { name: "Start Fixture example" });
+  const create = page
+    .getByRole("link", { name: "Create a course" })
+    .and(page.locator(".primary:visible"));
+  await expect(start).toBeVisible();
+  const tabs = page.locator(".bottom-tabs");
+  await expect(tabs).toBeVisible();
+  const bounds = async () => ({
+    start: (await start.boundingBox())!,
+    create: (await create.boundingBox())!,
+    tabs: (await tabs.boundingBox())!,
+  });
+  await start.scrollIntoViewIfNeeded();
+  const initial = await bounds();
+  await testInfo.attach("390px action bounds", {
+    body: JSON.stringify(initial, null, 2),
+    contentType: "application/json",
+  });
+  expect(initial.start.y + initial.start.height).toBeLessThanOrEqual(
+    initial.tabs.y,
+  );
+  expect(
+    initial.start.y + initial.start.height <= initial.create.y ||
+      initial.create.y + initial.create.height <= initial.start.y,
+  ).toBe(true);
+  await start.click({ trial: true });
+});

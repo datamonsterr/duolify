@@ -147,6 +147,7 @@ type QuoteInput struct {
 type Quote struct {
 	ID                   string           `json:"id"`
 	PricingVersion       string           `json:"pricing_version"`
+	EffectiveFrom        time.Time        `json:"effective_from,omitzero"`
 	Action               string           `json:"action"`
 	Currency             string           `json:"currency"`
 	ContentMinimum       int64            `json:"content_minimum"`
@@ -187,7 +188,7 @@ func IsInvalidQuote(err error) bool { return errors.Is(err, errQuote) }
 
 // CalculateQuote rounds the aggregate narration amount once, using integers only.
 func CalculateQuote(c Config, p QuotePolicy, in QuoteInput, now time.Time) (Quote, error) {
-	q := Quote{PricingVersion: c.Version, Action: in.Action, Currency: c.Currency, Input: in, Policy: p, CreatedAt: now, Bounds: map[string]int64{}}
+	q := Quote{PricingVersion: c.Version, EffectiveFrom: c.EffectiveFrom, Action: in.Action, Currency: c.Currency, Input: in, Policy: p, CreatedAt: now, Bounds: map[string]int64{}}
 	action, ok := c.Actions[in.Action]
 	if !ok || in.InputTokens < 0 || in.OutputTokens < 0 || in.ContextTokens < 0 || in.NarrationCharacters < 0 || p.TTLSeconds <= 0 || p.TTLSeconds > 86400 || p.USDNanosPerCredit <= 0 {
 		return q, errQuote
@@ -709,7 +710,12 @@ func (s *Quotes) LessonEstimate(ctx context.Context, owner, courseID, length str
 
 // Get reads original terms for the authenticated owner.
 func (s *Quotes) Get(ctx context.Context, owner, id string) (Quote, error) {
-	return ReadQuote(ctx, s.pool, owner, id)
+	q, err := ReadQuote(ctx, s.pool, owner, id)
+	if err == nil && q.EffectiveFrom.IsZero() {
+		// Snapshots written before the date was included still pin the original version.
+		_ = s.pool.QueryRow(ctx, "SELECT effective_from FROM pricing_versions WHERE version=$1", q.PricingVersion).Scan(&q.EffectiveFrom)
+	}
+	return q, err
 }
 
 // ReadQuote reads pinned terms through the caller's pool or transaction.

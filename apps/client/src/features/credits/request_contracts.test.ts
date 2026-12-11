@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "../../test/setup";
 import { credentialStore, session } from "../accounts/session";
@@ -263,3 +263,58 @@ it("maps non-OK quote, reservation, and checkout responses to client errors", as
     }),
   ).rejects.toMatchObject({ message: "checkout_unavailable", status: 503 });
 });
+
+it.each([
+  { configuredOrigin: undefined, expectedOrigin: "http://localhost:8080" },
+  {
+    configuredOrigin: "https://quotes.example.test",
+    expectedOrigin: "https://quotes.example.test",
+  },
+])(
+  "posts quote creation and acceptance to $expectedOrigin",
+  async ({ configuredOrigin, expectedOrigin }) => {
+    vi.stubEnv("VITE_API_URL", configuredOrigin);
+    const fetchQuote = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json(quote))
+      .mockResolvedValueOnce(Response.json({ accepted: true }));
+    try {
+      // The quote client reads the API origin when its module initializes.
+      vi.resetModules();
+      const { quoteAPI: configuredQuotes } = await import("../pricing/quotes");
+
+      await expect(configuredQuotes.create("lesson_content")).resolves.toEqual(
+        quote,
+      );
+      await expect(configuredQuotes.accept(quote.id)).resolves.toEqual({
+        accepted: true,
+      });
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: "Bearer ",
+      };
+      expect(fetchQuote).toHaveBeenCalledTimes(2);
+      expect(fetchQuote).toHaveBeenNthCalledWith(
+        1,
+        `${expectedOrigin}/v1/quotes`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ action: "lesson_content" }),
+        },
+      );
+      expect(fetchQuote).toHaveBeenNthCalledWith(
+        2,
+        `${expectedOrigin}/v1/quotes/quote%2Fwith%3Freserved/accept`,
+        {
+          method: "POST",
+          headers,
+          body: "{}",
+        },
+      );
+    } finally {
+      fetchQuote.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  },
+);

@@ -169,9 +169,8 @@ function AccountShell() {
     sidebarLocale.current()?.locale ?? resolveLocale(session.current()?.locale);
   return (
     <UiPreferencesProvider initialPreferences={{ locale }}>
-      <DailyCheckIn />
       <MascotSync />
-      <AppShell />
+      <AppShell notice={<DailyCheckIn />} />
     </UiPreferencesProvider>
   );
 }

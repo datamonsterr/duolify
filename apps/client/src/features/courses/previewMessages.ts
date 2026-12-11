@@ -11,13 +11,10 @@ export const coursePreviewEn = {
   "preview.unavailable":
     "Preview unavailable. Your brief is kept; retry with a fresh quote.",
   "preview.ready": "Ready to preview?",
-  "preview.quote_terms": "Up to {count} credits · Original terms {version}",
   "preview.eligible_balance": {
-    one: "Balance for this preview {before} → {count} credit",
-    other: "Balance for this preview {before} → {count} credits",
+    one: "Balance for this preview goes from {before} to {count} credit",
+    other: "Balance for this preview goes from {before} to {count} credits",
   },
-  "preview.purchased_required":
-    "Purchased credits required. Daily free credits cannot pay for previews.",
   "preview.brief_saved":
     "Your brief stays saved. Preview won't make a course or join you.",
   "preview.expires": "Expires {date}",
@@ -52,7 +49,6 @@ export const coursePreviewAr: Record<keyof typeof coursePreviewEn, Message> = {
   "preview.unavailable":
     "المعاينة غير متاحة. موجزك محفوظ؛ راجع سعرًا جديدًا وحاول مجددًا.",
   "preview.ready": "هل أنت مستعد لمعاينة الدورة؟",
-  "preview.quote_terms": "حتى {count} رصيدًا · الشروط الأصلية {version}",
   "preview.eligible_balance": {
     zero: "الرصيد المؤهل من {before} إلى {count} رصيد",
     one: "الرصيد المؤهل من {before} إلى {count} رصيد",
@@ -61,8 +57,6 @@ export const coursePreviewAr: Record<keyof typeof coursePreviewEn, Message> = {
     many: "الرصيد المؤهل من {before} إلى {count} رصيدًا",
     other: "الرصيد المؤهل من {before} إلى {count} رصيد",
   },
-  "preview.purchased_required":
-    "تتطلب المعاينة أرصدة مشتراة. لا يمكن استخدام الأرصدة اليومية المجانية للمعاينة.",
   "preview.brief_saved":
     "يبقى موجزك محفوظًا. لا تنشئ المعاينة دورة ولا تسجّلك فيها.",
   "preview.expires": "ينتهي {date}",

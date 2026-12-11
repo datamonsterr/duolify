@@ -73,9 +73,11 @@ for (const mobile of [false, true]) {
       await page
         .getByRole("button", { name: "Review preview cost", exact: true })
         .click();
-      await expect(
-        page.getByText("unapproved-fixture", { exact: false }),
-      ).toBeVisible();
+      const version = page
+        .locator(".course-preview details")
+        .getByText("unapproved-fixture", { exact: true });
+      await expect(version).toBeAttached();
+      await expect(version).toBeHidden();
       const trigger = page.getByRole("button", {
         name: "Explore shared example",
         exact: true,

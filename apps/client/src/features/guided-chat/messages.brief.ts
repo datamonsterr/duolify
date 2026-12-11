@@ -29,6 +29,7 @@ export const briefEn = {
   "g.brief.error": "We couldn't confirm that. Try again.",
   "g.brief.cancel": "Cancel and keep draft",
   "g.brief.example": "Explore shared example",
+  "g.brief.live_summary": "Live summary",
 } as const;
 
 export const briefAr: Record<keyof typeof briefEn, string> = {
@@ -60,6 +61,7 @@ export const briefAr: Record<keyof typeof briefEn, string> = {
   "g.brief.error": "تعذّر التأكيد. حاول مجددًا.",
   "g.brief.cancel": "إلغاء مع حفظ المسودة",
   "g.brief.example": "استكشف مثالًا مشتركًا",
+  "g.brief.live_summary": "ملخص مباشر",
 };
 
 registerMessages(briefEn, briefAr);

@@ -339,10 +339,10 @@ test("loading, empty, offline, long content, keyboard, dark and reduced motion",
   // Empty: the query is kept and a way forward is offered.
   await search(page, `${word}nomatch`);
   const empty = page.getByTestId("market-empty");
-  await expect(empty).toContainText(`${word}nomatch`);
+  await expect(empty).toContainText("No courses match.");
   await expect(
     empty.getByRole("link", { name: "Create this course" }),
-  ).toHaveAttribute("href", /\/courses\/create/);
+  ).toHaveAttribute("href", `/courses/create?topic=${word}nomatch`);
   await expect(box).toHaveValue(`${word}nomatch`);
 
   // Offline: a neutral alert with Retry; Retry recovers.

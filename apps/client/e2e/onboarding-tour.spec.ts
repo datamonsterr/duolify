@@ -106,7 +106,11 @@ test("topic enters the existing editable course brief", async ({ page }) => {
     .getByRole("button", { name: "Explore this topic", exact: true })
     .click();
   await expect(page).toHaveURL(/\/courses\/create$/);
-  await expect(page.getByText("Marine biology").first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Conversation" })
+      .getByText("Marine biology"),
+  ).toBeVisible();
 });
 
 test("Help me decide opens existing setup chat", async ({ page }) => {

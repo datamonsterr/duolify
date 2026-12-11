@@ -42,9 +42,16 @@ test(
     await page.goto("/courses/create");
     await briefToPreviewQuote(page);
     const confirm = page.getByRole("button", { name: /^Confirm & preview/ });
-    await expect(
-      page.getByText(/^Up to \d+ credits · Original terms/),
-    ).toBeVisible();
+    const disclosure = page.locator(".course-preview details");
+    await expect(disclosure).toHaveJSProperty("open", false);
+    const details = disclosure.locator(".pricing-details-body");
+    await expect(details).toContainText(/Pricing version/);
+    await expect(details).toBeHidden();
+    await disclosure.locator("summary").click();
+    await expect(details).toBeVisible();
+    await expect(details.locator("time")).toBeVisible();
+    await disclosure.locator("summary").click();
+    await expect(details).toBeHidden();
     await expect(confirm).toBeEnabled();
     await expect(
       page.getByText("Not enough eligible paid credits. Your brief is kept."),

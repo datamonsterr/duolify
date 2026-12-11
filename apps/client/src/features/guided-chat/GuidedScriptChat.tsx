@@ -41,6 +41,7 @@ export type GuidedEvent =
 export type GuidedScriptChatProps = {
   script: GuidedScript;
   initialDraft?: Draft | null;
+  summaryTitle?: string;
   /** Final submit to the existing endpoint. Rejects to show a retry. */
   onSubmit: (answers: Record<string, Value>, files: File[]) => Promise<void>;
   /** Called after every change with the draft to persist, or null when nothing is saveable. */
@@ -75,6 +76,7 @@ const key = (k: string) => k as MessageId;
 export function GuidedScriptChat({
   script,
   initialDraft,
+  summaryTitle,
   onSubmit,
   onDraft,
   onEvent,
@@ -404,6 +406,23 @@ export function GuidedScriptChat({
           }))
       : undefined;
 
+  const summaryContent = summaryTitle && (
+    <dl>
+      {path
+        .filter((id) => !state.answers[id]?.skipped)
+        .map((id) => {
+          const item = stepById(script, id)!;
+          if (item.widget === "confirm") return null;
+          return (
+            <div key={id}>
+              <dt>{label(item.promptKey)}</dt>
+              <dd dir="auto">{display(item, state.answers[id])}</dd>
+            </div>
+          );
+        })}
+    </dl>
+  );
+
   return (
     <section
       className="gc"
@@ -417,6 +436,18 @@ export function GuidedScriptChat({
           inlineSize: `${Math.round((path.length / script.steps.length) * 100)}%`,
         }}
       />
+      {summaryTitle && (
+        <>
+          <details className="gc-summary-compact">
+            <summary>{summaryTitle}</summary>
+            {summaryContent}
+          </details>
+          <aside className="gc-summary-wide card" aria-label={summaryTitle}>
+            <h2>{summaryTitle}</h2>
+            {summaryContent}
+          </aside>
+        </>
+      )}
       <div
         className="guided-transcript"
         role="region"

@@ -2,12 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { session } from "../accounts/session";
 import { Button } from "../design/Button";
 import { ProposalDiff, type OutlineChange } from "../design/chat/ProposalDiff";
+import { QuotePricingDetails } from "../pricing/QuotePricingDetails";
 import { quoteAPI, type ActionQuote } from "../pricing/quotes";
-import {
-  trackGuidedUi,
-  trackOutlineClarifyShown,
-  trackQuoteShown,
-} from "../../lib/analytics";
+import { trackGuidedUi, trackOutlineClarifyShown } from "../../lib/analytics";
 import { useUiPreferences } from "../design/localization/Preferences";
 import type {
   Clarification,
@@ -38,6 +35,7 @@ type Quote = Pick<
   | "id"
   | "content_ceiling"
   | "pricing_version"
+  | "effective_from"
   | "daily_free_eligible"
   | "expires_at"
 >;
@@ -289,14 +287,6 @@ export function OutlineChat({
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (quote)
-      trackQuoteShown({
-        quote_id: quote.id,
-        feature: "outline_chat_change",
-        pricing_version: quote.pricing_version,
-      });
-  }, [quote]);
-  useEffect(() => {
     // The answered question's button is gone: put focus where the Learner continues.
     if (focusAfter.current === "quote" && quote) {
       focusAfter.current = undefined;
@@ -506,16 +496,14 @@ export function OutlineChat({
       )}
       {quote && (
         <div role="status" tabIndex={-1} ref={quoteRegion}>
+          <p>{t("pricing.quote_ceiling", { count: quote.content_ceiling })}</p>
+          <QuotePricingDetails quote={quote} feature="outline_chat_change" />
           <p>
-            {t("outline.chat_quote", {
-              count: quote.content_ceiling,
-              version: quote.pricing_version,
-            })}
-          </p>
-          <p>
-            {quote.daily_free_eligible
-              ? t("outline.chat_daily_credits")
-              : t("outline.chat_purchased_credits")}
+            {t(
+              quote.daily_free_eligible
+                ? "pricing.quote_daily_credits"
+                : "pricing.quote_paid_credits",
+            )}
           </p>
           <p>{t("outline.chat_free_manual")}</p>
           <p>
@@ -529,6 +517,7 @@ export function OutlineChat({
             <p role="alert">{t("outline.chat_expired")}</p>
           ) : (
             <Button
+              variant="secondary"
               disabled={busy || dirty}
               onClick={() =>
                 void run(async () => {
@@ -555,6 +544,7 @@ export function OutlineChat({
         </div>
       )}
       <Button
+        variant="secondary"
         disabled={
           busy || dirty || !request.trim() || (!!resumeQuote && !proposal)
         }
@@ -591,11 +581,7 @@ export function OutlineChat({
           <p role="status">{t("outline.chat_delivery_pending")}</p>
         )}
       {proposal?.state === "delivered" && !proposal.decision && (
-        <p>
-          {t("outline.chat_delivered_note", {
-            revision: proposal.base_revision,
-          })}
-        </p>
+        <p>{t("outline.chat_delivered_note")}</p>
       )}
       {proposal?.state === "delivered" && !proposal.decision && (
         <ProposalDiff
@@ -606,9 +592,9 @@ export function OutlineChat({
               kind: op.kind,
               description:
                 op.kind === "moved"
-                  ? `${names.get(op.id) ?? op.id} → position ${(op.position ?? 0) + 1}${op.parent_id ? ` in ${names.get(op.parent_id) ?? op.parent_id}` : ""}`
+                  ? `${names.get(op.id) ?? op.id} to position ${(op.position ?? 0) + 1}${op.parent_id ? ` in ${names.get(op.parent_id) ?? op.parent_id}` : ""}`
                   : op.kind === "retitled"
-                    ? `${names.get(op.id) ?? op.id} → ${op.title}`
+                    ? `${names.get(op.id) ?? op.id} becomes ${op.title}`
                     : (op.title ?? names.get(op.id) ?? op.id),
             })),
           }}
@@ -626,6 +612,7 @@ export function OutlineChat({
       )}
       {proposal?.decision === "applied" && (
         <Button
+          variant="secondary"
           disabled={busy || dirty}
           onClick={() => {
             trackGuidedUi({

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import { Button } from "../design/Button";
 import { Feedback } from "../design/chat/Feedback";
@@ -29,6 +29,31 @@ const GuidedCharacterCreate = lazy(() =>
 );
 
 const failure = characterErrorMessageKey;
+const fieldIssues = {
+  name: [["invalid_name_length", "characters.library.name_length"]],
+  bio: [["invalid_bio_length", "characters.library.bio_length"]],
+  backstory: [
+    ["invalid_backstory_length", "characters.library.backstory_length"],
+  ],
+  traits: [
+    ["invalid_traits_count", "characters.library.traits_count"],
+    ["invalid_trait_length", "characters.library.trait_length"],
+    ["duplicate_trait", "characters.library.trait_distinct"],
+  ],
+  speaking_style: [
+    ["invalid_speaking_style_length", "characters.library.speaking_length"],
+  ],
+  persona_prompt: [
+    ["invalid_persona_prompt_length", "characters.library.persona_length"],
+  ],
+  colors: [
+    ["invalid_palette_hex", "characters.library.color_format"],
+    ["invalid_contrast", "characters.library.color_contrast"],
+  ],
+  accessories: [
+    ["too_many_accessories", "characters.library.accessories_count"],
+  ],
+} as const;
 
 export function CharacterPreview({
   spec,
@@ -81,6 +106,10 @@ export function CharacterLibrary() {
   const [chat, setChat] = useState(false);
   const [draft, setDraft] = useState<CharacterSpec | null>(null);
   const [deleting, setDeleting] = useState<CharacterRecord | null>(null);
+  const [listError, setListError] = useState(false);
+  const [issues, setIssues] = useState<string[]>([]);
+  const editFeedback = useRef<HTMLDivElement>(null);
+  const editId = useId();
   const [error, setError] = useState<CharactersV2Id | null>(null);
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
@@ -93,30 +122,50 @@ export function CharacterLibrary() {
       .then((value) => {
         if (active) {
           setRecords(value);
-          setError(null);
+          setListError(false);
         }
       })
-      .catch((err) => {
-        if (active) setError(failure(err));
+      .catch(() => {
+        if (active) setListError(true);
       });
     return () => {
       active = false;
     };
   }, [reload]);
+  useEffect(() => {
+    if (selected && (error || issues.length)) editFeedback.current?.focus();
+  }, [selected, error, issues]);
+  function fieldError(field: keyof typeof fieldIssues) {
+    const messages = fieldIssues[field]
+      .filter(([code]) => issues.includes(code))
+      .map(([, message]) => t(message));
+    const id = messages.length ? `${editId}-${field}` : undefined;
+    return {
+      attributes: {
+        "aria-invalid": id ? true : undefined,
+        "aria-describedby": id,
+      },
+      message: id && (
+        <span id={id} className="field-error">
+          {messages.join(" ")}
+        </span>
+      ),
+    };
+  }
   function close() {
     setSelected(null);
     setDraft(null);
+    setIssues([]);
     setError(null);
     setTimeout(() => title.current?.focus(), 0);
   }
   async function save() {
     if (!draft || !selected || pending) return;
-    if (!validateCharacterSpec(draft).valid) {
-      setError("characters.library.invalid_spec");
-      return;
-    }
-    setPending(true);
+    const validation = validateCharacterSpec(draft);
     setError(null);
+    setIssues(validation.errors ?? []);
+    if (!validation.valid) return;
+    setPending(true);
     try {
       const updated = await characterLibrary.edit(selected, draft);
       setRecords((current) =>
@@ -260,40 +309,25 @@ export function CharacterLibrary() {
         />
       )}
       {notice && <p role="status">{notice}</p>}
-      {error && !deleting && (
-        <Feedback
-          tone="danger"
-          blocking
-          title={t("characters.request_failed.title")}
-          action={
-            error === "characters.request_failed.connection"
-              ? t("characters.request_failed.retry_connection")
-              : undefined
-          }
-          onAction={() => setReload((n) => n + 1)}
-        >
-          <p>{t(error)}</p>
-          {error === "characters.draft_failed.version_conflict" && selected && (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                const latest = records?.find(
-                  (record) => record.id === selected.id,
-                );
-                if (latest) {
-                  setSelected(latest);
-                  setDraft(structuredClone(latest.spec));
-                  setError(null);
-                }
-              }}
-            >
-              {t("characters.library.load_latest")}
-            </Button>
-          )}
-        </Feedback>
-      )}
-      {records === null && !error && <p role="status">Loading characters…</p>}
-      {!selected && !creator && records && (
+      {!selected &&
+        !creator &&
+        (listError ? (
+          <Feedback
+            tone="danger"
+            blocking
+            title={t("characters.library.load_failed")}
+            action={t("characters.library.retry")}
+            onAction={() => {
+              setListError(false);
+              setReload((n) => n + 1);
+            }}
+          >
+            <p>{t("characters.request_failed.connection")}</p>
+          </Feedback>
+        ) : records === null ? (
+          <p role="status">Loading characters…</p>
+        ) : null)}
+      {!selected && !creator && !listError && records && (
         <div className="character-list">
           {records.length === 0 && <p>No private characters yet.</p>}
           {records.map((record) => (
@@ -380,6 +414,7 @@ export function CharacterLibrary() {
                 {label}
                 <textarea
                   aria-label={label}
+                  {...fieldError(key).attributes}
                   autoFocus={key === "name"}
                   value={draft.info[key]}
                   maxLength={max * 2}
@@ -390,11 +425,14 @@ export function CharacterLibrary() {
                     })
                   }
                 />
+                {fieldError(key).message}
               </label>
             ))}
             <label>
               Traits
               <input
+                aria-label="Traits"
+                {...fieldError("traits").attributes}
                 value={draft.personality.traits.join(", ")}
                 onChange={(e) =>
                   setDraft({
@@ -411,6 +449,7 @@ export function CharacterLibrary() {
               <small>
                 1–5 unique traits, separated by commas; 40 characters each.
               </small>
+              {fieldError("traits").message}
             </label>
             {(
               [
@@ -422,6 +461,7 @@ export function CharacterLibrary() {
                 {label}
                 <textarea
                   aria-label={label}
+                  {...fieldError(key).attributes}
                   maxLength={max * 2}
                   value={draft.personality[key]}
                   onChange={(e) =>
@@ -434,6 +474,7 @@ export function CharacterLibrary() {
                     })
                   }
                 />
+                {fieldError(key).message}
               </label>
             ))}
           </fieldset>
@@ -471,7 +512,7 @@ export function CharacterLibrary() {
                 {key[0].toUpperCase() + key.slice(1)} color
                 <input
                   value={draft.appearance.palette[key]}
-                  pattern="#[0-9A-Fa-f]{6}"
+                  {...fieldError("colors").attributes}
                   onChange={(e) =>
                     setDraft({
                       ...draft,
@@ -487,7 +528,15 @@ export function CharacterLibrary() {
                 />
               </label>
             ))}
-            <div className="character-accessories">
+            {fieldError("colors").message}
+            <div
+              className="character-accessories"
+              role="group"
+              aria-label="Accessories"
+              aria-describedby={
+                fieldError("accessories").attributes["aria-describedby"]
+              }
+            >
               {(["glasses", "scarf", "hat", "badge"] as Accessory[]).map(
                 (value) => (
                   <label key={value}>
@@ -513,6 +562,7 @@ export function CharacterLibrary() {
                 ),
               )}
             </div>
+            {fieldError("accessories").message}
             <small>
               Choose up to two accessories. Body and outline need readable
               contrast.
@@ -533,6 +583,50 @@ export function CharacterLibrary() {
               </select>
             </label>
           </fieldset>
+
+          {(error || issues.length > 0) && (
+            <div
+              className="guided-feedback danger"
+              role="alert"
+              tabIndex={-1}
+              ref={editFeedback}
+            >
+              <strong>
+                {issues.length
+                  ? t("characters.library.check")
+                  : t("characters.request_failed.title")}
+              </strong>
+              {error && <p>{t(error)}</p>}
+              {issues.length > 0 && (
+                <p>
+                  {issues.includes("markup_rejected")
+                    ? t("characters.library.markup")
+                    : issues.includes("combined_text_too_long") ||
+                        issues.includes("spec_too_large")
+                      ? t("characters.library.text_length")
+                      : t("characters.library.invalid_spec")}
+                </p>
+              )}
+              {error === "characters.draft_failed.version_conflict" && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    const latest = records?.find(
+                      (record) => record.id === selected.id,
+                    );
+                    if (latest) {
+                      setSelected(latest);
+                      setDraft(structuredClone(latest.spec));
+                      setError(null);
+                    }
+                  }}
+                >
+                  {t("characters.library.load_latest")}
+                </Button>
+              )}
+            </div>
+          )}
+
           <div className="character-actions">
             <Button type="submit" pending={pending}>
               Save free edit
@@ -596,7 +690,7 @@ export function CharacterLibrary() {
                   title.current?.focus();
                 }}
               >
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button
                 autoFocus
@@ -616,7 +710,7 @@ export function CharacterLibrary() {
                     .finally(() => setPending(false));
                 }}
               >
-                Confirm deletion
+                {t("characters.library.confirm_delete")}
               </Button>
             </ActionFooter>
           </div>

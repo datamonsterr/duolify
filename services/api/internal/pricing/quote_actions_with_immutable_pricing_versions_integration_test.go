@@ -4,13 +4,20 @@ package pricing_test
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/datamonsterr/duolify/services/api/internal/accounts"
 	"github.com/datamonsterr/duolify/services/api/internal/analytics"
 	"github.com/datamonsterr/duolify/services/api/internal/pricing"
 	"github.com/datamonsterr/duolify/services/api/internal/store"
 	"github.com/datamonsterr/duolify/services/api/migrations"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
-	"testing"
 )
 
 func TestQuoteSnapshot(t *testing.T) {
@@ -39,9 +46,55 @@ func TestQuoteSnapshot(t *testing.T) {
 	events := &pricingActivationCapture{}
 	allowed := true
 	service := pricing.NewQuotes(st.Pool).WithEvents(analytics.WithConsent(events, func(context.Context, string) (bool, error) { return allowed, nil }))
-	q, err := service.Create(ctx, owner, pricing.QuoteInput{Action: "lesson_content", NarrationCharacters: 1440})
-	if err != nil {
+	type quoteResponse struct {
+		pricing.Quote
+		EffectiveFrom *time.Time `json:"effective_from"`
+	}
+	requestQuote := func(t *testing.T, method, id string) quoteResponse {
+		t.Helper()
+		path := "/v1/quotes"
+		if id != "" {
+			path += "/" + id
+		}
+		req := httptest.NewRequestWithContext(accounts.WithLearnerID(ctx, owner), method, path,
+			strings.NewReader(`{"action":"lesson_content","narration_characters":1440}`))
+		req.SetPathValue("id", id)
+		res := httptest.NewRecorder()
+		service.ServeHTTP(res, req)
+		var quote quoteResponse
+		if res.Code != http.StatusOK {
+			t.Fatalf("quote status %d: %s", res.Code, res.Body)
+		}
+		if err := json.Unmarshal(res.Body.Bytes(), &quote); err != nil {
+			t.Fatal(err)
+		}
+		return quote
+	}
+	q := requestQuote(t, http.MethodPost, "")
+	var originalDate time.Time
+	if err = st.Pool.QueryRow(ctx, "SELECT effective_from FROM pricing_versions WHERE version=$1", q.PricingVersion).Scan(&originalDate); err != nil {
 		t.Fatal(err)
+	}
+	t.Run("new quote exposes the pinned date", func(t *testing.T) {
+		if q.EffectiveFrom == nil || !q.EffectiveFrom.Equal(originalDate) {
+			t.Fatalf("POST effective date = %v, want %v", q.EffectiveFrom, originalDate)
+		}
+		read := requestQuote(t, http.MethodGet, q.ID)
+		if read.EffectiveFrom == nil || !read.EffectiveFrom.Equal(originalDate) {
+			t.Fatalf("GET effective date = %v, want %v", read.EffectiveFrom, originalDate)
+		}
+	})
+	createLegacy := func(t *testing.T, snapshotVersion string) string {
+		t.Helper()
+		var id string
+		err := st.Pool.QueryRow(ctx, `INSERT INTO pricing_quotes(learner_id,owner_reference,pricing_version,snapshot,created_at,expires_at)
+			SELECT learner_id,owner_reference,pricing_version,
+				jsonb_set(snapshot-'effective_from','{pricing_version}',to_jsonb($2::text)),created_at,expires_at
+			FROM pricing_quotes WHERE id=$1::uuid RETURNING id::text`, q.ID, snapshotVersion).Scan(&id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
 	}
 	if q.ContentCeiling != 140 || q.AudioCeiling != 50 {
 		t.Fatalf("bad quote %+v", q)
@@ -85,6 +138,22 @@ func TestQuoteSnapshot(t *testing.T) {
 	if next.ContentCeiling != 141 || next.AudioCeiling != 1 {
 		t.Fatalf("bad flipped quote %+v", next)
 	}
+	t.Run("legacy quote resolves its original date after activation changes", func(t *testing.T) {
+		id := createLegacy(t, q.PricingVersion)
+		read := requestQuote(t, http.MethodGet, id)
+		if read.EffectiveFrom == nil || !read.EffectiveFrom.Equal(originalDate) || read.ContentCeiling != q.ContentCeiling {
+			t.Fatalf("legacy terms = %+v, want original date %v and ceiling %d", read, originalDate, q.ContentCeiling)
+		}
+	})
+	t.Run("unavailable legacy metadata does not hide the quote", func(t *testing.T) {
+		// The FK retains the row's version. Simulate a legacy snapshot whose own metadata
+		// cannot be resolved without breaking the database's integrity constraints.
+		id := createLegacy(t, "missing-legacy-metadata")
+		read := requestQuote(t, http.MethodGet, id)
+		if read.EffectiveFrom != nil || read.ContentCeiling != q.ContentCeiling {
+			t.Fatalf("unexpected legacy terms: %+v", read)
+		}
+	})
 	allowed = false
 	if err = service.Accept(ctx, owner, next.ID); err != nil || len(events.events) != 1 {
 		t.Fatalf("opted-out quote acceptance: err=%v events=%#v", err, events.events)
@@ -102,7 +171,7 @@ func TestQuoteSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	var count int
-	if err = st.Pool.QueryRow(ctx, "SELECT count(*) FROM pricing_quotes WHERE learner_id IS NULL").Scan(&count); err != nil || count != 3 {
+	if err = st.Pool.QueryRow(ctx, "SELECT count(*) FROM pricing_quotes WHERE learner_id IS NULL").Scan(&count); err != nil || count != 5 {
 		t.Fatal("deletion removed financial history", err, count)
 	}
 }

@@ -101,7 +101,12 @@ for (const mobile of [false, true]) {
     await page
       .getByRole("button", { name: "Review preview cost", exact: true })
       .click();
-    await expect(page.getByText("fixture-v1", { exact: false })).toBeVisible();
+    const details = page.locator(".course-preview details");
+    const version = details.getByText("fixture-v1", { exact: true });
+    await expect(version).toBeAttached();
+    await expect(version).toBeHidden();
+    await details.locator("summary").click();
+    await expect(version).toBeVisible();
     expect(calls).toBe(0);
     await page
       .getByRole("button", { name: "Confirm & preview", exact: false })

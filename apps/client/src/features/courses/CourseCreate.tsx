@@ -3,24 +3,29 @@ import { useEffect, useState } from "react";
 import { Button } from "../design/Button";
 import { session } from "../accounts/session";
 import { secureStore } from "../accounts/secure-store";
-import { quoteAPI } from "../pricing/quotes";
-import { trackCourseRecovery, trackQuoteShown } from "../../lib/analytics";
+import { QuotePricingDetails } from "../pricing/QuotePricingDetails";
+import { quoteAPI, type ActionQuote } from "../pricing/quotes";
+import { trackCourseRecovery } from "../../lib/analytics";
 import type { ConfirmedOutline } from "./outline";
 import { AppLink, navigateTo } from "../../lib/navigation";
 import { useUiPreferences } from "../design/localization/Preferences";
 
-type Terms = {
-  id: string;
-  content_ceiling: number;
-  audio_ceiling: number;
-  pricing_version: string;
-  expires_at: string;
-};
+type Terms = Pick<
+  ActionQuote,
+  | "id"
+  | "content_ceiling"
+  | "audio_ceiling"
+  | "pricing_version"
+  | "effective_from"
+  | "expires_at"
+> &
+  Partial<Pick<ActionQuote, "daily_free_eligible">>;
 type Creation = { id: string; state: string; course_id: string };
 interface CreationService {
   quote(snapshot: ConfirmedOutline): Promise<Terms>;
   wallet(): Promise<{
     check_in?: number;
+    daily_free?: { available: number };
     purchased: number;
     subscription: number;
     unverified?: boolean;
@@ -106,14 +111,6 @@ export function CourseCreate({
   const [recovery, setRecovery] = useState(() => sessionStorage.getItem(key));
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (terms && !job)
-      trackQuoteShown({
-        quote_id: terms.id,
-        feature: "outline",
-        pricing_version: terms.pricing_version,
-      });
-  }, [terms, job]);
-  useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
@@ -159,7 +156,10 @@ export function CourseCreate({
       setBalance(
         w.unverified
           ? undefined
-          : (w.check_in ?? 0) + w.purchased + w.subscription,
+          : (w.check_in ?? 0) +
+              w.purchased +
+              w.subscription +
+              (q.daily_free_eligible ? (w.daily_free?.available ?? 0) : 0),
       );
     } catch {
       setError(t("outline.create_cost_unavailable"));
@@ -221,14 +221,7 @@ export function CourseCreate({
   return (
     <section className="course-create" aria-label={t("outline.create_title")}>
       <h2>{t("outline.create_title")}</h2>
-      <p role="status">{t("outline.create_confirmed")}</p>
-      <p>
-        {t("outline.create_revision_confirmed", {
-          revision: snapshot.revision,
-          count: snapshot.outline.length,
-        })}
-      </p>
-      <p>{t("outline.create_lesson_note")}</p>
+      {!terms && !job && <p role="status">{t("outline.create_confirmed")}</p>}
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">{t("outline.create_preparing")}</p>}
       {job && job.state !== "failed" && (
@@ -252,64 +245,50 @@ export function CourseCreate({
         </div>
       )}
       {terms && !job && (
-        <div aria-live="polite">
+        <section
+          className="creation-cost card"
+          aria-label={t("outline.create_cost")}
+        >
           <h3>
-            {t("outline.create_reserve", {
-              count: number(terms.content_ceiling),
-            })}
+            {t("pricing.quote_ceiling", { count: terms.content_ceiling })}
           </h3>
           <p>
-            {t("outline.create_content", {
-              count: number(terms.content_ceiling),
-              audio: number(terms.audio_ceiling ?? 0),
-            })}
+            {t(
+              terms.daily_free_eligible
+                ? "pricing.quote_daily_credits"
+                : "pricing.quote_paid_credits",
+            )}{" "}
+            {t("outline.create_unused_credits")}
           </p>
-          <p>
-            {t("outline.create_terms", {
-              count: number(terms.content_ceiling),
-              version: terms.pricing_version,
-            })}
-          </p>
-          <p>
-            {t("outline.create_balance", {
-              balance:
-                balance === undefined
-                  ? t("outline.create_balance_unavailable")
-                  : number(balance),
-            })}
-            {balance !== undefined &&
-              t("outline.create_balance_after", {
-                balance: number(Math.max(0, balance - terms.content_ceiling)),
+          <p>{t("outline.create_lesson_note")}</p>
+          <QuotePricingDetails quote={terms} feature="outline">
+            <p>
+              {t("outline.create_expires", {
+                date: new Date(terms.expires_at).toLocaleString(
+                  preferences.locale,
+                ),
               })}
-          </p>
-          <p>
-            {t("outline.create_expires", {
-              date: new Date(terms.expires_at).toLocaleString(
-                preferences.locale,
-              ),
-            })}
-          </p>
+            </p>
+          </QuotePricingDetails>
           {expired && <p role="alert">{t("outline.create_expired")}</p>}
           {balance !== undefined && balance < terms.content_ceiling && (
             <p role="alert">{t("outline.create_insufficient")}</p>
           )}
-          <Button
-            disabled={
-              busy ||
-              expired ||
-              !!recovery ||
-              balance === undefined ||
-              balance < terms.content_ceiling
-            }
-            onClick={() => void create()}
-          >
-            {t("outline.create_confirm_button", {
-              count: terms.content_ceiling,
-            })}
-          </Button>
-        </div>
+          {!expired && !recovery && (
+            <Button
+              disabled={
+                busy || balance === undefined || balance < terms.content_ceiling
+              }
+              onClick={() => void create()}
+            >
+              {t("outline.create_confirm_button", {
+                count: terms.content_ceiling,
+              })}
+            </Button>
+          )}
+        </section>
       )}
-      {!recovery && !job && (
+      {!recovery && !job && (!terms || expired) && (
         <Button disabled={busy} onClick={() => void review()}>
           {t("outline.create_review")}
         </Button>
@@ -319,16 +298,18 @@ export function CourseCreate({
           {t("outline.create_resume")}
         </Button>
       )}
-      {(error || terms) && (
-        <AppLink href="/credits">{t("outline.create_credits")}</AppLink>
-      )}
-      <Button
-        variant="quiet"
-        disabled={busy || (!!job && job.state !== "failed")}
-        onClick={onBack}
-      >
-        {t("outline.create_back")}
-      </Button>
+      <div className="outline-actions">
+        {(error || terms) && (
+          <AppLink href="/credits">{t("outline.create_credits")}</AppLink>
+        )}
+        <Button
+          variant="quiet"
+          disabled={busy || (!!job && job.state !== "failed")}
+          onClick={onBack}
+        >
+          {t("outline.create_back")}
+        </Button>
+      </div>
     </section>
   );
 }

@@ -263,7 +263,7 @@ it("keeps the immutable before text when the manual draft changes after delivery
   fireEvent.click(
     screen.getByRole("button", { name: /Confirm.*suggest change/ }),
   );
-  await screen.findByText("Manual title → Suggested");
+  await screen.findByText("Manual title becomes Suggested");
   rerender(
     <OutlineChat
       draft={{
@@ -276,7 +276,7 @@ it("keeps the immutable before text when the manual draft changes after delivery
       service={service}
     />,
   );
-  expect(screen.getByText("Manual title → Suggested")).toBeVisible();
+  expect(screen.getByText("Manual title becomes Suggested")).toBeVisible();
   expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Discard" })).toBeEnabled();
 });

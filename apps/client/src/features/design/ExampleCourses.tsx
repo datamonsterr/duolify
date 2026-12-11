@@ -4,6 +4,7 @@ import { api, type ExampleSurface } from "../../lib/api";
 import { trackExampleCoursesViewed } from "../../lib/analytics";
 import { navigateTo } from "../../lib/navigation";
 import { Badge } from "./Badge";
+import { useUiPreferences } from "./localization/Preferences";
 import { Button } from "./Button";
 
 /**
@@ -13,12 +14,15 @@ import { Button } from "./Button";
 export function ExampleCourses({
   surface,
   enrolledSlugs = [],
+  showEmpty = false,
 }: {
   surface: ExampleSurface;
+  showEmpty?: boolean;
   /** Slugs the learner already has; those cards are not offered again. */
   enrolledSlugs?: string[];
 }) {
-  const { data } = useQuery({
+  const { t, number } = useUiPreferences();
+  const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["example-courses"],
     queryFn: () => api.exampleCourses(),
     retry: false,
@@ -31,7 +35,20 @@ export function ExampleCourses({
   useEffect(() => {
     if (shown) trackExampleCoursesViewed(surface);
   }, [shown, surface]);
-  if (!shown) return null;
+  if (!shown) {
+    if (!showEmpty) return null;
+    if (isPending) return <p role="status">{t("examples.loading")}</p>;
+    if (isError)
+      return (
+        <div role="alert">
+          <p>{t("examples.load_failed")}</p>
+          <Button variant="secondary" onClick={() => void refetch()}>
+            {t("examples.retry")}
+          </Button>
+        </div>
+      );
+    return <p>{t("examples.empty")}</p>;
+  }
 
   async function start(slug: string) {
     setPending(slug);
@@ -50,13 +67,11 @@ export function ExampleCourses({
       className="example-courses"
       aria-labelledby="example-courses-heading"
     >
-      <h2 id="example-courses-heading">Start with an example</h2>
-      <p className="muted">
-        Free, ready-made courses. Try one before you create your own.
-      </p>
+      <h2 id="example-courses-heading">{t("examples.title")}</h2>
+      <p className="muted">{t("examples.description")}</p>
       {failed && (
         <p role="alert" className="feedback badge-danger">
-          Could not start the example. Check your connection and try again.
+          {t("examples.start_failed")}
         </p>
       )}
       <div className="course-grid">
@@ -71,19 +86,22 @@ export function ExampleCourses({
                 <bdi>{example.title}</bdi>
               </h3>
             </div>
-            <Badge role="info">Example</Badge>
+            <Badge role="info">{t("examples.badge")}</Badge>
             <p dir="auto">{example.description}</p>
             <span className="muted course-progress-copy">
-              {example.lessons} lessons · about {example.estimated_minutes} min
-              · Free
+              {t("examples.duration", {
+                lessons: number(example.lessons),
+                minutes: number(example.estimated_minutes),
+              })}
             </span>
             <Button
+              variant="secondary"
               pending={pending === example.slug}
               disabled={pending !== null}
-              aria-label={`Start ${example.title}`}
+              aria-label={t("examples.start_course", { name: example.title })}
               onClick={() => void start(example.slug)}
             >
-              Start
+              {t("examples.start")}
             </Button>
           </article>
         ))}
