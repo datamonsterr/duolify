@@ -86,6 +86,72 @@ fn service(outputs: Vec<String>) -> (Service, Arc<Recorded>) {
         provider,
     )
 }
+
+#[tokio::test]
+async fn duplicate_ser_estar_topic_delivers_with_linked_pools_on_first_attempt() {
+    use futures::StreamExt;
+    use pb::generate_lesson_event::Event;
+
+    let row = include_str!("../../../../evals/fixtures/golden.sample.jsonl")
+        .lines()
+        .find(|line| line.starts_with(r#"{"id":"live-lesson-spanish-ser-estar-a2","#))
+        .expect("recorded ser/estar regression fixture");
+    let row: serde_json::Value = serde_json::from_str(row).unwrap();
+    let recorded = row["input"]["recorded"][0]["text"].as_str().unwrap();
+    let (s, provider) = service(vec![recorded.into(), cards()]);
+    let events = s
+        .generate_lesson(Request::new(pb::GenerateLessonRequest {
+            limits: Some(limits()),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .into_inner()
+        .map(|event| event.unwrap().event.unwrap())
+        .collect::<Vec<_>>()
+        .await;
+
+    let [
+        Event::Attempt(usage),
+        Event::Slide(_),
+        Event::Slide(_),
+        Event::Lesson(lesson),
+    ] = events.as_slice()
+    else {
+        panic!("expected a single attempt and a delivered lesson, got {events:?}");
+    };
+    assert!(usage.delivered);
+    assert_eq!(lesson.slides[0].topic_ids, ["estar-state", "estar-state-2"]);
+    assert_eq!(lesson.slides[1].topic_ids, ["ser-identity"]);
+    assert_eq!(lesson.test.len(), 3);
+    assert_eq!(lesson.variant_pool.len(), 3);
+    for (question, (id, topic, variant_id)) in lesson.test.iter().zip([
+        ("q1", "estar-state", "v1"),
+        ("q2", "ser-identity", "v2"),
+        ("q3", "estar-state-2", "v3"),
+    ]) {
+        assert_eq!(question.question_id, id);
+        assert_eq!(question.topic_id, topic);
+        let pool = lesson
+            .variant_pool
+            .iter()
+            .find(|p| p.topic_id == topic)
+            .unwrap();
+        let [variant] = pool.variants.as_slice() else {
+            panic!("expected one variant per topic, got {pool:?}");
+        };
+        assert_eq!(variant.question_id, variant_id);
+        assert_eq!(variant.topic_id, topic);
+        assert_eq!(variant.variant_of, id);
+    }
+    assert_eq!(lesson.interactions.len(), 3);
+    assert_eq!(lesson.interactions[0].slide_id, lesson.slides[0].slide_id);
+    assert_eq!(lesson.interactions[1].slide_id, lesson.slides[0].slide_id);
+    assert_eq!(lesson.interactions[2].slide_id, lesson.slides[1].slide_id);
+    // The interaction pass is the only other provider call.
+    assert_eq!(provider.calls.lock().unwrap().len(), 2);
+}
+
 #[tokio::test]
 async fn paraphrase_calls_provider_and_repairs_once() {
     let (s, p) = service(vec!["{}".into(), variant()]);

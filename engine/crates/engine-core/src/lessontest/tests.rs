@@ -691,6 +691,166 @@ fn timeline_steps_reports_all_invalid_steps_with_available_ids_and_word_count() 
 }
 
 #[test]
+fn prepare_lesson_splits_duplicate_test_topic_on_every_teaching_slide() {
+    let mut lesson = lesson_with_topics(&["state", "state"], &["state", "identity"]);
+    let unrelated = lesson["slides"][1].clone();
+    let repeated = lesson["slides"][0].clone();
+    lesson["slides"].as_array_mut().unwrap().push(repeated);
+    assert!(
+        validate_lesson(&lesson)
+            .unwrap_err()
+            .to_string()
+            .contains("distinct topic_id")
+    );
+
+    let fixed = prepared_topics(&lesson);
+    assert_eq!(
+        fixed["slides"][0]["topic_ids"],
+        serde_json::json!(["state", "state-2"])
+    );
+    assert_eq!(fixed["slides"][1], unrelated);
+    assert_eq!(
+        fixed["slides"][2]["topic_ids"],
+        serde_json::json!(["state", "state-2"])
+    );
+    assert_eq!(fixed["test"][0], lesson["test"][0]);
+    let mut second = lesson["test"][1].clone();
+    second["topic_id"] = serde_json::json!("state-2");
+    assert_eq!(fixed["test"][1], second);
+}
+
+#[test]
+fn prepare_lesson_partitions_variant_pools_by_source_question() {
+    use serde_json::json;
+
+    let mut lesson = lesson_with_topics(&["state", "state", "state"], &["state"]);
+    let variant = |n| {
+        json!({"question_id": format!("v{n}"), "topic_id": "state",
+        "variant_of": format!("q{n}"), "prompt": format!("Different example {n}?"),
+        "choices": ["No", "Yes"], "answer_index": 1, "explanation": "Yes is correct."})
+    };
+    // One shared pool and another pool already containing only the third source's variant.
+    lesson["variant_pool"] = json!([
+        {"topic_id": "state", "variants": [variant(2), variant(1)]},
+        {"topic_id": "state", "variants": [variant(3)]}
+    ]);
+
+    let fixed = prepared_topics(&lesson);
+    let pools = fixed["variant_pool"].as_array().unwrap();
+    assert_eq!(pools.len(), 3);
+    for (n, topic) in [(1, "state"), (2, "state-2"), (3, "state-3")] {
+        let pool = pools.iter().find(|p| p["topic_id"] == topic).unwrap();
+        let mut expected = variant(n);
+        expected["topic_id"] = json!(topic);
+        assert_eq!(pool["variants"], json!([expected]));
+    }
+}
+
+#[test]
+fn prepare_lesson_splits_triple_topics_in_question_order() {
+    let lesson = lesson_with_topics(&["state", "state", "state"], &["state"]);
+    let fixed = prepared_topics(&lesson);
+    assert_eq!(fixed["test"][1]["topic_id"], "state-2");
+    assert_eq!(fixed["test"][2]["topic_id"], "state-3");
+    assert_eq!(
+        fixed["slides"][0]["topic_ids"],
+        serde_json::json!(["state", "state-2", "state-3"])
+    );
+}
+
+#[test]
+fn prepare_lesson_leaves_distinct_topics_alone() {
+    let lesson = lesson_with_topics(&["state", "identity"], &["state", "identity"]);
+    assert!(prepare_lesson(&lesson.to_string()).is_none());
+}
+
+#[test]
+fn prepare_lesson_skips_derived_ids_already_in_use() {
+    let lesson = lesson_with_topics(
+        &["state", "state", "state-3"],
+        &["state", "state-2", "state-3"],
+    );
+    let fixed = prepared_topics(&lesson);
+    assert_eq!(fixed["test"][1]["topic_id"], "state-4");
+    assert_eq!(fixed["test"][2], lesson["test"][2]);
+    assert_eq!(fixed["slides"][1], lesson["slides"][1]);
+    assert_eq!(fixed["slides"][2], lesson["slides"][2]);
+}
+
+#[test]
+fn prepare_lesson_uses_a_slug_for_the_derived_topic_only() {
+    let lesson = lesson_with_topics(
+        &["State / Feeling", "State / Feeling"],
+        &["State / Feeling"],
+    );
+    let fixed = prepared_topics(&lesson);
+    assert_eq!(fixed["test"][0], lesson["test"][0]);
+    assert_eq!(fixed["test"][1]["topic_id"], "state-feeling-2");
+}
+
+#[test]
+fn prepare_lesson_does_not_repair_untaught_topics_or_ambiguous_sources() {
+    let untaught = lesson_with_topics(&["state", "state"], &["identity"]);
+    assert!(prepare_lesson(&untaught.to_string()).is_none());
+
+    let mut ambiguous = lesson_with_topics(&["state", "state"], &["state"]);
+    ambiguous["test"][1]["question_id"] = ambiguous["test"][0]["question_id"].clone();
+    assert!(prepare_lesson(&ambiguous.to_string()).is_none());
+}
+
+#[test]
+fn prepare_lesson_does_not_repair_mismatched_variant_topic() {
+    let mut lesson = lesson_with_topics(&["state", "state"], &["state"]);
+    lesson["variant_pool"] = serde_json::json!([{"topic_id": "state", "variants": [{
+        "question_id": "v2", "topic_id": "state-2", "variant_of": "q2",
+        "prompt": "Another example?", "choices": ["No", "Yes"], "answer_index": 1,
+        "explanation": "Yes is correct."
+    }]}]);
+    let patched = prepare_lesson(&lesson.to_string()).unwrap_or_else(|| lesson.to_string());
+    let fixed = serde_json::from_str(&patched).unwrap();
+    assert!(
+        validate_lesson(&fixed)
+            .unwrap_err()
+            .to_string()
+            .contains("variant identity or topic linkage mismatch")
+    );
+}
+
+fn lesson_with_topics(question_topics: &[&str], slide_topics: &[&str]) -> serde_json::Value {
+    use serde_json::{Value, json};
+
+    let slides: Vec<Value> = slide_topics
+        .iter()
+        .map(|topic| {
+            json!({
+                "html": "<div id=\"root\">Example</div>", "narration": "An example.",
+                "duration_ms": 3000, "topic_ids": [topic]
+            })
+        })
+        .collect();
+    let test: Vec<Value> = question_topics
+        .iter()
+        .enumerate()
+        .map(|(i, topic)| {
+            json!({
+                "question_id": format!("q{}", i + 1), "topic_id": topic,
+                "prompt": format!("Example {}?", i + 1), "choices": ["Yes", "No"],
+                "answer_index": 0, "explanation": "Yes is correct."
+            })
+        })
+        .collect();
+    json!({"slides": slides, "test": test})
+}
+
+fn prepared_topics(lesson: &serde_json::Value) -> serde_json::Value {
+    let prepared = prepare_lesson(&lesson.to_string()).expect("duplicate topic should be split");
+    assert!(prepare_lesson(&prepared).is_none());
+    let fixed = serde_json::from_str(&prepared).unwrap();
+    validate_lesson(&fixed).unwrap();
+    fixed
+}
+
+#[test]
 fn prepare_lesson_decodes_gt_and_drops_dangling_timeline_targets() {
     use serde_json::json;
 
