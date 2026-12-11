@@ -232,7 +232,7 @@ pub fn compile_with_cast_and_asset_origin(
                 let end = html.rfind("</body>").expect("rendered document body");
                 html.insert_str(end, &format!("<script>{}</script>", practice::SCRIPT));
             }
-            engine_core::slide::validate(&html, &[&host]).map_err(|message| {
+            engine_core::slide::validate_compiled(&html, &[&host]).map_err(|message| {
                 refusal(
                     course,
                     vec![Issue::error("slide.invalid", &path, message, Value::Null)],

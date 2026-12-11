@@ -111,6 +111,21 @@ pub fn url_match(html: &str) -> Option<String> {
 /// Elements whose content a browser reads as text until the closing tag.
 const RAW_TEXT: [&str; 5] = ["textarea", "title", "noscript", "xmp", "noembed"];
 
+/// A `span`, `b` or `em` marked `data-literal` that holds nothing but decimal character
+/// references. A parser can only read its content as text.
+const LITERAL_TEXT: &str = r"<span data-literal>(?:&#[0-9]{1,7};)*</span>|<b data-literal>(?:&#[0-9]{1,7};)*</b>|<em data-literal>(?:&#[0-9]{1,7};)*</em>";
+
+/// `validate` for HTML written by a trusted compiler, never for model-written HTML. Text
+/// shown exactly as typed, such as a code listing, may be spelled as decimal references
+/// inside `data-literal` elements. Everything else passes the same checks.
+pub fn validate_compiled(html: &str, allow_hosts: &[&str]) -> Result<(), &'static str> {
+    if html.len() > MAX_BYTES {
+        return Err("slide exceeds size limit");
+    }
+    let literal = Regex::new(LITERAL_TEXT).unwrap();
+    validate(&literal.replace_all(html, ""), allow_hosts)
+}
+
 pub fn validate(html: &str, allow_hosts: &[&str]) -> Result<(), &'static str> {
     if html.len() > MAX_BYTES {
         return Err("slide exceeds size limit");

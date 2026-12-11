@@ -390,10 +390,13 @@ fn code(
         let n = index + 1;
         write!(
             body,
-            r#"<div id="{id}-line-{n}" class="line"><i>{n}</i><code>{}</code></div>"#,
-            highlight(line, language)
+            r#"<div id="{id}-line-{n}" class="line"><i>{n}</i><code>"#
         )
         .unwrap();
+        for (token, text) in highlight(line, language) {
+            literal(body, token, text);
+        }
+        body.push_str("</code></div>");
     }
     for (index, step) in focus.iter().enumerate() {
         write!(
@@ -409,9 +412,31 @@ fn code(
     body.push_str("</div></div>");
 }
 
-/// Bold keywords and italic line comments. Weight and slant keep the ink color, so
-/// highlighted code stays readable on every theme.
-fn highlight(line: &str, language: Language) -> String {
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Token {
+    Plain,
+    Keyword,
+    Comment,
+}
+
+/// Source text spelled entirely as decimal references, so no character of it can be read
+/// as markup and the Slide check sees no URL or script word in it.
+fn literal(body: &mut String, token: Token, text: &str) {
+    let tag = match token {
+        Token::Plain => "span",
+        Token::Keyword => "b",
+        Token::Comment => "em",
+    };
+    write!(body, "<{tag} data-literal>").unwrap();
+    for c in text.chars() {
+        write!(body, "&#{};", u32::from(c)).unwrap();
+    }
+    write!(body, "</{tag}>").unwrap();
+}
+
+/// Split a line into keywords, a line comment and everything else. Keywords are drawn
+/// bold and comments italic, which keeps the ink color readable on every theme.
+fn highlight(line: &str, language: Language) -> Vec<(Token, &str)> {
     let (comment, keywords): (&str, &str) = match language {
         Language::Plain => ("", ""),
         Language::Python => (
@@ -454,36 +479,47 @@ fn highlight(line: &str, language: Language) -> String {
             }
         })
     };
-    let mut html = String::new();
-    let mut word = String::new();
+    let mut tokens = Vec::new();
+    // Start of the text not yet emitted, and of the word being read.
+    let mut plain = 0;
+    let mut word = None;
     let mut quote = None;
-    let flush = |html: &mut String, word: &mut String, quoted: bool| {
-        if !quoted && is_keyword(word) {
-            write!(html, "<b>{word}</b>").unwrap();
-        } else {
-            html.push_str(word);
-        }
-        word.clear();
-    };
-    for (at, c) in line.char_indices() {
+    let mut end = line.len();
+    for (at, c) in line.char_indices().chain([(line.len(), ' ')]) {
         if c.is_alphanumeric() || c == '_' {
-            word.push(c);
+            word.get_or_insert(at);
             continue;
         }
-        flush(&mut html, &mut word, quote.is_some());
+        if let Some(start) = word.take()
+            && quote.is_none()
+            && is_keyword(&line[start..at])
+        {
+            if plain < start {
+                tokens.push((Token::Plain, &line[plain..start]));
+            }
+            tokens.push((Token::Keyword, &line[start..at]));
+            plain = at;
+        }
+        if at == line.len() {
+            break;
+        }
         if quote.is_none() && !comment.is_empty() && line[at..].starts_with(comment) {
-            write!(html, "<em>{}</em>", &line[at..]).unwrap();
-            return html;
+            end = at;
+            break;
         }
         match quote {
             Some(open) if c == open => quote = None,
             None if matches!(c, '"' | '\'' | '`') => quote = Some(c),
             _ => {}
         }
-        html.push(c);
     }
-    flush(&mut html, &mut word, quote.is_some());
-    html
+    if plain < end {
+        tokens.push((Token::Plain, &line[plain..end]));
+    }
+    if end < line.len() {
+        tokens.push((Token::Comment, &line[end..]));
+    }
+    tokens
 }
 
 fn icon_set(body: &mut String, attrs: &str, items: &[IconItem]) {
@@ -578,13 +614,25 @@ mod tests {
 
     #[test]
     fn highlighting_leaves_strings_alone() {
+        use Token::{Comment, Keyword, Plain};
         assert_eq!(
             highlight(r#"return "if # x" # done"#, Language::Python),
-            r#"<b>return</b> "if # x" <em># done</em>"#
+            [
+                (Keyword, "return"),
+                (Plain, r#" "if # x" "#),
+                (Comment, "# done")
+            ]
         );
         assert_eq!(
             highlight("select a from t -- why", Language::Sql),
-            "<b>select</b> a <b>from</b> t <em>-- why</em>"
+            [
+                (Keyword, "select"),
+                (Plain, " a "),
+                (Keyword, "from"),
+                (Plain, " t "),
+                (Comment, "-- why")
+            ]
         );
+        assert_eq!(highlight("", Language::Rust), []);
     }
 }

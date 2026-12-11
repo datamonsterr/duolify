@@ -16,9 +16,8 @@ static COMPARISON: LazyLock<Regex> = LazyLock::new(|| {
 static CONJUNCTION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\s+and\s+").expect("chart conjunction pattern"));
 
-/// A tag opener or a character reference.
-static MARKUP_START: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"<[A-Za-z/!?]|&[A-Za-z#]").expect("markup pattern"));
+static HIDDEN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]").expect("hidden character pattern"));
 
 static COMMAND: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\\([A-Za-z]+|[\s\S])?").expect("LaTeX command pattern"));
@@ -219,7 +218,7 @@ pub(crate) fn lint(
                     issues.push(Issue::error(
                         "code.unsupported_text",
                         format!("{path}/lines/{i}"),
-                        "Remove tags, entities, backslashes, tabs, URLs and network calls",
+                        "Use spaces for indentation and remove control characters",
                         Value::Null,
                     ));
                 }
@@ -475,12 +474,10 @@ fn sequence(nodes: &[DiagramNode], messages: &[Message], path: &str, issues: &mu
     }
 }
 
-/// Code is written into the page as typed, so it may not contain anything a browser
-/// would read as markup or that the Slide safety check rejects.
+/// Any printable text is real code. Control and invisible direction characters are
+/// refused because they can make a listing read differently from what it runs.
 fn code_line_supported(line: &str) -> bool {
-    !MARKUP_START.is_match(line)
-        && !line.chars().any(char::is_control)
-        && engine_core::slide::validate(&format!(r#"<pre id="root">{line}</pre>"#), &[]).is_ok()
+    !HIDDEN.is_match(line)
 }
 
 fn normalize_name(name: &str) -> String {
