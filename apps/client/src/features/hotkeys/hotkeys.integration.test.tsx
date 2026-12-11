@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { describe, expect, it, vi } from "vitest";
 import * as analytics from "../../lib/analytics";
 import { mobileTabs } from "../shell/navigation";
@@ -6,6 +7,24 @@ import { getHelpSections, nativeMenu, shortcutAria } from "./registry";
 import { useHotkeys, useEscapeLayer } from "./useHotkeys";
 
 describe("shortcut registry integration", () => {
+  it("registers lesson-test shortcuts before paint", () => {
+    const selectChoice = vi.fn();
+    function LessonTestShortcuts() {
+      useHotkeys({
+        scope: "lesson_test",
+        surface: "lesson_test",
+        handlers: { lesson_test_select: selectChoice },
+      });
+      useLayoutEffect(() => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "2" }));
+      }, []);
+      return null;
+    }
+
+    render(<LessonTestShortcuts />);
+    expect(selectChoice).toHaveBeenCalledOnce();
+  });
+
   it("provides the player bindings to the focused handler, help and controls", () => {
     const togglePlayback = vi.fn();
     const previousSlide = vi.fn();

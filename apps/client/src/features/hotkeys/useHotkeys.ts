@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffectEvent, useLayoutEffect } from "react";
 import { trackHotkey } from "../../lib/analytics";
 import type { ScreenId } from "../shell/navigation";
 import { isTextTarget, targetElement } from "./guards";
@@ -49,7 +49,8 @@ export function useHotkeys({
       return;
     }
   });
-  useEffect(() => {
+  // Register before paint so the first keypress can reach the newly visible controls.
+  useLayoutEffect(() => {
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, []);
