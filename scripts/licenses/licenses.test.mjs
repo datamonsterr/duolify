@@ -114,7 +114,7 @@ test("pnpm style inference is not evidence: a package.json without a licence fie
   assert.equal(declaredLicense({ name: "x" }), null);
   assert.equal(declaredLicense({ license: "MIT" }), "MIT");
   assert.equal(declaredLicense({ licenses: [{ type: "MIT" }, { type: "Apache-2.0" }] }), "MIT OR Apache-2.0");
-  const lock = readFileSync(here("fixtures/pnpm-lock.yaml"), "utf8");
+  const lock = readFileSync(here("../../licenses/test-fixtures/pnpm-lock.yaml"), "utf8");
   const { entries } = npmFromLock(lock, { ...policy, importers: { ".": "server", "apps/client": "client", "tools/new": "server" } }, () => "/p", () => ({ licenseTexts: [], notices: [] }), () => ({ name: "inferred" }));
   const e = entries.find((x) => x.name === "react");
   assert.equal(e.license, "NOASSERTION");
@@ -185,7 +185,7 @@ test("fixture: MPL crates from path or git sources, or vendored as a tracked cra
 // ---------- fixtures: package sets ----------
 
 test("fixture: package set with a GPL dependency fails the check", () => {
-  const { failed, text } = runCheck(json("fixtures/gpl.json"), policy, realGrammars);
+  const { failed, text } = runCheck(json("../../licenses/test-fixtures/gpl.json"), policy, realGrammars);
   assert.equal(failed, 4);
   assert.match(text, /FAIL npm\/client gpl-widget@2\.0\.0 \[GPL-3\.0-or-later\]: copyleft/);
   assert.match(text, /FAIL npm\/client elkjs/);
@@ -194,7 +194,7 @@ test("fixture: package set with a GPL dependency fails the check", () => {
 });
 
 test("fixture: clean package set passes", () => {
-  const { failed, text } = runCheck(json("fixtures/clean.ok.json"), policy, realGrammars);
+  const { failed, text } = runCheck(json("../../licenses/test-fixtures/clean.ok.json"), policy, realGrammars);
   assert.equal(failed, 0, text);
   assert.match(text, /licence check ok: 4 packages/);
 });
@@ -202,9 +202,9 @@ test("fixture: clean package set passes", () => {
 // ---------- grammars ----------
 
 test("fixture: GPL, MPL and NOASSERTION declared grammars fail, MIT/Apache pass", () => {
-  const v = checkGrammars(json("fixtures/grammars-gpl.json"));
+  const v = checkGrammars(json("../../licenses/test-fixtures/grammars-gpl.json"));
   assert.deepEqual(v.map((x) => x.name), ["racket", "nginx", "sql-ish", "mystery"]);
-  assert.deepEqual(checkGrammars(json("fixtures/grammars-clean.json")), []);
+  assert.deepEqual(checkGrammars(json("../../licenses/test-fixtures/grammars-clean.json")), []);
   assert.deepEqual(checkGrammars(realGrammars), []);
 });
 
@@ -214,7 +214,7 @@ test("the five GPL-3.0 grammars named in design.md all fail", () => {
 });
 
 test("fixture: bundling shiki with an empty declared list fails on racket and ada", () => {
-  const inputs = json("fixtures/grammar-inputs-racket.json");
+  const inputs = json("../../licenses/test-fixtures/grammar-inputs-racket.json");
   const { grammars, errors } = deriveGrammars(inputs);
   assert.deepEqual(errors, []);
   const world = { inventory: [], derivedGrammars: grammars };
@@ -225,7 +225,7 @@ test("fixture: bundling shiki with an empty declared list fails on racket and ad
 });
 
 test("importing only MIT grammars passes; a bare shiki import or no import bundles all", () => {
-  const base = json("fixtures/grammar-inputs-racket.json");
+  const base = json("../../licenses/test-fixtures/grammar-inputs-racket.json");
   const only = deriveGrammars({ ...base, imports: ["shiki/langs/typescript.mjs"] });
   assert.deepEqual(only.grammars.map((g) => g.name), ["typescript"]);
   assert.equal(checkGrammars(realGrammars, only.grammars).length, 0);
@@ -241,9 +241,9 @@ test("shiki without readable grammar metadata, and undeclared grammar files, fai
 });
 
 test("tm-grammars metadata is read from the package", async () => {
-  const meta = await readGrammarMeta(here("fixtures/tm-grammars"));
+  const meta = await readGrammarMeta(here("../../licenses/test-fixtures/tm-grammars"));
   assert.deepEqual(meta.map((g) => g.license), ["MIT", "GPL-3.0", "NOASSERTION"]);
-  assert.equal(await readGrammarMeta(here("fixtures/nonexistent")), null);
+  assert.equal(await readGrammarMeta(here("../../licenses/test-fixtures/nonexistent")), null);
 });
 
 // ---------- detection, discovery, parsing ----------
@@ -268,7 +268,7 @@ test("extractCopyright skips the Apache appendix template", () => {
 });
 
 test("pnpm lockfile: importers, packages and platforms come from the workspace document", () => {
-  const lock = readFileSync(here("fixtures/pnpm-lock.yaml"), "utf8");
+  const lock = readFileSync(here("../../licenses/test-fixtures/pnpm-lock.yaml"), "utf8");
   assert.deepEqual(lockImporters(lock), [".", "apps/client", "tools/new"]);
   assert.deepEqual(lockPackages(lock), ["@esbuild/darwin-arm64@0.28.2", "@esbuild/linux-x64@0.28.2", "react@1.0.0"]);
   assert.deepEqual(lockPlatforms(lock), { os: ["darwin", "linux"], cpu: ["arm64", "x64"], libc: ["glibc"] });
@@ -276,7 +276,7 @@ test("pnpm lockfile: importers, packages and platforms come from the workspace d
 });
 
 test("npm entries come from the lockfile graph: prod, client dev and public assets, whatever is installed", () => {
-  const lock = readFileSync(here("fixtures/pnpm-lock2.yaml"), "utf8");
+  const lock = readFileSync(here("../../licenses/test-fixtures/pnpm-lock2.yaml"), "utf8");
   const graph = parseLockGraph(lock);
   assert.deepEqual(graph.importers.get("apps/client"), { prod: ["react@1.0.0(scheduler@2.0.0)"], dev: ["msw@3.0.0", "vitest@5.0.0"] });
   assert.deepEqual(reach(graph.importers.get("apps/client").prod, graph.snapshots).sort(), ["@esbuild/win32-x64@0.28.2", "react@1.0.0", "scheduler@2.0.0"]);
@@ -332,7 +332,7 @@ test("collectors map ecosystem output to entries", () => {
 });
 
 test("readTexts picks licence and NOTICE files and ignores source files named license.go", () => {
-  const { licenseTexts, notices } = readTexts(here("fixtures/pkg"));
+  const { licenseTexts, notices } = readTexts(here("../../licenses/test-fixtures/pkg"));
   assert.deepEqual(licenseTexts.map((t) => t.file), ["LICENSE"]);
   assert.deepEqual(notices.map((t) => t.file), ["NOTICE"]);
 });
@@ -342,7 +342,7 @@ test("readTexts picks licence and NOTICE files and ignores source files named li
 const CANON = { "MPL-2.0": "Mozilla Public License Version 2.0", MIT: "MIT License\n\nCopyright (c) <year> <copyright holders>\n\nPermission is hereby granted, free of charge" };
 
 test("notices page is deterministic, sorted by code point and carries licence text and NOTICE", () => {
-  const inv = json("fixtures/clean.json").filter((e) => e.license !== "NOASSERTION");
+  const inv = json("../../licenses/test-fixtures/clean.json").filter((e) => e.license !== "NOASSERTION");
   const a = renderNotices(inv, policy, { texts: CANON });
   assert.equal(a, renderNotices([...inv].reverse(), policy, { texts: CANON }));
   assert.doesNotMatch(a, /\b20\d\d-\d\d-\d\dT/);
@@ -400,7 +400,7 @@ test("notices list derived grammars", () => {
 
 test("cli: check exits 1 on a GPL world and 0 on a clean one; notices --check detects fresh and stale pages, also via a symlink", () => {
   const cli = here("cli.mjs");
-  const work = mkdtempSync(here("fixtures/work-"));
+  const work = mkdtempSync(here("../../licenses/test-fixtures/work-"));
   try {
     mkdirSync(join(work, "licenses/texts"), { recursive: true });
     mkdirSync(join(work, "apps/client/public"), { recursive: true });
@@ -417,9 +417,9 @@ test("cli: check exits 1 on a GPL world and 0 on a clean one; notices --check de
         return { code: e.status, out: String(e.stdout) + String(e.stderr) };
       }
     };
-    assert.equal(run(["check", "--world", here("fixtures/gpl.json")]).code, 1);
-    assert.equal(run(["check", "--world", here("fixtures/clean.ok.json")]).code, 0);
-    const world = here("fixtures/clean.ok.json");
+    assert.equal(run(["check", "--world", here("../../licenses/test-fixtures/gpl.json")]).code, 1);
+    assert.equal(run(["check", "--world", here("../../licenses/test-fixtures/clean.ok.json")]).code, 0);
+    const world = here("../../licenses/test-fixtures/clean.ok.json");
     assert.match(run(["notices", "--check", "--world", world]).out, /stale/, "missing page is stale");
     assert.equal(run(["notices", "--world", world]).code, 0);
     assert.equal(run(["notices", "--check", "--world", world]).code, 0, "fresh page passes");
@@ -431,7 +431,7 @@ test("cli: check exits 1 on a GPL world and 0 on a clean one; notices --check de
     // the checked-in world contains a package that ships no licence file and no canonical text: generation fails
     rmSync(join(work, "licenses/texts/MIT.txt"));
     rmSync(join(work, "licenses/texts/MPL-2.0.txt"));
-    const missing = run(["notices", "--world", here("fixtures/gpl.json")]);
+    const missing = run(["notices", "--world", here("../../licenses/test-fixtures/gpl.json")]);
     assert.equal(missing.code, 1);
     assert.match(missing.out, /cannot generate notices/);
   } finally {
@@ -454,7 +454,7 @@ test("client devDependencies are gated: GPL fails, weak copyleft build tools pas
 
 // ---------- committed snapshot (CI runs without installing packages) ----------
 
-const SNAP_LOCK = () => readFileSync(here("fixtures/pnpm-lock2.yaml"), "utf8");
+const SNAP_LOCK = () => readFileSync(here("../../licenses/test-fixtures/pnpm-lock2.yaml"), "utf8");
 const snapPolicy = { ...policy, importers: { ".": "server", "apps/client": "client", edge: "server" }, cargoRoots: { engine: "server" } };
 const liveFp = { cargo: { engine: "c1" }, go: { sum: "s1", imports: "i1", images: "g1", directive: "1.27.3" } };
 const snapshotFor = (entries) => ({ schema: 1, locks: JSON.parse(JSON.stringify(liveFp)), grammarMeta: null, entries });

@@ -13,7 +13,7 @@ CI never installs packages. It checks a committed snapshot of every shipped pack
 | `mise run licenses:notices` | local | Regenerate `apps/client/public/open-source-notices.html` from the snapshot. Commit it. |
 | `mise run licenses:check` | CI | Verify the snapshot still matches the lockfiles, then apply the policy. `--live` reads the disk instead (a deep local check). |
 | `mise run licenses:notices-check` | CI | Verify the snapshot, then fail when the committed page differs from what the snapshot renders. |
-| `mise run licenses:test` | CI | Tests with GPL and clean fixture package sets (`scripts/licenses/fixtures/`). |
+| `mise run licenses:test` | CI | Tests with GPL and clean fixture package sets (`licenses/test-fixtures/`). |
 
 Drift fails with `run mise run licenses:fetch && mise run licenses:inventory`. The snapshot is compared with: the exact set of `importer, kind, name@version, integrity` from `pnpm-lock.yaml`; a hash of the registry packages in each `Cargo.lock` (name, version, source, checksum); a hash of `services/api/go.sum`; the third-party modules each `cmd/*` binary imports (`go list -e`, no download); `policy.goImages`; and the `go` directive. Cheap live checks still run in CI: MPL `[patch]`/`[replace]`/vendored manifests, `go.mod` replace directives, Dockerfile `go install` lines, undeclared Cargo roots and pnpm importers, and the bundled-grammar derivation (client sources plus the snapshot's `tm-grammars` metadata). The check takes about 10 seconds; the job needs only Go and Node.
 
