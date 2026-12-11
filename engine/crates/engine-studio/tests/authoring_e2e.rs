@@ -6,7 +6,17 @@ use engine_studio::{AuthoringBrief, AuthoringBudget, author_lesson};
 use serde_json::{Value, json};
 use std::{collections::VecDeque, sync::Mutex};
 
-struct Script(Mutex<VecDeque<Value>>);
+struct Script {
+    turns: Mutex<VecDeque<Value>>,
+    transcript: Mutex<Vec<Value>>,
+}
+
+fn script(turns: impl Into<VecDeque<Value>>) -> Script {
+    Script {
+        turns: Mutex::new(turns.into()),
+        transcript: Mutex::default(),
+    }
+}
 
 #[async_trait::async_trait]
 impl LlmProvider for Script {
@@ -25,11 +35,15 @@ impl LlmProvider for Script {
     async fn complete_tools(
         &self,
         _: &Route,
-        _: &[Value],
+        messages: &[Value],
         _: &[Value],
         _: u32,
     ) -> anyhow::Result<ToolTurn> {
-        let message = self.0.lock().unwrap().pop_front().expect("unexpected turn");
+        *self.transcript.lock().unwrap() = messages.to_vec();
+        let next = self.turns.lock().unwrap().pop_front();
+        let Some(message) = next else {
+            return std::future::pending().await;
+        };
         Ok(ToolTurn {
             message,
             usage: Completion::default(),
@@ -58,17 +72,45 @@ fn brief() -> AuthoringBrief {
 
 #[tokio::test]
 async fn brief_to_valid_compiled_lesson_using_only_tools() {
-    let script = Script(Mutex::new([
-        call(0,"course_style",json!({"running_joke":"The measuring spoon demands a promotion"})),
-        call(1,"lesson_add",json!({})),
-        call(2,"scene_add",json!({"key_point":1,"title":"Keep the ratio","body":"Double both parts to preserve the ratio.","callback":true})),
-        call(3,"element_set",json!({"scene":1,"element":{"kind":"dialogue","region":"main","bubbles":[{"speaker":"host","pose":"talk","line":"The measuring spoon demands a promotion."},{"speaker":"sidekick","pose":"shrug","line":"It doubled the portions and put in for overtime."}]}})),
-        call(4,"scene_add",json!({"key_point":1,"title":"Scale a recipe","body":"Two cups become four cups."})),
-        call(5,"element_set",json!({"scene":2,"element":{"kind":"tap_reveal","region":"main","cards":[{"front":"How do you double a ratio?","back":"Double both parts."}]}})),
-        call(6,"scene_add",json!({"key_point":1,"title":"Check both amounts","body":"One spoon becomes two spoons."})),
-        call(7,"scene_add",json!({"key_point":1,"title":"Same ratio","body":"Both amounts scaled by two.","checkpoint":"free_recall"})),
-        call(8,"finish",json!({})),
-    ].into()));
+    let script = script([
+        call(
+            0,
+            "course_style",
+            json!({"running_joke":"The measuring spoon demands a promotion"}),
+        ),
+        call(1, "lesson_add", json!({})),
+        call(
+            2,
+            "scene_add",
+            json!({"key_point":1,"title":"Keep the ratio","body":"Double both parts to preserve the ratio.","callback":true}),
+        ),
+        call(
+            3,
+            "element_set",
+            json!({"scene":1,"element":{"kind":"dialogue","region":"main","bubbles":[{"speaker":"host","pose":"talk","line":"The measuring spoon demands a promotion."},{"speaker":"sidekick","pose":"shrug","line":"It doubled the portions and put in for overtime."}]}}),
+        ),
+        call(
+            4,
+            "scene_add",
+            json!({"key_point":1,"title":"Scale a recipe","body":"Two cups become four cups."}),
+        ),
+        call(
+            5,
+            "element_set",
+            json!({"scene":2,"element":{"kind":"tap_reveal","region":"main","cards":[{"front":"How do you double a ratio?","back":"Double both parts."}]}}),
+        ),
+        call(
+            6,
+            "scene_add",
+            json!({"key_point":1,"title":"Check both amounts","body":"One spoon becomes two spoons."}),
+        ),
+        call(
+            7,
+            "scene_add",
+            json!({"key_point":1,"title":"Same ratio","body":"Both amounts scaled by two.","checkpoint":"free_recall"}),
+        ),
+        call(8, "finish", json!({})),
+    ]);
     let built = author_lesson(
         &script,
         &Route::default(),
@@ -94,7 +136,7 @@ async fn cap_keeps_valid_work_and_fills_missing_scenes_and_interaction() {
             json!({"key_point":1,"title":format!("Ratio {index}")}),
         ));
     }
-    let script = Script(Mutex::new(commands));
+    let script = script(commands);
     let brief = AuthoringBrief {
         scene_count: 5,
         ..brief()
@@ -127,14 +169,30 @@ async fn cap_keeps_valid_work_and_fills_missing_scenes_and_interaction() {
 
 #[tokio::test]
 async fn model_reads_the_error_path_and_corrects_it_before_finishing() {
-    let script = Script(Mutex::new([
+    let script = script([
         call(0, "lesson_add", json!({})),
-        call(1, "scene_add", json!({"key_point":1,"title":"Ratio","layout":"invalid"})),
-        call(2, "scene_add", json!({"key_point":1,"title":"Ratio","callback":true,"checkpoint":"free_recall"})),
-        call(3, "course_style", json!({"running_joke":"The spoon demands overtime"})),
-        call(4, "element_set", json!({"scene":1,"element":{"kind":"dialogue","region":"main","bubbles":[{"speaker":"host","pose":"talk","line":"The spoon demands overtime."},{"speaker":"sidekick","pose":"shrug","line":"It got a double shift."}]}})),
+        call(
+            1,
+            "scene_add",
+            json!({"key_point":1,"title":"Ratio","layout":"invalid"}),
+        ),
+        call(
+            2,
+            "scene_add",
+            json!({"key_point":1,"title":"Ratio","callback":true,"checkpoint":"free_recall"}),
+        ),
+        call(
+            3,
+            "course_style",
+            json!({"running_joke":"The spoon demands overtime"}),
+        ),
+        call(
+            4,
+            "element_set",
+            json!({"scene":1,"element":{"kind":"dialogue","region":"main","bubbles":[{"speaker":"host","pose":"talk","line":"The spoon demands overtime."},{"speaker":"sidekick","pose":"shrug","line":"It got a double shift."}]}}),
+        ),
         call(5, "finish", json!({})),
-    ].into()));
+    ]);
     let brief = AuthoringBrief {
         scene_count: 1,
         ..brief()
@@ -148,6 +206,14 @@ async fn model_reads_the_error_path_and_corrects_it_before_finishing() {
     )
     .await
     .unwrap();
+    let transcript = script.transcript.lock().unwrap();
+    let tool_result = transcript
+        .iter()
+        .find(|message| message["tool_call_id"] == "call-1")
+        .unwrap();
+    let feedback: Value = serde_json::from_str(tool_result["content"].as_str().unwrap()).unwrap();
+    assert_eq!(feedback["ok"], false);
+    assert_eq!(feedback["issues"][0]["path"], "/layout");
     assert_eq!(built.self_corrections, 1);
     assert!(!built.fallback_used);
     assert!(!built.valid_first_pass);
@@ -155,10 +221,10 @@ async fn model_reads_the_error_path_and_corrects_it_before_finishing() {
 
 #[tokio::test]
 async fn provider_timeout_delivers_the_layout_default() {
-    let script = Script(Mutex::new(VecDeque::new()));
+    let script = script(VecDeque::new());
     let brief = brief();
     let budget = AuthoringBudget {
-        timeout: std::time::Duration::ZERO,
+        timeout: std::time::Duration::from_millis(250),
         ..Default::default()
     };
     let built = author_lesson(
@@ -172,6 +238,7 @@ async fn provider_timeout_delivers_the_layout_default() {
     .unwrap();
     assert!(built.fallback_used);
     assert_eq!(built.tool_calls, 0);
+    assert!(built.usage[0].usage_unavailable);
     let lesson = &built.compiled.report.lessons[0];
     assert_eq!(lesson.scene_count, 4);
     assert!(lesson.widgets > 0 && lesson.dialogues > 0 && lesson.callbacks > 0);
