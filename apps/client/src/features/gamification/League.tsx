@@ -1,4 +1,4 @@
-import { PageHeader } from "../design/layout";
+import { Cluster, PageHeader } from "../design/layout";
 import { useEffect, useState } from "react";
 import { session } from "../accounts/session";
 import { readLeagueCache, writeLeagueCache } from "./league-cache";
@@ -318,7 +318,7 @@ export function LeaguePanel() {
               </div>
               {(data.page.prev_offset !== null ||
                 data.page.next_offset !== null) && (
-                <div className="streak-toolbar league-pager">
+                <Cluster justify="between" className="league-pager">
                   <button
                     type="button"
                     disabled={data.page.prev_offset === null}
@@ -337,7 +337,7 @@ export function LeaguePanel() {
                   >
                     Next ranks
                   </button>
-                </div>
+                </Cluster>
               )}
             </>
           )}

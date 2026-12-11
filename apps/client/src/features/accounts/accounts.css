@@ -36,7 +36,6 @@
   color: var(--muted);
   line-height: var(--leading-body);
 }
-.auth-actions,
 .auth-chips {
   display: flex;
   flex-wrap: wrap;

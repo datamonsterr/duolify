@@ -48,7 +48,7 @@ export function ConfirmBlock({
           {name} won't be able to find you, send requests or invites. Any friend
           streak ends. {name} isn't notified.
         </p>
-        <ActionFooter className="social-actions">
+        <ActionFooter>
           {onRemoveInstead && (
             <button
               type="button"

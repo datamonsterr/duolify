@@ -98,12 +98,14 @@
   padding: 0;
   border: 0;
 }
-.outline-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+.course-controls {
   margin-block: var(--space-4);
+}
+@media (width < 48rem) {
+  .course-quote-controls > * {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
 }
 .outline-confirm {
   margin-block: var(--space-4);
@@ -183,7 +185,7 @@
   gap: var(--space-3);
 }
 .course-brief-cancel,
-.course-brief .outline-actions > a {
+.course-controls > a {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--size-target);

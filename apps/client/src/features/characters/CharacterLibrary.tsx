@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type ComponentProps,
-  type ReactElement,
 } from "react";
 import { ActionBar, Cluster } from "../design/layout";
 import { ActionFooter } from "../design/sheet/ActionFooter";
@@ -762,7 +761,7 @@ function CharacterEntry({
   create,
 }: {
   chat: ComponentProps<typeof ActionBar>["primary"] | null;
-  create: ReactElement;
+  create: NonNullable<ComponentProps<typeof ActionBar>["secondary"]>[number];
 }) {
   return chat ? (
     <ActionBar primary={chat} secondary={[create]} />

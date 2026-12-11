@@ -1,3 +1,5 @@
+import { Button } from "../design/Button";
+import { ActionBar } from "../design/layout";
 import {
   lazy,
   Suspense,
@@ -200,35 +202,37 @@ export function SocialIdentity({
                 {problem}
               </div>
             )}
-            <div className="social-actions">
-              <button
-                type="submit"
-                className="duo-button primary"
-                disabled={busy}
-              >
-                Save username
-              </button>
-              {retryable && (
-                <button
-                  type="button"
-                  className="duo-button quiet"
-                  onClick={() => void claim(undefined, "PATCH")}
+            <ActionBar
+              primary={
+                <Button type="submit" disabled={busy}>
+                  Save username
+                </Button>
+              }
+              secondary={[
+                ...(retryable
+                  ? [
+                      <Button
+                        key="retry"
+                        variant="quiet"
+                        onClick={() => void claim(undefined, "PATCH")}
+                      >
+                        Retry
+                      </Button>,
+                    ]
+                  : []),
+                <Button
+                  key="cancel"
+                  variant="quiet"
+                  onClick={() => {
+                    setEditing(false);
+                    setProblem("");
+                    returnFocus.current = true;
+                  }}
                 >
-                  Retry
-                </button>
-              )}
-              <button
-                type="button"
-                className="duo-button quiet"
-                onClick={() => {
-                  setEditing(false);
-                  setProblem("");
-                  returnFocus.current = true;
-                }}
-              >
-                Cancel
-              </button>
-            </div>
+                  Cancel
+                </Button>,
+              ]}
+            />
           </form>
         ) : (
           <>
@@ -303,20 +307,26 @@ export function SocialIdentity({
           {problem}
         </div>
       )}
-      <div className="social-actions">
-        <button type="submit" className="duo-button primary" disabled={busy}>
-          Claim username
-        </button>
-        {retryable && (
-          <button
-            type="button"
-            className="duo-button quiet"
-            onClick={() => void claim()}
-          >
-            Retry
-          </button>
-        )}
-      </div>
+      <ActionBar
+        primary={
+          <Button type="submit" disabled={busy}>
+            Claim username
+          </Button>
+        }
+        secondary={
+          retryable
+            ? [
+                <Button
+                  key="retry"
+                  variant="quiet"
+                  onClick={() => void claim()}
+                >
+                  Retry
+                </Button>,
+              ]
+            : []
+        }
+      />
     </form>
   );
 }

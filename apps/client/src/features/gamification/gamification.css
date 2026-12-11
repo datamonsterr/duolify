@@ -105,11 +105,8 @@
   color: inherit;
   font-weight: 800;
 }
-.streak-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+.streak-month-nav {
+  flex-wrap: nowrap;
 }
 .streak-panel button {
   min-height: 44px;
@@ -434,7 +431,7 @@
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
-.streak-calendar-card .streak-toolbar button {
+.streak-month-nav button {
   display: grid;
   place-items: center;
   min-inline-size: 44px;
@@ -545,7 +542,4 @@
 .league-promotion td {
   color: var(--success);
   border-bottom: 2px dashed var(--success);
-}
-.league-pager {
-  flex-wrap: wrap;
 }
