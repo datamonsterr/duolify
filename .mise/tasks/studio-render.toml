@@ -3,6 +3,11 @@ description = "Check a compiled Course Studio bundle at desktop and phone sizes 
 dir = "{{config_root}}"
 run = "node apps/client/scripts/studio/render-check.cli.mjs"
 
+["studio:demo"]
+description = "Capture player-rendered Course Studio demo screenshots at desktop and phone sizes"
+dir = "{{config_root}}"
+run = "node apps/client/scripts/studio/demo.cli.mjs"
+
 ["studio:render-test"]
 description = "Test the Studio render gate, M0 defects, and layout rules in Chromium"
 dir = "{{config_root}}"
