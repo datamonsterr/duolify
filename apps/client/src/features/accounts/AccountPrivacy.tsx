@@ -1,3 +1,4 @@
+import { Cluster } from "../design/layout";
 import { ActionFooter } from "../design/sheet/ActionFooter";
 import { Suspense, lazy, useState } from "react";
 import { trackPrivacyControl } from "../../lib/analytics";
@@ -124,7 +125,7 @@ export function AccountPrivacy() {
         <p>
           Download a protected copy of your account data or remove your account.
         </p>
-        <div className="settings-actions">
+        <Cluster gap={3}>
           <Button
             type="button"
             variant="secondary"
@@ -147,7 +148,7 @@ export function AccountPrivacy() {
           >
             Delete account
           </Button>
-        </div>
+        </Cluster>
       </section>
 
       {guided && (exportOpen || deletionOpen) && (
@@ -184,7 +185,7 @@ export function AccountPrivacy() {
                 onChange={(event) => setExportPassphrase(event.target.value)}
               />
             </label>
-            <ActionFooter className="settings-actions">
+            <ActionFooter>
               <Button
                 type="button"
                 variant="secondary"
@@ -237,7 +238,7 @@ export function AccountPrivacy() {
                 onChange={(event) => setConfirmation(event.target.value)}
               />
             </label>
-            <ActionFooter className="settings-actions">
+            <ActionFooter>
               <Button
                 type="button"
                 variant="secondary"

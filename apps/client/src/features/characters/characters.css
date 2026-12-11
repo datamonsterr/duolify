@@ -24,16 +24,7 @@
   gap: var(--space-4);
   min-width: 0;
 }
-.character-card-edit {
-  justify-self: start;
-}
-.character-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.character-list .character-card-edit,
-.character-card-actions .duo-button {
+.character-list .character-card .duo-button {
   padding-inline: var(--space-2);
   text-transform: none;
   letter-spacing: normal;
@@ -84,7 +75,6 @@
   width: 170px;
   height: 170px;
 }
-.character-actions,
 .character-accessories {
   display: flex;
   gap: var(--space-3);
@@ -103,16 +93,13 @@
     grid-template-columns: 1fr 1fr;
   }
   .character-editor > h2,
-  .character-editor > .character-actions {
+  .character-editor > .character-editor-footer {
     grid-column: 1/-1;
   }
 }
 @media (max-width: 767px) {
   .character-editor {
     padding: var(--space-4);
-  }
-  .character-actions > * {
-    flex: 1;
   }
 }
 
@@ -400,11 +387,6 @@
   align-items: center;
   gap: var(--space-2);
   min-height: 48px;
-}
-.cv2-actions {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
 }
 @media (min-width: 900px) {
   .cv2-creator {

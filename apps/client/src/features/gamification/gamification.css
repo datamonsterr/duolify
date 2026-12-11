@@ -274,11 +274,6 @@
   font-weight: 700;
   font-size: var(--font-size-caption);
 }
-.analytics-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
 .analytics-upsell-card {
   padding: 1.5rem;
   border-radius: var(--radius-lg);

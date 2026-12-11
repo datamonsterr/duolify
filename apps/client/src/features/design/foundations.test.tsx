@@ -63,9 +63,7 @@ function stylesheets() {
 
 it("keeps recovery surfaces on tokens without literal fallbacks", () => {
   const styles = readFileSync(resolve("src/styles.css"), "utf8");
-  const blocks = styles.match(
-    /\.(?:stage-recovery|recovery-actions)[^{]*\{[^}]*\}/g,
-  );
+  const blocks = styles.match(/\.stage-recovery[^{]*\{[^}]*\}/g);
   expect(blocks?.length).toBeGreaterThan(0);
   for (const block of blocks ?? []) {
     expect(block).not.toMatch(/var\(\s*--[\w-]+\s*,/);

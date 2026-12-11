@@ -1,3 +1,5 @@
+import { Button } from "../design/Button";
+import { ActionBar } from "../design/layout";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { trackPurchase, trackQuoteShown } from "../../lib/analytics";
@@ -213,22 +215,26 @@ export function VoicePanel({
               narration stays available.
             </p>
           )}
-          <div className="voice-actions">
-            <button
-              type="button"
-              className="duo-button primary voice-action"
-              onClick={() => void confirm(phase.quote)}
-            >
-              {phase.quote.free ? "Use this voice" : "Confirm and narrate"}
-            </button>
-            <button
-              type="button"
-              className="duo-button quiet voice-action"
-              onClick={() => setPhase({ kind: "declined" })}
-            >
-              Keep current voice
-            </button>
-          </div>
+          <ActionBar
+            primary={
+              <Button
+                className="voice-action"
+                onClick={() => void confirm(phase.quote)}
+              >
+                {phase.quote.free ? "Use this voice" : "Confirm and narrate"}
+              </Button>
+            }
+            secondary={[
+              <Button
+                key="keep"
+                variant="quiet"
+                className="voice-action"
+                onClick={() => setPhase({ kind: "declined" })}
+              >
+                Keep current voice
+              </Button>,
+            ]}
+          />
         </section>
       )}
       {phase.kind === "applying" && <p role="status">Confirming…</p>}

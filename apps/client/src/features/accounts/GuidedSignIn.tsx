@@ -1,3 +1,4 @@
+import { Cluster } from "../design/layout";
 import { useRef, useState } from "react";
 import { Button } from "../design/Button";
 import { useUiPreferences } from "../design/localization/Preferences";
@@ -121,7 +122,7 @@ export function GuidedSignIn({
         stepActions={(step) =>
           step.id === "code" ? (
             <>
-              <div className="gc-actions">
+              <Cluster>
                 <Button
                   variant="quiet"
                   pending={resending}
@@ -130,7 +131,7 @@ export function GuidedSignIn({
                 >
                   {t("g.signin.resend")}
                 </Button>
-              </div>
+              </Cluster>
               {resendCheck.widget}
             </>
           ) : null

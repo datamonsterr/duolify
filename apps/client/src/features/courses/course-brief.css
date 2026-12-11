@@ -105,6 +105,9 @@
   gap: var(--space-3);
   margin-block: var(--space-4);
 }
+.outline-confirm {
+  margin-block: var(--space-4);
+}
 .outline-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);

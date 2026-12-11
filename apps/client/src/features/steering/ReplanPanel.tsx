@@ -424,7 +424,7 @@ export function ReplanPanel({
               </li>
             ))}
           </ol>
-          <ActionFooter className="steering-actions">
+          <ActionFooter>
             <Button
               variant="secondary"
               onClick={() => void discard()}
@@ -490,7 +490,7 @@ export function ReplanPanel({
               Your remaining outline will be updated. Generated and unlocked
               lessons are never changed.
             </p>
-            <ActionFooter className="steering-actions">
+            <ActionFooter>
               <Button
                 variant="secondary"
                 onClick={() => setConfirmOpen(false)}

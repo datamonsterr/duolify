@@ -1,3 +1,5 @@
+import { Button } from "../design/Button";
+import { ActionBar } from "../design/layout";
 import { useState } from "react";
 import {
   gone,
@@ -83,26 +85,28 @@ export function ReceivedInvites({
                   {!item.read && <span className="social-chip">New</span>}
                 </span>
               </span>
-              <span className="invite-actions">
-                <button
-                  type="button"
-                  className="duo-button"
-                  aria-label="Accept"
-                  disabled={busy !== ""}
-                  onClick={() => void act(item, "accept")}
-                >
-                  Accept
-                </button>
-                <button
-                  type="button"
-                  className="duo-button secondary"
-                  aria-label="Decline"
-                  disabled={busy !== ""}
-                  onClick={() => void act(item, "decline")}
-                >
-                  Decline
-                </button>
-              </span>
+              <ActionBar
+                primary={
+                  <Button
+                    aria-label="Accept"
+                    disabled={busy !== ""}
+                    onClick={() => void act(item, "accept")}
+                  >
+                    Accept
+                  </Button>
+                }
+                secondary={[
+                  <Button
+                    key="decline"
+                    variant="secondary"
+                    aria-label="Decline"
+                    disabled={busy !== ""}
+                    onClick={() => void act(item, "decline")}
+                  >
+                    Decline
+                  </Button>,
+                ]}
+              />
             </li>
           ))}
         </ul>

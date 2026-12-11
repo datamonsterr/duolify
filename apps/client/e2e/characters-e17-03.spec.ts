@@ -103,8 +103,13 @@ for (const view of characterReviewViews) {
     );
     await expect(alert).not.toContainText("prompt_injection");
     await page.getByRole("button", { name: "Cancel" }).click();
+    // Delete is the card's third secondary action, so it sits in the overflow.
     await page
-      .getByRole("button", { name: "Delete My original guide" })
+      .locator(".character-card", { hasText: "My original guide" })
+      .getByRole("button", { name: "More", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Delete My original guide" })
       .click();
     await page.getByRole("button", { name: "Confirm deletion" }).click();
     await expect(page.getByText("No private characters yet.")).toBeVisible();

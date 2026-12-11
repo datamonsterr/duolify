@@ -1,3 +1,4 @@
+import { Cluster } from "../design/layout";
 import { useEffect, useState } from "react";
 import { session } from "../accounts/session";
 import { trackLearningAnalyticsControl } from "../../lib/analytics";
@@ -268,7 +269,7 @@ export function LearningAnalytics() {
                 : "la.required_body",
             )}
           </p>
-          <div className="analytics-actions">
+          <Cluster gap={3}>
             {denial.suppressUpsell ? (
               historyButton
             ) : (
@@ -276,7 +277,7 @@ export function LearningAnalytics() {
                 {t("la.view_plans")}
               </AppLink>
             )}
-          </div>
+          </Cluster>
           {notice && denial.suppressUpsell && <p role="status">{t(notice)}</p>}
         </div>
       )}
@@ -410,7 +411,7 @@ export function LearningAnalytics() {
           <div className="analytics-export-panel">
             <h2>{t("la.exports")}</h2>
             <p className="analytics-meta">{t("la.exports_note")}</p>
-            <div className="analytics-actions">{historyButton}</div>
+            <Cluster gap={3}>{historyButton}</Cluster>
 
             <h3>{t("la.custom")}</h3>
             {data.custom_export_allowed ? (

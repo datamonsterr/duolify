@@ -1,4 +1,4 @@
-import { PageHeader } from "../design/layout";
+import { Cluster, PageHeader } from "../design/layout";
 import { notifyNarrationChanged } from "../courses/lessonLength";
 import { setAutoSend } from "../voice/autosend";
 import { requestReplay } from "../onboarding/handoff";
@@ -545,15 +545,17 @@ export function Settings() {
               {t("settings.analytics")}
             </label>
           </fieldset>
-          <div
-            className="settings-actions action-dock"
+          <Cluster
+            gap={3}
+            justify="end"
+            className="action-dock"
             hidden={mobile && !inForm}
           >
+            <span role="status">{notice}</span>
             <Button type="submit" data-action-level="primary" pending={pending}>
               {t("settings.save")}
             </Button>
-            <span role="status">{notice}</span>
-          </div>
+          </Cluster>
         </form>
       )}
       <div hidden={!shown("privacy")} data-section="privacy">

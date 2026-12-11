@@ -1,3 +1,5 @@
+import { Button } from "../design/Button";
+import { ActionBar } from "../design/layout";
 import { useEffect, useId, useRef, useState } from "react";
 import { session } from "../accounts/session";
 
@@ -144,19 +146,23 @@ export function BirthDatePrompt({
         </p>
       )}
       {busy && <p role="status">Saving birth date…</p>}
-      <div className="sharing-actions">
-        <button className="duo-button" type="submit" disabled={busy}>
-          Save and continue
-        </button>
-        <button
-          className="duo-button secondary"
-          type="button"
-          disabled={busy}
-          onClick={onCancel}
-        >
-          Cancel
-        </button>
-      </div>
+      <ActionBar
+        primary={
+          <Button type="submit" disabled={busy}>
+            Save and continue
+          </Button>
+        }
+        secondary={[
+          <Button
+            key="cancel"
+            variant="secondary"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            Cancel
+          </Button>,
+        ]}
+      />
     </form>
   );
 }
