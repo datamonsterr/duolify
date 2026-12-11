@@ -1,0 +1,4 @@
+# <area> # reason. Task namespaces with lint/test/build that stay out of the root lists.
+infra # needs Docker; CI runs infra:lint in its own path-filtered job
+release # release tooling, not a code area; release:build needs a tag argument
+repo # repository gates; run by CI through repo:lint and repo:test

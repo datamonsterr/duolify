@@ -1,0 +1,9 @@
+# <rule> <key> # reason
+# rule "runner": job id allowed on macOS/Windows although a pull request can reach it.
+# rule "concurrency": workflow file allowed without top-level `cancel-in-progress: true`.
+runner mobile-ios # public repo, advisory full-tier only
+concurrency pr-ready.yml # cancels pull_request runs only (expression); main publishes must finish, and the checks job has its own cancel-in-progress
+concurrency deploy-dev.yml # cancelling a deploy midway can leave the environment half deployed
+concurrency deploy-vm.yml # cancelling a deploy midway can leave the VM half deployed
+concurrency release.yml # cancelling a release midway can publish a partial release
+concurrency restore-drill-scheduled.yml # cancelling a restore drill loses the recovery evidence and can strand its resources
