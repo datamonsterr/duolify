@@ -3,7 +3,7 @@ import { ToastHost, dismissToast, showToast } from "../../components/toast";
 import "./lesson-player.css";
 import { PlayerFooter, PlayerHeader } from "./PlayerChrome";
 import { PlayerOverflow } from "./PlayerOverflow";
-import { courseTreeQuery } from "../../LearnPath";
+import { courseTreeQuery } from "../path/courseTreeQuery";
 import type { CourseSummary } from "../../lib/api";
 import { PlayerCompanion } from "../../components/mascot";
 import { invalidateCourseProgress } from "../../lib/courseQueries";
