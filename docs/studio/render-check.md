@@ -39,9 +39,9 @@ Review the PNG changes after updating. Registry baselines live in each preset ve
 
 Interactive preset fixtures also capture `<stage>-<widget-id>-hold.png` while the Slide clock is held. The final `<stage>.png` shows the state after Continue.
 
-Playwright counts pixels that differ beyond a perceptual color threshold of 0.15. At most 0.1% of the image can contain differing pixels. PNG captures use the client’s pinned Chromium and one physical pixel per CSS pixel. The compiler bundles the same pinned Nunito and KaTeX font bytes for the check and player. [Playwright visual comparisons](https://playwright.dev/docs/test-snapshots)
+Playwright counts pixels that differ beyond a perceptual color threshold of 0.15. At most 0.1% of the image can contain differing pixels. PNG captures use the client’s pinned Chromium, grayscale text antialiasing and one physical pixel per CSS pixel. The compiler bundles the same pinned Nunito, KaTeX and [Roboto Mono](../../engine/studio/vendor/roboto-mono-5.0.18/README.md) font bytes for the check and player. [Playwright visual comparisons](https://playwright.dev/docs/test-snapshots)
 
-The full CI tier runs a dedicated `studio-render` job when Studio render inputs change and on scheduled and manually dispatched runs. It uses the shared Playwright setup and runs the Studio tasks through `qa:run`. Every registry fixture must pass both stages before its screenshot comparison. The browser suite runs explicitly in `studio:render-test`.
+The full CI tier runs a dedicated `studio-render` job when Studio render inputs change and on scheduled and manually dispatched runs. It uses the shared Playwright setup and runs the Studio tasks through `qa:run`. Every registry fixture must pass both stages before its screenshot comparison. If a comparison fails, download `studio-screenshot-failures` from the run to see the actual, expected and diff PNGs. The browser suite runs explicitly in `studio:render-test`.
 
 ## M1a fixtures
 

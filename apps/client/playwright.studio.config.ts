@@ -18,5 +18,10 @@ export default defineConfig({
       maxDiffPixelRatio: 0.001,
     },
   },
-  use: { browserName: "chromium", deviceScaleFactor: 1 },
+  use: {
+    browserName: "chromium",
+    deviceScaleFactor: 1,
+    // Use grayscale glyph edges regardless of the host's LCD subpixel order.
+    launchOptions: { args: ["--disable-lcd-text"] },
+  },
 });

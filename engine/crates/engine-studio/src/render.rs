@@ -16,14 +16,39 @@ use crate::{
 };
 
 const STYLES: &str = include_str!("slide.css");
-const NUNITO: &[(u16, &[u8])] = &[
+const NUNITO: &[(u16, &str, &[u8])] = &[
     (
         600,
+        "normal",
         include_bytes!("../../../../apps/client/src/assets/fonts/nunito-latin-600-normal.woff2"),
     ),
     (
         800,
+        "normal",
         include_bytes!("../../../../apps/client/src/assets/fonts/nunito-latin-800-normal.woff2"),
+    ),
+];
+const ROBOTO_MONO: &[(u16, &str, &[u8])] = &[
+    (
+        400,
+        "normal",
+        include_bytes!(
+            "../../../studio/vendor/roboto-mono-5.0.18/roboto-mono-latin-400-normal.woff2"
+        ),
+    ),
+    (
+        400,
+        "italic",
+        include_bytes!(
+            "../../../studio/vendor/roboto-mono-5.0.18/roboto-mono-latin-400-italic.woff2"
+        ),
+    ),
+    (
+        700,
+        "normal",
+        include_bytes!(
+            "../../../studio/vendor/roboto-mono-5.0.18/roboto-mono-latin-700-normal.woff2"
+        ),
     ),
 ];
 
@@ -357,16 +382,13 @@ impl<'a> Renderer<'a> {
         if has_practice || has_dialogue {
             styles.push_str(practice::STYLES);
         }
-        let mut assets = Vec::new();
-        for &(weight, bytes) in NUNITO {
-            let key = format!("lessons/studio/fonts/{}.woff2", sha256(bytes));
-            write!(
-                styles,
-                "@font-face{{font-family:Nunito;font-style:normal;font-weight:{weight};src:url({}/{key}) format('woff2')}}",
-                self.asset_origin
-            )
-            .unwrap();
-            assets.push((key, bytes));
+        let mut assets = self.font_assets(&mut styles, "Nunito", NUNITO);
+        if scene
+            .elements
+            .iter()
+            .any(|element| matches!(element, Element::Code { .. }))
+        {
+            assets.extend(self.font_assets(&mut styles, "Roboto Mono", ROBOTO_MONO));
         }
         if has_formula {
             let fonts = FontAssets::new(self.asset_origin, &body);
@@ -380,6 +402,24 @@ impl<'a> Renderer<'a> {
             assets,
             has_practice,
         })
+    }
+
+    fn font_assets(
+        &self,
+        styles: &mut String,
+        family: &str,
+        faces: &[(u16, &str, &'static [u8])],
+    ) -> Vec<(String, &'static [u8])> {
+        faces.iter().map(|&(weight, style, bytes)| {
+            let key = format!("lessons/studio/fonts/{}.woff2", sha256(bytes));
+            write!(
+                styles,
+                "@font-face{{font-family:{family};font-style:{style};font-weight:{weight};src:url({}/{key}) format('woff2')}}",
+                self.asset_origin
+            )
+            .unwrap();
+            (key, bytes)
+        }).collect()
     }
 
     fn formula(&mut self) -> Result<&FormulaEngine, String> {
@@ -428,28 +468,19 @@ impl<'a> Renderer<'a> {
             write!(styles, "--{name}:{color};").unwrap();
         }
         for (name, token) in [("title", &lock.fonts.title), ("body", &lock.fonts.body)] {
+            // Shared design tokens include fallbacks for the app. Slides use the bundled face.
             let font = self
                 .registry
                 .token(token, "fontFamily")
                 .and_then(Value::as_array)
+                .and_then(|families| {
+                    families
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .find(|&family| family == "Nunito")
+                })
                 .ok_or_else(token_issue)?;
-            write!(styles, "--{name}-font:").unwrap();
-            for (index, family) in font.iter().enumerate() {
-                let family = family
-                    .as_str()
-                    .filter(|value| {
-                        !value.is_empty()
-                            && value
-                                .bytes()
-                                .all(|byte| byte.is_ascii_alphanumeric() || b" -".contains(&byte))
-                    })
-                    .ok_or_else(token_issue)?;
-                if index > 0 {
-                    styles.push(',');
-                }
-                styles.push_str(family);
-            }
-            styles.push(';');
+            write!(styles, "--{name}-font:{font};").unwrap();
         }
         styles.push('}');
         Ok(())

@@ -8,6 +8,7 @@ use std::{
 };
 
 use engine_studio::compile;
+use ring::digest::{SHA256, digest};
 use serde_json::{Value, json};
 use support::{course, registry, root};
 
@@ -65,6 +66,22 @@ fn compiled_code_widget_matches_publication_fixture() {
         actual == expected,
         "recompile the code preset's publication fixture"
     );
+
+    let html = std::str::from_utf8(actual).unwrap();
+    for (weight, style) in [(400, "normal"), (400, "italic"), (700, "normal")] {
+        let face = format!(
+            "@font-face{{font-family:Roboto Mono;font-style:{style};font-weight:{weight};src:url(https://assets.example.test/"
+        );
+        let key = html.split_once(&face).unwrap().1.split_once(')').unwrap().0;
+        let bytes = &output.files[key];
+        assert!(bytes.starts_with(b"wOF2"));
+        let hash: String = digest(&SHA256, bytes)
+            .as_ref()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(key, format!("lessons/studio/fonts/{hash}.woff2"));
+    }
 }
 
 fn read_tree(base: &Path, dir: &Path, files: &mut BTreeMap<String, Vec<u8>>) {

@@ -64,13 +64,13 @@
   padding-block: .5em;
   border-radius: .6em;
   background: var(--surface);
-  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-family: "Roboto Mono";
   line-height: 1.35;
 }
 .code .line { display: flex; height: 1.35em; white-space: pre; }
 .code .line i { width: 3ch; margin-inline-end: 1ch; text-align: end; font-style: normal; }
 .code code { font: inherit; }
-.code b { font-weight: 800; }
+.code b { font-weight: 700; }
 .focus-step { position: absolute; inset: 0; pointer-events: none; }
 .focus-step span {
   position: absolute;
