@@ -816,6 +816,136 @@ fn prepare_lesson_does_not_repair_mismatched_variant_topic() {
     );
 }
 
+#[test]
+fn missing_topic_follows_the_slide_that_teaches_it() {
+    use serde_json::json;
+
+    let mut lesson = lesson_with_topics(&["switch"], &["battery", "circuit"]);
+    lesson["slides"][1]["html"] = json!("<div id=\"root\">A switch opens the circuit.</div>");
+    lesson["test"][0]["prompt"] = json!("How does a switch open a circuit?");
+    lesson["test"][0]["explanation"] = json!("An open switch breaks the circuit.");
+
+    assert!(validate_lesson(&lesson).is_err());
+    let prepared = prepare_lesson(&lesson.to_string()).unwrap();
+    let fixed: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    validate_lesson(&fixed).unwrap();
+    assert_eq!(fixed["test"], lesson["test"]);
+    assert_eq!(fixed["slides"][0]["topic_ids"], json!(["battery"]));
+    assert_eq!(
+        fixed["slides"][1]["topic_ids"],
+        json!(["circuit", "switch"])
+    );
+    assert!(prepare_lesson(&prepared).is_none());
+
+    lesson["slides"][0]["html"] = lesson["slides"][1]["html"].clone();
+    assert!(prepare_lesson(&lesson.to_string()).is_none());
+    assert!(validate_lesson(&lesson).is_err());
+}
+
+#[test]
+fn variant_topics_repair_spelling_and_identical_choices_without_changing_the_answer() {
+    use serde_json::{Value, json};
+
+    let mut lesson = lesson_with_topics(&["open-switch"], &["open-switch"]);
+    lesson["variant_pool"] = json!([{"topic_id": "Open Switch", "variants": [{
+        "question_id": "v1", "topic_id": "open_switch", "variant_of": "q1",
+        "prompt": "A different example?", "choices": ["No", "No", "Yes"],
+        "answer_index": 2, "explanation": "Yes is correct."
+    }]}]);
+    let prepared = prepare_lesson(&lesson.to_string()).unwrap();
+    let fixed: Value = serde_json::from_str(&prepared).unwrap();
+    validate_lesson(&fixed).unwrap();
+    assert_eq!(fixed["variant_pool"][0]["topic_id"], "open-switch");
+    assert_eq!(
+        fixed["variant_pool"][0]["variants"][0]["topic_id"],
+        "open-switch"
+    );
+    assert_eq!(
+        fixed["variant_pool"][0]["variants"][0]["choices"],
+        json!(["No", "Yes"])
+    );
+    assert_eq!(fixed["variant_pool"][0]["variants"][0]["answer_index"], 1);
+    assert!(prepare_lesson(&prepared).is_none());
+
+    lesson["variant_pool"][0]["variants"][0]["answer_index"] = json!(0);
+    let fixed: Value = serde_json::from_str(&prepare_lesson(&lesson.to_string()).unwrap()).unwrap();
+    assert!(
+        validate_lesson(&fixed)
+            .unwrap_err()
+            .to_string()
+            .contains("choices must not contain duplicates")
+    );
+}
+
+#[test]
+fn repeated_retry_pools_merge_only_distinct_variants_of_the_same_source() {
+    use serde_json::{Value, json};
+
+    let mut lesson = lesson_with_topics(&["state", "state"], &["state"]);
+    let pool = |id: &str, prompt: &str| {
+        json!({"topic_id":"state","variants":[{
+            "question_id":id,"topic_id":"state","variant_of":"q2","prompt":prompt,
+            "choices":["No","Yes"],"answer_index":1,"explanation":"Yes is correct."
+        }]})
+    };
+    lesson["variant_pool"] = json!([pool("v1", "First retry?"), pool("v2", "Another retry?")]);
+    let prepared = prepare_lesson(&lesson.to_string()).unwrap();
+    let fixed: Value = serde_json::from_str(&prepared).unwrap();
+    validate_lesson(&fixed).unwrap();
+    assert_eq!(fixed["variant_pool"].as_array().unwrap().len(), 1);
+    assert_eq!(fixed["variant_pool"][0]["topic_id"], "state-2");
+    assert_eq!(fixed["variant_pool"][0]["variants"][0]["question_id"], "v1");
+    assert_eq!(fixed["variant_pool"][0]["variants"][1]["question_id"], "v2");
+    assert!(prepare_lesson(&prepared).is_none());
+
+    lesson["variant_pool"][1] = lesson["variant_pool"][0].clone();
+    let prepared = prepare_lesson(&lesson.to_string()).unwrap();
+    let fixed: Value = serde_json::from_str(&prepared).unwrap();
+    assert!(
+        validate_lesson(&fixed)
+            .unwrap_err()
+            .to_string()
+            .contains("is repeated")
+    );
+}
+
+#[test]
+fn narration_cues_clamp_only_well_formed_word_indices() {
+    use serde_json::{Value, json};
+
+    let mut lesson = lesson_with_topics(&["state"], &["state"]);
+    lesson["slides"][0]["narration"] = json!("First\u{2003}second.");
+    lesson["slides"][0]["timeline"] = json!([
+        {"at":{"cue":2},"target":"root","effect":"highlight","dur":300},
+        {"at":{"cue":0},"target":"root","effect":"pulse","dur":300},
+        {"at":900,"target":"root","effect":"fade_out","dur":300}
+    ]);
+    assert!(validate_lesson(&lesson).is_err());
+    let prepared = prepare_lesson(&lesson.to_string()).unwrap();
+    let fixed: Value = serde_json::from_str(&prepared).unwrap();
+    validate_lesson(&fixed).unwrap();
+    assert_eq!(fixed["slides"][0]["timeline"][0]["at"], json!({"cue":1}));
+    assert_eq!(
+        fixed["slides"][0]["timeline"][1],
+        lesson["slides"][0]["timeline"][1]
+    );
+    assert_eq!(
+        fixed["slides"][0]["timeline"][2],
+        lesson["slides"][0]["timeline"][2]
+    );
+    assert!(prepare_lesson(&prepared).is_none());
+
+    for invalid in [json!({"cue":-1}), json!({"cue":2,"other":0}), json!(3001)] {
+        lesson["slides"][0]["timeline"][0]["at"] = invalid;
+        assert!(prepare_lesson(&lesson.to_string()).is_none());
+        assert!(validate_lesson(&lesson).is_err());
+    }
+    lesson["slides"][0]["narration"] = json!("");
+    lesson["slides"][0]["timeline"][0]["at"] = json!({"cue":2});
+    assert!(prepare_lesson(&lesson.to_string()).is_none());
+    assert!(validate_lesson(&lesson).is_err());
+}
+
 fn lesson_with_topics(question_topics: &[&str], slide_topics: &[&str]) -> serde_json::Value {
     use serde_json::{Value, json};
 
@@ -952,6 +1082,63 @@ fn prepare_lesson_rewrites_fetch_forms_in_slide_text_only() {
     assert_eq!(crate::slide::dangerous_match(fixed_html), None);
     check_generated(&prepared, &[], "").unwrap();
     assert!(prepare_lesson(&prepared).is_none());
+}
+
+#[test]
+fn prepare_lesson_decodes_unambiguous_lt_and_gt_only_in_text_nodes() {
+    use serde_json::json;
+
+    let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+        {"slot":"top","role":"title","description":"Comparisons","start_ms":0,"end_ms":0}
+    ])))
+    .unwrap();
+    lesson["slides"][0]["html"] = json!(concat!(
+        r#"<div id="root"><h1 data-slot="top">Comparisons</h1>"#,
+        r#"<p>a &lt; b; c &lt;= d; e &lt;3; f &lt; and g &gt; h</p>"#,
+        r#"</div>"#,
+    ));
+
+    let raw = lesson.to_string();
+    assert!(check_generated(&raw, &[], "").is_err());
+    let prepared = prepare_lesson(&raw).expect("safe comparison entities should decode");
+    let fixed: serde_json::Value = serde_json::from_str(&prepared).unwrap();
+    assert_eq!(
+        fixed["slides"][0]["html"],
+        r#"<div id="root"><h1 data-slot="top">Comparisons</h1><p>a < b; c <= d; e <3; f < and g > h</p></div>"#
+    );
+    check_generated(&prepared, &[], "").unwrap();
+    assert!(prepare_lesson(&prepared).is_none());
+}
+
+#[test]
+fn prepare_lesson_leaves_ambiguous_and_non_text_entities_for_the_repair_turn() {
+    use serde_json::json;
+
+    let lesson_with_html = |html: &str| {
+        let mut lesson: serde_json::Value = serde_json::from_str(&region_lesson(json!([
+            {"slot":"top","role":"title","description":"Caching","start_ms":0,"end_ms":0}
+        ])))
+        .unwrap();
+        lesson["slides"][0]["html"] = json!(html);
+        lesson
+    };
+
+    let ambiguous = lesson_with_html(
+        r#"<div id="root"><h1 data-slot="top">Caching</h1><p>Do not decode &lt;script</p></div>"#,
+    )
+    .to_string();
+    assert!(prepare_lesson(&ambiguous).is_none());
+    assert!(check_generated(&ambiguous, &[], "").is_err());
+
+    let non_text = lesson_with_html(concat!(
+        r#"<div id="root"><h1 data-slot="top" data-note="&lt;tag &gt;">Caching</h1>"#,
+        r#"<!-- &gt; -->"#,
+        r#"<script>const value = "&gt;";</script>"#,
+        r#"<style>.x::after { content: "&gt;"; }</style></div>"#,
+    ))
+    .to_string();
+    assert!(prepare_lesson(&non_text).is_none());
+    assert!(check_generated(&non_text, &[], "").is_err());
 }
 
 #[test]

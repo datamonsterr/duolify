@@ -238,6 +238,7 @@ async fn lesson_generation_overrides_the_task_format_with_the_lesson_schema() {
             system: None,
             temperature: None,
             fixed_repair: false,
+            first_attempt_share: None,
         },
         |_| Ok(()),
         true,

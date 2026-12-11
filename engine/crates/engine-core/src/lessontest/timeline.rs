@@ -203,6 +203,29 @@ pub fn steps(slide: &Value) -> Result<Vec<Step>> {
     Ok(steps)
 }
 
+/// Clamp well-formed word cues to the last spoken word. Leave other timings and invalid
+/// shapes for the strict validator (including any cue on an empty narration).
+pub(super) fn clamp_cues(slide: &mut Value, words: u64) -> bool {
+    let Some(last_word) = words.checked_sub(1) else {
+        return false;
+    };
+    let mut changed = false;
+    for step in slide
+        .get_mut("timeline")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        if let Ok(At::Cue { cue }) = serde_json::from_value(step["at"].clone())
+            && u64::from(cue) > last_word
+        {
+            step["at"]["cue"] = json!(last_word);
+            changed = true;
+        }
+    }
+    changed
+}
+
 /// Anchors timeline steps whose target names a slot instead of an element id: when no element
 /// has that id and exactly one start tag carries `data-slot` with that name, the step targets
 /// that element (its id, or the slot name added as its id). Anything else is left unchanged for

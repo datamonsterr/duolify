@@ -305,6 +305,41 @@ pub struct Shape {
     /// The repair turn sends only the corrective message and never the rejected output, for
     /// callers whose output can echo untrusted Learner text outside its data delimiters.
     pub fixed_repair: bool,
+    /// Optional first-attempt fraction of the remaining bounded timeout, reserved for expensive
+    /// first-pass shapes such as long lesson generation. The total envelope is unchanged.
+    pub first_attempt_share: Option<(u32, u32)>,
+}
+
+/// The long lesson's larger first-attempt share, derived from the same length normalization used
+/// to build its prompt. Keep this signal typed instead of inspecting the rendered prompt.
+pub fn lesson_first_attempt_share(raw_length: &str) -> Option<(u32, u32)> {
+    (crate::lessontest::request_lesson_length(raw_length) == "long").then_some((2, 3))
+}
+
+/// Allocate a larger first-call window to long lessons while keeping their quoted total deadline
+/// fixed. Historical live reports put long lesson calls near the old 90s half-budget; 2/3 leaves
+/// 60s of a 180s envelope for the bounded repair attempt.
+fn attempt_timeout_duration(
+    task: &str,
+    remaining: Duration,
+    attempts_remaining: u32,
+    index: u32,
+    reserve_fallback_time: bool,
+    first_attempt_share: Option<(u32, u32)>,
+) -> Duration {
+    if !reserve_fallback_time {
+        return remaining;
+    }
+    if task == "lesson"
+        && index == 0
+        && attempts_remaining > 1
+        && let Some((numerator, denominator)) = first_attempt_share
+        && numerator > 0
+        && numerator < denominator
+    {
+        return remaining / denominator * numerator;
+    }
+    remaining / attempts_remaining
 }
 
 /// `run_bounded_checked` with an explicit answer shape for this call.
@@ -414,11 +449,14 @@ pub async fn run_bounded_formatted<F: Fn(&str) -> std::result::Result<(), String
         }
 
         let attempt_started = Instant::now();
-        let timeout_duration = if reserve_fallback_time {
-            remaining / (max_attempts - index)
-        } else {
-            remaining
-        };
+        let timeout_duration = attempt_timeout_duration(
+            task,
+            remaining,
+            max_attempts - index,
+            index,
+            reserve_fallback_time,
+            shape.first_attempt_share,
+        );
 
         let timeout_duration = if task == "character_create" {
             timeout_duration.min(Duration::from_secs(45))

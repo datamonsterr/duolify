@@ -95,11 +95,29 @@ fn limits(input: &Value, input_tokens: u32, output_tokens: u32, timeout_ms: u32)
         })
 }
 
+/// Keep the live lesson envelope aligned with production pricing. Long lesson requests receive
+/// their larger first-attempt share inside the shared bounded runner, not by extending this cap.
+fn lesson_limits(input: &Value) -> Limits {
+    limits(input, 16_000, 12_000, 180_000)
+}
+
 fn bounded(outcome: engine_core::credits::Outcome, output: Value) -> Live {
     let mut value = json!({
         "delivered": outcome.completion.is_some(),
         "attempt_count": outcome.attempts.len(),
         "fallback_used": outcome.attempts.iter().any(|a| a.fallback_used),
+        "attempt_timings": outcome.attempts.iter().map(|a| json!({
+            "attempt": a.attempt,
+            "latency_ms": a.latency_ms,
+            "error_code": a.error_code,
+            "fallback_used": a.fallback_used,
+        })).collect::<Vec<_>>(),
+        "attempt_errors": outcome.attempts.iter().filter_map(|a| a.error_code.as_ref().map(|code| json!({
+            "attempt": a.attempt,
+            "code": code,
+            "latency_ms": a.latency_ms,
+            "fallback_used": a.fallback_used,
+        }))).collect::<Vec<_>>(),
     });
     if let (Some(o), Some(map)) = (output.as_object(), value.as_object_mut()) {
         map.extend(o.clone());
@@ -441,11 +459,14 @@ pub async fn evaluate(
                 router,
                 "lesson",
                 &[&prompt],
-                &limits(input, 16000, 12000, 180000),
+                &lesson_limits(input),
                 engine_core::eval::Shape {
                     format: Some(engine_core::structured::lesson_format()),
                     prepare: Some(engine_core::lessontest::prepare_lesson),
                     system,
+                    first_attempt_share: engine_core::eval::lesson_first_attempt_share(
+                        input["lesson_length"].as_str().unwrap_or_default(),
+                    ),
                     ..Default::default()
                 },
                 |text| {
@@ -1296,6 +1317,136 @@ mod lesson_context_tests {
             );
             assert_eq!(live, production.to_string(), "{name}");
         }
+    }
+}
+
+#[cfg(test)]
+mod lesson_attempt_diagnostics_tests {
+    use super::*;
+    use async_trait::async_trait;
+    use std::{sync::Arc, time::Duration};
+
+    struct SlowProvider;
+
+    #[async_trait]
+    impl engine_core::LlmProvider for SlowProvider {
+        fn name(&self) -> &'static str {
+            "slow_mock"
+        }
+
+        async fn complete(&self, model: &str, _input: &str) -> anyhow::Result<Completion> {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            Ok(Completion {
+                provider: self.name().into(),
+                model: model.into(),
+                ..Default::default()
+            })
+        }
+
+        async fn stream(
+            &self,
+            _model: &str,
+            _input: &str,
+        ) -> anyhow::Result<engine_core::CompletionStream> {
+            anyhow::bail!("unused")
+        }
+    }
+
+    #[test]
+    fn live_lesson_limits_match_the_production_deadline_for_every_length() {
+        assert_eq!(lesson_limits(&json!({})).timeout_ms, 180_000);
+        assert_eq!(
+            lesson_limits(&json!({"lesson_length":"short"})).timeout_ms,
+            180_000
+        );
+        assert_eq!(
+            lesson_limits(&json!({"lesson_length":"long"})).timeout_ms,
+            180_000
+        );
+        // Explicit caller envelopes remain authoritative.
+        let envelope = Limits {
+            input_tokens: 100,
+            output_tokens: 100,
+            timeout_ms: 42,
+            max_attempts: 2,
+            max_cost_nanos: 1000,
+            input_nanos: 1,
+            output_nanos: 1,
+            cache_write_nanos: 1,
+            cache_read_nanos: 1,
+            deadline_unix_ms: 0,
+        };
+        assert_eq!(
+            lesson_limits(&json!({"lesson_length":"long","limits":envelope})).timeout_ms,
+            42
+        );
+    }
+
+    #[test]
+    fn undelivered_attempt_reasons_are_in_live_output() {
+        let attempt = Attempt {
+            attempt: 1,
+            latency_ms: 90_000,
+            fallback_used: true,
+            usage_unavailable: true,
+            error_code: Some("timeout".into()),
+            ..Default::default()
+        };
+        let live = bounded(
+            engine_core::credits::Outcome {
+                completion: None,
+                attempts: vec![attempt],
+            },
+            json!({"rejected": []}),
+        );
+        let value: Value = serde_json::from_str(&live.text).unwrap();
+        assert_eq!(value["attempt_errors"][0]["code"], "timeout");
+        assert_eq!(value["attempt_errors"][0]["latency_ms"], 90_000);
+        assert_eq!(value["attempt_errors"][0]["fallback_used"], true);
+        assert_eq!(value["attempt_timings"][0]["latency_ms"], 90_000);
+    }
+
+    #[tokio::test]
+    async fn mocked_provider_timeouts_remain_diagnosable_when_no_answer_is_rejected() {
+        let router = ProviderRouter::new(Arc::new(SlowProvider), Arc::new(SlowProvider)).unwrap();
+        let limits = Limits {
+            input_tokens: 100,
+            output_tokens: 100,
+            timeout_ms: 20,
+            max_attempts: 2,
+            max_cost_nanos: 1_000_000,
+            input_nanos: 1,
+            output_nanos: 1,
+            cache_write_nanos: 1,
+            cache_read_nanos: 1,
+            deadline_unix_ms: 0,
+        };
+        let outcome = engine_core::eval::run_bounded_checked(
+            &router,
+            "lesson",
+            &["long lesson request"],
+            &limits,
+            |_| Ok(()),
+            true,
+        )
+        .await
+        .unwrap();
+        assert!(outcome.completion.is_none());
+        assert_eq!(outcome.attempts.len(), 2);
+        assert!(
+            outcome
+                .attempts
+                .iter()
+                .all(|a| a.error_code.as_deref() == Some("timeout"))
+        );
+
+        let live = bounded(outcome, json!({"rejected": []}));
+        let value: Value = serde_json::from_str(&live.text).unwrap();
+        assert_eq!(value["delivered"], false);
+        assert_eq!(value["rejected"], json!([]));
+        assert_eq!(value["attempt_errors"].as_array().unwrap().len(), 2);
+        assert_eq!(value["attempt_errors"][0]["code"], "timeout");
+        assert_eq!(value["attempt_timings"].as_array().unwrap().len(), 2);
     }
 }
 

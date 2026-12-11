@@ -88,6 +88,325 @@ fn windows_meet(a: Option<(u32, u32)>, b: Option<(u32, u32)>) -> bool {
     }
 }
 
+fn overlap_in_window(cfg: &Config, a: &Region, b: &Region) -> bool {
+    windows_meet(a.window, b.window) && overlap(a.bbox, b.bbox) > cfg.max_overlap
+}
+
+/// Remove plain formatting around description text. Attributes, executable tags, entities
+/// and control characters still take the repair turn.
+fn unwrap_description(mut description: &str) -> &str {
+    let original = description;
+    description = description.trim();
+    while let Some(inner) = ["b", "strong", "i", "em", "u", "code"]
+        .iter()
+        .find_map(|tag| {
+            description
+                .strip_prefix(&format!("<{tag}>"))?
+                .strip_suffix(&format!("</{tag}>"))
+        })
+    {
+        description = inner.trim();
+    }
+    if description.is_empty() || plain_text_violation(description).is_some() {
+        return original;
+    }
+    description
+}
+
+pub(crate) fn prepare(slide: &mut Value) -> bool {
+    let cfg = config();
+    let duration = slide["duration_ms"].as_u64();
+    let Some(items) = slide.get_mut("regions").and_then(Value::as_array_mut) else {
+        return false;
+    };
+    let mut changed = false;
+    for item in items {
+        if let Some(description) = item["description"].as_str()
+            && plain_text_violation(description) == Some("markup")
+        {
+            let plain = unwrap_description(description);
+            if plain != description && description.chars().count() <= cfg.max_description_chars {
+                item["description"] = json!(plain);
+                changed = true;
+            }
+        }
+        if let (Some(start), Some(end), Some(duration)) =
+            (item["start_ms"].as_u64(), item["end_ms"].as_u64(), duration)
+            && start < duration
+            && duration < end
+            && end <= u64::from(crate::lessontest::MAX_DURATION_MS)
+        {
+            item["end_ms"] = json!(duration);
+            changed = true;
+        }
+    }
+    changed | reassign_duplicate_slots(cfg, slide) | reassign_overlapping_slots(cfg, slide)
+}
+
+const CENTER_SLOTS: [&str; 7] = [
+    "body",
+    "left",
+    "right",
+    "left_top",
+    "left_bottom",
+    "right_top",
+    "right_bottom",
+];
+
+/// Search the fixed grid for a layout that preserves as many original anchors as possible.
+/// Top and bottom stay fixed, and every region remains visible over its original window.
+fn reassign_overlapping_slots(cfg: &Config, slide: &mut Value) -> bool {
+    let Ok(regions) = read_regions(cfg, slide, false) else {
+        return false;
+    };
+    if !regions.iter().enumerate().any(|(i, region)| {
+        regions[..i]
+            .iter()
+            .any(|other| overlap_in_window(cfg, other, region))
+    }) {
+        return false;
+    }
+    let html = slide["html"].as_str().unwrap_or_default();
+    // Authored selectors and inert trees may refer to the old slot strings by name.
+    let lower = html.to_ascii_lowercase();
+    if lower.contains("[data-slot") || lower.contains("<template") {
+        return false;
+    }
+    let mut best = (u32::MAX, Vec::new());
+    assign_slots(cfg, &regions, &mut Vec::new(), 0, &mut best);
+    if best.1.is_empty() {
+        return false;
+    }
+    let Some(html) = rename_region_slots(html, &regions, &best.1) else {
+        return false;
+    };
+    let mut candidate = slide.clone();
+    candidate["html"] = json!(html);
+    for (item, region) in candidate["regions"]
+        .as_array_mut()
+        .expect("validated regions")
+        .iter_mut()
+        .zip(best.1)
+    {
+        item["slot"] = json!(region.slot);
+    }
+    if slide_regions_with(cfg, &candidate).is_err() {
+        return false;
+    }
+    *slide = candidate;
+    true
+}
+
+/// Repair duplicate region slots only when each duplicated anchor represents exactly two
+/// separate top-level HTML blocks. Half slots split into their own side's quarters; duplicated
+/// body or quarter slots use the same bounded compatible-slot search as overlap repairs.
+fn reassign_duplicate_slots(cfg: &Config, slide: &mut Value) -> bool {
+    let Ok(mut regions) = read_regions_with(cfg, slide, false, true) else {
+        return false;
+    };
+    let mut counts = HashMap::<String, usize>::new();
+    for region in &regions {
+        *counts.entry(region.slot.clone()).or_default() += 1;
+    }
+    let duplicates: Vec<_> = counts.into_iter().filter(|(_, count)| *count > 1).collect();
+    if duplicates.is_empty() || duplicates.iter().any(|(_, count)| *count != 2) {
+        return false;
+    }
+
+    let html = slide["html"].as_str().unwrap_or_default();
+    let lower = html.to_ascii_lowercase();
+    // Authored selectors and inert trees may depend on the original slot names.
+    if lower.contains("[data-slot") || lower.contains("<template") {
+        return false;
+    }
+    let found = elements(html);
+    for (slot, _) in &duplicates {
+        if !found.get(slot).is_some_and(|element| {
+            element.count == 2 && element.in_root && element.inside.is_none()
+        }) {
+            return false;
+        }
+    }
+
+    let original = regions.clone();
+    let mut fixed_halves = Vec::new();
+    for (slot, _) in &duplicates {
+        let quarters = match slot.as_str() {
+            "left" => ["left_top", "left_bottom"],
+            "right" => ["right_top", "right_bottom"],
+            _ => continue,
+        };
+        let indices: Vec<_> = regions
+            .iter()
+            .enumerate()
+            .filter_map(|(index, region)| (region.slot == *slot).then_some(index))
+            .collect();
+        if indices.len() != 2
+            || regions.iter().enumerate().any(|(index, region)| {
+                !indices.contains(&index) && quarters.contains(&region.slot.as_str())
+            })
+        {
+            return false;
+        }
+        for (index, quarter) in indices.iter().zip(quarters) {
+            regions[*index].slot = quarter.to_owned();
+            regions[*index].id = quarter.to_owned();
+            regions[*index].bbox = cfg.slots[quarter];
+        }
+        fixed_halves.push((indices, quarters));
+    }
+
+    // Body and quarter duplicates have no fixed pair. Search for a compatible, unused layout.
+    if duplicates
+        .iter()
+        .any(|(slot, _)| !matches!(slot.as_str(), "left" | "right"))
+    {
+        let mut best = (u32::MAX, Vec::new());
+        assign_slots(cfg, &regions, &mut Vec::new(), 0, &mut best);
+        if best.1.is_empty() {
+            return false;
+        }
+        regions = best.1;
+        if fixed_halves.iter().any(|(indices, slots)| {
+            indices
+                .iter()
+                .zip(slots)
+                .any(|(index, slot)| regions[*index].slot != *slot)
+        }) {
+            return false;
+        }
+    }
+
+    let Some(html) = rename_region_slots(html, &original, &regions) else {
+        return false;
+    };
+    let mut candidate = slide.clone();
+    candidate["html"] = json!(html);
+    for (item, region) in candidate["regions"]
+        .as_array_mut()
+        .expect("read_regions checked the array")
+        .iter_mut()
+        .zip(&regions)
+    {
+        item["slot"] = json!(region.slot);
+    }
+    if slide_regions_with(cfg, &candidate).is_err() {
+        return false;
+    }
+    *slide = candidate;
+    true
+}
+
+fn assign_slots(
+    cfg: &Config,
+    regions: &[Region],
+    assigned: &mut Vec<Region>,
+    cost: u32,
+    best: &mut (u32, Vec<Region>),
+) {
+    if cost >= best.0 {
+        return;
+    }
+    let Some(region) = regions.get(assigned.len()) else {
+        *best = (cost, assigned.clone());
+        return;
+    };
+    let alternatives = CENTER_SLOTS.contains(&region.slot.as_str());
+    let slots = std::iter::once(region.slot.as_str()).chain(
+        CENTER_SLOTS
+            .into_iter()
+            .filter(|name| alternatives && *name != "body" && *name != region.slot),
+    );
+    for slot in slots {
+        let Some(&bbox) = cfg.slots.get(slot) else {
+            continue;
+        };
+        let mut next = region.clone();
+        next.slot = slot.to_owned();
+        next.bbox = bbox;
+        if assigned
+            .iter()
+            .any(|other| other.slot == slot || overlap_in_window(cfg, other, &next))
+        {
+            continue;
+        }
+        let moved = if slot == region.slot {
+            0
+        } else {
+            // Prefer the original size and side among layouts with the same number of moves.
+            100 + 4 * u32::from((bbox[2] - region.bbox[2]).abs() > 0.01)
+                + 4 * u32::from((bbox[3] - region.bbox[3]).abs() > 0.01)
+                + 2 * u32::from((bbox[0] - region.bbox[0]).abs() > 0.01)
+                + u32::from((bbox[1] - region.bbox[1]).abs() > 0.01)
+        };
+        assigned.push(next);
+        assign_slots(cfg, regions, assigned, cost + moved, best);
+        assigned.pop();
+    }
+}
+
+/// Rewrite data-slot values in region/document order, leaving element ids and timeline anchors
+/// intact. A slot may occur twice in the source only when the candidate explicitly splits it.
+fn rename_region_slots(html: &str, before: &[Region], after: &[Region]) -> Option<String> {
+    if before.len() != after.len() {
+        return None;
+    }
+    let mut targets = HashMap::<String, Vec<String>>::new();
+    for (old, new) in before.iter().zip(after) {
+        targets
+            .entry(old.slot.clone())
+            .or_default()
+            .push(new.slot.clone());
+    }
+    static RE: OnceLock<[Regex; 2]> = OnceLock::new();
+    let [tag, attr] = RE.get_or_init(|| {
+        [
+            Regex::new(TAG_PATTERN).unwrap(),
+            Regex::new(ATTRIBUTE_PATTERN).unwrap(),
+        ]
+    });
+    let mut edits = Vec::new();
+    let mut seen = HashMap::<String, usize>::new();
+    for tag in tag.captures_iter(html) {
+        let attrs = tag.get(3).expect("tag attributes");
+        for attr in attr.captures_iter(attrs.as_str()) {
+            if !attr[1].eq_ignore_ascii_case("data-slot") {
+                continue;
+            }
+            let value = attr
+                .get(2)
+                .or_else(|| attr.get(3))
+                .or_else(|| attr.get(4))?;
+            if let Some(names) = targets.get(value.as_str()) {
+                let index = seen.entry(value.as_str().to_owned()).or_default();
+                let new = names.get(*index)?;
+                *index += 1;
+                if value.as_str() != new {
+                    edits.push((
+                        attrs.start() + value.start()..attrs.start() + value.end(),
+                        new.clone(),
+                    ));
+                }
+            }
+        }
+    }
+    if targets
+        .iter()
+        .any(|(slot, names)| seen.get(slot).copied() != Some(names.len()))
+    {
+        return None;
+    }
+    let mut rewritten = html.to_owned();
+    for (range, name) in edits.into_iter().rev() {
+        rewritten.replace_range(range, &name);
+    }
+    Some(rewritten)
+}
+
+const TAG_PATTERN: &str = r#"<(/?)([A-Za-z][A-Za-z0-9:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>"#;
+const ATTRIBUTE_PATTERN: &str =
+    r#"\s+([^\s=/<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?"#;
+
 /// What the html places under one `data-slot` value.
 #[derive(Debug, Default, Clone)]
 pub struct Element {
@@ -108,7 +427,7 @@ pub fn elements(html: &str) -> HashMap<String, Element> {
             Regex::new(r"(?s)<!--.*?-->").unwrap(),
             Regex::new(r"(?is)<script\b[^>]*>.*?</script\s*>").unwrap(),
             Regex::new(r"(?is)<style\b[^>]*>.*?</style\s*>").unwrap(),
-            Regex::new(r#"<(/?)([A-Za-z][A-Za-z0-9:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>"#).unwrap(),
+            Regex::new(TAG_PATTERN).unwrap(),
             Regex::new(r#"(?i)(?:^|\s)data-slot\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>/]+))"#)
                 .unwrap(),
             Regex::new(r#"(?i)(?:^|\s)id\s*=\s*(?:"root"|'root'|root(?:\s|/|$))"#).unwrap(),
@@ -191,6 +510,19 @@ pub fn slide_regions(slide: &Value) -> Result<Vec<Region>, String> {
 }
 
 pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, String> {
+    read_regions_with(cfg, slide, true, false)
+}
+
+fn read_regions(cfg: &Config, slide: &Value, check_overlap: bool) -> Result<Vec<Region>, String> {
+    read_regions_with(cfg, slide, check_overlap, false)
+}
+
+fn read_regions_with(
+    cfg: &Config,
+    slide: &Value,
+    check_overlap: bool,
+    allow_duplicate_slots: bool,
+) -> Result<Vec<Region>, String> {
     let empty = Vec::new();
     let items = match &slide["regions"] {
         Value::Null => &empty,
@@ -229,9 +561,9 @@ pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, St
             ));
             continue;
         };
-        if !seen.insert(slot) {
+        if !seen.insert(slot) && !allow_duplicate_slots {
             errors.push(format!(
-                "slot {slot} is used by more than one region; a slide uses each slot at most once"
+                    "slot {slot} is used by more than one region; give each separate block its own unused slot in both regions and data-slot, and keep one regions entry per block"
             ));
             continue;
         }
@@ -252,7 +584,7 @@ pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, St
         }
         if let Some(why) = plain_text_violation(description) {
             errors.push(format!(
-                "region {id}: description must be plain text without {why}"
+                "region {id}: description must be plain text without {why}; describe the block using words visibly printed in it and omit tags, entities and control characters"
             ));
         }
         let start = item["start_ms"].as_u64().unwrap_or(0);
@@ -278,8 +610,8 @@ pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, St
         };
         let problem = match found.get(id) {
             None => Some("no element in the html has it".to_owned()),
-            Some(e) if e.count > 1 => Some(
-                "more than one element has it (put data-slot on the outer element only)".to_owned(),
+            Some(e) if e.count > 1 && !allow_duplicate_slots => Some(
+                "more than one element has it (put data-slot on the outer element only and give sibling blocks separate slots)".to_owned(),
             ),
             Some(e) if !e.in_root => Some("its element is outside the root element".to_owned()),
             Some(Element {
@@ -304,10 +636,9 @@ pub fn slide_regions_with(cfg: &Config, slide: &Value) -> Result<Vec<Region>, St
                 window,
                 bbox: *bbox,
             };
-            if let Some(other) = out.iter().find(|o| {
-                windows_meet(o.window, region.window)
-                    && overlap(o.bbox, region.bbox) > cfg.max_overlap
-            }) {
+            if check_overlap
+                && let Some(other) = out.iter().find(|o| overlap_in_window(cfg, o, &region))
+            {
                 let fits = |slot: &str| {
                     let bbox = cfg.slots[slot];
                     cfg.slots
@@ -421,7 +752,7 @@ pub fn shape() -> String {
         return String::new();
     }
     format!(
-        " Use fixed 16:9 slots: top (title), body (main), left and right (halves), left_top, left_bottom, right_top and right_bottom (quarters), bottom (caption). Put each visible block in a separate element inside root (not inside another block) with data-slot set to its slot, e.g. <h1 data-slot=\"top\">: exactly one element per slot, never also on a child element. The player places it: do not position, size or overflow it, or use !important. Each slide lists regions (1 to {max}), one per block: slot (matching data-slot), role (one of {roles}; diagram for figures, charts or labelled drawings, code for code, question for learner questions, its answer choices as <li> items), description (plain text, at most {chars} characters, no markup, in the slide's language, describing the block and quoting key words), and start_ms/end_ms on the slide clock, or 0 and 0 for the whole slide. Simultaneous blocks use nonoverlapping slots: body goes only with top and bottom; left with right, right_top or right_bottom; right with left, left_top or left_bottom; quarters with each other.",
+        " Use 16:9 slots: top (title), body (main), left and right (halves), left_top, left_bottom, right_top and right_bottom (quarters), bottom (caption). Each visible block has one element inside root (never nested in another block) with data-slot, e.g. <h1 data-slot=\"top\">: one element per slot, never also on a child element. The player places it: do not position, size or overflow it, or use !important. Each slide lists regions (1 to {max}), one per block: slot (matching data-slot), role (one of {roles}; diagram for figures, charts or labelled drawings, code for code, question for learner questions, its answer choices as <li> items), description (plain text, at most {chars} characters, no markup; quote exact visible words from the block in the slide's language), and start_ms/end_ms on the slide clock, or 0 and 0 for the whole slide. Simultaneous blocks use nonoverlapping slots: body goes only with top and bottom; left with right, right_top or right_bottom; right with left, left_top or left_bottom; quarters with each other.",
         max = cfg.max_per_slide,
         roles = ROLES.join(", "),
         chars = cfg.max_description_chars,

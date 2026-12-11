@@ -628,6 +628,21 @@ fn lesson_limits(
         deadline_unix_ms: b.deadline_unix_ms,
     })
 }
+
+fn lesson_generation_shape(
+    has_cast: bool,
+    system: Option<String>,
+    lesson_length: &str,
+) -> engine_core::eval::Shape {
+    engine_core::eval::Shape {
+        format: (!has_cast).then(engine_core::structured::lesson_format),
+        prepare: Some(engine_core::lessontest::prepare_lesson),
+        system,
+        first_attempt_share: engine_core::eval::lesson_first_attempt_share(lesson_length),
+        ..Default::default()
+    }
+}
+
 fn lesson_events(
     lesson: Option<pb::Lesson>,
     attempts: Vec<pb::Usage>,
@@ -1784,13 +1799,9 @@ impl EngineService for Service {
         engine_core::steering::prompt_section(&instructions)
             .map_err(|_| Status::invalid_argument("instruction bounds exceeded"))?;
         let context_json = serde_json::to_value(&context).map_err(|e| internal(e.into()))?;
-        let context_text = engine_core::lessontest::lesson_context(
-            &context_json,
-            Some(engine_core::lessontest::request_lesson_length(
-                &req.lesson_length,
-            )),
-        )
-        .to_string();
+        let lesson_length = engine_core::lessontest::request_lesson_length(&req.lesson_length);
+        let context_text =
+            engine_core::lessontest::lesson_context(&context_json, Some(lesson_length)).to_string();
         let routed = engine_core::skills::bundled().mode("lesson_slides")
             == engine_core::skills::PromptMode::Routed;
         let personas = if cast.is_empty() {
@@ -1847,12 +1858,7 @@ impl EngineService for Service {
             .map_err(|_| Status::invalid_argument("instruction bounds exceeded"))?;
         let inputs: Vec<&str> = prompts.iter().map(String::as_str).collect();
         // Character lessons add per-slide segments, so only plain lessons take the strict schema.
-        let shape = engine_core::eval::Shape {
-            format: cast.is_empty().then(engine_core::structured::lesson_format),
-            prepare: Some(engine_core::lessontest::prepare_lesson),
-            system,
-            ..Default::default()
-        };
+        let shape = lesson_generation_shape(!cast.is_empty(), system, lesson_length);
         let outcome = engine_core::eval::run_bounded_formatted(
             &self.router,
             "lesson",
@@ -2812,6 +2818,23 @@ where
         () = deadline => {
             tracing::warn!("drain timeout reached; closing remaining RPCs");
             Ok(())
+        }
+    }
+}
+
+#[cfg(test)]
+mod lesson_generation_shape_tests {
+    use super::*;
+
+    #[test]
+    fn long_generate_lesson_requests_set_the_typed_first_attempt_share() {
+        let shape = lesson_generation_shape(false, None, "long");
+        assert_eq!(shape.first_attempt_share, Some((2, 3)));
+        assert!(shape.format.is_some());
+
+        for length in ["", "short", "medium", "unknown"] {
+            let shape = lesson_generation_shape(false, None, length);
+            assert_eq!(shape.first_attempt_share, None, "{length:?}");
         }
     }
 }
