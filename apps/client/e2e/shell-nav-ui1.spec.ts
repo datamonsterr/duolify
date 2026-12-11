@@ -87,18 +87,22 @@ const destinations = [
   ["Learn", "/"],
   ["Courses", "/courses"],
   ["Friends", "/friends"],
-  ["Leagues", "/leagues"],
   ["Quick notes", "/notes"],
-  ["Bookmarks", "/bookmarks"],
-  ["Credits", "/credits"],
   ["Profile", "/profile"],
-  ["Settings", "/settings"],
+] as const;
+
+// Secondary routes and the destination that stays current on them.
+const secondary = [
+  ["/leagues", "Friends"],
+  ["/bookmarks", "Quick notes"],
+  ["/credits", "Profile"],
+  ["/settings", "Profile"],
 ] as const;
 
 test.describe("desktop 1440", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the sidebar lists every destination and marks the current one", async ({
+  test("the sidebar lists five destinations and marks the current one", async ({
     page,
   }) => {
     await seed(page);
@@ -109,13 +113,36 @@ test.describe("desktop 1440", () => {
     await expect(nav.getByRole("link")).toHaveText(
       destinations.map(([name]) => name),
     );
-    await expect(nav.getByRole("separator")).toHaveCount(1);
     for (const [name, path] of destinations) {
       await page.goto(path);
       await expect(
         nav.getByRole("link", { name, exact: true }),
       ).toHaveAttribute("aria-current", "page");
       await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+    }
+    for (const [path, name] of secondary) {
+      await page.goto(path);
+      await expect(
+        nav.getByRole("link", { name, exact: true }),
+      ).toHaveAttribute("aria-current", "page");
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+    }
+  });
+
+  test("Friends and Notes carry a two-item sub-navigation", async ({
+    page,
+  }) => {
+    await seed(page);
+    for (const [path, names, current] of [
+      ["/friends", ["Friends", "Leagues"], "Friends"],
+      ["/leagues", ["Friends", "Leagues"], "Leagues"],
+      ["/notes", ["Notes", "Bookmarks"], "Notes"],
+      ["/bookmarks", ["Notes", "Bookmarks"], "Bookmarks"],
+    ] as const) {
+      await page.goto(path);
+      const sub = page.getByRole("navigation", { name: "Sections" });
+      await expect(sub.getByRole("link")).toHaveText([...names]);
+      await expect(sub.locator('[aria-current="page"]')).toHaveText(current);
     }
   });
 
@@ -184,18 +211,23 @@ test.describe("desktop 1440", () => {
     await expect.poll(ring).toMatch(/^none /);
   });
 
-  test("the flagged Marketplace link follows Courses in the sidebar and is current on its page", async ({
+  test("the flagged Marketplace link sits on Courses, which stays current", async ({
     page,
   }) => {
     await seed(page, false, { marketplace: true });
-    await page.goto("/marketplace");
+    await page.goto("/courses");
     const nav = page.locator(".sidebar").getByRole("navigation", {
       name: "Main",
     });
-    const link = nav.getByRole("link", { name: "Marketplace", exact: true });
-    await expect(link).toHaveAttribute("aria-current", "page");
-    const names = await nav.getByRole("link").allTextContents();
-    expect(names.indexOf("Marketplace")).toBe(names.indexOf("Courses") + 1);
+    await expect(nav.getByRole("link", { name: "Marketplace" })).toHaveCount(0);
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: "Marketplace", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/marketplace$/);
+    await expect(
+      nav.getByRole("link", { name: "Courses", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
   });
 
   test("Arabic keeps the sidebar layout (styled by class, not by the translated label) and mirrors nothing it should not", async ({
@@ -209,14 +241,6 @@ test.describe("desktop 1440", () => {
     await expect(nav).not.toHaveAttribute("aria-label", "Main");
     await expect(nav).toHaveCSS("display", "flex");
     await expect(nav).toHaveCSS("flex-direction", "column");
-    await expect(nav.locator("[role=group]").first()).toHaveCSS(
-      "display",
-      "grid",
-    );
-    await expect(nav.getByRole("separator")).toHaveCSS(
-      "border-top-width",
-      "1px",
-    );
   });
 });
 
@@ -272,7 +296,7 @@ test.describe("phone 390", () => {
     await expect(page.getByText("120 credits")).toHaveCount(0);
   });
 
-  test("five tabs plus More, and More lists the rest as navigation rows", async ({
+  test("five tabs, and Profile lists its pages as navigation rows", async ({
     page,
   }) => {
     await seed(page);
@@ -283,23 +307,17 @@ test.describe("phone 390", () => {
       "Courses",
       "Friends",
       "Notes",
-      "More",
+      "Profile",
     ]);
-    await tabs.getByRole("link", { name: "More" }).click();
-    await expect(tabs.getByRole("link", { name: "More" })).toHaveAttribute(
+    await tabs.getByRole("link", { name: "Profile" }).click();
+    await expect(tabs.getByRole("link", { name: "Profile" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    const more = page.getByRole("navigation", { name: "More destinations" });
-    await expect(more.getByRole("link")).toHaveText([
-      "Leagues",
-      "Bookmarks",
-      "Credits",
-      "Profile",
-      "Settings",
-    ]);
+    const hub = page.getByRole("navigation", { name: "Account" });
+    await expect(hub.getByRole("link")).toHaveText(["Credits", "Settings"]);
     // Rows use the nav row style: icons take the text colour, no underline.
-    for (const link of await more.getByRole("link").all()) {
+    for (const link of await hub.getByRole("link").all()) {
       const [text, icon, decoration] = await link.evaluate((node) => [
         getComputedStyle(node).color,
         getComputedStyle(node.querySelector("svg")!).color,
@@ -309,31 +327,27 @@ test.describe("phone 390", () => {
       expect(decoration).toBe("none");
     }
     // One bordered list, rows split by dividers.
-    await expect(more).toHaveCSS("border-top-width", "1px");
-    const rows = await more.getByRole("link").all();
+    await expect(hub).toHaveCSS("border-top-width", "1px");
+    const rows = await hub.getByRole("link").all();
     await expect(rows[0]).toHaveCSS("border-top-width", "0px");
     for (const row of rows.slice(1))
       await expect(row).toHaveCSS("border-top-width", "1px");
   });
 
-  test("the flagged Marketplace row sits in More, and the More tab is current on its page", async ({
-    page,
-  }) => {
-    await seed(page, false, { marketplace: true });
+  test("the old More address lands on Profile", async ({ page }) => {
+    await seed(page);
     await page.goto("/more");
-    const more = page.getByRole("navigation", { name: "More destinations" });
-    await expect(more.getByRole("link", { name: "Marketplace" })).toBeVisible();
-    await page.goto("/marketplace");
+    await expect(page).toHaveURL(/\/profile$/);
     await expect(
-      page.locator(".bottom-tabs").getByRole("link", { name: "More" }),
-    ).toHaveAttribute("aria-current", "page");
+      page.getByRole("navigation", { name: "Account" }),
+    ).toBeVisible();
   });
 
   test("the course switcher uses a filled tile, and chevrons mirror in Arabic only", async ({
     page,
   }) => {
     await seed(page, true);
-    await page.goto("/more");
+    await page.goto("/profile");
     const tile = page.locator(".shell-header .course-tile");
     await expect(tile).toBeVisible();
     await expect(tile).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -344,7 +358,7 @@ test.describe("phone 390", () => {
     const arabic = await page.context().newPage();
     await seed(arabic, true, { locale: "ar" });
     await arabic.setViewportSize({ width: 390, height: 844 });
-    await arabic.goto("/more");
+    await arabic.goto("/profile");
     await expect(arabic.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(arabic.locator(".switcher-chevron")).toHaveCSS(
       "transform",

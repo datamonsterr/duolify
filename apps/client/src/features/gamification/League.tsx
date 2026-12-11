@@ -1,4 +1,5 @@
 import { Cluster, PageHeader } from "../design/layout";
+import { SubNav } from "../shell/SubNav";
 import { useEffect, useState } from "react";
 import { session } from "../accounts/session";
 import { readLeagueCache, writeLeagueCache } from "./league-cache";
@@ -351,6 +352,7 @@ export function LeaguePage() {
   return (
     <div className="xp-page">
       <PageHeader title="Leagues" />
+      <SubNav section="friends" current="leagues" />
       <LeaguePanel />
     </div>
   );

@@ -2,9 +2,11 @@ import { appVersion, clientPlatform } from "./client-build";
 import { posthog } from "./posthog";
 import type { ShortcutId } from "../features/hotkeys/registry";
 import {
-  navigation,
+  navigationDestinations,
+  navigationSurfaces,
   screenIds,
   type Destination,
+  type NavigationSurface,
   type ScreenId,
 } from "../features/shell/navigation";
 const key = import.meta.env.VITE_POSTHOG_KEY;
@@ -488,7 +490,9 @@ export function trackLearningAnalyticsControl(
 
 function trackShell(
   event: "ui_screen_viewed" | "ui_navigation_selected",
-  properties: { screen_id: ScreenId } | { destination: Destination },
+  properties:
+    | { screen_id: ScreenId }
+    | { destination: Destination; surface: NavigationSurface },
 ) {
   if (!identity || identity.optedOut || !uuid.test(identity.learnerId)) return;
   try {
@@ -504,14 +508,16 @@ function trackShell(
     /* Analytics never blocks navigation. */
   }
 }
-export function trackNavigation(destination: Destination) {
+export function trackNavigation(
+  destination: Destination,
+  surface: NavigationSurface,
+) {
   if (
-    destination !== "more" &&
-    destination !== "streak" &&
-    !navigation.some((item) => item.id === destination)
+    !navigationDestinations.includes(destination) ||
+    !navigationSurfaces.includes(surface)
   )
     return;
-  trackShell("ui_navigation_selected", { destination });
+  trackShell("ui_navigation_selected", { destination, surface });
 }
 export function trackScreen(screenId: ScreenId) {
   if (!screenIds.includes(screenId)) return;

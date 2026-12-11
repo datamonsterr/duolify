@@ -19,6 +19,7 @@ import { useShellSession } from "./features/shell/ShellSession";
 import {
   createRootRoute,
   lazyRouteComponent,
+  redirect,
   createRoute,
   createRouter,
   RouterProvider,
@@ -33,7 +34,7 @@ import { DailyCheckIn } from "./features/credits/DailyCheckIn";
 import { MascotSync } from "./features/accounts/MascotSync";
 import { RouteGuard } from "./features/accounts/RouteGuard";
 import { courseTreeQuery } from "./features/path/courseTreeQuery";
-import { AppShell, MorePage } from "./features/shell/AppShell";
+import { AppShell } from "./features/shell/AppShell";
 import { getDownloadedCourses } from "./features/player/library";
 import {
   RouteError,
@@ -454,7 +455,10 @@ const billing = createRoute({
 const more = createRoute({
   getParentRoute: () => root,
   path: "/more",
-  component: MorePage,
+  // More is gone; old links and bookmarks land on Profile and its hub list.
+  beforeLoad: () => {
+    throw redirect({ to: "/profile", replace: true });
+  },
 });
 const friends = createRoute({
   getParentRoute: () => root,

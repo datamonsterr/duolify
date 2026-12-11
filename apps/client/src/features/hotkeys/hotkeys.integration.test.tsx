@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useLayoutEffect } from "react";
 import { describe, expect, it, vi } from "vitest";
 import * as analytics from "../../lib/analytics";
-import { mobileTabs } from "../shell/navigation";
+import { navigation } from "../shell/navigation";
 import { getHelpSections, nativeMenu, shortcutAria } from "./registry";
 import { useHotkeys, useEscapeLayer } from "./useHotkeys";
 
@@ -75,10 +75,10 @@ describe("shortcut registry integration", () => {
       ({ menu }) => menu.group === "navigate",
     );
     expect(destinations.map(({ id }) => id)).toEqual(
-      mobileTabs.slice(0, 4).map(({ id }) => `go_${id}`),
+      navigation.map(({ id }) => `go_${id}`),
     );
     expect(destinations.map(({ menu }) => menu.accelerator)).toEqual(
-      [1, 2, 3, 4].map((number) => `CmdOrCtrl+${number}`),
+      [1, 2, 3, 4, 5].map((number) => `CmdOrCtrl+${number}`),
     );
     const settings = nativeMenu.find(({ id }) => id === "settings");
     expect(settings?.menu.accelerator).toBe("CmdOrCtrl+Comma");

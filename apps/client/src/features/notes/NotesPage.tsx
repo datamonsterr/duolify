@@ -1,4 +1,5 @@
 import { ActionBar, Cluster, PageHeader, Stack } from "../design/layout";
+import { SubNav } from "../shell/SubNav";
 import { Button } from "../design/Button";
 import { Mascot } from "../../components/mascot";
 import { Icon } from "../design/Icon";
@@ -509,6 +510,7 @@ export function NotesPage() {
       {(!isMobile || !selectedNoteId) && (
         <Stack className="notes-sidebar">
           <PageHeader title="Quick notes" />
+          <SubNav section="notes" current="notes" />
           <label>
             <span className="sr-only">Search notes</span>
             <input

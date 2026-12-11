@@ -1,4 +1,5 @@
 import { PageHeader } from "../design/layout";
+import { SubNav } from "../shell/SubNav";
 import { Icon } from "../design/Icon";
 import { useEffect, useState, useMemo } from "react";
 import { session } from "../accounts/session";
@@ -264,6 +265,7 @@ export function BookmarksPage() {
         title="Bookmarks"
         style={{ marginBlockEnd: "var(--space-4)" }}
       />
+      <SubNav section="notes" current="bookmarks" />
 
       {/* Filter chips per canvas S21/S22 */}
       <div

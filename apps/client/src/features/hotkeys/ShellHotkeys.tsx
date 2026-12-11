@@ -5,7 +5,7 @@ import { navigateTo } from "../../lib/navigation";
 import { trackHotkey, trackNavigation } from "../../lib/analytics";
 import { clientPlatform } from "../../lib/client-build";
 import {
-  mobileTabs,
+  navigation,
   screenForPath,
   type Destination,
 } from "../shell/navigation";
@@ -76,7 +76,7 @@ export default function ShellHotkeys({
               const destination = nativeDestination(item.id);
               if (!destination) return;
               if (!isTextTarget()) trackHotkey(item.id, surface, "button");
-              trackNavigation(destination.id);
+              trackNavigation(destination.id, "shortcut");
               navigateTo(destination.to);
             }),
       )
@@ -103,7 +103,9 @@ export default function ShellHotkeys({
       for (const link of document.querySelectorAll<HTMLAnchorElement>(
         `a[data-tour="${target.id}"]`,
       )) {
-        const label = link.textContent?.trim();
+        // The sidebar's Settings button is an icon: its name is the aria-label.
+        const label =
+          link.getAttribute("aria-label") ?? link.textContent?.trim();
         const keys = shortcutAria(item.id, platform);
         if (keys) {
           link.setAttribute("aria-keyshortcuts", keys);
@@ -145,5 +147,5 @@ function nativeDestination(
   id: ShortcutId,
 ): { id: Destination; to: string } | undefined {
   if (id === "settings") return { id, to: "/settings" };
-  return mobileTabs.slice(0, 4).find((item) => id === `go_${item.id}`);
+  return navigation.find((item) => id === `go_${item.id}`);
 }

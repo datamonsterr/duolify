@@ -355,12 +355,13 @@ for (const mobile of [false, true]) {
     await expect(
       cleanPage.getByRole("link", { name: /moderation notices/i }),
     ).toHaveCount(0);
-    if (mobile) {
-      await cleanPage.goto("/more");
-      await expect(
-        cleanPage.getByRole("link", { name: /moderation notices/i }),
-      ).toHaveCount(0);
-    }
+    await cleanPage.goto("/profile");
+    await expect(
+      cleanPage.getByRole("navigation", { name: "Account" }),
+    ).toBeVisible();
+    await expect(
+      cleanPage.getByRole("link", { name: /moderation notices/i }),
+    ).toHaveCount(0);
     await cleanCtx.close();
 
     const { page, context } = await pageAs(browser, request, author, mobile);
@@ -375,26 +376,17 @@ for (const mobile of [false, true]) {
       banner.getByRole("link", { name: /moderation notices|notices/i }),
     ).toBeVisible();
 
-    // Navigate to /moderation/notices from the navigation entry point.
-    if (mobile) {
-      await page
-        .getByRole("navigation", { name: "Main" })
-        .getByRole("link", { name: "More" })
-        .click();
-      const navLink = page
-        .getByRole("navigation", { name: "More destinations" })
-        .getByRole("link", { name: /moderation notices/i });
-      await expect(navLink).toBeVisible();
-      await expect(navLink).toHaveAttribute("aria-label", /1/);
-      await navLink.click();
-    } else {
-      const navLink = page
-        .getByRole("navigation", { name: "Main" })
-        .getByRole("link", { name: /moderation notices/i });
-      await expect(navLink).toBeVisible();
-      await expect(navLink).toHaveAttribute("aria-label", /1/);
-      await navLink.click();
-    }
+    // Navigate to /moderation/notices from the Profile hub.
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Profile", exact: true })
+      .click();
+    const navLink = page
+      .getByRole("navigation", { name: "Account" })
+      .getByRole("link", { name: /moderation notices/i });
+    await expect(navLink).toBeVisible();
+    await expect(navLink).toHaveAttribute("aria-label", /1/);
+    await navLink.click();
 
     await expect(
       page.getByRole("heading", { name: "Moderation notices" }),

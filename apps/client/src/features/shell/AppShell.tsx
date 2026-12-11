@@ -3,7 +3,6 @@ import { useUiPreferences } from "../design/localization/Preferences";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   type ReactNode,
-  Fragment,
   lazy,
   Suspense,
   useEffect,
@@ -13,23 +12,13 @@ import {
 } from "react";
 import { trackNavigation, trackScreen } from "../../lib/analytics";
 import { HeaderStats, SupportRail } from "./SupportRail";
-import { Icon, type IconName } from "../design/Icon";
+import { Icon } from "../design/Icon";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useShellSession } from "./ShellSession";
-import {
-  accountNavigation,
-  currentDestination,
-  learningNavigation,
-  mobileTabs,
-  moreDestinations,
-  screenForPath,
-  type Destination,
-} from "./navigation";
+import { currentDestination, navigation, screenForPath } from "./navigation";
 import { useMobileLayout, useRailLayout } from "./useAdaptiveLayout";
 import { ShellSession } from "./ShellSession";
-import { useMarketplaceEnabled } from "../../lib/features";
-import { ModerationNoticesLink } from "../sharing/ModerationNoticesLink";
 import { Brand } from "../design/brand/Brand";
 import { useHelpShortcut } from "../hotkeys/escape";
 
@@ -43,11 +32,9 @@ const SidebarTools = lazy(() =>
 function DestinationLink({
   item,
   mobile = false,
-  row = false,
 }: {
-  item: { id: Destination; label: string; to: string; icon: IconName };
+  item: (typeof navigation)[number];
   mobile?: boolean;
-  row?: boolean;
 }) {
   const { t } = useUiPreferences();
   const path = useRouterState({ select: (state) => state.location.pathname });
@@ -56,10 +43,10 @@ function DestinationLink({
       data-tour={item.id}
       to={item.to}
       activeOptions={{ exact: true }}
-      aria-current={
-        currentDestination(path, mobile) === item.id ? "page" : undefined
+      aria-current={currentDestination(path) === item.id ? "page" : undefined}
+      onClick={() =>
+        trackNavigation(item.id, mobile ? "bottom_tabs" : "sidebar")
       }
-      onClick={() => trackNavigation(item.id)}
     >
       <Icon name={item.icon} />
       <span>
@@ -67,28 +54,6 @@ function DestinationLink({
           item.id === "notes" && mobile ? "nav.notes_short" : `nav.${item.id}`,
         )}
       </span>
-      {row && <Icon name="chevron" className="row-chevron" />}
-    </Link>
-  );
-}
-/** The Marketplace entry exists only while the release flag is on (E15-07). */
-function MarketplaceLink({ row = false }: { row?: boolean }) {
-  const { t } = useUiPreferences();
-  const path = useRouterState({ select: (state) => state.location.pathname });
-  const enabled = useMarketplaceEnabled();
-  if (!enabled) return null;
-  return (
-    <Link
-      to="/marketplace"
-      aria-current={
-        path === "/marketplace" || path.startsWith("/marketplace/")
-          ? "page"
-          : undefined
-      }
-    >
-      <Icon name="globe" />
-      <span>{t("nav.marketplace")}</span>
-      {row && <Icon name="chevron" className="row-chevron" />}
     </Link>
   );
 }
@@ -140,7 +105,7 @@ function CourseSwitcher({ mobile }: { mobile: boolean }) {
       className="course-switcher"
       to="/courses"
       aria-label={`${active.title}, ${t("shell.switch_course")}`}
-      onClick={() => trackNavigation("courses")}
+      onClick={() => trackNavigation("courses", "header")}
     >
       <span className="course-tile" aria-hidden="true">
         <Icon name="courses" />
@@ -148,22 +113,6 @@ function CourseSwitcher({ mobile }: { mobile: boolean }) {
       <span>{active.title}</span>
       <Icon name="chevron" className="switcher-chevron" />
     </Link>
-  );
-}
-
-export function MorePage() {
-  const { t } = useUiPreferences();
-  return (
-    <>
-      <h1 tabIndex={-1}>{t("nav.more")}</h1>
-      <nav className="more-links" aria-label={t("shell.more")}>
-        {moreDestinations.map((item) => (
-          <DestinationLink key={item.id} item={item} row />
-        ))}
-        <MarketplaceLink row />
-        <ModerationNoticesLink row />
-      </nav>
-    </>
   );
 }
 
@@ -223,21 +172,9 @@ export function AppShell({ notice }: { notice?: ReactNode }) {
               <Brand to="/" />
               {!mobile && (
                 <nav className="sidebar-nav" aria-label={t("shell.main")}>
-                  <div role="group" aria-label={t("shell.learning")}>
-                    {learningNavigation.map((item) => (
-                      <Fragment key={item.id}>
-                        <DestinationLink item={item} />
-                        {item.id === "courses" && <MarketplaceLink />}
-                      </Fragment>
-                    ))}
-                  </div>
-                  <hr role="separator" />
-                  <div role="group" aria-label={t("shell.account")}>
-                    {accountNavigation.map((item) => (
-                      <DestinationLink key={item.id} item={item} />
-                    ))}
-                    <ModerationNoticesLink />
-                  </div>
+                  {navigation.map((item) => (
+                    <DestinationLink key={item.id} item={item} />
+                  ))}
                 </nav>
               )}
               {!mobile && (
@@ -271,7 +208,7 @@ export function AppShell({ notice }: { notice?: ReactNode }) {
           <>
             {mobile && (
               <nav className="bottom-tabs" aria-label={t("shell.main")}>
-                {mobileTabs.map((item) => (
+                {navigation.map((item) => (
                   <DestinationLink key={item.id} item={item} mobile />
                 ))}
               </nav>

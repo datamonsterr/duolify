@@ -98,7 +98,7 @@ export function media(initial = false) {
   };
 }
 
-it("composes More, pricing and focused routes, restoring scroll and delivering only safe enums", async () => {
+it("redirects /more to Profile, composes pricing and focused routes, restoring scroll and delivering only safe enums", async () => {
   media(true);
   await credentialStore.write({
     access_token: "shell-access",
@@ -132,25 +132,26 @@ it("composes More, pricing and focused routes, restoring scroll and delivering o
     </QueryClientProvider>,
   );
   const heading = await screen.findByRole("heading", {
-    name: "More",
+    name: "Profile",
   });
   await waitFor(() => expect(heading).toHaveFocus());
+  expect(router.state.location.pathname).toBe("/profile");
   configureUiAnalytics(analyticsContext);
   const main = screen.getByRole("main");
   main.scrollTop = 178;
   fireEvent.scroll(main);
   fireEvent.click(
     screen
-      .getByRole("navigation", { name: "More destinations" })
+      .getByRole("navigation", { name: "Account" })
       .querySelector('a[href="/credits"]')!,
   );
   await screen.findByRole("heading", { name: /credit/i });
   expect(
     screen
       .getByRole("navigation", { name: "Main" })
-      .querySelector('a[href="/more"]'),
+      .querySelector('a[href="/profile"]'),
   ).toHaveAttribute("aria-current", "page");
-  await router.navigate({ to: "/more" });
+  await router.navigate({ to: "/profile" });
   await waitFor(() => expect(main.scrollTop).toBe(178));
   await router.navigate({
     to: "/lesson/$lessonId",
@@ -168,6 +169,7 @@ it("composes More, pricing and focused routes, restoring scroll and delivering o
     "ui_navigation_selected",
     expect.objectContaining({
       destination: "credits",
+      surface: "profile_hub",
       distinct_id: expect.stringMatching(/^[a-f0-9-]{36}$/),
       platform: "web",
       app_version: "test",

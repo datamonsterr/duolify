@@ -61,7 +61,7 @@ test("panel drafts and tab scroll survive resize, close and return navigation", 
     .toBe(600);
   await page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "More", exact: true })
+    .getByRole("link", { name: "Profile", exact: true })
     .click();
   await page
     .getByRole("navigation", { name: "Main" })
@@ -72,7 +72,7 @@ test("panel drafts and tab scroll survive resize, close and return navigation", 
     .toBe(600);
 });
 
-test("sidebar becomes five tabs with More, preserving route draft and scroll", async ({
+test("sidebar becomes the same five tabs, preserving route draft and scroll", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -97,23 +97,23 @@ test("sidebar becomes five tabs with More, preserving route draft and scroll", a
     "Courses",
     "Friends",
     "Notes",
-    "More",
+    "Profile",
   ]);
-  await nav.getByRole("link", { name: "More", exact: true }).click();
+  await nav.getByRole("link", { name: "Profile", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "More", exact: true }),
+    page.getByRole("heading", { name: "Profile", exact: true }),
   ).toBeFocused();
   await page
-    .getByRole("navigation", { name: "More destinations" })
+    .getByRole("navigation", { name: "Account" })
     .getByRole("link", { name: "Credits", exact: true })
     .click();
   await expect(page).toHaveURL(/\/credits$/);
   await expect(
-    nav.getByRole("link", { name: "More", exact: true }),
+    nav.getByRole("link", { name: "Profile", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   await page.goBack();
   await expect(
-    page.getByRole("heading", { name: "More", exact: true }),
+    page.getByRole("heading", { name: "Profile", exact: true }),
   ).toBeVisible();
   await page.goto("/unknown/private-topic?query=private");
   await expect(
@@ -123,7 +123,7 @@ test("sidebar becomes five tabs with More, preserving route draft and scroll", a
   await expect(page).toHaveURL(/\/courses$/);
 });
 
-test("desktop navigation groups learning and account links and shows compact progress widgets", async ({
+test("desktop navigation lists five destinations and shows compact progress widgets", async ({
   page,
 }) => {
   await page.route("**/v1/gamification", (r) =>
@@ -146,20 +146,13 @@ test("desktop navigation groups learning and account links and shows compact pro
   await page.goto("/courses");
 
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(
-    nav.getByRole("group", { name: "Learning" }).getByRole("link"),
-  ).toHaveText([
+  await expect(nav.getByRole("link")).toHaveText([
     "Learn",
     "Courses",
     "Friends",
-    "Leagues",
     "Quick notes",
-    "Bookmarks",
+    "Profile",
   ]);
-  await expect(
-    nav.getByRole("group", { name: "Account" }).getByRole("link"),
-  ).toHaveText(["Credits", "Profile", "Settings"]);
-  await expect(nav.getByRole("separator")).toHaveCount(1);
   // Icons take the row's text colour, not a role colour.
   const learnLink = nav.getByRole("link", { name: "Learn", exact: true });
   await expect(learnLink.locator(".nav-icon")).toHaveCSS(
@@ -245,7 +238,7 @@ for (const mode of ["light", "dark"] as const) {
 test("breakpoints and safe area reserve the full tab height at 200% text", async ({
   page,
 }) => {
-  await page.goto("/more");
+  await page.goto("/profile");
   for (const [width, sidebar] of [
     [767, false],
     [768, true],

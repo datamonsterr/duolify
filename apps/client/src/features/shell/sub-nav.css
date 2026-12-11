@@ -1,0 +1,20 @@
+.sub-nav {
+  margin-block-end: var(--space-4);
+}
+.sub-nav a {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: var(--size-target);
+  min-block-size: var(--size-target);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-weight: var(--weight-heavy);
+  text-decoration: none;
+}
+.sub-nav a[aria-current="page"] {
+  color: var(--info);
+  border-color: var(--info);
+  background: var(--info-bg);
+}

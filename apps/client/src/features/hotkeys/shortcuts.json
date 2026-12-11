@@ -247,6 +247,18 @@
       "accelerator": "CmdOrCtrl+4"
     }
   },
+  "go_profile": {
+    "scope": "app",
+    "label": "profile",
+    "group": "app",
+    "bindings": ["Primary+5"],
+    "desktop": true,
+    "menu": {
+      "group": "navigate",
+      "label": "Profile",
+      "accelerator": "CmdOrCtrl+5"
+    }
+  },
   "toggle_full_screen": {
     "scope": "app",
     "label": "full_screen",

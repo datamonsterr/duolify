@@ -41,6 +41,7 @@ import {
   type NudgeFailure,
 } from "./nudges";
 import { Icon } from "../design/Icon";
+import { SubNav } from "../shell/SubNav";
 import "./social.css";
 
 type Tab = "friends" | "nudges" | "invites" | "requests" | "blocked";
@@ -306,6 +307,7 @@ export function FriendsPage() {
           </button>
         }
       />
+      <SubNav section="friends" current="friends" />
       <SocialIdentity onUsernameChange={setHasUsername} />
       {adding && (
         <AddFriend

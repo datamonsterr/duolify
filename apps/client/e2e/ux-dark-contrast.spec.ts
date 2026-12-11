@@ -80,7 +80,6 @@ for (const path of [
   "/profile/setup",
   "/credits",
   "/credits/billing",
-  "/more",
   "/friends",
   "/leagues",
   "/bookmarks",
