@@ -1,3 +1,4 @@
+import type { coursePreviewAr } from "../../courses/previewMessages";
 import type { lessonTestAr } from "../../lessontest/messages";
 import { guidedAr } from "../../guided-chat/messages";
 import { onboardingAr } from "../../onboarding/messages";
@@ -194,40 +195,6 @@ export const ar: Record<MessageId, Message> = {
   "outline.create_balance_after":
     " → {balance}. تُعاد الأرصدة المتبقية بعد المهمة.",
   "outline.create_default_failure": "تعديلاتك محفوظة.",
-  "preview.quote_unavailable":
-    "السعر غير متاح. موجزك محفوظ؛ اتصل بالإنترنت وحاول مجددًا.",
-  "preview.preparing": "جارٍ إعداد المعاينة… موجزك محفوظ.",
-  "preview.invalid": "المعاينة غير صالحة. موجزك محفوظ.",
-  "preview.unavailable":
-    "المعاينة غير متاحة. موجزك محفوظ؛ راجع سعرًا جديدًا وحاول مجددًا.",
-  "preview.ready": "هل أنت مستعد لمعاينة الدورة؟",
-  "preview.quote_terms": "حتى {count} رصيدًا · الشروط الأصلية {version}",
-  "preview.purchased_required":
-    "تتطلب المعاينة أرصدة مشتراة. لا يمكن استخدام الأرصدة اليومية المجانية للمعاينة.",
-  "preview.brief_saved":
-    "يبقى موجزك محفوظًا. لا تنشئ المعاينة دورة ولا تسجّلك فيها.",
-  "preview.expires": "ينتهي {date}",
-  "preview.expired": "انتهت صلاحية السعر. راجع سعرًا جديدًا قبل المتابعة.",
-  "preview.confirm": "أكّد وأنشئ المعاينة · {count}",
-  "preview.renew": "جدّد سعر المعاينة",
-  "preview.review_cost": "راجع تكلفة المعاينة",
-  "preview.credits": "احصل على أرصدة — موجزك محفوظ",
-  "preview.back_brief": "العودة إلى الموجز",
-  "preview.personalized": "معاينة مخصصة",
-  "preview.sample_badge": "نموذج · لم تُنشأ أي دورة",
-  "preview.course_title": "معاينة الدورة",
-  "preview.sample_description":
-    "توضح هذه النماذج طريقة التعلّم. يُعدّ محتوى الدروس درسًا تلو الآخر.",
-  "preview.sample_frame": "نموذج المعاينة {index}",
-  "preview.sample_progress": "النموذج {index} من {count} ·",
-  "preview.sample_playback":
-    "يبدأ النموذج متوقفًا. إذا تعذّر تشغيله، يمكنك قراءة النص أعلاه.",
-  "preview.sample_play": "تشغيل النموذج",
-  "preview.sample_pause": "إيقاف النموذج مؤقتًا",
-  "preview.sample_previous": "النموذج السابق",
-  "preview.sample_next": "النموذج التالي",
-  "preview.regenerate_cost": "إعادة إنشاء المعاينة · راجع التكلفة الجديدة",
-  "preview.discard": "تجاهل المعاينة",
   "player.more_controls": "المزيد من عناصر التحكم",
   "settings.sec_look": "المظهر واللغة",
   "settings.sec_audio": "الدروس والصوت",
@@ -791,4 +758,5 @@ export const ar: Record<MessageId, Message> = {
   },
   "outline.clarify.error": "تعذّر حفظ إجابتك. مخططك محفوظ؛ حاول مرة أخرى.",
   ...({} as typeof lessonTestAr),
+  ...({} as typeof coursePreviewAr),
 };

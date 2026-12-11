@@ -20,6 +20,7 @@ import type { Outline } from "../design/chat/OutlineEditor";
 import { AppLink } from "../../lib/navigation";
 import { SandboxFrame } from "../lesson-player/SandboxFrame";
 import { trackQuoteShown } from "../../lib/analytics";
+import "./previewMessages";
 
 type PreviewQuote = Pick<
   ActionQuote,
@@ -431,9 +432,10 @@ export function CoursePreview({
                 <p>{t("preview.purchased_required")}</p>
                 {paidBalance !== undefined && (
                   <p>
-                    Eligible balance {number(paidBalance)} →{" "}
-                    {number(Math.max(0, paidBalance - quote.content_ceiling))}{" "}
-                    credits
+                    {t("preview.eligible_balance", {
+                      before: paidBalance,
+                      count: Math.max(0, paidBalance - quote.content_ceiling),
+                    })}
                   </p>
                 )}
                 {paidBalance !== undefined &&
