@@ -21,21 +21,6 @@ fn case(id: &str, task: &str) -> Value {
         "served_models": ["glm-5.3-flash"], "attempt_count": 1, "provenance": [served("glm-5.3-flash")]})
 }
 
-fn quarantine_entry(id: &str) -> Option<Value> {
-    match id {
-        "live-lesson-quality-french-passe-compose-fr" => Some(
-            json!({"id":id,"issue":"#557","reason":"Tracked quality gap; collect two passing live runs before removal."}),
-        ),
-        "live-lesson-quality-sql-where" => Some(
-            json!({"id":id,"issue":"#557","reason":"Tracked quality gap; collect two passing live runs before removal."}),
-        ),
-        "live-outline-plan-algebra-equations" => Some(
-            json!({"id":id,"issue":"#557","reason":"Tracked quality gap; collect two passing live runs before removal."}),
-        ),
-        _ => None,
-    }
-}
-
 fn pinned() -> Vec<PinnedCase> {
     pinned_cases(DATASET, REV).expect("the golden copy of the pinned revision is embedded")
 }
@@ -46,13 +31,21 @@ fn report() -> Value {
     let (exempt, llm): (Vec<_>, Vec<_>) = pinned()
         .into_iter()
         .partition(|c| EVIDENCE_EXEMPT_TASKS.contains(&c.task.as_str()));
+    let thresholds: CompiledThresholds =
+        toml::from_str(include_str!("../../../../../evals/thresholds.toml")).unwrap();
     let mut totals = BTreeMap::<String, usize>::new();
-    for c in &llm {
-        if quarantine_entry(&c.id).is_some() {
-            continue;
-        }
-        *totals.entry(c.task.clone()).or_default() += 1;
-    }
+    let mut results: Vec<Value> = llm
+        .iter()
+        .map(|c| {
+            let mut row = case(&c.id, &c.task);
+            if let Some(quarantine) = thresholds.quarantine.iter().find(|entry| entry.id == c.id) {
+                row["quarantine"] = json!(quarantine);
+            } else {
+                *totals.entry(c.task.clone()).or_default() += 1;
+            }
+            row
+        })
+        .collect();
     let mut skipped = BTreeMap::<String, usize>::new();
     for c in &exempt {
         *skipped.entry(c.task.clone()).or_default() += 1;
@@ -60,16 +53,6 @@ fn report() -> Value {
     let tasks: serde_json::Map<String, Value> = totals
         .iter()
         .map(|(t, n)| (t.clone(), task_report(*n, *n)))
-        .collect();
-    let mut results: Vec<Value> = llm
-        .iter()
-        .map(|c| {
-            let mut row = case(&c.id, &c.task);
-            if let Some(quarantine) = quarantine_entry(&c.id) {
-                row["quarantine"] = quarantine;
-            }
-            row
-        })
         .collect();
     assert_eq!(results[0]["task"], "course_preview");
     assert_eq!(results[1]["task"], "course_outline");
@@ -192,7 +175,7 @@ fn quarantined_critical_failure_is_recorded_but_not_a_promotion_failure() {
         .as_array()
         .unwrap()
         .iter()
-        .position(|case| case["id"] == "live-lesson-quality-french-passe-compose-fr")
+        .position(|case| case.get("quarantine").is_some())
         .expect("quarantined golden row is pinned");
     r["results"][i]["passed"] = json!(false);
     r["results"][i]["critical_failed"] = json!(true);
@@ -220,7 +203,7 @@ fn a_report_cannot_add_a_quarantine_or_use_an_untyped_quarantine_object() {
         .as_array()
         .unwrap()
         .iter()
-        .position(|case| case["id"] == "live-lesson-quality-sql-where")
+        .position(|case| case.get("quarantine").is_some())
         .unwrap();
     missing["results"][index]
         .as_object_mut()

@@ -6,7 +6,10 @@
 //! - Live router + missing, stale or failed evidence: every gated RPC fails closed with
 //!   UNAVAILABLE and a typed `google.rpc.ErrorInfo` reason, and the provider is never called.
 //! - Fixture router: unchanged, whatever the evidence says.
-use engine_core::{LlmProvider, ProviderRouter, promotion::Gate};
+use engine_core::{
+    LlmProvider, ProviderRouter,
+    promotion::{Gate, QuarantineEntry},
+};
 use engine_proto::{self as pb, engine_service_server::EngineService};
 use engine_server::Service;
 use serde_json::{Value, json};
@@ -35,27 +38,17 @@ fn golden(task: &str) -> Vec<Value> {
         .collect()
 }
 
-fn quarantine_entry(id: &str) -> Option<Value> {
-    matches!(
-        id,
-        "live-lesson-quality-french-passe-compose-fr"
-            | "live-lesson-quality-sql-where"
-            | "live-outline-plan-algebra-equations"
-    )
-    .then(|| {
-        json!({
-            "id": id,
-            "issue": "#557",
-            "reason": "Tracked quality gap; collect two passing live runs before removal."
-        })
-    })
-}
-
 /// A live report in the shape engine-eval writes, for the given build fingerprint, covering
 /// every case of the pinned golden revision once: each LLM case served once on Z.ai (the last
 /// case of each `failing` task critically failed), each evidence-exempt case a recorded skip.
 fn report(fingerprint: &str, failing: &[&str]) -> String {
     let url = "https://api.z.ai/api/paas/v4";
+    let mut thresholds: toml::Table =
+        toml::from_str(include_str!("../../../../evals/thresholds.toml")).unwrap();
+    let quarantine: Vec<QuarantineEntry> = thresholds
+        .remove("quarantine")
+        .map_or_else(Vec::new, |entries| entries.try_into().unwrap());
+    let quarantine_entry = |id: &str| quarantine.iter().find(|entry| entry.id == id);
     let cases = engine_core::promotion::pinned_cases("datamonsterr/duolify-golden", REV).unwrap();
     let (exempt, llm): (Vec<_>, Vec<_>) = cases
         .iter()
@@ -69,8 +62,12 @@ fn report(fingerprint: &str, failing: &[&str]) -> String {
     let mut results = Vec::new();
     for (k, c) in llm.iter().enumerate() {
         let t = c.task.as_str();
-        let last = !llm[k + 1..].iter().any(|o| o.task == t);
-        let ok = !(failing.contains(&t) && last);
+        let quarantine = quarantine_entry(&c.id);
+        let last_eligible = quarantine.is_none()
+            && !llm[k + 1..]
+                .iter()
+                .any(|other| other.task == t && quarantine_entry(&other.id).is_none());
+        let ok = !(failing.contains(&t) && last_eligible);
         let n = llm
             .iter()
             .filter(|o| o.task == t && quarantine_entry(&o.id).is_none())
@@ -87,8 +84,8 @@ fn report(fingerprint: &str, failing: &[&str]) -> String {
             "served_models": ["glm-5.3-flash"], "attempt_count": 1,
             "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": url}]
         });
-        if let Some(quarantine) = quarantine_entry(&c.id) {
-            result["quarantine"] = quarantine;
+        if let Some(quarantine) = quarantine {
+            result["quarantine"] = json!(quarantine);
         }
         results.push(result);
     }

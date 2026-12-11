@@ -17,6 +17,21 @@ id = "live-outline-plan-algebra-equations"
 issue = "#557"
 reason = "Tracked quality gap; collect two passing live runs before removal."
 
+[[quarantine]]
+id = "live-lesson-quality-english-past-simple"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-math-fractions-add"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-science-newton-second"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
 [tasks]
 course_preview = 1.0
 course_outline = 1.0

@@ -1076,21 +1076,6 @@ mod tests {
         case
     }
 
-    fn compiled_quarantine(id: &str) -> Option<QuarantineEntry> {
-        let reason = "Tracked quality gap; collect two passing live runs before removal.";
-        matches!(
-            id,
-            "live-lesson-quality-french-passe-compose-fr"
-                | "live-lesson-quality-sql-where"
-                | "live-outline-plan-algebra-equations"
-        )
-        .then(|| QuarantineEntry {
-            id: id.into(),
-            issue: "#557".into(),
-            reason: reason.into(),
-        })
-    }
-
     const GOLDEN: &str = "datamonsterr/duolify-golden";
     const REV: &str = "feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48";
     /// results[0] of `pinned_report()`, a `course_preview` case.
@@ -1126,6 +1111,8 @@ mod tests {
             llm_route: Some(zai()),
             ..Default::default()
         };
+        let thresholds: Thresholds =
+            toml::from_str(include_str!("../../../../evals/thresholds.toml")).unwrap();
         let cases = engine_core::promotion::pinned_cases(GOLDEN, REV).unwrap();
         report.dataset_cases = cases.len();
         for c in cases {
@@ -1139,7 +1126,7 @@ mod tests {
                     });
                 continue;
             }
-            let quarantine = compiled_quarantine(&c.id);
+            let quarantine = thresholds.quarantine_for(&c.id).cloned();
             let t = report
                 .task_reports
                 .entry(c.task.clone())
