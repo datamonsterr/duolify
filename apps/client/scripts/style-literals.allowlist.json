@@ -155,13 +155,6 @@
     "border-radius: 50%",
     "border-radius: 50%"
   ],
-  "src/features/lesson-player/LessonPlayer.tsx": [
-    "background: #2B2B2B",
-    "border-radius: 14px",
-    "box-shadow: 0 4px 12px rgba(0,0,0,0.2)",
-    "color: #9FD3FF",
-    "color: #fff"
-  ],
   "src/features/lesson-player/immersive/immersive.css": [
     "background: #222",
     "background: #222",

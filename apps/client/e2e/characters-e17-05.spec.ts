@@ -128,6 +128,8 @@ for (const view of characterReviewViews) {
       frame.locator('[data-speaker-key="supporter"] svg'),
     ).toHaveAttribute("data-pose", "wave");
     await expect(frame.locator("#dialogue-text")).toHaveText("Earth turns.");
+    if (view.width < 768)
+      await page.getByRole("button", { name: "More controls" }).click();
     await page.getByRole("button", { name: "Speed 1x", exact: true }).click();
     await expect(time).toHaveValue("1800");
     await time.fill("0");

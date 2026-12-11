@@ -277,6 +277,9 @@ function TutorPicker({ tutor }: { tutor: ReturnType<typeof useTutor> }) {
       </div>
     );
   const { tutors, cast_source: source } = roster.roster;
+  // B-TUTOR: no persona chip for an empty cast, nor for the default guide the Learner never chose.
+  if (tutors.length === 0 || (source === "default" && tutors.length <= 1))
+    return null;
   const current =
     tutors.find((x) => x.speaker_key === tutor.speaker && x.available) ??
     tutors.find((x) => x.speaker_key === roster.roster.default_speaker) ??
@@ -442,7 +445,8 @@ export function TutorChat({
   // The mascot is the Tutor avatar only while the Cast main guide is the default.
   const guideIsDefault =
     tutor.roster.state !== "ready" ||
-    tutor.roster.roster.cast_source === "default";
+    tutor.roster.roster.cast_source === "default" ||
+    tutor.roster.roster.tutors.length === 0;
   const rosterNow = tutor.roster.state === "ready" ? tutor.roster.roster : null;
   const headerDocument = (
     rosterNow?.tutors.find(

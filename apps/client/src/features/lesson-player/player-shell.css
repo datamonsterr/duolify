@@ -1,0 +1,215 @@
+/* E22 UI-5: focused player shell. Tokens only. The footer is sticky so the primary action
+   never leaves the viewport; immersive mode hides it with the rest of the framed chrome. */
+.player-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 20rem) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding-block-end: var(--space-3);
+}
+.player-exit {
+  justify-self: start;
+}
+.player-crumb {
+  display: grid;
+  min-inline-size: 0;
+}
+.player-crumb-course {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+.player .player-crumb h1 {
+  margin: 0;
+  font-size: var(--font-size-title);
+  line-height: var(--leading-heading);
+}
+.player-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.player-progress .progress {
+  flex: 1;
+  margin: 0;
+}
+.player .player-progress .progress {
+  margin: 0;
+}
+.player-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+.player-offline,
+.player-state {
+  margin-block: 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+}
+.player .stage-frame {
+  background: var(--scrim);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.player-audio {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+.player-icon-btn {
+  padding: var(--space-2);
+}
+.player-overflow {
+  position: relative;
+  flex: none;
+}
+.player-overflow-options:not([hidden]) {
+  position: absolute;
+  inset-block-end: calc(100% + var(--space-2));
+  inset-inline-end: 0;
+  z-index: 4;
+  display: grid;
+  gap: var(--space-1);
+  inline-size: max-content;
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border-decorative);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elevation-flat);
+}
+.player-overflow-options .duo-button {
+  justify-content: start;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.player-speed {
+  padding-inline: var(--space-3);
+  text-transform: none;
+}
+.player-play {
+  inline-size: var(--size-target);
+  block-size: var(--size-target);
+  padding: 0;
+  border-radius: var(--radius-pill);
+}
+.player-audio .audio-timeline {
+  min-inline-size: 0;
+}
+.player-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+}
+.player-action {
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: var(--font-size-small);
+}
+.player-action.on {
+  background: var(--info-bg);
+  border-color: var(--secondary);
+  color: var(--info);
+}
+.player:not(.immersive) {
+  /* Room for the pinned footer so the last controls never sit under it. */
+  padding-block-end: var(--size-toast-offset);
+}
+.player-footer {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  padding: var(--space-3)
+    max(var(--space-4), calc((100% - var(--size-focused)) / 2))
+    calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  background: var(--canvas);
+  border-block-start: 1px solid var(--border-decorative);
+}
+.player-next {
+  margin-inline-start: auto;
+}
+.player-next[aria-disabled="true"] {
+  background: var(--surface);
+  color: var(--muted);
+  border-color: var(--line);
+  box-shadow: none;
+}
+.player .panel-sheet:not([hidden]) {
+  z-index: 20;
+}
+@media (width < 48rem) {
+  .player-top {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-2);
+  }
+  .player-crumb {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .player-progress {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .player-exit span,
+  .player-prev span,
+  .player-action span {
+    display: none;
+  }
+  .player-exit,
+  .player-prev,
+  .player-action {
+    padding: var(--space-2);
+  }
+  .player-footer .player-next {
+    flex: 1;
+  }
+  .player-action {
+    inline-size: var(--size-target);
+    block-size: var(--size-target);
+  }
+}
+/* 48rem to 75rem: the panel is a modal sheet (same look as the phone sheet in shell.css);
+   the docked side panel starts at 75rem. */
+@media (48rem <= width < 75rem) {
+  .player .panel-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .player .panel-host.panel-sheet:not([hidden]) {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    background: color-mix(
+      in srgb,
+      var(--canvas) calc(var(--opacity-overlay) * 100%),
+      transparent
+    );
+  }
+  .player .panel-sheet .adaptive-panel {
+    inline-size: 100%;
+    max-block-size: 85dvh;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+}
+/* Wide screens: size the 16:9 stage so the caption, audio controls, action row and footer share one screen. */
+@media (width >= 48rem) {
+  .player:not(.immersive) .stage-frame {
+    max-inline-size: calc((100dvh - 28rem) * 16 / 9);
+    min-inline-size: min(100%, 30rem);
+    margin-inline: auto;
+  }
+}

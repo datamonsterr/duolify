@@ -1,7 +1,7 @@
 import { Icon } from "../design/Icon";
 import { useEffect, useState } from "react";
 import { session } from "../accounts/session";
-import { useMobileLayout } from "../shell/AdaptiveLayouts";
+import { useMobileLayout } from "../shell/useAdaptiveLayout";
 import { noteQueue, type QueuedNote } from "./note-queue";
 import {
   trackExportNotes,

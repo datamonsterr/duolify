@@ -135,10 +135,12 @@ for (const width of [1280, 390]) {
     await expect(page.getByText("Slide 1 of 3")).toBeVisible();
 
     // Open the voice sheet with the keyboard and pick a curated voice with the keyboard.
+    const moreControls = page.getByRole("button", { name: "More controls" });
     const voiceButton = page.getByRole("button", {
       name: "Voice",
       exact: true,
     });
+    if (width < 768) await moreControls.press("Enter");
     await voiceButton.focus();
     await page.keyboard.press("Enter");
     await expect(
@@ -190,7 +192,8 @@ for (const width of [1280, 390]) {
     expect((await stats(request, h, salt)).spent).toBe(before.spent);
 
     // Confirm: now (and only now) the new voice is synthesized within the quote; the old asset stays.
-    await page.getByRole("button", { name: "Voice", exact: true }).click();
+    if (width < 768) await moreControls.click();
+    await voiceButton.click();
     await page.getByLabel("Warm (test voice)").click();
     await page.getByRole("button", { name: "Confirm and narrate" }).click();
     await expect(
