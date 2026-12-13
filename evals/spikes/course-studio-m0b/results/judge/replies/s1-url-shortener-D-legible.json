@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "Edge lines cross directly through the 'cache miss' label, causing text overlap and readability issues in both views."}
+```

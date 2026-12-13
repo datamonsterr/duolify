@@ -1,0 +1,52 @@
+{
+ "title": "Derivative of x^2 at x = 1",
+ "steps": [
+  {
+   "latex": "m_{sec} = \\frac{(1+h)^2 - 1^2}{h}",
+   "say": "Start with the slope of the secant line through nearby points."
+  },
+  {
+   "latex": "m_{sec} = \\frac{2h + h^2}{h}",
+   "say": "Expand the numerator: one plus two h plus h squared."
+  },
+  {
+   "latex": "m_{sec} = 2 + h",
+   "say": "Cancel h, leaving two plus h."
+  },
+  {
+   "latex": "m_{tan} = \\lim_{h \\to 0} (2 + h) = 2",
+   "say": "As h shrinks, the secant becomes the tangent, slope two."
+  },
+  {
+   "latex": "y = 2x - 1",
+   "say": "So the tangent line at x equals one is y equals two x minus one."
+  }
+ ],
+ "plot": {
+  "x": [
+   -0.5,
+   2
+  ],
+  "y": [
+   -1.5,
+   4.5
+  ],
+  "x_label": "x",
+  "y_label": "y",
+  "series": [
+   {
+    "label": "y = x^2",
+    "expr": "x^2"
+   },
+   {
+    "label": "tangent",
+    "expr": "2*x - 1"
+   }
+  ],
+  "mark": {
+   "x": 1,
+   "overlay": "tangent"
+  }
+ },
+ "figure": null
+}

@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "The 'lookup' and 'miss' edges are omitted, and 'fill cache' appears prematurely in frame 2."}
+```

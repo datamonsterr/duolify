@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "The 'request' and '429' edge labels overlap into an unreadable 're429st' text in both wide and phone views."}
+```

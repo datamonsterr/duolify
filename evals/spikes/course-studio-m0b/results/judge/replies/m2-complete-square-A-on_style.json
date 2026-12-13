@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "The parabola unnaturally flatlines at the top boundary instead of clipping cleanly, creating a broken plot shape."}
+```

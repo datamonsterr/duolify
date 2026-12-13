@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "The tangent line incorrectly bends horizontally near the bottom left boundary instead of clipping cleanly, rendering the function mathematically inaccurate."}
+```

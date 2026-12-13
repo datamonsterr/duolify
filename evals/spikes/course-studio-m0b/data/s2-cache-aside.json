@@ -1,0 +1,90 @@
+{
+ "title": "Cache-Aside Read Path",
+ "nodes": [
+  {
+   "id": "gateway",
+   "label": "API Gateway",
+   "kind": "gateway"
+  },
+  {
+   "id": "app",
+   "label": "Application",
+   "kind": "service"
+  },
+  {
+   "id": "cache",
+   "label": "Redis Cache",
+   "kind": "cache"
+  },
+  {
+   "id": "database",
+   "label": "Database",
+   "kind": "database"
+  }
+ ],
+ "edges": [
+  {
+   "from": "gateway",
+   "to": "app",
+   "label": "read request"
+  },
+  {
+   "from": "app",
+   "to": "cache",
+   "label": "lookup"
+  },
+  {
+   "from": "cache",
+   "to": "app",
+   "label": "miss"
+  },
+  {
+   "from": "app",
+   "to": "database",
+   "label": "read"
+  },
+  {
+   "from": "app",
+   "to": "cache",
+   "label": "fill cache"
+  }
+ ],
+ "steps": [
+  {
+   "say": "A read request arrives and the application handles the cache-aside pattern.",
+   "show": [
+    "gateway",
+    "app",
+    "gateway->app"
+   ]
+  },
+  {
+   "say": "First, the app checks the cache for the data.",
+   "show": [
+    "cache",
+    "app->cache"
+   ]
+  },
+  {
+   "say": "The cache reports a miss, so the data is not there.",
+   "show": [
+    "cache->app"
+   ]
+  },
+  {
+   "say": "On a miss, the app reads the record directly from the database.",
+   "show": [
+    "database",
+    "app->database"
+   ]
+  },
+  {
+   "say": "Then the app fills the cache so future reads are fast.",
+   "show": []
+  },
+  {
+   "say": "Now subsequent requests hit the cache instead of the database.",
+   "show": []
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+[
+ {"id": "m1-derivative-slope", "family": "math", "brief": "The derivative of x^2 at x = 1 is the slope of the tangent line there. Show the secant-to-tangent idea and the result 2."},
+ {"id": "m2-complete-square", "family": "math", "brief": "Solve x^2 + 6x + 5 = 0 by completing the square, step by step, and show the parabola's roots."},
+ {"id": "m3-pythagoras", "family": "math", "brief": "For a right triangle with legs 3 and 4, find the hypotenuse with the Pythagorean theorem."},
+ {"id": "m4-compound-vs-simple", "family": "math", "brief": "Compare simple and compound interest on 1000 at 10% per year over 10 years; plot both curves and show the formulas."},
+ {"id": "m5-matrix-vector", "family": "math", "brief": "Multiply the 2x2 matrix [[2,1],[0,3]] by the vector (1,2), row by row, and give the result (4,6)."},
+ {"id": "s1-url-shortener", "family": "system", "brief": "A URL shortener: write path (client, API, ID generator, database) and read path (client, API, cache, database, redirect)."},
+ {"id": "s2-cache-aside", "family": "system", "brief": "The cache-aside read path: the app checks the cache, on a miss reads the database, then fills the cache."},
+ {"id": "s3-queue-workers", "family": "system", "brief": "An image upload service: the API puts jobs on a queue, workers resize images and store them in object storage, and a database records status."},
+ {"id": "s4-cdn-origin", "family": "system", "brief": "How a CDN serves a web page: browser, DNS, edge cache, origin server, and what happens on a cache miss."},
+ {"id": "s5-rate-limiter", "family": "system", "brief": "A rate limiter in front of an API: gateway with a token-bucket counter in Redis, allowed requests go to services, rejected get 429."}
+]

@@ -1,0 +1,52 @@
+{
+ "title": "Simple vs Compound Interest: 10% over 10 Years",
+ "steps": [
+  {
+   "latex": "A_{\\text{simple}}(t) = P(1 + rt)",
+   "say": "Simple interest grows linearly at rate r times principal."
+  },
+  {
+   "latex": "A_{\\text{simple}}(10) = 1000(1 + 0.10 \\cdot 10) = 2000",
+   "say": "After ten years simple interest doubles the money."
+  },
+  {
+   "latex": "A_{\\text{compound}}(t) = P(1 + r)^t",
+   "say": "Compound interest grows exponentially, earning interest on interest."
+  },
+  {
+   "latex": "A_{\\text{compound}}(10) = 1000(1.10)^{10} \\approx 2593.74",
+   "say": "After ten years compounding yields about 2594 dollars."
+  },
+  {
+   "latex": "A_{\\text{compound}} - A_{\\text{simple}} \\approx 593.74",
+   "say": "Compounding earns nearly six hundred dollars more over ten years."
+  }
+ ],
+ "plot": {
+  "x": [
+   0,
+   10
+  ],
+  "y": [
+   900,
+   2700
+  ],
+  "x_label": "Years",
+  "y_label": "Value ($)",
+  "series": [
+   {
+    "label": "Simple",
+    "expr": "1000*(1+0.10*x)"
+   },
+   {
+    "label": "Compound",
+    "expr": "1000*1.10^x"
+   }
+  ],
+  "mark": {
+   "x": 10,
+   "overlay": "point"
+  }
+ },
+ "figure": null
+}

@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "Edge labels 'request' and '429' overlap messily in the final frame, creating broken, illegible text artefacts."}
+```

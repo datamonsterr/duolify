@@ -1,0 +1,100 @@
+{
+ "title": "Image Upload Pipeline",
+ "nodes": [
+  {
+   "id": "client",
+   "label": "User Client",
+   "kind": "client"
+  },
+  {
+   "id": "api",
+   "label": "Upload API",
+   "kind": "service"
+  },
+  {
+   "id": "queue",
+   "label": "Job Queue",
+   "kind": "queue"
+  },
+  {
+   "id": "worker",
+   "label": "Resize Worker",
+   "kind": "worker"
+  },
+  {
+   "id": "storage",
+   "label": "Object Storage",
+   "kind": "storage"
+  },
+  {
+   "id": "db",
+   "label": "Status DB",
+   "kind": "database"
+  }
+ ],
+ "edges": [
+  {
+   "from": "client",
+   "to": "api",
+   "label": "upload image"
+  },
+  {
+   "from": "api",
+   "to": "queue",
+   "label": "enqueue job"
+  },
+  {
+   "from": "queue",
+   "to": "worker",
+   "label": "deliver job"
+  },
+  {
+   "from": "worker",
+   "to": "storage",
+   "label": "save resized"
+  },
+  {
+   "from": "worker",
+   "to": "db",
+   "label": "update status"
+  }
+ ],
+ "steps": [
+  {
+   "say": "A user uploads an image to the API.",
+   "show": [
+    "client",
+    "api",
+    "client->api"
+   ]
+  },
+  {
+   "say": "The API validates the upload and enqueues a resize job.",
+   "show": [
+    "queue",
+    "api->queue"
+   ]
+  },
+  {
+   "say": "A worker picks up the job from the queue.",
+   "show": [
+    "worker",
+    "queue->worker"
+   ]
+  },
+  {
+   "say": "The worker resizes the image and saves it to object storage.",
+   "show": [
+    "storage",
+    "worker->storage"
+   ]
+  },
+  {
+   "say": "Finally, the worker records completion status in the database.",
+   "show": [
+    "db",
+    "worker->db"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "In the phone frame, the edge labels 'warm cache' and 'cache miss' heavily overlap and are unreadable."}
+```

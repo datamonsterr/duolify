@@ -1,0 +1,3 @@
+```json
+{"pass": false, "reason": "Edge labels between Browser and Edge Cache overlap heavily, creating illegible text artifacts."}
+```
