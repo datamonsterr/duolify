@@ -3,20 +3,20 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "agents": "0.34.1",
+    "agents": "0.35.1",
     "pg": "8.23.1"
   },
   "devDependencies": {
     "@msw/cloudflare": "0.2.0",
-    "@cloudflare/vitest-plugin": "1.10.2",
-    "@cloudflare/workers-types": "5.20261201.1",
+    "@cloudflare/vitest-plugin": "1.11.1",
+    "@cloudflare/workers-types": "5.20261208.1",
     "@types/pg": "8.23.1",
     "@types/node": "26.6.11",
     "esbuild": "0.28.2",
-    "msw": "3.0.8",
-    "prettier": "3.10.1",
+    "msw": "3.0.10",
+    "prettier": "3.10.2",
     "typescript": "6.0.3",
     "vitest": "5.1.2",
-    "wrangler": "4.170.0"
+    "wrangler": "4.172.1"
   }
 }
