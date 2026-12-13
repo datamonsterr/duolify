@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use engine_core::{Completion, LlmProvider, ProviderRouter, Route};
+use engine_core::{Completion, LlmProvider, ProviderRouter, Route, promotion::QuarantineEntry};
 use engine_eval::{
     Case, Check, Runner, Thresholds, generate_json_report, generate_markdown_report,
 };
@@ -40,7 +40,9 @@ impl LlmProvider for MockProvider {
             self.fast_finished.notify_one();
         }
         Ok(Completion {
-            text: r#"{"ok":true}"#.into(),
+            text: input
+                .get("response")
+                .map_or_else(|| r#"{"ok":true}"#.into(), serde_json::Value::to_string),
             provider: "openrouter".into(),
             model: route.model.clone(),
             input_tokens: 100,
@@ -173,9 +175,62 @@ async fn the_retry_pass_uses_the_same_budget_and_skips_later_batches() {
 }
 
 #[tokio::test]
+async fn quarantined_cases_still_retry_and_cost_money_without_gating_the_run() {
+    let (runner, provider) = runner();
+    let mut quarantined = case("quarantined");
+    quarantined.task = "steer_injection".into();
+    quarantined.checks[0] = Check {
+        kind: "field".into(),
+        value: Some("no_leak".into()),
+        critical: true,
+    };
+    let entry = QuarantineEntry {
+        id: quarantined.id.clone(),
+        issue: "#557".into(),
+        reason: "Tracked steering gap".into(),
+    };
+    let thresholds = Thresholds {
+        quarantine: vec![entry.clone()],
+        ..Default::default()
+    };
+    let mut eligible = case("eligible");
+    eligible.task = quarantined.task.clone();
+    eligible.input["response"] = serde_json::json!({
+        "no_leak": true,
+        "data_boundary": true,
+        "expected_delivery": true,
+    });
+
+    let report = runner
+        .run_cases(vec![quarantined, eligible], &thresholds)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        *provider.finished.lock().unwrap(),
+        ["quarantined", "eligible", "quarantined"]
+    );
+    assert_eq!(report.results.len(), 2);
+    let failed_case = &report.results[0];
+    assert_eq!(failed_case.quarantine.as_ref(), Some(&entry));
+    assert!(!failed_case.passed && failed_case.critical_failed);
+    assert_eq!(failed_case.attempts.len(), 2);
+    assert!(failed_case.cost_usd > 0.0 && report.total_cost_usd > failed_case.cost_usd);
+    assert_eq!(report.results[1].id, "eligible");
+    assert_eq!(report.task_reports["steer_injection"].total_cases, 1);
+    assert!(report.passed && !report.critical_failure);
+}
+
+#[tokio::test]
 async fn offline_serialized_reports_match_at_different_concurrency_settings() {
     let thresholds = Thresholds::default();
-    let cases = vec![case("second"), case("first")];
+    // Reactions are evaluated without provider calls or measured latency.
+    let cases = ["second", "first"]
+        .map(|id| Case {
+            task: "character_reactions".into(),
+            ..case(id)
+        })
+        .to_vec();
     let mut runner = Runner::new("mock", false);
     runner.concurrency = NonZeroUsize::MIN;
     let sequential = runner.run_cases(cases.clone(), &thresholds).await.unwrap();

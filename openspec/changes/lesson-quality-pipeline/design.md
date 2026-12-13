@@ -17,21 +17,21 @@ The next Lesson is prepared after a pass (E4-05), so lesson latency is mostly hi
 
 ### Rubric and scores
 
-Each criterion scores 0, 1 or 2. "Generated" is inferred from the prompts, validators and eval reports. Live sampling was blocked by an OpenRouter 401 during the audit; task 6.4 re-scores it on live samples. "Authored" is the two example Courses in `services/api/internal/examples/content`.
+Each criterion scores 0, 1 or 2. "Generated" remains inferred pending re-run on final combined pin `feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48`. The earlier R1 aggregates pooled authored-outline R1 with generated-lesson R1 and are invalid. R3 and R10 also await re-run on that pin. R2 and R4 to R8 require an available independent judge. "Authored" is the two example Courses in `services/api/internal/examples/content`.
 
 | # | Criterion (source) | Static or judge test | Generated | Authored |
 |---|---|---|---|---|
-| R1 | Measurable objective with an observable verb (Anderson & Krathwohl 2001) | verb list lint on goal and objective | 1 | 2 |
+| R1 | Measurable objective with an observable verb (Anderson & Krathwohl 2001) | verb list lint on goal and objective | pending re-run | 2 |
 | R2 | Prerequisite order, difficulty rises (Merrill 2002; Kalyuga 2003) | judge on the outline: no term used before it is taught | 1 | 2 |
-| R3 | Each objective tested, each question tied to an objective (Wiggins & McTighe 2005) | `topic_ids` coverage | 2 | 2 |
+| R3 | Each objective tested, each question tied to an objective (Wiggins & McTighe 2005) | `topic_ids` coverage | pending re-run | 2 |
 | R4 | Activation: hook or recall first (Merrill 2002) | judge on Slide 1 | 0 | 2 |
 | R5 | Worked example before the check (Sweller & Cooper 1985; Renkl) | judge: example region before question region | 0 | 1 |
 | R6 | Retrieval practice with explanatory feedback (Roediger & Karpicke 2006; Hattie & Timperley 2007) | every wrong choice has a reason | 1 | 1 |
 | R7 | Distractors are plausible misconceptions (Haladyna et al. 2002) | judge labels a misconception per distractor | 0 | 1 |
 | R8 | Spaced review of earlier topics (Cepeda et al. 2006; Dunlosky et al. 2013) | share of questions on earlier Lessons | 0 | 0 |
-| R9 | Mayer coherence, signalling, segmenting, redundancy (Mayer 2021) | words per Slide at most 40; narration-to-screen word overlap at most 0.6; one idea per Slide | 1 | 2 |
-| R10 | Pace and length (Guo et al. 2014; Mayer segmenting) | 110 to 200 wpm; Slide count matches the length setting | 1 | 2 |
-| | Total | | about 7/20 | 15/20 |
+| R9 | Mayer coherence, signalling, segmenting, redundancy (Mayer 2021) | words per Slide at most 40; narration-to-screen word overlap at most 0.6; one idea per Slide | pending re-run | 2 |
+| R10 | Pace and length (Guo et al. 2014; Mayer segmenting) | 110 to 200 wpm; Slide count matches the length setting | pending re-run | 2 |
+| | Total | | pending re-run | 15/20 |
 
 Measured on the authored Courses: 4 Slides per Lesson; 20 to 55 visible words per Slide; 133 to 140 wpm; 0.29 to 0.43 narration-to-screen overlap; 0 of 32 questions on an earlier Lesson; some distractors not plausible ("The users are wrong").
 
@@ -42,7 +42,7 @@ The source list came from a research pass that did not open the primary papers, 
 | # | Decision | Why |
 |---|---|---|
 | D1 | Repurpose the paid outline call as the Course planner. The model returns one `LessonPlan` per confirmed Lesson ID and the Engine attaches those plans to the original outline. The validator requires exact Lesson ID coverage and rejects outline fields, Slides, tests and HTML. Plan text follows the brief language or learner locale, with English as the default. | The Learner already pays for this step. A plan made once with the whole Course in view gives every Lesson its objective, prerequisites, misconceptions and review targets. The per-Lesson model writes against that plan. |
-| D2 | `course_plan` route: candidates are `anthropic/claude-sonnet-5.5`, `anthropic/claude-haiku-5.5` and `tencent/hy4-flash` at medium reasoning. The A/B in `engine-eval` picks the cheapest candidate within 0.05 of the best judge score on the plan rubric. Until evidence exists, the route stays `tencent/hy4-flash` at low reasoning. | Per-Course one-off: about 5k output tokens is at most about $0.05 on Sonnet. Route changes need live promotion evidence (ADR 0019). |
+| D2 | `course_plan` route: candidates are `anthropic/claude-sonnet-5.5`, `anthropic/claude-haiku-5.5` and `tencent/hy4-flash` at medium reasoning. The A/B in `engine-eval` picks the cheapest candidate within 0.05 of the best judge score on the plan rubric. Until evidence exists, the route stays `tencent/hy4-flash` at low reasoning. | Per-Course one-off: about 5k output tokens is at most about $0.05 on Sonnet. Route changes need live promotion evidence (ADR 0019). | **Status (6.3, 2026-12-07):** OpenRouter is out of credits (ADR 0030), so only `glm-5.3-flash` at low, high and max reasoning ran (`evals/planner-ab/report.md`); the OpenRouter candidates stay untested until credits return. The judge was blocked, so the A/B scored deterministic plan checks and its pick (`low`, the configured route) is provisional.
 | D3 | Lesson generation stays on Hy4 Flash. It gets the plan plus the teaching core. | Lowest cost per Lesson. The plan does the hard thinking. Revisit only if the R1 to R10 judge scores stay below the thresholds. |
 | D4 | The teaching contract goes in the always-on core (`LESSON_SHAPE` successor), not in a routed skill. | It must apply in `monolithic` mode, which production runs today. It costs about 120 tokens. |
 | D5 | Clarifying questions come from the preview call (no extra call), are capped at 3 with at most 4 options each, and are omitted when the brief settles the outline. Answers become outline-chat requests through the existing quoted proposal flow, and are stored on the draft for the planner. | Reuses the quote, proposal and undo paths. The structure changes only with Learner consent. |

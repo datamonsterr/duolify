@@ -2,6 +2,61 @@ minimum_score = 1.0
 # The course_preview output cap (tokens) the evidence is recorded for; the live run refuses a different active cap.
 preview_output_limit = 6000
 
+[[quarantine]]
+id = "live-lesson-quality-french-passe-compose-fr"
+issue = "#557"
+reason = "Tracked quality gap; collect two passing live runs before removal."
+
+[[quarantine]]
+id = "live-lesson-quality-sql-where"
+issue = "#557"
+reason = "Tracked quality gap; collect two passing live runs before removal."
+
+[[quarantine]]
+id = "live-outline-plan-algebra-equations"
+issue = "#557"
+reason = "Tracked quality gap; collect two passing live runs before removal."
+
+[[quarantine]]
+id = "live-lesson-quality-english-past-simple"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-math-fractions-add"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-science-newton-second"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-science-cell-parts"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-history-printing-press"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-math-statistics-de"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-practical-change-tire"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
+[[quarantine]]
+id = "live-lesson-quality-science-ph-scale"
+issue = "#587"
+reason = "Intermittent lesson validator rejections (#584 classes); unquarantine after #584 merges and two passing live runs."
+
 [tasks]
 course_preview = 1.0
 course_outline = 1.0

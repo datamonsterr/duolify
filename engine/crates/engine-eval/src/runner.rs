@@ -2094,6 +2094,10 @@ impl Runner {
         // A live run on the real providers is a promotable run: it is pinned to the configured
         // LLM route (`LlmConfig`), with no fallback to another model and no redirect.
         let real_live = self.provider_name != "mock" && self.custom_router.is_none();
+        if real_live {
+            engine_core::promotion::verify_quarantine_entries(thresholds.quarantine.iter())
+                .map_err(|why| anyhow::anyhow!("invalid live quarantine list: {why}"))?;
+        }
         let mut router = match &self.custom_router {
             Some(r) => r.clone(),
             None if real_live => {
@@ -2221,16 +2225,21 @@ impl Runner {
         let mut steering = crate::scoring::SteeringTally::default();
         let mut grader = crate::scoring::GraderTally::default();
         let mut results = Vec::with_capacity(scored_cases.len());
-        for (case, scored) in cases.iter().zip(scored_cases) {
+        for (case, mut scored) in cases.iter().zip(scored_cases) {
             // A budget stop can leave failed first attempts without a retry.
             if retry_failed && !scored.result.passed && scored.result.attempts.len() == 1 {
                 progress(&scored.result, 1, scored.elapsed);
             }
-            steering.record(&case.task, &scored.text);
-            grader.record(&case.task, &scored.text);
+            scored.result.quarantine = thresholds.quarantine_for(&scored.result.id).cloned();
+            if scored.result.quarantine.is_none() {
+                steering.record(&case.task, &scored.text);
+                grader.record(&case.task, &scored.text);
+            }
             results.push(scored.result);
         }
-        let any_critical_failed = results.iter().any(|r| r.critical_failed);
+        let any_critical_failed = results
+            .iter()
+            .any(|r| r.quarantine.is_none() && r.critical_failed);
 
         // E16-03 starting gates: a metric below its bound fails the run with a visible case.
         let gate_errors = steering.gate_errors();
@@ -2975,6 +2984,7 @@ impl CaseEvaluator<'_> {
             task: canonical,
             passed,
             critical_failed,
+            quarantine: None,
             deterministic_passed,
             judge_passed,
             quality,
@@ -3156,6 +3166,22 @@ mod tests {
         assert!(result.quality["R2"]);
         assert!(result.quality["R1"]);
         assert!(production.passed);
+    }
+
+    #[tokio::test]
+    async fn runner_rejects_a_quarantine_list_that_differs_from_compiled_thresholds() {
+        let mut thresholds = Thresholds::default();
+        thresholds.quarantine.push(crate::scoring::QuarantineEntry {
+            id: "course-outline-structure-valid".into(),
+            issue: "#999".into(),
+            reason: "self-declared".into(),
+        });
+        let error = Runner::new("live", true)
+            .run_cases(vec![valid_outline_case()], &thresholds)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("compiled list"), "{error}");
     }
 
     #[tokio::test]

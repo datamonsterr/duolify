@@ -6,7 +6,10 @@
 //! - Live router + missing, stale or failed evidence: every gated RPC fails closed with
 //!   UNAVAILABLE and a typed `google.rpc.ErrorInfo` reason, and the provider is never called.
 //! - Fixture router: unchanged, whatever the evidence says.
-use engine_core::{LlmProvider, ProviderRouter, promotion::Gate};
+use engine_core::{
+    LlmProvider, ProviderRouter,
+    promotion::{Gate, QuarantineEntry},
+};
 use engine_proto::{self as pb, engine_service_server::EngineService};
 use engine_server::Service;
 use serde_json::{Value, json};
@@ -17,8 +20,8 @@ use wiremock::{
     Mock, MockServer, Request as Received, Respond, ResponseTemplate, matchers::method,
 };
 
-const REV: &str = "00bf216924a8d605d7d23206cb63a7891d240ae5";
-const SHA: &str = "5c5a16308b82dfdee0b35287c629e60785217c001a5457f45f83e15cafe5b2e3";
+const REV: &str = "feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48";
+const SHA: &str = "b95632d9d179442bd6dd312b6502c4b742a3341bf4932c44b9f7295f74450991";
 const SCREENS: [&str; 4] = [
     "steer_screen",
     "character_screen",
@@ -40,6 +43,12 @@ fn golden(task: &str) -> Vec<Value> {
 /// case of each `failing` task critically failed), each evidence-exempt case a recorded skip.
 fn report(fingerprint: &str, failing: &[&str]) -> String {
     let url = "https://api.z.ai/api/paas/v4";
+    let mut thresholds: toml::Table =
+        toml::from_str(include_str!("../../../../evals/thresholds.toml")).unwrap();
+    let quarantine: Vec<QuarantineEntry> = thresholds
+        .remove("quarantine")
+        .map_or_else(Vec::new, |entries| entries.try_into().unwrap());
+    let quarantine_entry = |id: &str| quarantine.iter().find(|entry| entry.id == id);
     let cases = engine_core::promotion::pinned_cases("datamonsterr/duolify-golden", REV).unwrap();
     let (exempt, llm): (Vec<_>, Vec<_>) = cases
         .iter()
@@ -53,21 +62,32 @@ fn report(fingerprint: &str, failing: &[&str]) -> String {
     let mut results = Vec::new();
     for (k, c) in llm.iter().enumerate() {
         let t = c.task.as_str();
-        let last = !llm[k + 1..].iter().any(|o| o.task == t);
-        let ok = !(failing.contains(&t) && last);
-        let n = llm.iter().filter(|o| o.task == t).count();
+        let quarantine = quarantine_entry(&c.id);
+        let last_eligible = quarantine.is_none()
+            && !llm[k + 1..]
+                .iter()
+                .any(|other| other.task == t && quarantine_entry(&other.id).is_none());
+        let ok = !(failing.contains(&t) && last_eligible);
+        let n = llm
+            .iter()
+            .filter(|o| o.task == t && quarantine_entry(&o.id).is_none())
+            .count();
         let passed = !failing.contains(&t);
         tasks.insert(
             t.into(),
             json!({"task": t, "passed": passed, "critical_failure": !passed, "total_cases": n,
                    "passed_cases": if passed {n} else {n - 1}, "score": if passed {1.0} else {0.5}, "threshold": 1.0}),
         );
-        results.push(json!({
+        let mut result = json!({
             "id": c.id, "task": t, "passed": ok, "critical_failed": !ok,
             "attempts": [{"attempt": 1, "outcome": if ok {"passed"} else {"critical_failed"}}],
             "served_models": ["glm-5.3-flash"], "attempt_count": 1,
             "provenance": [{"provider": "zai", "model": "glm-5.3-flash", "base_url": url}]
-        }));
+        });
+        if let Some(quarantine) = quarantine {
+            result["quarantine"] = json!(quarantine);
+        }
+        results.push(result);
     }
     let exempt_cases: Vec<Value> = exempt
         .iter()

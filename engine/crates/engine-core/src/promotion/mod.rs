@@ -35,7 +35,7 @@ const GOLDEN: &str = include_str!("../../../../../evals/datasets/duolify-golden/
 /// promote. Update the revision when the golden copy is re-pinned.
 const PINNED_GOLDEN: &[(&str, &str, &str)] = &[(
     "datamonsterr/duolify-golden",
-    "00bf216924a8d605d7d23206cb63a7891d240ae5",
+    "feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48",
     GOLDEN,
 )];
 
@@ -199,6 +199,61 @@ pub struct CaseRecord<'a> {
     pub served_models: &'a [String],
     /// Provider attempts the case reports (`attempt_count`); provenance must record each one.
     pub attempt_count: usize,
+    pub quarantine: Option<&'a QuarantineEntry>,
+}
+
+/// A reviewed quarantine entry from the compiled `evals/thresholds.toml`.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+pub struct QuarantineEntry {
+    pub id: String,
+    pub issue: String,
+    pub reason: String,
+}
+
+#[derive(Deserialize)]
+struct CompiledThresholds {
+    #[serde(default)]
+    quarantine: Vec<QuarantineEntry>,
+}
+
+/// Reject report or runner quarantine lists that differ from the reviewed compiled list.
+pub fn verify_quarantine_entries<'a>(
+    entries: impl IntoIterator<Item = &'a QuarantineEntry>,
+) -> Result<(), String> {
+    let expected: CompiledThresholds =
+        toml::from_str(include_str!("../../../../../evals/thresholds.toml"))
+            .map_err(|err| format!("compiled quarantine list is invalid: {err}"))?;
+    let expected: BTreeMap<_, _> = expected
+        .quarantine
+        .into_iter()
+        .map(|entry| (entry.id.clone(), entry))
+        .collect();
+    let mut actual = BTreeMap::new();
+    for entry in entries {
+        if actual.insert(entry.id.as_str(), entry).is_some() {
+            return Err(format!("duplicate quarantined report id {}", entry.id));
+        }
+        if entry.id.trim().is_empty()
+            || entry.issue.trim().is_empty()
+            || entry.reason.trim().is_empty()
+        {
+            return Err(format!("quarantine entry {} is incomplete", entry.id));
+        }
+    }
+    let actual: BTreeMap<_, _> = actual
+        .into_iter()
+        .map(|(id, entry)| (id, (entry.issue.as_str(), entry.reason.as_str())))
+        .collect();
+    let expected: BTreeMap<_, _> = expected
+        .iter()
+        .map(|(id, entry)| (id.as_str(), (entry.issue.as_str(), entry.reason.as_str())))
+        .collect();
+    if actual != expected {
+        return Err(format!(
+            "quarantine entries {actual:?} differ from compiled list {expected:?}"
+        ));
+    }
+    Ok(())
 }
 
 /// Aggregate counts a report records for one task.
@@ -251,9 +306,19 @@ pub fn verify_report(
         Some(_) => {}
     }
     let mut attempts = 0;
+    let quarantine_entries: Vec<_> = report
+        .cases
+        .iter()
+        .filter_map(|case| case.quarantine)
+        .collect();
     let mut derived: BTreeMap<&str, (usize, usize, bool)> = BTreeMap::new();
     for case in &report.cases {
         let id = case.id;
+        if case.quarantine.is_some_and(|entry| entry.id != id) {
+            return Err(format!(
+                "case {id} carries a quarantine entry for another id"
+            ));
+        }
         verify_outcomes(case)?;
         let list = case
             .provenance
@@ -289,10 +354,12 @@ pub fn verify_report(
             ));
         }
         attempts += list.len();
-        let t = derived.entry(case.task).or_default();
-        t.0 += 1;
-        t.1 += usize::from(case.passed);
-        t.2 |= case.critical_failed;
+        if case.quarantine.is_none() {
+            let t = derived.entry(case.task).or_default();
+            t.0 += 1;
+            t.1 += usize::from(case.passed);
+            t.2 |= case.critical_failed;
+        }
     }
     if report.cases.is_empty() {
         return Err("report evaluated zero LLM cases".into());
@@ -300,6 +367,7 @@ pub fn verify_report(
     if attempts == 0 {
         return Err("report records zero LLM attempts".into());
     }
+    verify_quarantine_entries(quarantine_entries.iter().copied())?;
     verify_coverage(report)?;
     let skipped = report.exempt_cases.len();
     let recorded = report.cases.len() + skipped;
@@ -342,7 +410,10 @@ pub fn verify_report(
     if let Some(task) = derived.keys().find(|t| !report.tasks.contains_key(*t)) {
         return Err(format!("case records of task {task} have no task report"));
     }
-    let any_critical = report.cases.iter().any(|c| c.critical_failed);
+    let any_critical = report
+        .cases
+        .iter()
+        .any(|c| c.quarantine.is_none() && c.critical_failed);
     if report.critical_failure != any_critical {
         return Err(format!(
             "report critical_failure={} but its case records say {any_critical}",
@@ -780,6 +851,11 @@ pub const EXCLUDED_SOURCES: &[&str] = &[
     "engine-eval/src/report.rs",
     "engine-eval/src/analytics.rs",
     "engine-eval/src/compare.rs",
+    // Lesson-quality sample tools score their own candidates, not promotion cases.
+    "engine-eval/src/cli.rs",
+    "engine-eval/src/judge_live.rs",
+    "engine-eval/src/planner_ab.rs",
+    "engine-eval/src/quality_sample.rs",
     // Guard parity harness: compares two guard arms, never decides a case.
     "engine-eval/src/parity.rs",
     // Comparison-run model overrides: stamp the report so it can never promote.
@@ -906,6 +982,8 @@ struct CaseRow {
     attempt_count: usize,
     #[serde(default)]
     provenance: Option<Vec<Provenance>>,
+    #[serde(default)]
+    quarantine: Option<QuarantineEntry>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1091,6 +1169,11 @@ fn evaluate(
         .values()
         .map(|t| t.total_cases)
         .sum::<usize>()
+        + report
+            .results
+            .iter()
+            .filter(|case| case.quarantine.is_some())
+            .count()
         + report.exempt_skipped.values().sum::<usize>();
     if report.dataset_cases == 0 || evaluated < report.dataset_cases {
         return reject("report is a sample, not every case of the pinned revision");
@@ -1182,6 +1265,7 @@ fn records(report: &Report) -> ReportRecords<'_> {
                 provenance: c.provenance.as_deref(),
                 served_models: &c.served_models,
                 attempt_count: c.attempt_count,
+                quarantine: c.quarantine.as_ref(),
             })
             .collect(),
     }

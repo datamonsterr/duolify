@@ -175,6 +175,7 @@ async fn critical_safety_ledger_cost_violations_are_rejected() {
         tasks: HashMap::new(),
         quality: HashMap::new(),
         preview_output_limit: None,
+        quarantine: Vec::new(),
     };
 
     let report = runner.run_cases(vec![case], &thresholds).await.unwrap();
@@ -695,13 +696,15 @@ fn zai_case(id: &str, task: &str) -> engine_eval::CaseResult {
 /// Makes `report` cover every case of the pinned golden revision exactly once: one passing Z.ai
 /// case per LLM case and one recorded skip per evidence-exempt case, with matching aggregates.
 fn cover_pinned_set(report: &mut EvalReport) {
-    const REV: &str = "00bf216924a8d605d7d23206cb63a7891d240ae5";
+    const REV: &str = "feaa2173b5e4f735dd3cf9256ff2cbf38bb52d48";
     report.dataset = "datamonsterr/duolify-golden".into();
     report.dataset_revision = REV.into();
     report.results.clear();
     report.task_reports.clear();
     report.exempt_skipped.clear();
     report.exempt_cases.clear();
+    let thresholds: Thresholds =
+        toml::from_str(include_str!("../../../../evals/thresholds.toml")).unwrap();
     let cases = engine_core::promotion::pinned_cases(&report.dataset, REV).unwrap();
     report.dataset_cases = cases.len();
     for c in cases {
@@ -731,8 +734,13 @@ fn cover_pinned_set(report: &mut EvalReport) {
                 judge_score: None,
                 quality: Default::default(),
             });
-        t.total_cases += 1;
-        t.passed_cases += 1;
-        report.results.push(zai_case(&c.id, &c.task));
+        let quarantine = thresholds.quarantine_for(&c.id).cloned();
+        if quarantine.is_none() {
+            t.total_cases += 1;
+            t.passed_cases += 1;
+        }
+        let mut result = zai_case(&c.id, &c.task);
+        result.quarantine = quarantine;
+        report.results.push(result);
     }
 }
